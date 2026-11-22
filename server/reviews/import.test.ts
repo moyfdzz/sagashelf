@@ -49,7 +49,8 @@ describe("previewReviewImport", () => {
     mocks.judge.mockImplementation(async (_db, _user, rows: ReviewRow[]) =>
       rows.map((row) => ({
         key: row.key,
-        verdict: row.id === "3" ? "exists" : "ok",
+        verdict:
+          row.id === "3" ? "exists" : row.id === "4" ? "duplicate_text" : "ok",
       })),
     );
     const parsed = {
@@ -57,7 +58,7 @@ describe("previewReviewImport", () => {
         review("1"),
         review("2", { visibility: "friends" }),
         review("3"),
-        // The same text as the first: refused before the database is asked.
+        // The same text as the first: the database decides, with the fingerprint of each.
         review("4", { body: body("1") }),
         review("5", { visibility: "private" }),
       ],
@@ -70,19 +71,16 @@ describe("previewReviewImport", () => {
       add: 3,
       skipped: [
         { title: "Gone", reason: "removed" },
-        { title: "Title 4", reason: "duplicate_text" },
         { title: "Title 3", reason: "exists" },
+        { title: "Title 4", reason: "duplicate_text" },
       ],
       shared: { public: 1, friends: 1 },
       nextAt: null,
     });
-    expect(sentRows(mocks.judge).map((row) => row.id)).toEqual([
-      "1",
-      "2",
-      "3",
-      "5",
-    ]);
-    expect(sentRows(mocks.judge)[0]?.fingerprint).toMatch(/^[0-9a-f]{64}$/);
+    const sent = sentRows(mocks.judge);
+    expect(sent.map((row) => row.id)).toEqual(["1", "2", "3", "4", "5"]);
+    expect(sent[0]?.fingerprint).toMatch(/^[0-9a-f]{64}$/);
+    expect(sent[3]?.fingerprint).toBe(sent[0]?.fingerprint);
   });
 
   it("says when the person may import again", async () => {

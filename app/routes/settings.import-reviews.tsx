@@ -283,7 +283,13 @@ export default function SettingsImportReviews({
             </ul>
             <SkippedList skipped={actionData.preview.skipped} />
             {actionData.preview.add > 0 && actionData.waitHours === null ? (
-              <Form method="post" className="mt-6 space-y-4">
+              <Form
+                method="post"
+                encType="multipart/form-data"
+                className="mt-6 space-y-4"
+              >
+                {/* Multipart, like the first step: URL-encoded, the text of the file sent again
+                    could be two or three times its size and pass the limit the file passed. */}
                 <input type="hidden" name="intent" value="confirm" />
                 <input
                   type="hidden"

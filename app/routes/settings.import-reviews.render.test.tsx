@@ -95,6 +95,8 @@ describe("the page to import reviews", () => {
       "Sin título: el título no está en tu biblioteca o sigue en Planeado",
     );
     expect(html).toContain('name="intent" value="confirm"');
+    // Both forms send the file as multipart: URL-encoded, the text sent again could pass the limit.
+    expect(html.match(/enctype="multipart\/form-data"/gi)).toHaveLength(2);
     expect(html).toContain('name="keepVisibility"');
     expect(html).toContain(
       'name="payload" value="{&quot;schemaVersion&quot;:1,&quot;reviews&quot;:[]}"',

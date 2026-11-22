@@ -175,6 +175,27 @@ describe("importing reviews", () => {
     ).toBe(2);
   });
 
+  it("takes the same text twice once, the first copy that may go in, never one refused for another reason", async () => {
+    const ana = await person();
+    const planned = await sourceOf(await titleOf(ana, { status: "planned" }));
+    const first = await sourceOf(await titleOf(ana));
+    const second = await sourceOf(await titleOf(ana));
+    const same = await input("same text");
+    const copy = { body: same.body, fingerprint: same.fingerprint };
+
+    const rows = [
+      await rowFor(planned, "a", copy),
+      await rowFor(first, "b", copy),
+      await rowFor(second, "c", copy),
+    ];
+    expect(await judgeReviews(db, ana.id, rows)).toEqual([
+      { key: `tmdb:${planned}`, verdict: "not_started" },
+      { key: `tmdb:${first}`, verdict: "ok" },
+      { key: `tmdb:${second}`, verdict: "duplicate_text" },
+    ]);
+    expect(await importAll(ana, rows)).toMatchObject({ imported: 1 });
+  });
+
   it("shows an adult title to a person who turned adult titles on", async () => {
     const ana = await person();
     await db.execute(

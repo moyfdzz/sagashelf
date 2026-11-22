@@ -2,7 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 
 import type { SqlExecutor } from "./clerk-sync";
 import { importedPayload } from "./feed";
-import { reviewableStatuses } from "./reviews";
+import { sameTextSql, startedEntrySql } from "./reviews";
 import { adultShownSql, sharedTitleSql } from "./titles";
 import { reviewImportHours } from "../reviews/import-file";
 
@@ -39,7 +39,9 @@ export type ReviewVerdict =
 /**
  * The CTEs `x` (the reviews of the file, in order) and `judged` (`ord`, `key`, `media_id` and
  * `status`, one row per review). Two reviews of the file that are two ids of one title: the first
- * goes on and the next is a duplicate.
+ * goes on and the next is a duplicate. Two with the same text: the first that may go in goes in and
+ * the next is refused, as a written one would be, so a first copy that is refused for another
+ * reason never takes a good one with it.
  */
 const judgedSql = (userId: string, rows: readonly ReviewRow[]): SQL => {
   const me = sql`${userId}::uuid`;
@@ -59,8 +61,8 @@ const judgedSql = (userId: string, rows: readonly ReviewRow[]): SQL => {
         AND ${adultShownSql("m", userId)}
       ORDER BY x.ord
     ),
-    judged AS (
-      SELECT x.ord, x.key, f.media_id,
+    base AS (
+      SELECT x.ord, x.key, x.fingerprint, f.media_id,
         CASE
           WHEN f.media_id IS NULL THEN 'not_found'
           WHEN f.ord > (SELECT min(f2.ord) FROM found f2 WHERE f2.media_id = f.media_id)
@@ -68,20 +70,20 @@ const judgedSql = (userId: string, rows: readonly ReviewRow[]): SQL => {
           WHEN EXISTS (
             SELECT 1 FROM reviews rv WHERE rv.user_id = ${me} AND rv.media_id = f.media_id
           ) THEN 'exists'
-          WHEN NOT EXISTS (
-            SELECT 1 FROM library_entries le
-            WHERE le.user_id = ${me} AND le.media_id = f.media_id
-              AND le.status::text IN (${sql.join(
-                reviewableStatuses.map((status) => sql`${status}`),
-                sql`, `,
-              )})
-          ) THEN 'not_started'
-          WHEN EXISTS (
-            SELECT 1 FROM reviews rv WHERE rv.user_id = ${me} AND rv.fingerprint = x.fingerprint
-          ) THEN 'duplicate_text'
+          WHEN NOT ${startedEntrySql(userId, sql`f.media_id`)} THEN 'not_started'
+          WHEN ${sameTextSql(userId, sql`x.fingerprint`, sql`f.media_id`)} THEN 'duplicate_text'
           ELSE 'ok'
         END AS status
       FROM x LEFT JOIN found f ON f.ord = x.ord
+    ),
+    judged AS (
+      SELECT b.ord, b.key, b.media_id,
+        CASE WHEN b.status = 'ok' AND EXISTS (
+          SELECT 1 FROM base earlier
+          WHERE earlier.status = 'ok' AND earlier.ord < b.ord
+            AND earlier.fingerprint = b.fingerprint
+        ) THEN 'duplicate_text' ELSE b.status END AS status
+      FROM base b
     )`;
 };
 
@@ -183,7 +185,12 @@ export async function importReviews(
              ${JSON.stringify(importedPayload)}::jsonb, created_at
       FROM inserted
     )
-    SELECT j.key, j.status,
+    -- A review that may go in but was not written: one of the same title was written at the
+    -- same moment by another request, so it reads as existing.
+    SELECT j.key,
+           CASE WHEN j.status = 'ok' AND EXISTS (SELECT 1 FROM claimed)
+                     AND j.media_id NOT IN (SELECT media_id FROM inserted)
+                THEN 'exists' ELSE j.status END AS status,
            (SELECT count(*) FROM inserted)::int AS inserted,
            EXISTS (SELECT 1 FROM ok) AS any_ok,
            EXISTS (SELECT 1 FROM claimed) AS claimed

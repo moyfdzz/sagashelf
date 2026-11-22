@@ -162,6 +162,20 @@ describe("the import", () => {
     expect(mocks.run.mock.calls.map((call) => call[3])).toEqual([false, true]);
   });
 
+  it("takes back a file near the limit, which the page sends again as multipart", async () => {
+    // Quotes and spaces: URL-encoded, this text would be about three times its size.
+    const padding = '\\" '.repeat(
+      Math.floor((maxReviewImportBytes - 1024) / 3),
+    );
+    const nearLimit = `{"schemaVersion":1,"reviews":[],"note":"${padding}"}`;
+
+    const result = answer(
+      await send({ intent: "confirm", payload: nearLimit }),
+    );
+    expect(result.data).toMatchObject({ ok: true, step: "done" });
+    expect(mocks.run).toHaveBeenCalledTimes(1);
+  });
+
   it("answers what was imported", async () => {
     const result = answer(await send({ intent: "confirm", payload: goodFile }));
     expect(result.data).toEqual({

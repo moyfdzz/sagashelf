@@ -31,6 +31,35 @@ export const isReviewable = (status: string) =>
   (reviewableStatuses as readonly string[]).includes(status);
 
 /**
+ * The person may write a new review of the title `media` (a SQL expression): it is in their library
+ * in a status that allows one, and it is not a title they made for themselves nor an adult one they
+ * have not turned on (ADR-053). Written once for `saveReview` and the import (ADR-063).
+ */
+export const startedEntrySql = (userId: string, media: SQL): SQL => sql`EXISTS (
+  SELECT 1 FROM library_entries le JOIN media_items m ON m.id = le.media_id
+  WHERE le.user_id = ${userId}::uuid AND le.media_id = ${media} AND ${sharedTitleSql("m")}
+    AND ${adultShownSql("m", userId)}
+    AND le.status::text IN (${sql.join(
+      reviewableStatuses.map((status) => sql`${status}`),
+      sql`, `,
+    )})
+)`;
+
+/**
+ * The text of `fingerprint` (a SQL expression) is already the person's review of a title other than
+ * `media`: a review is refused then (ADR-053). Written once for `saveReview` and the import.
+ */
+export const sameTextSql = (
+  userId: string,
+  fingerprint: SQL,
+  media: SQL,
+): SQL => sql`EXISTS (
+  SELECT 1 FROM reviews same
+  WHERE same.user_id = ${userId}::uuid AND same.media_id <> ${media}
+    AND same.fingerprint = ${fingerprint}
+)`;
+
+/**
  * The level a review shows at, over the aliases `r` (the review) and `u` (its author). Its own level,
  * independent of the library entry and of a locked (`friends`) profile; a profile with Total privacy
  * hides every review but to its author (ADR-053).
@@ -294,22 +323,14 @@ export async function saveReview(
   const windowOpen = sql`(reviews_hour_start IS NOT NULL AND reviews_hour_start > now() - interval '1 hour')`;
   const { rows } = await db.execute(sql`
     WITH entry AS (
-      SELECT le.id FROM library_entries le JOIN media_items m ON m.id = le.media_id
-      WHERE le.user_id = ${me} AND le.media_id = ${media} AND ${sharedTitleSql("m")}
-        AND ${adultShownSql("m", userId)}
-        AND le.status::text IN (${sql.join(
-          reviewableStatuses.map((status) => sql`${status}`),
-          sql`, `,
-        )})
+      SELECT 1 WHERE ${startedEntrySql(userId, media)}
     ),
     existing AS (
       SELECT id, removed_at IS NOT NULL AS removed
       FROM reviews WHERE user_id = ${me} AND media_id = ${media}
     ),
     duplicate AS (
-      SELECT 1 FROM reviews
-      WHERE user_id = ${me} AND media_id <> ${media} AND fingerprint = ${input.fingerprint}
-      LIMIT 1
+      SELECT 1 WHERE ${sameTextSql(userId, sql`${input.fingerprint}`, media)}
     ),
     -- A new review takes one unit of the hourly counter of the person, in the row of users: the
     -- update locks it, so two reviews sent together cannot both take the last unit, and a deleted
