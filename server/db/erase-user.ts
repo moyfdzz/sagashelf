@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 
 import type { SqlExecutor } from "./clerk-sync";
-import { followAcceptedType, followCreatedType } from "../social/follow-notice";
+import { followNoticeTypesSql } from "./notifications";
 import { reportCreatedType } from "./reports";
 
 /**
@@ -75,7 +75,7 @@ export function erasureCtes(clerkUpdatedAt: SQL): SQL {
     ),
     erase_follow_notices AS (
       DELETE FROM notifications
-      WHERE type IN (${followCreatedType}, ${followAcceptedType})
+      WHERE type IN (${followNoticeTypesSql})
         AND payload->>'actorId' IN (SELECT id::text FROM target)
     ),
     erase_custom_titles AS (

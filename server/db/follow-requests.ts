@@ -232,14 +232,22 @@ export async function acceptRequest(
       ON CONFLICT (requester_id, target_id) DO NOTHING
       RETURNING 1
     ),
-    -- The requester is told it was accepted (SAG-160), and in the same line whether they are
-    -- followed back, unless they muted the owner. Declining still tells nobody.
+    -- The requester is told it was accepted (SAG-160), and in the same line whether the owner
+    -- follows them (followed back now, or already), unless they muted the owner. Declining still
+    -- tells nobody. A new acceptance of the same pair replaces the old line and makes it unread, so
+    -- one line per owner never says something that is no longer true.
     told AS (
       INSERT INTO notifications (user_id, type, payload, dedupe_key)
       SELECT req.id, ${followAcceptedType}::text,
              jsonb_build_object(
                'actorId', ${ownerId}::uuid,
-               'followedBack', EXISTS (SELECT 1 FROM followed_back)
+               'followedBack', (
+                 EXISTS (SELECT 1 FROM followed_back)
+                 OR EXISTS (
+                   SELECT 1 FROM follows f
+                   WHERE f.follower_id = ${ownerId}::uuid AND f.followee_id = req.id
+                 )
+               )
              ),
              'follow.accepted:' || ${ownerId}::text
       FROM req
@@ -247,7 +255,8 @@ export async function acceptRequest(
         AND NOT EXISTS (
           SELECT 1 FROM mutes m WHERE m.muter_id = req.id AND m.muted_id = ${ownerId}::uuid
         )
-      ON CONFLICT (user_id, dedupe_key) DO NOTHING
+      ON CONFLICT (user_id, dedupe_key) DO UPDATE
+        SET payload = EXCLUDED.payload, created_at = now(), read_at = NULL
       RETURNING 1
     )
     SELECT EXISTS (SELECT 1 FROM req) AS found

@@ -3,7 +3,7 @@ import { sql, type SQL } from "drizzle-orm";
 import type { SqlExecutor } from "./clerk-sync";
 import { asDate } from "./dates";
 import { contactCreatedType } from "../account/contact-schema";
-import { followAcceptedType, followCreatedType } from "../social/follow-notice";
+import { followNoticeTypes } from "../social/follow-notice";
 import { blockedBetween, requesterCardShown } from "./person-visibility";
 import { reportCreatedType } from "./reports";
 
@@ -33,10 +33,17 @@ export type NotificationView = {
   actorUsername: string | null;
 };
 
+/** The types of the follow notices as a SQL list, for an `IN (...)` (SAG-160). */
+export const followNoticeTypesSql = sql.join(
+  followNoticeTypes.map((type) => sql`${type}`),
+  sql`, `,
+);
+
 /**
  * The other person of a follow notice (SAG-160, ADR-060) may still be shown to the owner: not
- * erased, no block either way, and not hidden or banned, the same rule as a follow request
- * (`requesterCardShown`). An old notice hides when that changes and comes back if it changes back.
+ * erased, no block either way, not hidden or banned (the same rule as a follow request,
+ * `requesterCardShown`), and not muted by the owner ("do not show me what they do"). An old notice
+ * hides when that changes and comes back if it changes back.
  */
 const followActorShown = (n: SQL): SQL => sql`EXISTS (
   SELECT 1 FROM users a
@@ -44,6 +51,9 @@ const followActorShown = (n: SQL): SQL => sql`EXISTS (
     AND a.deleted_at IS NULL
     AND ${requesterCardShown(sql`a.privacy`)}
     AND NOT ${blockedBetween(sql`${n}.user_id`, sql`a.id`)}
+    AND NOT EXISTS (
+      SELECT 1 FROM mutes m WHERE m.muter_id = ${n}.user_id AND m.muted_id = a.id
+    )
 )`;
 
 /**
@@ -59,7 +69,7 @@ export const readableByOwner = (n: SQL): SQL => sql`(
     OR EXISTS (SELECT 1 FROM users o WHERE o.id = ${n}.user_id AND o.role = 'admin')
   )
   AND (
-    ${n}.type NOT IN (${followCreatedType}, ${followAcceptedType})
+    ${n}.type NOT IN (${followNoticeTypesSql})
     OR ${followActorShown(n)}
   )
 )`;
@@ -73,7 +83,7 @@ export async function listNotifications(
     SELECT n.id, n.type, n.payload, n.created_at, n.read_at, a.username::text AS actor_username
     FROM notifications n
     LEFT JOIN users a
-      ON n.type IN (${followCreatedType}, ${followAcceptedType})
+      ON n.type IN (${followNoticeTypesSql})
       AND a.id = (n.payload->>'actorId')::uuid
     WHERE n.user_id = ${userId}::uuid AND ${readableByOwner(sql`n`)}
     ORDER BY n.created_at DESC, n.id DESC
@@ -130,7 +140,10 @@ export async function markRead(
   return rows[0]?.found === true;
 }
 
-/** Marks everything unread of one person as read. Returns how many it marked. */
+/**
+ * Marks everything unread of one person as read. Returns how many it marked. Only what the page
+ * shows: a hidden follow notice (SAG-160) stays unread, so it comes back as new.
+ */
 export async function markAllRead(
   db: SqlExecutor,
   userId: string,
@@ -140,6 +153,7 @@ export async function markAllRead(
     WITH marked AS (
       UPDATE notifications SET read_at = ${now.toISOString()}::timestamptz
       WHERE user_id = ${userId}::uuid AND read_at IS NULL
+        AND ${readableByOwner(sql`notifications`)}
       RETURNING id
     )
     SELECT count(*)::int AS marked FROM marked

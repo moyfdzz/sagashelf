@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { exportAccount } from "../server/account/export";
-import { blockUser, muteUser } from "../server/db/blocks-mutes";
+import { blockUser, muteUser, unmuteUser } from "../server/db/blocks-mutes";
 import { eraseAccount } from "../server/db/erase-user";
 import {
   acceptRequest,
@@ -11,7 +11,11 @@ import {
 } from "../server/db/follow-requests";
 import { followUser, unfollowUser } from "../server/db/follows";
 import { findHeaderFacts } from "../server/db/header-facts";
-import { countUnread, listNotifications } from "../server/db/notifications";
+import {
+  countUnread,
+  listNotifications,
+  markAllRead,
+} from "../server/db/notifications";
 import { blocks, notifications, users } from "../server/db/schema";
 import type { Level } from "../server/social/can-view";
 import { createTestDb } from "./test-database";
@@ -193,6 +197,40 @@ describe("an old follow notice hides when its person may no longer be shown (SAG
     });
   });
 
+  it("hides while the owner mutes the follower, and shows again after the unmute", async () => {
+    const owner = await person("owner_public");
+    const ana = await person("ana");
+    await followUser(db, ana.id, "owner_public");
+
+    await muteUser(db, owner.id, "ana");
+    expect(await inbox(owner)).toEqual({ items: [], unread: 0, header: 0 });
+
+    await unmuteUser(db, owner.id, "ana");
+    expect((await inbox(owner)).unread).toBe(1);
+  });
+
+  it("is not marked read by Mark all while hidden, so it comes back as new", async () => {
+    const owner = await person("owner_public");
+    const ana = await person("ana");
+    await followUser(db, ana.id, "owner_public");
+    await db
+      .update(users)
+      .set({ privacy: "private" })
+      .where(eq(users.id, ana.id));
+
+    expect(await markAllRead(db, owner.id)).toBe(0);
+
+    await db
+      .update(users)
+      .set({ privacy: "public" })
+      .where(eq(users.id, ana.id));
+    expect(await inbox(owner)).toEqual({
+      items: ["follow.created:ana"],
+      unread: 1,
+      header: 1,
+    });
+  });
+
   it("hides a notice of an account marked erased, whatever its level", async () => {
     const owner = await person("owner_public");
     const ana = await person("ana");
@@ -254,6 +292,41 @@ describe("accepting a request tells the requester (SAG-160)", () => {
     const rows = await db.select().from(notifications);
     expect(rows.map((row) => [row.type, row.payload])).toEqual([
       ["follow.accepted", { actorId: owner.id, followedBack: true }],
+    ]);
+  });
+
+  it("says the owner follows the requester when they already did before the request", async () => {
+    const owner = await person("owner_private", "friends");
+    const ana = await person("ana");
+    await followUser(db, owner.id, "ana");
+    await requestFollow(db, ana.id, "owner_private");
+
+    await acceptRequest(db, owner.id, "ana", false);
+
+    // Ana also has the notice of that earlier follow; this test reads the acceptance only.
+    const rows = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.type, "follow.accepted"));
+    expect(rows.map((row) => [row.type, row.payload])).toEqual([
+      ["follow.accepted", { actorId: owner.id, followedBack: true }],
+    ]);
+  });
+
+  it("replaces the line of an earlier acceptance and makes it unread again", async () => {
+    const owner = await person("owner_private", "friends");
+    const ana = await person("ana");
+    await requestFollow(db, ana.id, "owner_private");
+    await acceptRequest(db, owner.id, "ana", false);
+    await markAllRead(db, ana.id);
+    await unfollowUser(db, ana.id, "owner_private");
+    await requestFollow(db, ana.id, "owner_private");
+
+    await acceptRequest(db, owner.id, "ana", true);
+
+    const rows = await db.select().from(notifications);
+    expect(rows.map((row) => [row.type, row.payload, row.readAt])).toEqual([
+      ["follow.accepted", { actorId: owner.id, followedBack: true }, null],
     ]);
   });
 
