@@ -127,6 +127,7 @@ describe("the page of a list of somebody else (SAG-113, ADR-045)", () => {
     expect(mocks.getViewableList).toHaveBeenCalledWith(db, "owner-id", listId, {
       relationship: "signed_out",
       profileLevel: "public",
+      viewerId: null,
     });
   });
 
@@ -143,7 +144,11 @@ describe("the page of a list of somebody else (SAG-113, ADR-045)", () => {
         owner: head({ privacy }),
         relationship,
       });
-      const viewing = { relationship, profileLevel: privacy };
+      const viewing = {
+        relationship,
+        profileLevel: privacy,
+        viewerId: "viewer-id",
+      };
 
       await load();
 
@@ -207,7 +212,11 @@ describe("the page of a list of somebody else (SAG-113, ADR-045)", () => {
       db,
       "owner-id",
       listId,
-      { relationship: "stranger", profileLevel: "public" },
+      {
+        relationship: "stranger",
+        profileLevel: "public",
+        viewerId: "viewer-id",
+      },
       "en",
     );
   });

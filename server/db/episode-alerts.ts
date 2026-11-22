@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 
 import type { SqlExecutor } from "./clerk-sync";
 import { episodeAiredEvent } from "../webhooks/events";
+import { adultShownSql } from "./titles";
 
 /** How long a notification inside the app is kept (SAG-102), the same as the log of deliveries. */
 export const keepNotificationDays = 30;
@@ -78,6 +79,8 @@ export async function announceNewEpisodes(
       JOIN library_entries le
         ON le.media_id = due.media_id AND le.status = 'in_progress' AND le.notify_new_episodes
       JOIN users u ON u.id = le.user_id
+      -- No alert of an adult title while its person has them off (SAG-70).
+      WHERE ${adultShownSql("m", sql`u.id`)}
     ),
     notified AS (
       INSERT INTO notifications (user_id, type, payload, dedupe_key)

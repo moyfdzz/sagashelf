@@ -7,6 +7,7 @@ import {
 } from "../lists/schema";
 import type { SqlExecutor } from "./clerk-sync";
 import { asDate } from "./dates";
+import { adultShownSql } from "./titles";
 
 /**
  * The lists of a person (SAG-113, ADR-045). Every function is one statement, and every one has the
@@ -38,6 +39,16 @@ const toList = (row: Record<string, unknown>): OwnList => ({
 });
 
 /**
+ * How many titles of list `l` its owner is shown: the same titles `listItemsOf` lists, so an adult
+ * title is not counted while they have adult titles off (SAG-70). It still takes a place under
+ * `maxListItems`, since the row is kept.
+ */
+const shownItems = (ownerId: string) => sql`(
+  SELECT count(*)::int FROM list_items i JOIN media_items m ON m.id = i.media_id
+  WHERE i.list_id = l.id AND ${adultShownSql("m", ownerId)}
+) AS items`;
+
+/**
  * The lists of a person, the one changed last first. There is no `LIMIT`: a person has about
  * `maxLists` at most (see `createList`), and a list that went over the limit must not be hidden.
  */
@@ -47,7 +58,7 @@ export async function listOwnLists(
 ): Promise<OwnList[]> {
   const { rows } = await db.execute(sql`
     SELECT l.id, l.title, l.description, l.visibility, l.updated_at,
-           (SELECT count(*)::int FROM list_items i WHERE i.list_id = l.id) AS items
+           ${shownItems(ownerId)}
     FROM lists l
     WHERE l.owner_id = ${ownerId}::uuid
     ORDER BY l.updated_at DESC, l.id DESC
@@ -74,7 +85,7 @@ export async function getOwnList(
 ): Promise<OwnList | null> {
   const { rows } = await db.execute(sql`
     SELECT l.id, l.title, l.description, l.visibility, l.updated_at,
-           (SELECT count(*)::int FROM list_items i WHERE i.list_id = l.id) AS items
+           ${shownItems(ownerId)}
     FROM lists l
     WHERE l.id = ${id}::uuid AND l.owner_id = ${ownerId}::uuid
   `);

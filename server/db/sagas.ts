@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 
 import type { SqlExecutor } from "./clerk-sync";
 import { escapeLike } from "./escape-like";
-import { sharedTitleSql } from "./titles";
+import { adultShownSql, sharedTitleSql } from "./titles";
 import type { LocalizedText } from "./schema/shared";
 import { mediaMatchesItem } from "./wikidata-store";
 import {
@@ -132,11 +132,13 @@ export type SagaPage = {
 /**
  * A saga with its members, or null when there is no such saga or none of its works has been
  * described yet (a page with no works would say nothing). Each member carries the title of our
- * catalog that it matches.
+ * catalog that it matches, unless it is an adult title that `viewerId` has not turned on: then the
+ * work is listed with its name only, like a work we do not hold.
  */
 export async function getSagaBySlug(
   db: SqlExecutor,
   slug: string,
+  viewerId: string | null,
 ): Promise<SagaPage | null> {
   const { rows } = await db.execute(sql`
     SELECT s.id AS saga_id, s.slug, s.title AS saga_title, s.titles AS saga_titles,
@@ -149,7 +151,7 @@ export async function getSagaBySlug(
     LEFT JOIN LATERAL (
       SELECT m.id, m.type::text AS type, m.title, m.titles
       FROM media_items m
-      WHERE ${sharedTitleSql("m")} AND ${mediaMatchesItem}
+      WHERE ${sharedTitleSql("m")} AND ${adultShownSql("m", viewerId)} AND ${mediaMatchesItem}
       ORDER BY m.id
       LIMIT 1
     ) matched ON true

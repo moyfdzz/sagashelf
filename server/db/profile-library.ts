@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { SqlExecutor } from "./clerk-sync";
-import { localizedTitleSql, titleShownSql } from "./titles";
+import { adultShownSql, localizedTitleSql, titleShownSql } from "./titles";
 import { libraryTypes, type LibraryType } from "../library/schema";
 import type { Locale } from "../providers/types";
 import {
@@ -74,6 +74,7 @@ export async function getProfileSections(
   ownerId: string,
   profileLevel: Level,
   relationship: Relationship,
+  viewerId: string | null,
   locale: Locale,
 ): Promise<ProfileSections> {
   const allowed = visibleLevels(relationship, profileLevel);
@@ -90,6 +91,7 @@ export async function getProfileSections(
       JOIN media_items m ON m.id = le.media_id
       WHERE le.user_id = ${ownerId}::uuid
         AND ${titleShownSql("m", relationship)}
+        AND ${adultShownSql("m", viewerId)}
         AND le.status::text IN (${sql.join(
           profileStatuses.map((status) => sql`${status}`),
           sql`, `,
@@ -148,6 +150,7 @@ export async function getProfileSectionPage(
   ownerId: string,
   profileLevel: Level,
   relationship: Relationship,
+  viewerId: string | null,
   query: {
     status: ProfileStatus;
     type: LibraryType | null;
@@ -174,6 +177,7 @@ export async function getProfileSectionPage(
       JOIN media_items m ON m.id = le.media_id
       WHERE le.user_id = ${ownerId}::uuid
         AND ${titleShownSql("m", relationship)}
+        AND ${adultShownSql("m", viewerId)}
         AND le.status::text = ${query.status}
         AND le.visibility::text IN (${sql.join(
           allowed.map((level) => sql`${level}`),

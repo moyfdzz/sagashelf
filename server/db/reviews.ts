@@ -4,7 +4,7 @@ import type { SqlExecutor } from "./clerk-sync";
 import type { ProfileDb } from "./profile";
 import { text } from "./person";
 import { blockedBetween, followsSql, levelAllowed } from "./person-visibility";
-import { sharedTitleSql } from "./titles";
+import { adultShownSql, sharedTitleSql } from "./titles";
 import {
   newAccountHours,
   reviewPageSize,
@@ -82,7 +82,7 @@ export const reviewsFrom = sql`
  * The reviews the viewer may see, as a condition over `reviewsFrom`. Their own always. Another
  * person's when it was not removed by a moderator, the author is not erased and their account is
  * a day old, there is no block either way and no mute by the viewer, and its level allows it. Titles
- * a person made for themselves never show. Read through the current entry of the title, like the
+ * a person made for themselves never show, and adult titles only to a viewer who turned them on. Read through the current entry of the title, like the
  * feed (ADR-055): a review whose entry is gone never shows.
  */
 export function reviewShown(viewerId: string | null): SQL {
@@ -92,10 +92,10 @@ export function reviewShown(viewerId: string | null): SQL {
     AND NOT ${reviewHeldSql}
     AND ${levelSeenBy(viewerId, reviewLevelSql)}`;
   if (viewerId === null) {
-    return sql`u.deleted_at IS NULL AND ${sharedTitleSql("m")} AND ${others}`;
+    return sql`u.deleted_at IS NULL AND ${sharedTitleSql("m")} AND ${adultShownSql("m", null)} AND ${others}`;
   }
   return sql`
-    u.deleted_at IS NULL AND ${sharedTitleSql("m")}
+    u.deleted_at IS NULL AND ${sharedTitleSql("m")} AND ${adultShownSql("m", viewerId)}
     AND (
       r.user_id = ${viewer}
       OR (
@@ -296,6 +296,7 @@ export async function saveReview(
     WITH entry AS (
       SELECT le.id FROM library_entries le JOIN media_items m ON m.id = le.media_id
       WHERE le.user_id = ${me} AND le.media_id = ${media} AND ${sharedTitleSql("m")}
+        AND ${adultShownSql("m", userId)}
         AND le.status::text IN (${sql.join(
           reviewableStatuses.map((status) => sql`${status}`),
           sql`, `,

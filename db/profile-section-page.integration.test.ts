@@ -66,6 +66,7 @@ const ask = (
     ownerId,
     query.profile ?? "public",
     query.relationship ?? "stranger",
+    null,
     {
       status: query.status ?? "completed",
       type: query.type ?? null,

@@ -87,6 +87,7 @@ describe("the page of a section of a profile (SAG-127)", () => {
       "owner-id",
       "public",
       "stranger",
+      "user-from-session",
       { status: "completed", type: null, page: 1, locale: "en" },
     );
     expect(result).toMatchObject({
@@ -120,6 +121,7 @@ describe("the page of a section of a profile (SAG-127)", () => {
       "owner-id",
       "public",
       "stranger",
+      "user-from-session",
       { status: "in_progress", type: "book", page: 3, locale: "en" },
     );
   });

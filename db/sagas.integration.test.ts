@@ -264,7 +264,7 @@ describe("getSagaBySlug and getSagasOfMedia", () => {
   it("lists the works in the order of the story, matching the ones the catalog holds", async () => {
     const { animeId, mangaMediaId } = await setUp();
 
-    const page = await getSagaBySlug(db, "attack-on-titan");
+    const page = await getSagaBySlug(db, "attack-on-titan", null);
 
     expect(page).toMatchObject({
       slug: "attack-on-titan",
@@ -288,9 +288,24 @@ describe("getSagaBySlug and getSagasOfMedia", () => {
     expect(page?.members[2]).toMatchObject({ format: "game", media: null });
   });
 
+  it("links an adult work only for a person who turned adult titles on (SAG-70)", async () => {
+    const { animeId } = await setUp();
+    await db.execute(
+      sql`UPDATE media_items SET adult = true WHERE id = ${animeId}::uuid`,
+    );
+    const on = await newUser({ adultContentAt: new Date() });
+    const off = await newUser();
+    const anime = async (viewerId: string | null) =>
+      (await getSagaBySlug(db, "attack-on-titan", viewerId))?.members[1];
+
+    expect(await anime(null)).toMatchObject({ qid: "Q2", media: null });
+    expect(await anime(off.id)).toMatchObject({ qid: "Q2", media: null });
+    expect((await anime(on.id))?.media).toMatchObject({ id: animeId });
+  });
+
   it("leaves out a work that has not been described yet, and is null when none has", async () => {
     await saveSagas(db, [entry]);
-    expect(await getSagaBySlug(db, "attack-on-titan")).toBeNull();
+    expect(await getSagaBySlug(db, "attack-on-titan", null)).toBeNull();
 
     await saveWikidata(db, {
       titles: [],
@@ -300,9 +315,11 @@ describe("getSagaBySlug and getSagasOfMedia", () => {
       ],
     });
     expect(
-      (await getSagaBySlug(db, "attack-on-titan"))?.members.map((m) => m.qid),
+      (await getSagaBySlug(db, "attack-on-titan", null))?.members.map(
+        (m) => m.qid,
+      ),
     ).toEqual(["Q2"]);
-    expect(await getSagaBySlug(db, "no-such-saga")).toBeNull();
+    expect(await getSagaBySlug(db, "no-such-saga", null)).toBeNull();
   });
 
   it("finds the sagas of a title, by its ids, and of one that was looked up", async () => {

@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 
 import type { Locale } from "../providers/types";
 import type { Relationship } from "../social/can-view";
@@ -29,6 +29,26 @@ export const sharedTitleSql = (alias: string) =>
  */
 export const titleShownSql = (alias: string, relationship: Relationship) =>
   relationship === "owner" ? sql`true` : sharedTitleSql(alias);
+
+/**
+ * The one rule for adult material (SAG-70, ADR-058): a title its source rates as adult comes out
+ * of a query only for a person who turned it on in their settings. What counts is always the
+ * setting of the person who is looking, never the one of the person who saved the title, so an
+ * adult title in somebody's library is not shown to a visitor of their profile. `viewer` is the id
+ * of that person, a SQL expression for it when each row has its own (the owner of an entry in a
+ * job), or null for a visitor and for a page that is the same for everybody. The setting is read
+ * from `users` in the query itself, so a loader never has to pass it and it is never stale.
+ * `alias` is the table name or alias of `media_items` in the query.
+ */
+export const adultShownSql = (alias: string, viewer: string | SQL | null) => {
+  const adult = sql`${sql.raw(alias)}.adult`;
+  if (viewer === null) return sql`NOT ${adult}`;
+  const id = typeof viewer === "string" ? sql`${viewer}::uuid` : viewer;
+  return sql`(NOT ${adult} OR EXISTS (
+    SELECT 1 FROM users adult_viewer
+    WHERE adult_viewer.id = ${id} AND adult_viewer.adult_content_at IS NOT NULL
+  ))`;
+};
 
 /** The same rule for a row that is already in memory. */
 export const pickTitle = (

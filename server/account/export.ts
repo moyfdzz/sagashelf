@@ -40,6 +40,11 @@ export type AccountExport = {
     locale: string;
     privacy: string;
     createdAt: string;
+    /**
+     * When the person confirmed they are 18 or older and turned adult material on (SAG-70), or
+     * null while it is off. Added without changing `schemaVersion`: older files do not have it.
+     */
+    adultContentSince: string | null;
   };
   libraryEntries: Record<string, unknown>[];
   /**
@@ -176,6 +181,7 @@ export async function exportAccount(
       locale: users.locale,
       privacy: users.privacy,
       createdAt: users.createdAt,
+      adultContentAt: users.adultContentAt,
       deletedAt: users.deletedAt,
     })
     .from(users)
@@ -480,6 +486,7 @@ export async function exportAccount(
       locale: user.locale,
       privacy: user.privacy,
       createdAt: user.createdAt.toISOString(),
+      adultContentSince: user.adultContentAt?.toISOString() ?? null,
     },
     libraryEntries: entries,
     customEntries: custom,

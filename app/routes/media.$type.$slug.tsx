@@ -33,6 +33,7 @@ import { entryBackPath } from "~server/library/path";
 import { searchBackPath } from "~server/search/path";
 import { getDb, getMediaProviders, runInBackground } from "~server/runtime-env";
 import { pickTitle } from "~server/db/titles";
+import { mediaSource } from "~/lib/media";
 import { privateRouteHeaders } from "~server/http/cache";
 import { titleReviews } from "~server/reviews/title-reviews";
 import { likeAction } from "~server/social/like-action";
@@ -62,39 +63,16 @@ const openGraphType = {
   manga: "book",
 } as const;
 
-/** Where the title is described: the key of its link text, the name to credit, and the page. */
-function sourceOf(provider: string, externalId: string) {
-  switch (provider) {
-    case "tmdb":
-      return {
-        name: "tmdb" as const,
-        label: "TMDB",
-        url: `https://www.themoviedb.org/${externalId}`,
-      };
-    case "open_library":
-      return {
-        name: "openLibrary" as const,
-        label: "Open Library",
-        url: `https://openlibrary.org/works/${externalId}`,
-      };
-    case "mangadex":
-      return {
-        name: "mangadex" as const,
-        label: "MangaDex",
-        url: `https://mangadex.org/title/${externalId}`,
-      };
-    default:
-      return null;
-  }
-}
-
 export async function loader(args: Route.LoaderArgs) {
   const { params, request, context } = args;
   const id = idFromSlug(params.slug);
   if (!id || !isMediaKind(params.type)) throw data(null, { status: 404 });
 
   const db = await getDb();
-  const stored = await getMediaDetail(db, id);
+  // Who looks decides whether an adult title shows (SAG-70); for anybody else it is a 404.
+  const user = await getOptionalUser(args);
+  const viewerId = user?.id ?? null;
+  const stored = await getMediaDetail(db, id, viewerId);
   if (!stored) throw data(null, { status: 404 });
   let detail = stored;
 
@@ -113,10 +91,13 @@ export async function loader(args: Route.LoaderArgs) {
     // and a later visit tries again.
     try {
       await refresh(AbortSignal.timeout(firstVisitWaitMs));
-      detail = (await getMediaDetail(db, id)) ?? detail;
     } catch (error) {
       logRefreshFailed(stored.provider, error);
     }
+    // Read again: the refresh may have marked the title adult, hidden from this viewer (SAG-70).
+    const fresh = await getMediaDetail(db, id, viewerId);
+    if (!fresh) throw data(null, { status: 404 });
+    detail = fresh;
   } else if (isStale(stored)) {
     // The page does not wait for the provider: this visit shows what we hold, the next one the
     // fresh data. A failure only means it is tried again on a later visit.
@@ -144,7 +125,6 @@ export async function loader(args: Route.LoaderArgs) {
 
   // What the signed-in person has done with this title. The page is the same for everyone
   // otherwise, so only this block changes.
-  const user = await getOptionalUser(args);
   const entry = user ? await getEntry(db, user.id, detail.id, locale) : null;
   // The lists of the person, for the button "Add to a list"; a visitor has none.
   const lists = user ? await listsForTitle(db, user.id, detail.id) : [];
@@ -169,7 +149,7 @@ export async function loader(args: Route.LoaderArgs) {
   // What Wikidata says is the same story. The page is useful without it, so a failure only hides
   // the list.
   const related = groupRelated(
-    await getRelatedFormats(db, detail.id).catch((error: unknown) => {
+    await getRelatedFormats(db, detail.id, viewerId).catch((error: unknown) => {
       console.log(
         JSON.stringify({
           event: "media.related_failed",
@@ -255,7 +235,7 @@ export async function loader(args: Route.LoaderArgs) {
     related,
     sagas,
     nextEpisode,
-    source: sourceOf(detail.provider, detail.externalId),
+    source: mediaSource(detail.provider, detail.externalId),
     canonicalUrl,
     shareImageUrl,
     jsonLd: buildJsonLd({

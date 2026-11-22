@@ -57,6 +57,7 @@ export function profileCsv(data: AccountExport): string {
     ["language", data.profile.locale],
     ["privacy", data.profile.privacy],
     ["created_at", data.profile.createdAt],
+    ["adult_content_since", data.profile.adultContentSince],
   ];
   const lines = [
     "field,value",

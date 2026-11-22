@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import type { Locale } from "../providers/types";
 import { maxListItems } from "../lists/schema";
 import type { SqlExecutor } from "./clerk-sync";
-import { localizedTitleSql, sharedTitleSql } from "./titles";
+import { adultShownSql, localizedTitleSql, sharedTitleSql } from "./titles";
 
 /**
  * The titles inside a list of the person (SAG-113, ADR-045). Like `lists.ts`, every function is one
@@ -35,6 +35,8 @@ export async function listItemsOf(
     JOIN lists l ON l.id = i.list_id
     JOIN media_items m ON m.id = i.media_id
     WHERE i.list_id = ${listId}::uuid AND l.owner_id = ${ownerId}::uuid
+      -- Hidden, not deleted, while the owner has adult titles off (SAG-70).
+      AND ${adultShownSql("m", ownerId)}
     ORDER BY i.position, i.created_at, i.media_id
   `);
   return rows.map((row) => ({
@@ -102,6 +104,7 @@ export async function addListItem(
         AND (${sharedTitleSql("m")} OR EXISTS (
           SELECT 1 FROM custom_entries c WHERE c.media_id = m.id AND c.owner_id = ${ownerId}::uuid
         ))
+        AND ${adultShownSql("m", ownerId)}
     ),
     held AS (
       SELECT count(*)::int AS n, coalesce(max(position), -1) AS last

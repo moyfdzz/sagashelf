@@ -384,7 +384,7 @@ describe("getRelatedFormats", () => {
   it("lists the other members of the franchise, matching the ones the catalog holds", async () => {
     const { anime, film, manga } = await setUp();
 
-    const related = await getRelatedFormats(db, anime);
+    const related = await getRelatedFormats(db, anime, null);
 
     expect(related.map((row) => row.qid).sort()).toEqual([
       "Q20313191",
@@ -409,6 +409,21 @@ describe("getRelatedFormats", () => {
     });
   });
 
+  it("links an adult work only for a person who turned adult titles on (SAG-70)", async () => {
+    const { anime, film } = await setUp();
+    await db.execute(
+      sql`UPDATE media_items SET adult = true WHERE id = ${film}::uuid`,
+    );
+    const on = await newUser({ adultContentAt: new Date() });
+    const filmFor = async (viewerId: string | null) =>
+      (await getRelatedFormats(db, anime, viewerId)).find(
+        (row) => row.qid === "Q20313191",
+      );
+
+    expect(await filmFor(null)).toMatchObject({ media: null });
+    expect((await filmFor(on.id))?.media).toMatchObject({ id: film });
+  });
+
   it("lists the works a title is based on, and the ones based on it, even outside a franchise", async () => {
     const anime = await saveMedia(db, base);
     await saveWikidata(db, {
@@ -431,7 +446,7 @@ describe("getRelatedFormats", () => {
     });
 
     expect(
-      (await getRelatedFormats(db, anime)).map((row) => row.qid).sort(),
+      (await getRelatedFormats(db, anime, null)).map((row) => row.qid).sort(),
     ).toEqual(["Q11", "Q12"]);
   });
 
@@ -442,7 +457,7 @@ describe("getRelatedFormats", () => {
       items: [],
     });
 
-    const related = await getRelatedFormats(db, anime);
+    const related = await getRelatedFormats(db, anime, null);
 
     expect(related.find((row) => row.qid === "Q586025")?.media?.id).toBe(manga);
   });
@@ -454,7 +469,7 @@ describe("getRelatedFormats", () => {
       items: [],
     });
 
-    const related = await getRelatedFormats(db, manga);
+    const related = await getRelatedFormats(db, manga, null);
 
     expect(related.find((row) => row.qid === "Q22126305")?.media?.id).toBe(
       anime,
@@ -467,13 +482,13 @@ describe("getRelatedFormats", () => {
       ...base,
       externalId: { provider: "tmdb", id: "tv/77" },
     });
-    expect(await getRelatedFormats(db, lonely)).toEqual([]);
+    expect(await getRelatedFormats(db, lonely, null)).toEqual([]);
 
     await saveWikidata(db, {
       titles: [{ mediaId: lonely, qid: null }],
       items: [],
     });
-    expect(await getRelatedFormats(db, lonely)).toEqual([]);
+    expect(await getRelatedFormats(db, lonely, null)).toEqual([]);
   });
 });
 
@@ -527,7 +542,7 @@ describe("getRelatedFormats for a large franchise (SAG-94)", () => {
       }),
     ]);
 
-    const related = await getRelatedFormats(db, anime);
+    const related = await getRelatedFormats(db, anime, null);
 
     expect(related.map((row) => row.qid)).toEqual(["Q2", "Q3"]);
   });
@@ -543,7 +558,7 @@ describe("getRelatedFormats for a large franchise (SAG-94)", () => {
       }),
     ]);
 
-    const related = await getRelatedFormats(db, anime);
+    const related = await getRelatedFormats(db, anime, null);
 
     expect(related.map((row) => row.format)).toEqual([
       "movie",
@@ -562,8 +577,12 @@ describe("getRelatedFormats for a large franchise (SAG-94)", () => {
       item({ qid: "Q8", labels: { en: "Game" }, format: "game", year: 1990 }),
     ]);
 
-    const first = (await getRelatedFormats(db, anime)).map((row) => row.qid);
-    const second = (await getRelatedFormats(db, anime)).map((row) => row.qid);
+    const first = (await getRelatedFormats(db, anime, null)).map(
+      (row) => row.qid,
+    );
+    const second = (await getRelatedFormats(db, anime, null)).map(
+      (row) => row.qid,
+    );
 
     expect(first).toEqual(["Q7", "Q4", "Q5", "Q6", "Q8"]);
     expect(second).toEqual(first);
@@ -580,7 +599,7 @@ describe("getRelatedFormats for a large franchise (SAG-94)", () => {
     );
     const anime = await franchiseWith(small, works);
 
-    const related = await getRelatedFormats(db, anime);
+    const related = await getRelatedFormats(db, anime, null);
 
     expect(related).toHaveLength(relatedLimit);
     // The oldest ones are the ones kept.

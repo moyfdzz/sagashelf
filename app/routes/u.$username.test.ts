@@ -397,6 +397,7 @@ describe("the profile page: what it asks and what it answers (SAG-107)", () => {
         expect(mocks.listViewableLists).toHaveBeenCalledWith(db, "owner-id", {
           relationship,
           profileLevel: privacy,
+          viewerId: "user-from-session",
         });
       },
     );
@@ -416,6 +417,7 @@ describe("the profile page: what it asks and what it answers (SAG-107)", () => {
         "owner-id",
         "friends",
         "friend",
+        "user-from-session",
         "en",
       );
     });

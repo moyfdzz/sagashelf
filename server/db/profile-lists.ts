@@ -7,7 +7,7 @@ import {
   type Relationship,
 } from "../social/can-view";
 import type { SqlExecutor } from "./clerk-sync";
-import { localizedTitleSql, titleShownSql } from "./titles";
+import { adultShownSql, localizedTitleSql, titleShownSql } from "./titles";
 
 /**
  * The lists of a person as somebody else may see them (SAG-113, ADR-045). The rule is the one of
@@ -22,10 +22,14 @@ import { localizedTitleSql, titleShownSql } from "./titles";
  * (SAG-163).
  */
 
-/** Who is looking, and the privacy level of the profile they are looking at. */
+/**
+ * Who is looking, and the privacy level of the profile they are looking at. `viewerId` (null for a
+ * visitor) decides whether adult titles are shown (SAG-70).
+ */
 export type ListViewing = {
   relationship: Relationship;
   profileLevel: Level;
+  viewerId: string | null;
 };
 
 const inLevels = (allowed: readonly Level[]) =>
@@ -56,12 +60,13 @@ const toList = (row: Record<string, unknown>): ViewableList => ({
 const viewableLists = (
   ownerId: string,
   allowed: readonly Level[],
-  relationship: Relationship,
+  viewing: ListViewing,
 ) => sql`
   SELECT l.id, l.title, l.description,
          (SELECT count(*)::int FROM list_items i
           JOIN media_items m ON m.id = i.media_id
-          WHERE i.list_id = l.id AND ${titleShownSql("m", relationship)}) AS items
+          WHERE i.list_id = l.id AND ${titleShownSql("m", viewing.relationship)}
+            AND ${adultShownSql("m", viewing.viewerId)}) AS items
   FROM lists l
   WHERE l.owner_id = ${ownerId}::uuid
     AND l.visibility::text IN (${inLevels(allowed)})
@@ -76,7 +81,7 @@ export async function listViewableLists(
   const allowed = visibleLevels(viewing.relationship, viewing.profileLevel);
   if (allowed.length === 0) return [];
   const { rows } = await db.execute(sql`
-    ${viewableLists(ownerId, allowed, viewing.relationship)}
+    ${viewableLists(ownerId, allowed, viewing)}
     ORDER BY l.updated_at DESC, l.id DESC
   `);
   return rows.map(toList);
@@ -92,7 +97,7 @@ export async function getViewableList(
   const allowed = visibleLevels(viewing.relationship, viewing.profileLevel);
   if (allowed.length === 0) return null;
   const { rows } = await db.execute(sql`
-    ${viewableLists(ownerId, allowed, viewing.relationship)}
+    ${viewableLists(ownerId, allowed, viewing)}
       AND l.id = ${id}::uuid
   `);
   const row = rows[0];
@@ -125,6 +130,7 @@ export async function listViewableItems(
       AND l.owner_id = ${ownerId}::uuid
       AND l.visibility::text IN (${inLevels(allowed)})
       AND ${titleShownSql("m", viewing.relationship)}
+      AND ${adultShownSql("m", viewing.viewerId)}
     ORDER BY i.position, i.created_at, i.media_id
   `);
   return rows.map((row) => ({

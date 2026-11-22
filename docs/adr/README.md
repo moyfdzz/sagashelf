@@ -61,6 +61,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [055](055-feed-and-likes.md)                     | The feed reads every event through one rule, and a like is only a count                      | Accepted | Done (SAG-22)                         |
 | [056](056-review-likes-and-order.md)             | A review carries its likes on its feed event, and the title page orders reviews by them      | Accepted | Done (SAG-22)                         |
 | [057](057-review-reports.md)                     | Reports on a review keep its author, and a moderator can remove it or ask for a spoiler mark | Accepted | Done (SAG-22)                         |
+| [058](058-adult-content-setting.md)              | Adult titles are shown only to a person who turned them on, by the setting of who looks      | Accepted | Partial (SAG-70)                      |
 | [021](021-books-open-library.md)                 | Books through Open Library: authors column, covers by redirect, switched on by a variable    | Accepted | Done (SAG-14)                         |
 | [020](020-library-import.md)                     | Restoring the library from the data export (the CSV import is SAG-52)                        | Accepted | Partial (SAG-41)                      |
 

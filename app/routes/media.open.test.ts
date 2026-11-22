@@ -80,6 +80,7 @@ describe("opening a title from a search result", () => {
       id,
       type: "anime",
       title: "Ataque a los Titanes",
+      shown: true,
     });
 
     const response = (await open("?provider=tmdb&id=tv%2F1429")) as Response;
@@ -90,6 +91,53 @@ describe("opening a title from a search result", () => {
     expect(mocks.getOptionalUser).not.toHaveBeenCalled();
     expect(mocks.importMedia).not.toHaveBeenCalled();
     expect(mocks.limit).not.toHaveBeenCalled();
+    expect(mocks.findMediaByExternalId).toHaveBeenCalledWith(
+      { fake: "database" },
+      "tmdb",
+      "tv/1429",
+      null,
+    );
+  });
+
+  it("looks again with the person of the session when a visitor would not find it (SAG-70)", async () => {
+    // An adult title is held but shown only to a person who turned it on.
+    mocks.findMediaByExternalId.mockImplementation(
+      (_db: unknown, _provider: string, _id: string, viewerId: string | null) =>
+        Promise.resolve({
+          id,
+          type: "anime",
+          title: "Ataque a los Titanes",
+          shown: viewerId === "user-1",
+        }),
+    );
+
+    const response = (await open("?provider=tmdb&id=tv%2F1429")) as Response;
+
+    expect(response.headers.get("Location")).toBe(
+      `/media/anime/ataque-a-los-titanes-${id}`,
+    );
+    expect(mocks.findMediaByExternalId).toHaveBeenCalledTimes(2);
+    expect(mocks.importMedia).not.toHaveBeenCalled();
+    expect(mocks.limit).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 for a title we hold that the person may not see, with no unit and no provider call (SAG-70)", async () => {
+    mocks.findMediaByExternalId.mockResolvedValue({
+      id,
+      type: "anime",
+      title: "Ataque a los Titanes",
+      shown: false,
+    });
+
+    expect(await status(open("?provider=tmdb&id=tv%2F1429"))).toBe(404);
+    expect(mocks.importMedia).not.toHaveBeenCalled();
+    expect(mocks.limit).not.toHaveBeenCalled();
+  });
+
+  it("does not look up a title twice when nobody holds it", async () => {
+    await open("?provider=tmdb&id=tv%2F1429");
+
+    expect(mocks.findMediaByExternalId).toHaveBeenCalledTimes(1);
   });
 
   describe("a title that only a provider knows (SAG-130)", () => {

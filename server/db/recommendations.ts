@@ -8,7 +8,7 @@ import { mediaMatchesItem } from "./wikidata-store";
 import { type Genre, isGenre } from "../providers/genres";
 import { isWikidataFormat } from "../providers/wikidata/map";
 import type { Locale, MediaKind } from "../providers/types";
-import { localizedTitleSql, sharedTitleSql } from "./titles";
+import { adultShownSql, localizedTitleSql, sharedTitleSql } from "./titles";
 
 /**
  * What the recommendations page reads (SAG-87, ADR-028). Both queries read the library of the person
@@ -66,6 +66,7 @@ export async function getGenreRecommendations(
       JOIN media_items mi ON mi.id = le.media_id
       CROSS JOIN LATERAL jsonb_array_elements_text(coalesce(mi.genres, '[]'::jsonb)) AS g(genre)
       WHERE le.user_id = ${userId}::uuid AND le.status <> 'planned'
+        AND ${adultShownSql("mi", userId)}
       GROUP BY g.genre
     ),
     liked AS (SELECT genre, w FROM weighed WHERE w > 0),
@@ -76,7 +77,7 @@ export async function getGenreRecommendations(
              jsonb_agg(l.genre ORDER BY l.w DESC, l.genre) AS because
       FROM media_items m
       JOIN liked l ON jsonb_exists(m.genres, l.genre)
-      WHERE ${sharedTitleSql("m")}
+      WHERE ${sharedTitleSql("m")} AND ${adultShownSql("m", userId)}
         ${type ? sql`AND m.type = ${type}::media_type` : sql``}
         AND NOT EXISTS (
           SELECT 1 FROM library_entries own
@@ -136,12 +137,14 @@ export async function getSagaSuggestions(
       SELECT s.id AS saga_id, s.slug, s.title AS saga_title, s.titles AS saga_titles,
              sm.position, i.qid, i.format, i.labels, i.year,
              matched.id AS media_id, matched.type AS media_type,
-             matched.title AS media_title, matched.titles AS media_titles
+             matched.title AS media_title, matched.titles AS media_titles, matched.shown
       FROM sagas s
       JOIN saga_wikidata_members sm ON sm.saga_id = s.id
       JOIN wikidata_items i ON i.qid = sm.qid AND i.details_at IS NOT NULL
       LEFT JOIN LATERAL (
-        SELECT m.id, m.type::text AS type, m.title, m.titles
+        -- An adult title the person has off is still matched, so one they hold is not offered as
+        -- missing; it is listed by its name only (SAG-70).
+        SELECT m.id, m.type::text AS type, m.title, m.titles, ${adultShownSql("m", userId)} AS shown
         FROM media_items m
         WHERE ${sharedTitleSql("m")} AND ${mediaMatchesItem}
         ORDER BY m.id
@@ -153,6 +156,7 @@ export async function getSagaSuggestions(
       SELECT DISTINCT m.saga_id
       FROM members m
       JOIN library_entries le ON le.media_id = m.media_id AND le.user_id = ${userId}::uuid
+      WHERE m.shown
     )
     SELECT m.*
     FROM members m
@@ -180,14 +184,15 @@ export async function getSagaSuggestions(
       labels: (row.labels as LocalizedText | null) ?? {},
       year: typeof row.year === "number" ? row.year : null,
       position: Number(row.position),
-      media: row.media_id
-        ? {
-            id: String(row.media_id),
-            type: row.media_type as MediaKind,
-            title: String(row.media_title),
-            titles: (row.media_titles as LocalizedText | null) ?? {},
-          }
-        : null,
+      media:
+        row.media_id && row.shown === true
+          ? {
+              id: String(row.media_id),
+              type: row.media_type as MediaKind,
+              title: String(row.media_title),
+              titles: (row.media_titles as LocalizedText | null) ?? {},
+            }
+          : null,
     });
     sagas.set(slug, suggestion);
   }

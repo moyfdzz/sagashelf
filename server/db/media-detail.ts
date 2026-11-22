@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import type { SqlExecutor } from "./clerk-sync";
-import { sharedTitleSql } from "./titles";
+import { adultShownSql, sharedTitleSql } from "./titles";
 import { type Genre, isGenre } from "../providers/genres";
 import type { MediaKind, MediaStatus, ProviderId } from "../providers/types";
 import type { LocalizedText } from "./schema/shared";
@@ -50,11 +50,13 @@ type PartRow = {
 
 /**
  * One title with its first external id and its seasons and episodes, or null when there is none
- * (or when it is a `custom` title: those are private and have no public page).
+ * (or when it is a `custom` title: those are private and have no public page, or an adult one
+ * that `viewerId`, null for a visitor, has not turned on).
  */
 export async function getMediaDetail(
   db: SqlExecutor,
   id: string,
+  viewerId: string | null,
 ): Promise<MediaDetail | null> {
   const { rows } = await db.execute(sql`
     SELECT m.id, m.type::text AS type, m.title, m.titles, m.original_title, m.year, m.creators,
@@ -74,7 +76,7 @@ export async function getMediaDetail(
       SELECT provider, external_id FROM media_external_ids
       WHERE media_id = m.id ORDER BY created_at LIMIT 1
     ) e ON true
-    WHERE m.id = ${id}::uuid AND ${sharedTitleSql("m")}
+    WHERE m.id = ${id}::uuid AND ${sharedTitleSql("m")} AND ${adultShownSql("m", viewerId)}
   `);
   const row = rows[0];
   if (!row) return null;
@@ -119,14 +121,24 @@ export async function getMediaDetail(
   };
 }
 
-/** The id of the title that holds this source id, or null when we do not hold it yet. */
+/**
+ * The title that holds this source id, or null when we do not hold it yet. `shown` is false for an
+ * adult title that `viewerId` (null for a visitor) has not turned on (SAG-70): the caller answers
+ * as for a title it may not see, and never asks the provider for a title we already hold.
+ */
 export async function findMediaByExternalId(
   db: SqlExecutor,
   provider: string,
   externalId: string,
-): Promise<{ id: string; type: MediaKind; title: string } | null> {
+  viewerId: string | null,
+): Promise<{
+  id: string;
+  type: MediaKind;
+  title: string;
+  shown: boolean;
+} | null> {
   const { rows } = await db.execute(sql`
-    SELECT m.id, m.type::text AS type, m.title
+    SELECT m.id, m.type::text AS type, m.title, ${adultShownSql("m", viewerId)} AS shown
     FROM media_external_ids e JOIN media_items m ON m.id = e.media_id
     WHERE e.provider = ${provider}::external_provider AND e.external_id = ${externalId}
       AND ${sharedTitleSql("m")}
@@ -137,6 +149,7 @@ export async function findMediaByExternalId(
         id: String(row.id),
         type: row.type as MediaKind,
         title: String(row.title),
+        shown: row.shown === true,
       }
     : null;
 }

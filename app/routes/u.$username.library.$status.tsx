@@ -61,6 +61,7 @@ export async function loader(args: Route.LoaderArgs) {
     owner.id,
     owner.privacy,
     relationship,
+    viewer?.id ?? null,
     {
       status,
       type,
