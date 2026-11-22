@@ -398,6 +398,11 @@ export async function deleteReview(
 
 export type ExportedReview = {
   title: string;
+  /**
+   * Where the title comes from (SAG-270): the public catalog id an import matches the title by, the
+   * same one the library entries of the export carry. Null for a title with no catalog id.
+   */
+  source: { provider: string; id: string } | null;
   body: string;
   spoiler: boolean;
   visibility: string;
@@ -415,6 +420,11 @@ export async function reviewsForExport(
 ): Promise<ExportedReview[]> {
   const { rows } = (await db.execute(sql`
     SELECT m.title, r.body, r.spoiler, r.visibility::text AS visibility,
+           (
+             SELECT jsonb_build_object('provider', e.provider, 'id', e.external_id)
+             FROM media_external_ids e WHERE e.media_id = r.media_id
+             ORDER BY e.created_at, e.id LIMIT 1
+           ) AS source,
            r.removed_at IS NOT NULL AS removed, r.spoiler_requested_at,
            r.created_at, r.updated_at
     FROM reviews r JOIN media_items m ON m.id = r.media_id
@@ -423,6 +433,7 @@ export async function reviewsForExport(
   `)) as { rows: Record<string, unknown>[] };
   return rows.map((row) => ({
     title: String(row.title),
+    source: (row.source ?? null) as ExportedReview["source"],
     body: String(row.body),
     spoiler: row.spoiler === true,
     visibility: String(row.visibility),

@@ -189,7 +189,9 @@
       "description": "Descarga una copia de lo que SagaShelf guarda de ti: tu perfil, tu biblioteca, tus listas, tu actividad y lo demás de tu cuenta.",
       "json": "Descargar todo (JSON)",
       "csv": "Descargar el perfil (CSV)",
-      "import": "Importar mi biblioteca desde un archivo"
+      "import": "Importar mi biblioteca desde un archivo",
+      "reviews": "Descargar solo mis reseñas (JSON)",
+      "importReviews": "Importar mis reseñas desde un archivo"
     },
     "delete": {
       "title": "Eliminar cuenta",
@@ -364,6 +366,62 @@
         "too_many": "El archivo tiene demasiados títulos (máximo {{max}}).",
         "file_missing": "Elige un archivo.",
         "file_too_large": "El archivo pesa más de {{mb}} MB.",
+        "generic": "No pudimos procesar la solicitud. Inténtalo de nuevo."
+      }
+    },
+    "importReviews": {
+      "title": "Importar tus reseñas",
+      "description": "Recupera tus reseñas desde el archivo que descargaste en Mis datos: el de solo reseñas o el de todo. Solo se leen las reseñas; lo demás del archivo se ignora.",
+      "rules": "Cada reseña sigue las mismas reglas que una escrita aquí: de 500 a 5000 caracteres, sin enlaces, sin repetir el texto de otra reseña tuya, y el título debe estar en tu biblioteca y no en Planeado. Conserva su fecha original y nunca aparece en el feed de quienes te siguen. Puedes importar una vez al día y hasta {{max}} reseñas por archivo.",
+      "back": "Volver a mis datos",
+      "file": "Archivo JSON de SagaShelf",
+      "fileHint": "Hasta {{mb}} MB y {{max}} reseñas. Si una reseña ya existe para ese título, se queda la tuya y la del archivo se salta.",
+      "previewButton": "Ver qué se importaría",
+      "previewing": "Revisando el archivo…",
+      "waitHours_one": "Ya importaste reseñas hoy. Podrás volver a importar en {{count}} hora.",
+      "waitHours_other": "Ya importaste reseñas hoy. Podrás volver a importar en {{count}} horas.",
+      "preview": {
+        "title": "Esto es lo que pasaría",
+        "add_one": "Se añadirá {{count}} reseña.",
+        "add_other": "Se añadirán {{count}} reseñas.",
+        "sharedPublic_one": "{{count}} de las reseñas nuevas es pública en el archivo. Quedará privada si no marcas la casilla de abajo.",
+        "sharedPublic_other": "{{count}} de las reseñas nuevas son públicas en el archivo. Quedarán privadas si no marcas la casilla de abajo.",
+        "sharedFriends_one": "{{count}} de las reseñas nuevas es para amigos en el archivo. Quedará privada si no marcas la casilla de abajo.",
+        "sharedFriends_other": "{{count}} de las reseñas nuevas son para amigos en el archivo. Quedarán privadas si no marcas la casilla de abajo."
+      },
+      "keepVisibility": "Conservar la visibilidad del archivo",
+      "keepVisibilityHint": "Si no lo marcas, todas las reseñas que se añadan quedan privadas. Si lo marcas, quedan como estaban en el archivo (pública, amigos o privada).",
+      "confirm": "Importar",
+      "importing": "Importando…",
+      "done": {
+        "title": "Importación terminada",
+        "imported_one": "Se añadió {{count}} reseña.",
+        "imported_other": "Se añadieron {{count}} reseñas."
+      },
+      "skippedTitle_one": "No se importó {{count}} reseña",
+      "skippedTitle_other": "No se importaron {{count}} reseñas",
+      "skippedLine": "{{title}}: {{reason}}",
+      "untitled": "Sin título",
+      "reasons": {
+        "invalid": "datos no válidos",
+        "no_source": "sin el identificador del catálogo",
+        "duplicate": "repetida en el archivo",
+        "removed": "la quitó un moderador",
+        "too_short": "tiene menos de 500 caracteres",
+        "too_long": "tiene más de 5000 caracteres",
+        "link": "tiene un enlace",
+        "not_found": "el título no está en SagaShelf",
+        "not_started": "el título no está en tu biblioteca o sigue en Planeado",
+        "exists": "ya tienes una reseña de ese título",
+        "duplicate_text": "el mismo texto ya está en otra reseña tuya"
+      },
+      "errors": {
+        "invalid_file": "El archivo no es una exportación válida de SagaShelf.",
+        "unsupported_version": "Este archivo es de una versión que no se puede importar. Descarga uno nuevo en Mis datos.",
+        "too_many": "El archivo tiene demasiadas reseñas (máximo {{max}}).",
+        "file_missing": "Elige un archivo.",
+        "file_too_large": "El archivo pesa más de {{mb}} MB.",
+        "too_soon": "Ya importaste reseñas en las últimas 24 horas, así que no se añadió nada.",
         "generic": "No pudimos procesar la solicitud. Inténtalo de nuevo."
       }
     },
@@ -621,7 +679,7 @@
     },
     "rights": {
       "title": "Tus derechos",
-      "body": "En tus ajustes puedes descargar una copia de tus datos (incluida tu biblioteca), importarla de nuevo, cambiar tu perfil y eliminar tu cuenta. Para cualquier otra solicitud (acceso, corrección u oposición al uso de tus datos, los derechos ARCO y sus equivalentes en otras leyes) escribe a {{email}}."
+      "body": "En tus ajustes puedes descargar una copia de tus datos (incluidas tu biblioteca y tus reseñas, o solo tus reseñas), importar de nuevo tu biblioteca y tus reseñas, cambiar tu perfil y eliminar tu cuenta. Para cualquier otra solicitud (acceso, corrección u oposición al uso de tus datos, los derechos ARCO y sus equivalentes en otras leyes) escribe a {{email}}."
     },
     "age": {
       "title": "Menores de edad",

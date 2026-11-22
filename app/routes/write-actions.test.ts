@@ -202,6 +202,13 @@ const rows: Row[] = [
     limitKey: "import:user-1",
   },
   {
+    file: "settings.import-reviews.tsx",
+    path: "/settings/import-reviews",
+    params: {},
+    who: "user",
+    limitKey: "import-reviews:user-1",
+  },
+  {
     file: "settings.notifications.tsx",
     path: "/settings/notifications",
     params: {},

@@ -111,6 +111,7 @@ export function erasureCtes(clerkUpdatedAt: SQL): SQL {
         title_fetches_count = 0,
         reviews_hour_start = NULL,
         reviews_hour_count = 0,
+        reviews_imported_at = NULL,
         adult_content_at = NULL,
         display_name = NULL,
         avatar_url = NULL,

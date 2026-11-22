@@ -76,6 +76,9 @@ export const users = pgTable(
     // it again still counts.
     reviewsHourStart: timestamp("reviews_hour_start", { withTimezone: true }),
     reviewsHourCount: smallint("reviews_hour_count").notNull().default(0),
+    // When the person last imported reviews from a file (SAG-270, ADR-063): one import a day, which
+    // does not take the hourly counter above. Set only when the import wrote at least one review.
+    reviewsImportedAt: timestamp("reviews_imported_at", { withTimezone: true }),
     // When the person confirmed they are 18 or older and turned on adult material (SAG-70,
     // ADR-058). Null: off, the default. Turning it off sets it back to null.
     adultContentAt: timestamp("adult_content_at", { withTimezone: true }),

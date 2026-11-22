@@ -34,7 +34,7 @@ Decided with the owner on 2026-11-20.
 - **Links: none.** A text with something that looks like an address is refused with a message that says why.
 - **Duplicate text:** a review is refused when its normalized text (lowercase, spaces and punctuation collapsed) is the same as another review of the **same person** on another title.
 - **Rate:** at most **10 new reviews an hour** per person, counted in Postgres. An edit does not count. Likes use the existing `WRITE_LIMITER` (30 a minute).
-- **Export and import:** the reviews go in the full copy of "My data". Buttons of their own to export and import reviews are SAG-270; an imported review must pass the same rules and never appear in the feed.
+- **Export and import:** the reviews go in the full copy of "My data". Buttons of their own to export and import reviews came with SAG-270 ([ADR-063](063-review-import.md)): an imported review passes the same rules, does not take the hourly counter (one import a day instead) and never appears in the feed.
 
 ## Alternatives considered
 
