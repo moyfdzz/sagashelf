@@ -37,6 +37,7 @@
     "check": "npm run lint && npm run format:check && npm run typecheck && npm run test:coverage && npm run build && npm run check:budgets",
     "prepare": "husky",
     "deploy": "npm run build && wrangler deploy",
+    "deploy:staging": "tsx scripts/check-staging-build.ts && wrangler deploy --config build/server/wrangler.json",
     "preview": "npm run build && vite preview",
     "cf-typegen": "wrangler types",
     "postinstall": "wrangler types"
