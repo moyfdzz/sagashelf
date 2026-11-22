@@ -118,6 +118,7 @@
     "server/reviews/rules.ts",
     "server/search/normalize.ts",
     "server/social/can-view.ts",
+    "server/social/follow-notice.ts",
     "server/testing/discord.ts",
     "server/webhooks/discord-url.ts",
     "server/webhooks/discord.ts",

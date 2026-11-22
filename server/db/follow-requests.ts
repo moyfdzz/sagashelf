@@ -8,6 +8,7 @@ import {
   requesterCardShown,
 } from "./person-visibility";
 import { canFollow, canRequest } from "../social/can-view";
+import { followAcceptedType } from "../social/follow-notice";
 import { type Person } from "./person";
 import { asDate } from "./dates";
 
@@ -178,7 +179,8 @@ export async function listPendingRequests(
  * also follows the requester when that profile is Public, or sends them a request when it is
  * Private, so nobody gets into a Private profile without accepting; a hidden (`private`) profile
  * is not followed back. Returns false when there is no such pending request. The follow back is not
- * counted in the hourly cap: it only answers a person who asked.
+ * counted in the hourly cap: it only answers a person who asked. The requester gets one notice that
+ * says it was accepted and whether they are followed back (SAG-160, ADR-060).
  */
 export async function acceptRequest(
   db: SqlExecutor,
@@ -228,6 +230,33 @@ export async function acceptRequest(
           WHERE f.follower_id = ${ownerId}::uuid AND f.followee_id = req.id
         )
       ON CONFLICT (requester_id, target_id) DO NOTHING
+      RETURNING 1
+    ),
+    -- The requester is told it was accepted (SAG-160), and in the same line whether the owner
+    -- follows them (followed back now, or already), unless they muted the owner. Declining still
+    -- tells nobody. A new acceptance of the same pair replaces the old line and makes it unread, so
+    -- one line per owner never says something that is no longer true.
+    told AS (
+      INSERT INTO notifications (user_id, type, payload, dedupe_key)
+      SELECT req.id, ${followAcceptedType}::text,
+             jsonb_build_object(
+               'actorId', ${ownerId}::uuid,
+               'followedBack', (
+                 EXISTS (SELECT 1 FROM followed_back)
+                 OR EXISTS (
+                   SELECT 1 FROM follows f
+                   WHERE f.follower_id = ${ownerId}::uuid AND f.followee_id = req.id
+                 )
+               )
+             ),
+             'follow.accepted:' || ${ownerId}::text
+      FROM req
+      WHERE EXISTS (SELECT 1 FROM accepted)
+        AND NOT EXISTS (
+          SELECT 1 FROM mutes m WHERE m.muter_id = req.id AND m.muted_id = ${ownerId}::uuid
+        )
+      ON CONFLICT (user_id, dedupe_key) DO UPDATE
+        SET payload = EXCLUDED.payload, created_at = now(), read_at = NULL
       RETURNING 1
     )
     SELECT EXISTS (SELECT 1 FROM req) AS found

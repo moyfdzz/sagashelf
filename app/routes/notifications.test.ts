@@ -64,6 +64,7 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   },
   createdAt: new Date("2026-11-03T12:00:00Z"),
   readAt: null,
+  actorUsername: null,
   ...overrides,
 });
 
@@ -329,6 +330,56 @@ describe("the inbox of notifications (SAG-102)", () => {
           href: "/settings/import",
         }),
       ]);
+    });
+
+    it("tells who followed and who accepted a request, by their current username, with a link to the profile (SAG-160)", async () => {
+      const actorId = "0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e80";
+      mocks.listNotifications.mockResolvedValue([
+        row({
+          type: "follow.created",
+          payload: { actorId },
+          actorUsername: "ana",
+        }),
+        row({
+          type: "follow.accepted",
+          payload: { actorId, followedBack: false },
+          actorUsername: "ben con espacio",
+        }),
+        row({
+          type: "follow.accepted",
+          payload: { actorId, followedBack: true },
+          actorUsername: "cleo",
+        }),
+      ]);
+
+      const result = await load();
+
+      expect(result.items).toEqual([
+        expect.objectContaining({
+          title: "notifications.follow.created",
+          which: null,
+          href: "/u/ana",
+        }),
+        expect.objectContaining({
+          title: "notifications.follow.accepted",
+          href: "/u/ben%20con%20espacio",
+        }),
+        expect.objectContaining({
+          title: "notifications.follow.acceptedBack",
+          href: "/u/cleo",
+        }),
+      ]);
+      // The other person's id never reaches the page.
+      expect(JSON.stringify(result)).not.toContain(actorId);
+    });
+
+    it("leaves out a follow notice whose person could not be read", async () => {
+      mocks.listNotifications.mockResolvedValue([
+        row({ type: "follow.created", payload: { actorId: "x" } }),
+        row({ type: "follow.accepted", payload: {}, actorUsername: null }),
+      ]);
+
+      expect((await load()).items).toEqual([]);
     });
 
     it("leaves out an import notice it cannot read", async () => {

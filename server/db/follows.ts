@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import type { SqlExecutor } from "./clerk-sync";
 import { blockedBetween, levelAllowed } from "./person-visibility";
 import { canFollow } from "../social/can-view";
+import { followCreatedType } from "../social/follow-notice";
 
 /**
  * Following a person (SAG-21, ADR-031). Like the rest of the social graph, every function is ONE
@@ -23,6 +24,7 @@ export type FollowResult = "followed" | "unavailable" | "too_many";
  * `follow-requests.ts`), and neither has blocked the other. Following someone already followed is
  * `followed` too, and that is answered before the hourly cap applies (SAG-165): repeating a follow
  * is not a new one. The hourly cap, shared with the requests sent, is read in the same statement.
+ * A new follow also writes the notice of the person followed (SAG-160, ADR-060).
  */
 export async function followUser(
   db: SqlExecutor,
@@ -64,6 +66,22 @@ export async function followUser(
     unrequested AS (
       DELETE FROM follow_requests
       WHERE requester_id = ${viewerId}::uuid AND target_id IN (SELECT id FROM target)
+      RETURNING 1
+    ),
+    -- The person followed is told (SAG-160), only for a new follow and never by somebody they
+    -- muted. The key has no date: one notice per follower while it is kept, so following,
+    -- unfollowing and following again tells them once.
+    noticed AS (
+      INSERT INTO notifications (user_id, type, payload, dedupe_key)
+      SELECT t.id, ${followCreatedType}::text,
+             jsonb_build_object('actorId', ${viewerId}::uuid),
+             'follow:' || ${viewerId}::text
+      FROM target t
+      WHERE EXISTS (SELECT 1 FROM added)
+        AND NOT EXISTS (
+          SELECT 1 FROM mutes m WHERE m.muter_id = t.id AND m.muted_id = ${viewerId}::uuid
+        )
+      ON CONFLICT (user_id, dedupe_key) DO NOTHING
       RETURNING 1
     )
     SELECT (SELECT n FROM recent) AS recent, EXISTS (SELECT 1 FROM target) AS allowed

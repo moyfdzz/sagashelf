@@ -63,6 +63,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [057](057-review-reports.md)                     | Reports on a review keep its author, and a moderator can remove it or ask for a spoiler mark | Accepted | Done (SAG-22)                         |
 | [058](058-adult-content-setting.md)              | Adult titles are shown only to a person who turned them on, by the setting of who looks      | Accepted | Done (SAG-70)                         |
 | [059](059-no-pornography.md)                     | Pornography never comes in; the adult switch covers only erotica a source rates              | Accepted | Done (SAG-70)                         |
+| [060](060-follow-notices.md)                     | A follow and an accepted request are told in the inbox, always, by the other person's id     | Accepted | Done (SAG-160)                        |
 | [021](021-books-open-library.md)                 | Books through Open Library: authors column, covers by redirect, switched on by a variable    | Accepted | Done (SAG-14)                         |
 | [020](020-library-import.md)                     | Restoring the library from the data export (the CSV import is SAG-52)                        | Accepted | Partial (SAG-41)                      |
 

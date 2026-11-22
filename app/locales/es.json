@@ -990,6 +990,11 @@
       "problems_one": "No se pudo importar {{count}} título. Abre la página de la importación para ver cuál.",
       "problems_other": "No se pudieron importar {{count}} títulos. Abre la página de la importación para ver cuáles."
     },
+    "follow": {
+      "created": "@{{username}} empezó a seguirte",
+      "accepted": "@{{username}} aceptó tu solicitud para seguir su perfil",
+      "acceptedBack": "@{{username}} aceptó tu solicitud y ahora también te sigue"
+    },
     "result": {
       "read": "Notificación marcada como leída.",
       "allRead": "Notificaciones marcadas como leídas."

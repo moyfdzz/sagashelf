@@ -48,6 +48,7 @@ import {
   importFinishedNotice,
   importFinishedType,
 } from "~server/library/import-notice";
+import { followNotice } from "~server/social/follow-notice";
 import { episodeAiredEvent } from "~server/webhooks/events";
 import { episodeNotice } from "~server/webhooks/message";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
@@ -191,6 +192,32 @@ export async function loader(args: Route.LoaderArgs) {
                 ? t("notifications.import.problems", { count: done.problems })
                 : t("notifications.import.clean"),
             href: "/settings/import",
+            createdAt: row.createdAt.toISOString(),
+            read: row.readAt !== null,
+          },
+        ];
+      }
+      // Somebody followed this person, or accepted their request (SAG-160): the username as it is
+      // now, with a link to the profile. The database already left out a person who may not be shown.
+      const follow = followNotice(row.type, row.payload, row.actorUsername);
+      if (follow) {
+        return [
+          {
+            id: row.id,
+            title:
+              follow.kind === "created"
+                ? t("notifications.follow.created", {
+                    username: follow.username,
+                  })
+                : follow.followedBack
+                  ? t("notifications.follow.acceptedBack", {
+                      username: follow.username,
+                    })
+                  : t("notifications.follow.accepted", {
+                      username: follow.username,
+                    }),
+            which: null,
+            href: `/u/${encodeURIComponent(follow.username)}`,
             createdAt: row.createdAt.toISOString(),
             read: row.readAt !== null,
           },

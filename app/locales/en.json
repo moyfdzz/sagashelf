@@ -990,6 +990,11 @@
       "problems_one": "{{count}} title could not be imported. Open the import page to see which.",
       "problems_other": "{{count}} titles could not be imported. Open the import page to see which."
     },
+    "follow": {
+      "created": "@{{username}} started following you",
+      "accepted": "@{{username}} accepted your request to follow their profile",
+      "acceptedBack": "@{{username}} accepted your request and now follows you too"
+    },
     "result": {
       "read": "Notification marked as read.",
       "allRead": "Notifications marked as read."
