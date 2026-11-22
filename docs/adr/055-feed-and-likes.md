@@ -4,6 +4,7 @@
 - **Date:** 2026-11-20
 - **Implementation:** Done (SAG-22, the pull request of the feed and likes)
 - **Tickets:** SAG-22, SAG-44
+- **Amended by:** [ADR-062](062-feed-tabs.md) (SAG-272): the rule below is now the tab Following, next to a tab of everyone
 
 ## Context
 

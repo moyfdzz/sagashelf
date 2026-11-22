@@ -204,8 +204,10 @@ describe("removing a review", () => {
     expect(own.reviews.map((one) => [one.mine, one.removed])).toEqual([
       [true, true],
     ]);
-    expect((await readFeed(db, bea.id, "es", null)).events).toEqual([]);
-    const [mine] = (await readFeed(db, ana.id, "es", null)).events;
+    expect(
+      (await readFeed(db, bea.id, "es", "following", null)).events,
+    ).toEqual([]);
+    const [mine] = (await readFeed(db, ana.id, "es", "following", null)).events;
     expect(mine?.review?.removed).toBe(true);
     expect(mine?.review?.id).toBe(reviewId);
 

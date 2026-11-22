@@ -209,7 +209,8 @@ describe("the like of a review (ADR-056)", () => {
     const eventId = shown?.activityId ?? "";
 
     expect(await setLike(db, stranger.id, eventId, true)).toEqual({ likes: 1 });
-    const [inFeed] = (await readFeed(db, follower.id, "es", null)).events;
+    const [inFeed] = (await readFeed(db, follower.id, "es", "following", null))
+      .events;
     expect(inFeed).toMatchObject({ id: eventId, type: "reviewed", likes: 1 });
     expect(await setLike(db, follower.id, eventId, true)).toEqual({ likes: 2 });
     expect(await setLike(db, ana.id, eventId, true)).toBeNull();
@@ -236,7 +237,7 @@ describe("a review in the feed", () => {
     const media = await titleOf(ana, { entry: "private" });
     await review(ana, media, { spoiler: true });
 
-    const { events } = await readFeed(db, follower.id, "es", null);
+    const { events } = await readFeed(db, follower.id, "es", "following", null);
     expect(events).toEqual([
       expect.objectContaining({
         type: "reviewed",
@@ -258,15 +259,21 @@ describe("a review in the feed", () => {
     const media = await titleOf(ana);
     await review(ana, media);
 
-    expect((await readFeed(db, follower.id, "es", null)).events).toEqual([]);
-    expect((await readFeed(db, ana.id, "es", null)).events).toHaveLength(1);
+    expect(
+      (await readFeed(db, follower.id, "es", "following", null)).events,
+    ).toEqual([]);
+    expect(
+      (await readFeed(db, ana.id, "es", "following", null)).events,
+    ).toHaveLength(1);
     await db.execute(sql`
       UPDATE users SET created_at = now() - interval '2 days' WHERE id = ${ana.id}::uuid`);
-    expect((await readFeed(db, follower.id, "es", null)).events).toHaveLength(
-      1,
-    );
+    expect(
+      (await readFeed(db, follower.id, "es", "following", null)).events,
+    ).toHaveLength(1);
     await db.execute(sql`UPDATE reviews SET removed_at = now()`);
-    expect((await readFeed(db, follower.id, "es", null)).events).toEqual([]);
+    expect(
+      (await readFeed(db, follower.id, "es", "following", null)).events,
+    ).toEqual([]);
   });
 
   it("never shows a reviewed event that has no review", async () => {
@@ -277,6 +284,8 @@ describe("a review in the feed", () => {
       INSERT INTO activity (actor_id, type, media_id, visibility)
       VALUES (${ana.id}::uuid, 'reviewed', ${media}::uuid, 'public')`);
 
-    expect((await readFeed(db, follower.id, "es", null)).events).toEqual([]);
+    expect(
+      (await readFeed(db, follower.id, "es", "following", null)).events,
+    ).toEqual([]);
   });
 });

@@ -18,10 +18,11 @@ import { canView, type Level } from "../social/can-view";
 import { likeReceivedType } from "../social/like-notice";
 
 /**
- * The activity feed of `/social` and its likes (SAG-22, ADR-055). The feed shows the events of the
- * people the viewer follows and the viewer's own, newest first, and a like is allowed on exactly the
- * events the feed would show to that person. Both read through ONE fragment, `shownEvents`, so the
- * page and the like can never disagree about who may see what.
+ * The activity feed of `/social` and its likes (SAG-22, ADR-055). The feed has two tabs (SAG-272,
+ * ADR-062): the events of the people the viewer follows and the viewer's own, and the events of
+ * everyone that a stranger may see, newest first. A like is allowed on exactly the events either
+ * tab would show to that person. Both read through ONE fragment, `shownEvents`, so the page and the
+ * like can never disagree about who may see what.
  *
  * Every event is read **through the current library entry of its title and the current profile**
  * of its author (ADR-054): the level stored in the event is only the most it may ever show, the
@@ -44,6 +45,19 @@ export const feedKinds = [
 
 /** How many events one page of the feed shows. */
 export const feedPageSize = 20;
+
+/**
+ * The two tabs of the feed (SAG-272, ADR-062): `following` is the people the viewer follows and
+ * their own events, `everyone` is the community, only what a stranger may see. `following` is the
+ * first in the list because it is the tab of an address without `?tab=`.
+ */
+export const feedTabs = ["following", "everyone"] as const;
+export type FeedTab = (typeof feedTabs)[number];
+
+/** The tab of the address (`?tab=`), or `following` when it is missing or not one we wrote. */
+export function parseFeedTab(value: string | null): FeedTab {
+  return value === "everyone" ? "everyone" : "following";
+}
 
 /**
  * Where the next page starts: the time of the last event shown, in microseconds since 1970 (the
@@ -103,18 +117,72 @@ export type FeedPage = { events: FeedEvent[]; next: FeedCursor | null };
 const levelNow = sql`(CASE WHEN a.type = 'reviewed' THEN ${reviewLevelSql}
   ELSE GREATEST(a.visibility, le.visibility, u.privacy) END)`;
 
-/**
- * The events the viewer may see, as `FROM ... WHERE ...` over the aliases `a` (the event), `u` (its
- * author), `le` (the current entry of its title) and `m` (the title). Their own, whatever the
- * level; or of somebody they follow, not muted, with no block either way, that `canView` allows for
- * a follower, or for a friend when the author follows them back. Erased authors, titles a person
- * made for themselves, adult titles the viewer has not turned on (SAG-70) and kinds the feed does
- * not show are left out. A `reviewed` event is read
- * through its review (`r`): with no review it never shows, and to others only while the review was
- * not removed and the author's account is a day old (ADR-053).
- */
-const shownEvents = (viewerId: string): SQL => {
+/** Who wrote the events of a tab, and the rule of who may see them, as two pieces of `WHERE`. */
+const tabRules = (
+  viewerId: string,
+  tab: FeedTab,
+): { authors: SQL; seen: SQL } => {
   const viewer = sql`${viewerId}::uuid`;
+  const notMutedOrBlocked = sql`
+    NOT EXISTS (
+      SELECT 1 FROM mutes mu WHERE mu.muter_id = ${viewer} AND mu.muted_id = a.actor_id
+    )
+    AND NOT ${blockedBetween(viewer, sql`a.actor_id`)}`;
+  if (tab === "everyone") {
+    return {
+      // Anybody whose account is a day old (ADR-053, the same hold as reviews). `a.visibility` is
+      // the most the event may ever show, so only a public one can be public now: the condition is
+      // written out so the partial index `activity_public_feed_idx` reads the newest of the site.
+      authors: sql`a.visibility = 'public' AND NOT ${reviewHeldSql}`,
+      // What a stranger may see, the viewer's own events too (ADR-062): the tab shows exactly what
+      // the community sees.
+      seen: sql`${notMutedOrBlocked}
+        AND ${levelAllowed(levelNow, (level) => canView("stranger", level))}`,
+    };
+  }
+  return {
+    // Only the viewer and the people they follow: written as a list of authors, so the index of
+    // each author's events is used instead of reading the activity of the whole site.
+    authors: sql`a.actor_id IN (
+      SELECT ${viewer} UNION ALL SELECT fl.followee_id FROM follows fl WHERE fl.follower_id = ${viewer}
+    )`,
+    seen: sql`(
+      a.actor_id = ${viewer}
+      OR (
+        ${notMutedOrBlocked}
+        AND (
+          ${levelAllowed(levelNow, (level) => canView("follower", level))}
+          OR (
+            ${followsSql(sql`a.actor_id`, viewer)}
+            AND ${levelAllowed(levelNow, (level) => canView("friend", level))}
+          )
+        )
+      )
+    )`,
+  };
+};
+
+/**
+ * The events the viewer may see in a tab, as `FROM ... WHERE ...` over the aliases `a` (the event),
+ * `u` (its author), `le` (the current entry of its title) and `m` (the title).
+ *
+ * - `following`: their own, whatever the level; or of somebody they follow, not muted, with no block
+ *   either way, that `canView` allows for a follower, or for a friend when the author follows them
+ *   back.
+ * - `everyone` (SAG-272): of anybody whose account is a day old, not muted, with no block either
+ *   way, that `canView` allows for a stranger, the viewer's own included only on those terms.
+ *
+ * Erased authors, titles a person made for themselves, adult titles the viewer has not turned on
+ * (SAG-70) and kinds the feed does not show are left out of both. A `reviewed` event is read through
+ * its review (`r`): with no review it never shows, and to others only while the review was not
+ * removed and the author's account is a day old (ADR-053); in `everyone` its author is one of the
+ * others.
+ */
+const shownEvents = (viewerId: string, tab: FeedTab): SQL => {
+  const viewer = sql`${viewerId}::uuid`;
+  const { authors, seen } = tabRules(viewerId, tab);
+  const ownReviewShown =
+    tab === "following" ? sql`a.actor_id = ${viewer} OR` : sql``;
   return sql`
     FROM activity a
     JOIN users u ON u.id = a.actor_id
@@ -126,36 +194,17 @@ const shownEvents = (viewerId: string): SQL => {
         a.type <> 'reviewed'
         OR (
           r.id IS NOT NULL
-          AND (a.actor_id = ${viewer} OR (r.removed_at IS NULL AND NOT ${reviewHeldSql}))
+          AND (${ownReviewShown} (r.removed_at IS NULL AND NOT ${reviewHeldSql}))
         )
       )
-      -- Only the viewer and the people they follow: written as a list of authors, so the index of
-      -- each author's events is used instead of reading the activity of the whole site.
-      AND a.actor_id IN (
-        SELECT ${viewer} UNION ALL SELECT fl.followee_id FROM follows fl WHERE fl.follower_id = ${viewer}
-      )
+      AND ${authors}
       AND ${sharedTitleSql("m")}
       AND ${adultShownSql("m", viewerId)}
       AND a.type::text IN (${sql.join(
         feedKinds.map((kind) => sql`${kind}`),
         sql`, `,
       )})
-      AND (
-        a.actor_id = ${viewer}
-        OR (
-          NOT EXISTS (
-            SELECT 1 FROM mutes mu WHERE mu.muter_id = ${viewer} AND mu.muted_id = a.actor_id
-          )
-          AND NOT ${blockedBetween(viewer, sql`a.actor_id`)}
-          AND (
-            ${levelAllowed(levelNow, (level) => canView("follower", level))}
-            OR (
-              ${followsSql(sql`a.actor_id`, viewer)}
-              AND ${levelAllowed(levelNow, (level) => canView("friend", level))}
-            )
-          )
-        )
-      )`;
+      AND ${seen}`;
 };
 
 const isFeedKind = (value: string): value is FeedEvent["type"] =>
@@ -166,27 +215,32 @@ const isFeedKind = (value: string): value is FeedEvent["type"] =>
 const reviewStartLength = reviewExcerptLength + 40;
 
 /**
- * The events the viewer may like, as `SELECT id, title`: every event the feed shows them, and the
- * event of every review the title page shows them (ADR-056), so the like of a review is one count
- * wherever it is given. The viewer's own are in it; a writer leaves them out.
+ * The events the viewer may like, as `SELECT id, title`: every event either tab of the feed shows
+ * them (SAG-272), and the event of every review the title page shows them (ADR-056), so the like of
+ * a review is one count wherever it is given. The viewer's own are in it; a writer leaves them out.
  */
 const likeableEvents = (viewerId: string): SQL => sql`
-  SELECT a.id, m.title, a.actor_id ${shownEvents(viewerId)}
+  SELECT a.id, m.title, a.actor_id ${shownEvents(viewerId, "following")}
+  UNION
+  SELECT a.id, m.title, a.actor_id ${shownEvents(viewerId, "everyone")}
   UNION
   SELECT r.activity_id, m.title, r.user_id ${reviewsFrom}
   WHERE r.activity_id IS NOT NULL AND ${reviewShown(viewerId)}`;
 
 /**
- * One page of the feed of the viewer, newest first. `before` is the cursor of the page before, or
- * null for the newest. An event of today moves up when it is updated (ADR-054), so a page read
- * later can repeat or miss one of those: each page is read on its own, which is fine here.
+ * One page of a tab of the feed of the viewer, newest first. `before` is the cursor of the page
+ * before, or null for the newest. An event of today moves up when it is updated (ADR-054), so a page
+ * read later can repeat or miss one of those: each page is read on its own, which is fine here.
  */
 export async function readFeed(
   db: SqlExecutor,
   viewerId: string,
   locale: Locale,
+  tab: FeedTab,
   before: FeedCursor | null,
 ): Promise<FeedPage> {
+  // Postgres turns the comparison of the pair into a condition of the index on `created_at`, so a
+  // later page of "everyone" starts reading `activity_public_feed_idx` at the cursor.
   const after = before
     ? sql`AND (a.created_at, a.id) < ('epoch'::timestamptz + ${before.micros}::bigint * interval '1 microsecond', ${before.id}::uuid)`
     : sql``;
@@ -204,7 +258,7 @@ export async function readFeed(
            left(r.body, ${reviewStartLength}) AS review_start,
            char_length(r.body) > ${reviewStartLength} AS review_more, r.spoiler,
            r.id AS review_id, r.removed_at IS NOT NULL AS review_removed
-    ${shownEvents(viewerId)}
+    ${shownEvents(viewerId, tab)}
     ${after}
     ORDER BY a.created_at DESC, a.id DESC
     LIMIT ${feedPageSize + 1}
@@ -352,7 +406,11 @@ export async function likesForExport(
     SELECT a.type::text AS type, still.title, l.created_at
     FROM likes l
     JOIN activity a ON a.id = l.activity_id
-    LEFT JOIN (${likeableEvents(userId)}) still ON still.id = l.activity_id
+    -- One liked event at a time: the filter on the id reaches every branch of the union, so the
+    -- tab of everyone is never read for the whole site (SAG-272).
+    LEFT JOIN LATERAL (
+      SELECT e.title FROM (${likeableEvents(userId)}) e WHERE e.id = l.activity_id LIMIT 1
+    ) still ON TRUE
     WHERE l.user_id = ${userId}::uuid
     ORDER BY l.created_at, l.activity_id
   `)) as { rows: Record<string, unknown>[] };

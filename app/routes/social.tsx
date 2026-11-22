@@ -4,10 +4,15 @@ import { Form, Link, type ShouldRevalidateFunctionArgs } from "react-router";
 import type { Route } from "./+types/social";
 import { FeedEntry } from "~/components/FeedEntry";
 import { PersonRow } from "~/components/PersonRow";
-import { inputClass, linkClass, primaryButtonClass } from "~/lib/ui";
+import { inputClass, linkClass, primaryButtonClass, tabClass } from "~/lib/ui";
 import { getInstance, getLocale } from "~/middleware/i18next";
 import { requireUser } from "~server/auth/require";
-import { formatFeedCursor, parseFeedCursor, readFeed } from "~server/db/feed";
+import {
+  feedTabs,
+  parseFeedCursor,
+  parseFeedTab,
+  readFeed,
+} from "~server/db/feed";
 
 import {
   normalizePeopleQuery,
@@ -19,7 +24,7 @@ import { personCard } from "~server/db/person";
 import { mergePrivateHeaders } from "~server/http/cache";
 import { rateLimit } from "~server/rate-limit";
 import { getDb, getSearchLimiter } from "~server/runtime-env";
-import { socialBackPath } from "~server/social/back";
+import { feedPath, socialBackPath } from "~server/social/back";
 import { feedItems, type FeedItem } from "~server/social/feed-item";
 import { likeAction } from "~server/social/like-action";
 
@@ -65,12 +70,13 @@ export async function loader(args: Route.LoaderArgs) {
   const raw = (params.get("q") ?? "").trim();
   // Only as much as a username can be goes back into the field.
   const q = [...raw].slice(0, peopleQueryMaxLength + 1).join("");
+  const tab = parseFeedTab(params.get("tab"));
   const before = parseFeedCursor(params.get("before"));
   const locale = getLocale(context) === "en" ? "en" : "es";
 
   const [search, feed] = await Promise.all([
     searchOf(request, user.id, raw),
-    getDb().then((db) => readFeed(db, user.id, locale, before)),
+    getDb().then((db) => readFeed(db, user.id, locale, tab, before)),
   ]);
 
   return {
@@ -78,10 +84,12 @@ export async function loader(args: Route.LoaderArgs) {
     q,
     ...search,
     feed: {
+      tab,
+      tabs: feedTabs.map((key) => ({ key, href: feedPath(key, null) })),
       items: feedItems(feed.events),
-      next: feed.next ? formatFeedCursor(feed.next) : null,
-      // Not the first page: the page offers a way back to the newest.
-      older: before !== null,
+      // Not the first page: the page offers a way back to the newest of the same tab.
+      newest: before === null ? null : feedPath(tab, null),
+      older: feed.next ? feedPath(tab, feed.next) : null,
     },
   };
 }
@@ -125,6 +133,10 @@ export default function Social({ loaderData }: Route.ComponentProps) {
       <p className="text-fg-muted mt-2">{t("social.description")}</p>
 
       <Form method="get" role="search" className="mt-6">
+        {/* A search from Everyone keeps that tab in the feed below. */}
+        {feed.tab === "everyone" ? (
+          <input type="hidden" name="tab" value="everyone" />
+        ) : null}
         <label htmlFor="people-search" className="font-semibold">
           {t("social.inputLabel")}
         </label>
@@ -176,10 +188,35 @@ export default function Social({ loaderData }: Route.ComponentProps) {
         <h2 id="feed-title" className="text-2xl font-bold">
           {t("feed.title")}
         </h2>
-        <p className="text-fg-muted mt-2">{t("feed.description")}</p>
+        <nav aria-label={t("feed.tabs.label")} className="mt-4">
+          <ul className="flex flex-wrap gap-2">
+            {feed.tabs.map(({ key, href }) => (
+              <li key={key}>
+                <Link
+                  to={href}
+                  aria-current={key === feed.tab ? "page" : undefined}
+                  className={tabClass(key === feed.tab)}
+                >
+                  {key === "everyone"
+                    ? t("feed.tabs.everyone")
+                    : t("feed.tabs.following")}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <p className="text-fg-muted mt-4">
+          {feed.tab === "everyone"
+            ? t("feed.descriptionEveryone")
+            : t("feed.description")}
+        </p>
         {feed.items.length === 0 ? (
           <p className="text-fg-muted mt-6">
-            {feed.older ? t("feed.noOlder") : t("feed.empty")}
+            {feed.newest
+              ? t("feed.noOlder")
+              : feed.tab === "everyone"
+                ? t("feed.emptyEveryone")
+                : t("feed.empty")}
           </p>
         ) : (
           <ul className="mt-6 space-y-3">
@@ -188,23 +225,20 @@ export default function Social({ loaderData }: Route.ComponentProps) {
             ))}
           </ul>
         )}
-        {feed.next || feed.older ? (
+        {feed.older || feed.newest ? (
           <nav
             aria-label={t("feed.pagesLabel")}
             className="mt-6 flex flex-wrap justify-between gap-3"
           >
-            {feed.older ? (
-              <Link to="/social" className={linkClass}>
+            {feed.newest ? (
+              <Link to={feed.newest} className={linkClass}>
                 {t("feed.newest")}
               </Link>
             ) : (
               <span />
             )}
-            {feed.next ? (
-              <Link
-                to={`/social?${new URLSearchParams({ before: feed.next })}`}
-                className={linkClass}
-              >
+            {feed.older ? (
+              <Link to={feed.older} className={linkClass}>
                 {t("feed.older")}
               </Link>
             ) : null}
