@@ -199,7 +199,7 @@ See [ADR-010](adr/010-ci-cd-and-repository-rules.md).
 | Staging     | `sagashelf-staging` on `workers.dev`   | `staging`     | Built from `main`, own Neon branch, `noindex` (ADR-065)    |
 | Production  | <https://sagashelf.app>                | `production`  | `www` redirects to the apex domain (SAG-7)                 |
 
-\* The default value comes from `wrangler.jsonc`. Nothing reads `APP_ENV` yet. Only the apex domain may be indexed: every Worker response from another host says `X-Robots-Tag: noindex, nofollow`.
+\* The default value comes from `wrangler.jsonc`. Nothing reads `APP_ENV` yet. Every Worker response from a `*.workers.dev` host (staging, previews, production's `workers.dev` address) says `X-Robots-Tag: noindex, nofollow`.
 
 ## Limits that shape the design
 

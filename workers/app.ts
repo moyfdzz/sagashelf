@@ -33,8 +33,8 @@ export default {
       }
     }
 
-    // Every response the Worker produces carries the security headers, and only the apex domain
-    // may be indexed (staging and the previews live on workers.dev, SAG-268).
+    // Every response the Worker produces carries the security headers, and no workers.dev host
+    // may be indexed (staging, the previews and production's second address, SAG-268).
     return applySecurityHeaders(response, {
       indexable: isIndexableHost(request.url),
     });
