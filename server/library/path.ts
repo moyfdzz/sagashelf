@@ -2,9 +2,9 @@ import { z } from "zod";
 
 import {
   libraryQuerySchema,
-  sectionOrder,
+  librarySections,
   type LibraryQuery,
-  type LibraryStatus,
+  type LibrarySectionKey,
   type LibraryType,
   type LibraryView,
 } from "./schema";
@@ -16,7 +16,7 @@ export type Change = {
   /** Drops the search, the filters and the sort. The tab and the view stay. */
   clear?: boolean;
   /** One section goes to another page; the other sections stay where they are. */
-  section?: { status: LibraryStatus; page: number };
+  section?: { status: LibrarySectionKey; page: number };
   /** Drops the exact score and keeps the rest of the filters. */
   unrate?: boolean;
   /** Drops the genre and keeps the rest of the filters. */
@@ -31,7 +31,7 @@ export type Change = {
  */
 export function libraryPath(
   query: LibraryQuery,
-  pages: Record<LibraryStatus, number>,
+  pages: Record<LibrarySectionKey, number>,
   change: Change = {},
 ): string {
   const params = new URLSearchParams();
@@ -49,7 +49,7 @@ export function libraryPath(
   const view = change.view ?? query.view;
   if (view) params.set("view", view);
   if (change.section || change.keepPages) {
-    for (const status of sectionOrder) {
+    for (const status of librarySections) {
       const page =
         change.section && status === change.section.status
           ? change.section.page

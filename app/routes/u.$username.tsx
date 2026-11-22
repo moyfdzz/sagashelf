@@ -28,7 +28,7 @@ import {
   requestFollow,
 } from "~server/db/follow-requests";
 import {
-  profileStatuses,
+  profileSectionKeys,
   getProfileSections,
 } from "~server/db/profile-library";
 import {
@@ -215,7 +215,7 @@ export async function loader(args: Route.LoaderArgs) {
       description,
       items,
     })),
-    sections: profileStatuses.map((status) => ({
+    sections: profileSectionKeys.map((status) => ({
       status,
       total: sections[status].total,
       entries: sections[status].entries.map(posterCard),

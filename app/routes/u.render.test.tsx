@@ -630,6 +630,37 @@ describe("the link to all the titles of a section of a profile (SAG-127)", () =>
   });
 });
 
+describe("the favorites of a profile (SAG-112)", () => {
+  const withFavorites = (total: number) =>
+    fullData({
+      sections: [
+        { ...section("favorites", total), entries: total ? [entry] : [] },
+        section("in_progress", 1),
+        section("planned", 0),
+        section("completed", 1),
+      ],
+    });
+
+  it("come before the other sections, with a link to all of them when there are more", async () => {
+    const html = await render(profile(withFavorites(14)));
+
+    expect(html).toContain('id="section-favorites"');
+    expect(html.indexOf(">Favoritos</h2>")).toBeGreaterThan(0);
+    expect(html.indexOf(">Favoritos</h2>")).toBeLessThan(
+      html.indexOf("Viendo o leyendo ahora"),
+    );
+    expect(html).toContain('href="/u/ana_reads/library/favorites"');
+    expect(html).toContain('aria-label="Ver todos: Favoritos"');
+  });
+
+  it("are not drawn while the viewer may see none", async () => {
+    const html = await render(profile(withFavorites(0)));
+
+    expect(html).not.toContain("section-favorites");
+    expect(html).not.toContain(">Favoritos</h2>");
+  });
+});
+
 describe("the page of a section of a profile (SAG-127)", () => {
   const sectionData = (overrides: Record<string, unknown> = {}) => ({
     title: "Completadas de @ana_reads | SagaShelf",

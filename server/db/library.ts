@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 
 import { activityCtes } from "./activity";
 import { escapeLike } from "./escape-like";
+import { sectionsOfEntrySql } from "./favorites";
 import { activityOf, rewatchActivity } from "../library/activity";
 import type { ProfileDb } from "./profile";
 import { libraryEntries, mediaItems } from "./schema";
@@ -9,9 +10,10 @@ import { adultShownSql, localizedTitleSql, sharedTitleSql } from "./titles";
 import type { Locale } from "../providers/types";
 import type { EntryState, SeasonCount } from "../library/rules";
 import {
+  librarySections,
   pageSize,
-  sectionOrder,
   type LibraryQuery,
+  type LibrarySectionKey,
   type LibraryStatus,
   type LibraryType,
   type Visibility,
@@ -55,6 +57,8 @@ export type StoredEntry = EntryState & {
   imageUrl: string | null;
   /** Whether the person is told about the new episodes of this title (SAG-101). */
   notifyNewEpisodes: boolean;
+  /** Whether the person marked this title as a favorite (SAG-112). */
+  favorite: boolean;
   updatedAt: Date;
   /**
    * `updated_at` with its microseconds, as text. A JavaScript date keeps milliseconds only, so a
@@ -78,6 +82,7 @@ const entryColumns = (locale: Locale) => ({
   notes: libraryEntries.notes,
   visibility: libraryEntries.visibility,
   notifyNewEpisodes: libraryEntries.notifyNewEpisodes,
+  favorite: sql<boolean>`(${libraryEntries.favoritedAt} IS NOT NULL)`,
   updatedAt: libraryEntries.updatedAt,
   version: versionSql,
   title: localizedTitleSql("media_items", locale),
@@ -407,7 +412,8 @@ function filtersOf(
 }
 
 export type LibrarySection = {
-  status: LibraryStatus;
+  /** The status of the section, or `favorites` (SAG-112). */
+  status: LibrarySectionKey;
   /** Every entry of the section that matches, not only the ones of this page. */
   total: number;
   page: number;
@@ -418,13 +424,16 @@ export type LibrarySection = {
 export type Library = {
   /** Entries that match the search and the filters, by tab: all of them, and each type. */
   counts: Record<"all" | LibraryType, number>;
-  /** The five sections of the tab, in the order they are shown, empty ones included. */
+  /** The favorites and the five statuses of the tab, in the order they are shown, empty ones included. */
   sections: LibrarySection[];
 };
 
+// Each entry is in the section of its status, and a favorite also in `favorites` (SAG-112).
+const sectionsOfEntry = sectionsOfEntrySql("library_entries");
+
 /**
  * The library of this person for one tab: how many entries each tab has, and a page of every
- * status section. Two queries however many sections there are: one counts by type and status
+ * section. Two queries however many sections there are: one counts by type and status
  * (which gives the totals and clamps each page to the last one that exists), and one takes the
  * page of every section with a window function. The search and the filters apply to both, the
  * type only to the second.
@@ -436,11 +445,11 @@ export async function listLibrary(
   locale: Locale,
 ): Promise<Library> {
   const { rows: counted } = (await db.execute(sql`
-    SELECT ${mediaItems.type}::text AS type, ${libraryEntries.status}::text AS status,
-           count(*)::int AS total
+    SELECT ${mediaItems.type}::text AS type, s.section, count(*)::int AS total
     FROM ${libraryEntries}
     JOIN ${mediaItems} ON ${libraryEntries.mediaId} = ${mediaItems.id}
-    WHERE ${filtersOf(userId, query, false)}
+    ${sectionsOfEntry}
+    WHERE ${filtersOf(userId, query, false)} AND s.section IS NOT NULL
     GROUP BY 1, 2
   `)) as RawRows;
 
@@ -456,25 +465,28 @@ export async function listLibrary(
   for (const row of counted) {
     const total = Number(row.total);
     const type = String(row.type);
-    counts.all += total;
-    if (type in counts) counts[type as LibraryType] += total;
+    const section = String(row.section);
+    // A favorite is counted once, in its status.
+    if (section !== "favorites") {
+      counts.all += total;
+      if (type in counts) counts[type as LibraryType] += total;
+    }
     if (!query.type || query.type === type) {
-      const status = String(row.status);
-      totals[status] = (totals[status] ?? 0) + total;
+      totals[section] = (totals[section] ?? 0) + total;
     }
   }
 
   // A page past the last one (a link that went stale) shows the last one.
-  const pageCount = (status: LibraryStatus) =>
-    Math.max(1, Math.ceil((totals[status] ?? 0) / pageSize));
+  const pageCount = (section: LibrarySectionKey) =>
+    Math.max(1, Math.ceil((totals[section] ?? 0) / pageSize));
   const pages = Object.fromEntries(
-    sectionOrder.map((status) => [
-      status,
-      Math.min(query.pages[status], pageCount(status)),
+    librarySections.map((section) => [
+      section,
+      Math.min(query.pages[section], pageCount(section)),
     ]),
-  ) as Record<LibraryStatus, number>;
+  ) as Record<LibrarySectionKey, number>;
 
-  const byStatus = new Map<string, LibraryRow[]>();
+  const bySection = new Map<string, LibraryRow[]>();
   if (Object.keys(totals).length > 0) {
     const pagesJson = JSON.stringify(pages);
     const { rows } = (await db.execute(sql`
@@ -483,6 +495,7 @@ export async function listLibrary(
                ${localizedTitleSql("media_items", locale)} AS title,
                ${mediaItems.type}::text AS type, ${mediaItems.year} AS year,
                ${mediaItems.imageUrl} AS image_url, ${libraryEntries.status}::text AS status,
+               s.section,
                ${libraryEntries.progress} AS progress, ${libraryEntries.score} AS score,
                ${libraryEntries.progressUnit} AS progress_unit,
                ${libraryEntries.progressTotal} AS progress_total,
@@ -498,20 +511,22 @@ export async function listLibrary(
                  WHERE e.media_id = ${mediaItems.id} AND e.kind = 'episode' AND s.number > 0
                ) AS total_episodes,
                row_number() OVER (
-                 PARTITION BY ${libraryEntries.status}
+                 PARTITION BY s.section
                  ORDER BY ${sql.join(orderBy(locale)[query.sort], sql`, `)}, ${libraryEntries.id}
                ) AS rn
         FROM ${libraryEntries}
         JOIN ${mediaItems} ON ${libraryEntries.mediaId} = ${mediaItems.id}
-        WHERE ${filtersOf(userId, query, true)}
+        ${sectionsOfEntry}
+        WHERE ${filtersOf(userId, query, true)} AND s.section IS NOT NULL
       ) ranked
-      WHERE ranked.rn > ((${pagesJson}::jsonb ->> ranked.status)::int - 1) * ${pageSize}::int
-        AND ranked.rn <= (${pagesJson}::jsonb ->> ranked.status)::int * ${pageSize}::int
+      WHERE ranked.rn > ((${pagesJson}::jsonb ->> ranked.section)::int - 1) * ${pageSize}::int
+        AND ranked.rn <= (${pagesJson}::jsonb ->> ranked.section)::int * ${pageSize}::int
       ORDER BY ranked.rn
     `)) as RawRows;
     for (const row of rows) {
       const status = String(row.status);
-      const list = byStatus.get(status) ?? [];
+      const section = String(row.section);
+      const list = bySection.get(section) ?? [];
       list.push({
         mediaId: String(row.media_id),
         title: String(row.title),
@@ -532,18 +547,18 @@ export async function listLibrary(
         progressTotal:
           row.progress_total === null ? null : Number(row.progress_total),
       });
-      byStatus.set(status, list);
+      bySection.set(section, list);
     }
   }
 
   return {
     counts,
-    sections: sectionOrder.map((status) => ({
-      status,
-      total: totals[status] ?? 0,
-      page: pages[status],
-      pages: pageCount(status),
-      rows: byStatus.get(status) ?? [],
+    sections: librarySections.map((section) => ({
+      status: section,
+      total: totals[section] ?? 0,
+      page: pages[section],
+      pages: pageCount(section),
+      rows: bySection.get(section) ?? [],
     })),
   };
 }

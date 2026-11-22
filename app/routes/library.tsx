@@ -23,7 +23,7 @@ import {
   searchMaxLength,
   visibilityLevels,
   sortOptions,
-  type LibraryStatus,
+  type LibrarySectionKey,
 } from "~server/library/schema";
 import {
   chooseView,
@@ -96,7 +96,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
   const { query, view, counts, sections } = loaderData;
   const pages = Object.fromEntries(
     sections.map((section) => [section.status, section.page]),
-  ) as Record<LibraryStatus, number>;
+  ) as Record<LibrarySectionKey, number>;
   const searching = Boolean(
     query.q ||
     query.year ||

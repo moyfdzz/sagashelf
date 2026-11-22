@@ -72,6 +72,8 @@ export type EntryToWrite = {
   visibility: "public" | "friends" | "private";
   /** Used only when the entry is new, like the visibility; an existing entry keeps its own (SAG-101). */
   notifyNewEpisodes: boolean;
+  /** Used only when the entry is new, like the visibility; an existing entry keeps its own (SAG-112). */
+  favoritedAt: string | null;
   viewings: {
     startedOn: string | null;
     finishedOn: string | null;
@@ -108,6 +110,7 @@ export async function writeEntries(
       notes: entry.notes,
       visibility: entry.visibility,
       notify_new_episodes: entry.notifyNewEpisodes,
+      favorited_at: entry.favoritedAt,
       viewings: entry.viewings.map((viewing) => ({
         started_on: viewing.startedOn,
         finished_on: viewing.finishedOn,
@@ -126,16 +129,19 @@ export async function writeEntries(
       SELECT * FROM jsonb_to_recordset(${payload}::jsonb) AS x(
         media_id uuid, status text, progress int, progress_unit text, progress_total int,
         score int, started_at date, finished_at date, notes text, visibility text,
-        notify_new_episodes boolean, viewings jsonb
+        notify_new_episodes boolean, favorited_at timestamptz, viewings jsonb
       )
     ),
     written AS (
       INSERT INTO library_entries
         (user_id, media_id, status, progress, progress_unit, progress_total, score, started_at,
-         finished_at, notes, visibility, notify_new_episodes)
+         finished_at, notes, visibility, notify_new_episodes, favorited_at)
       SELECT ${userId}::uuid, media_id, status::library_status, progress, progress_unit,
              progress_total, score, started_at, finished_at, notes, visibility::privacy_level,
-             coalesce(notify_new_episodes, true)
+             coalesce(notify_new_episodes, true),
+             -- A time from the future in a file edited by hand would keep the title first forever.
+             -- Not least(): it skips a null and would mark every entry of the file.
+             CASE WHEN favorited_at > now() THEN now() ELSE favorited_at END
       FROM input
       ON CONFLICT ON CONSTRAINT library_entries_user_media_unique ${onConflict}
       RETURNING id, media_id, (xmax = 0) AS added

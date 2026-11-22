@@ -4,9 +4,12 @@ import { Link } from "react-router";
 import { PosterGrid, type PosterGridEntry } from "~/components/PosterGrid";
 import { linkClass } from "~/lib/ui";
 
-/** One section of the library on a profile (SAG-107): its titles and a link to all of them. */
+/**
+ * One section of the library on a profile (SAG-107), or its favorites (SAG-112): its titles and a
+ * link to all of them.
+ */
 export type ProfileSectionData = {
-  status: "in_progress" | "planned" | "completed";
+  status: "favorites" | "in_progress" | "planned" | "completed";
   total: number;
   entries: PosterGridEntry[];
 };

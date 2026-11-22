@@ -302,6 +302,13 @@
       "when": 1795361088010,
       "tag": "0042_reviews_imported_at",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1795365105287,
+      "tag": "0043_library_favorited_at",
+      "breakpoints": true
     }
   ]
 }

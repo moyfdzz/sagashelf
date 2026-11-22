@@ -12,8 +12,8 @@ import { getOptionalUser } from "~server/auth/require";
 import {
   getProfileSectionPage,
   maxSectionPage,
-  profileStatuses,
-  type ProfileStatus,
+  profileSectionKeys,
+  type ProfileSectionKey,
 } from "~server/db/profile-library";
 import { findViewableProfile } from "~server/db/profile-lookup";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
@@ -24,8 +24,8 @@ import { getDb } from "~server/runtime-env";
 
 const notFound = () => data(null, { status: 404, headers: privateHeaders });
 
-const isStatus = (value: string): value is ProfileStatus =>
-  (profileStatuses as readonly string[]).includes(value);
+const isStatus = (value: string): value is ProfileSectionKey =>
+  (profileSectionKeys as readonly string[]).includes(value);
 
 const isType = (value: string): value is LibraryType =>
   (libraryTypes as readonly string[]).includes(value);

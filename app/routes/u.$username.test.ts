@@ -62,7 +62,7 @@ vi.mock("~server/db/reports", () => ({
   findMyReports: mocks.findMyReports,
 }));
 vi.mock("~server/db/profile-library", () => ({
-  profileStatuses: ["in_progress", "planned", "completed"],
+  profileSectionKeys: ["favorites", "in_progress", "planned", "completed"],
   getProfileSections: mocks.getProfileSections,
 }));
 vi.mock("~server/db/profile-lists", () => ({
@@ -93,6 +93,7 @@ const head = (overrides: Record<string, unknown> = {}) => ({
 });
 
 const emptySections = () => ({
+  favorites: { total: 0, entries: [] },
   in_progress: { total: 0, entries: [] },
   planned: { total: 0, entries: [] },
   completed: { total: 0, entries: [] },
@@ -336,11 +337,12 @@ describe("the profile page: what it asks and what it answers (SAG-107)", () => {
       expect(result.bio).toBe("A bio only some may read");
       expect(result.counts).toEqual({ followers: 3, following: 2, friends: 1 });
       expect(result.sections.map((section) => section.status)).toEqual([
+        "favorites",
         "in_progress",
         "planned",
         "completed",
       ]);
-      expect(result.sections[0]).toMatchObject({
+      expect(result.sections[1]).toMatchObject({
         total: 14,
         entries: [
           {

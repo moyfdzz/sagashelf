@@ -149,6 +149,7 @@ describe("parseImportFile", () => {
     const read = entries[0]?.entry as ImportEntry;
     expect(Object.keys(read).sort()).toEqual(
       [
+        "favoritedAt",
         "finishedAt",
         "notes",
         "notifyNewEpisodes",
@@ -411,5 +412,59 @@ describe("the alerts switch of an entry (SAG-101)", () => {
         .notifyNewEpisodes,
     ).toBe(false);
     expect(normalizeImported(read(), series).notifyNewEpisodes).toBe(true);
+  });
+});
+
+describe("the favorite mark of an entry (SAG-112)", () => {
+  const series = { episodes: 12, type: "series" };
+  const read = (overrides: Record<string, unknown> = {}) => {
+    const [first] = parsed(file([entry(overrides)])).entries;
+    if (!first) throw new Error("Expected an entry");
+    return first.entry;
+  };
+
+  it("reads the time the file says, with its offset", () => {
+    expect(read({ favoritedAt: "2026-11-20T18:30:00.000Z" }).favoritedAt).toBe(
+      "2026-11-20T18:30:00.000Z",
+    );
+    expect(read({ favoritedAt: "2026-11-20T12:30:00-06:00" }).favoritedAt).toBe(
+      "2026-11-20T12:30:00-06:00",
+    );
+  });
+
+  it("reads the first instant Postgres can store", () => {
+    expect(read({ favoritedAt: "0001-01-01T00:00:00Z" }).favoritedAt).toBe(
+      "0001-01-01T00:00:00Z",
+    );
+  });
+
+  it("reads it as not a favorite when the file does not say, as in a file from before favorites", () => {
+    expect(read().favoritedAt).toBeNull();
+  });
+
+  it.each([
+    ["yes"],
+    [true],
+    ["2026-11-20"],
+    ["2026-11-20T18:30:00"],
+    [0],
+    [[]],
+    // Postgres has no year 0: it would make the statement of the whole file fail.
+    ["0000-06-01T00:00:00Z"],
+    // The year 1 in its own zone, but the year 0 in UTC.
+    ["0001-01-01T00:00:00+05:00"],
+  ])(
+    "reads %j as not a favorite: only a time with its offset is one",
+    (value) => {
+      expect(read({ favoritedAt: value }).favoritedAt).toBeNull();
+    },
+  );
+
+  it("goes through the rules of an import as it is", () => {
+    expect(
+      normalizeImported(read({ favoritedAt: "2026-11-20T18:30:00Z" }), series)
+        .favoritedAt,
+    ).toBe("2026-11-20T18:30:00Z");
+    expect(normalizeImported(read(), series).favoritedAt).toBeNull();
   });
 });

@@ -404,9 +404,16 @@ describe("getSeasonCounts and totalEpisodes", () => {
 const query = (params: Record<string, string> = {}) =>
   libraryQuerySchema.parse(params);
 
-/** Every row of every section, in the order of the sections. */
+/**
+ * The sections of the statuses, in their order. The favorites (SAG-112) come first and have tests
+ * of their own in `db/favorites.integration.test.ts`.
+ */
+const statuses = (library: Library) =>
+  library.sections.filter((section) => section.status !== "favorites");
+
+/** Every row of every section of a status, in the order of the sections. */
 const flat = (library: Library) =>
-  library.sections.flatMap((section) => section.rows);
+  statuses(library).flatMap((section) => section.rows);
 
 describe("listLibrary", () => {
   async function fill() {
@@ -451,7 +458,7 @@ describe("listLibrary", () => {
     const library = await listLibrary(db, ana.id, query(), "es");
 
     expect(
-      library.sections.map((section) => [
+      statuses(library).map((section) => [
         section.status,
         section.total,
         section.rows.map((row) => row.title),
@@ -463,7 +470,7 @@ describe("listLibrary", () => {
       ["dropped", 0, []],
       ["completed", 1, ["Matrix"]],
     ]);
-    expect(library.sections[0]?.rows[0]).toMatchObject({
+    expect(statuses(library)[0]?.rows[0]).toMatchObject({
       mediaId: titan,
       status: "in_progress",
       progress: 2,
@@ -472,7 +479,7 @@ describe("listLibrary", () => {
       timesWatched: 0,
     });
     // Only the completed title counts as watched once.
-    expect(library.sections[4]?.rows[0]).toMatchObject({
+    expect(statuses(library)[4]?.rows[0]).toMatchObject({
       totalEpisodes: 0,
       timesWatched: 1,
     });
@@ -497,7 +504,7 @@ describe("listLibrary", () => {
     const library = await listLibrary(db, ana.id, query(), "es");
 
     expect(library.counts.all).toBe(0);
-    expect(library.sections.map((section) => section.total)).toEqual([
+    expect(statuses(library).map((section) => section.total)).toEqual([
       0, 0, 0, 0, 0,
     ]);
     expect(flat(library)).toEqual([]);
@@ -525,7 +532,7 @@ describe("listLibrary", () => {
     );
 
     expect(flat(library).map((row) => row.title)).toEqual(["Matrix"]);
-    expect(library.sections.map((section) => section.total)).toEqual([
+    expect(statuses(library).map((section) => section.total)).toEqual([
       0, 0, 0, 0, 1,
     ]);
     expect(library.counts).toMatchObject({ all: 3, anime: 2, movie: 1 });
@@ -781,7 +788,7 @@ describe("listLibrary", () => {
         "es",
       );
       expect(library.counts).toMatchObject({ all: 2, anime: 1, movie: 1 });
-      expect(library.sections.map((section) => section.total)).toEqual([
+      expect(statuses(library).map((section) => section.total)).toEqual([
         1, 0, 0, 0, 1,
       ]);
     });
@@ -798,7 +805,7 @@ describe("listLibrary", () => {
         );
         const rows = flat(library).length;
         expect(rows).toBe(library.counts.all);
-        expect(library.sections.reduce((sum, s) => sum + s.total, 0)).toBe(
+        expect(statuses(library).reduce((sum, s) => sum + s.total, 0)).toBe(
           rows,
         );
       }
@@ -888,7 +895,7 @@ describe("listLibrary", () => {
 
     for (const sort of ["recent", "title", "score", "year"]) {
       const library = await listLibrary(db, ana.id, query({ sort }), "es");
-      expect(library.sections.map((section) => section.status)).toEqual([
+      expect(statuses(library).map((section) => section.status)).toEqual([
         "in_progress",
         "planned",
         "paused",
@@ -912,7 +919,7 @@ describe("listLibrary", () => {
 
     const library = await listLibrary(db, ana.id, query(), "es");
 
-    expect(library.sections[1]?.rows.map((row) => row.title)).toEqual([
+    expect(statuses(library)[1]?.rows.map((row) => row.title)).toEqual([
       "Segundo",
       "Primero",
     ]);
@@ -946,7 +953,7 @@ describe("listLibrary", () => {
         "es",
       );
 
-      const completedSection = library.sections[4];
+      const completedSection = statuses(library)[4];
       expect(completedSection).toMatchObject({
         status: "completed",
         total: 30,
@@ -954,8 +961,8 @@ describe("listLibrary", () => {
         pages: 3,
       });
       expect(completedSection?.rows).toHaveLength(pageSize);
-      expect(library.sections[1]).toMatchObject({ total: 14, pages: 2 });
-      expect(library.sections[1]?.rows).toHaveLength(pageSize);
+      expect(statuses(library)[1]).toMatchObject({ total: 14, pages: 2 });
+      expect(statuses(library)[1]?.rows).toHaveLength(pageSize);
     });
 
     it("moves one section to another page and leaves the rest", async () => {
@@ -968,8 +975,8 @@ describe("listLibrary", () => {
         "es",
       );
 
-      expect(library.sections[4]?.page).toBe(3);
-      expect(library.sections[4]?.rows.map((row) => row.title)).toEqual([
+      expect(statuses(library)[4]?.page).toBe(3);
+      expect(statuses(library)[4]?.rows.map((row) => row.title)).toEqual([
         "Titulo 25",
         "Titulo 26",
         "Titulo 27",
@@ -977,8 +984,8 @@ describe("listLibrary", () => {
         "Titulo 29",
         "Titulo 30",
       ]);
-      expect(library.sections[1]?.page).toBe(1);
-      expect(library.sections[1]?.rows[0]?.title).toBe("Pendiente 01");
+      expect(statuses(library)[1]?.page).toBe(1);
+      expect(statuses(library)[1]?.rows[0]?.title).toBe("Pendiente 01");
     });
 
     it("shows the last page for a page that does not exist", async () => {
@@ -991,10 +998,10 @@ describe("listLibrary", () => {
         "es",
       );
 
-      expect(library.sections[4]).toMatchObject({ page: 3 });
-      expect(library.sections[4]?.rows).toHaveLength(6);
-      expect(library.sections[1]).toMatchObject({ page: 2 });
-      expect(library.sections[1]?.rows).toHaveLength(2);
+      expect(statuses(library)[4]).toMatchObject({ page: 3 });
+      expect(statuses(library)[4]?.rows).toHaveLength(6);
+      expect(statuses(library)[1]).toMatchObject({ page: 2 });
+      expect(statuses(library)[1]?.rows).toHaveLength(2);
     });
 
     it("does not repeat or lose an entry from one page to the next when they tie", async () => {
@@ -1014,7 +1021,7 @@ describe("listLibrary", () => {
           "es",
         );
         seen.push(
-          ...(library.sections[4]?.rows ?? []).map((row) => row.mediaId),
+          ...(statuses(library)[4]?.rows ?? []).map((row) => row.mediaId),
         );
       }
 

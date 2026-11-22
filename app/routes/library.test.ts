@@ -62,6 +62,7 @@ describe("the library page loader", () => {
         visibility: "public",
         sort: "score",
         pages: {
+          favorites: 1,
           in_progress: 1,
           planned: 1,
           paused: 1,

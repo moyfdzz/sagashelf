@@ -19,7 +19,7 @@ vi.mock("~server/db/profile-lookup", () => ({
 }));
 vi.mock("~server/db/profile-library", () => ({
   maxSectionPage: 100,
-  profileStatuses: ["in_progress", "planned", "completed"],
+  profileSectionKeys: ["favorites", "in_progress", "planned", "completed"],
   getProfileSectionPage: mocks.getProfileSectionPage,
 }));
 vi.mock("~/middleware/i18next", () => ({
@@ -124,6 +124,20 @@ describe("the page of a section of a profile (SAG-127)", () => {
       "user-from-session",
       { status: "in_progress", type: "book", page: 3, locale: "en" },
     );
+  });
+
+  it("gives the page of the favorites, with the same rules as a status (SAG-112)", async () => {
+    const result = await load("favorites");
+
+    expect(mocks.getProfileSectionPage).toHaveBeenCalledWith(
+      db,
+      "owner-id",
+      "public",
+      "stranger",
+      "user-from-session",
+      { status: "favorites", type: null, page: 1, locale: "en" },
+    );
+    expect(result.status).toBe("favorites");
   });
 
   it("a visitor asks with no viewer", async () => {

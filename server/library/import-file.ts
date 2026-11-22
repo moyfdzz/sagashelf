@@ -34,6 +34,9 @@ const isoDate = z
     );
   });
 
+/** The first instant Postgres can store: it has no year 0. */
+const firstInstant = Date.parse("0001-01-01T00:00:00Z");
+
 // The text counts characters, as the database does: an emoji is one.
 const shortText = (max: number) =>
   z
@@ -81,6 +84,15 @@ export const importEntrySchema = z.object({
   // Missing (a file from before the switch existed) or anything but false reads as on, which is what
   // an entry did before there was a switch (SAG-101).
   notifyNewEpisodes: z.boolean().catch(true),
+  // When the title was marked as a favorite (SAG-112). Missing (a file from before favorites) or not
+  // a time with its offset reads as "not a favorite".
+  // Postgres has no year 0, so a time before the year 1 (in UTC, after its offset) would make the
+  // statement that writes the whole file fail: it reads as "not a favorite" too.
+  favoritedAt: z.iso
+    .datetime({ offset: true })
+    .refine((value) => Date.parse(value) >= firstInstant)
+    .nullable()
+    .catch(null),
   viewings: z.array(viewingSchema).max(maxViewings).catch([]),
 });
 
@@ -267,6 +279,7 @@ export function normalizeImported(
   notes: string | null;
   visibility: ImportEntry["visibility"];
   notifyNewEpisodes: boolean;
+  favoritedAt: string | null;
 } {
   let { status, progress } = entry;
   const allowed = progressUnitsFor(title.type);
@@ -289,5 +302,6 @@ export function normalizeImported(
     notes: entry.notes,
     visibility: keepVisibility ? entry.visibility : "private",
     notifyNewEpisodes: entry.notifyNewEpisodes,
+    favoritedAt: entry.favoritedAt,
   };
 }

@@ -39,6 +39,7 @@
     "server/db/episode-alerts.ts",
     "server/db/erase-user.ts",
     "server/db/escape-like.ts",
+    "server/db/favorites.ts",
     "server/db/feed.ts",
     "server/db/follow-requests.ts",
     "server/db/follows.ts",

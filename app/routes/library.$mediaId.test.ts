@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   removeEntry: vi.fn(),
   rewatchEntry: vi.fn(),
   setEntryNotifyNewEpisodes: vi.fn(),
+  setEntryFavorite: vi.fn(),
   listViewings: vi.fn(),
   listsForTitle: vi.fn(),
   addViewing: vi.fn(),
@@ -32,6 +33,9 @@ vi.mock("~server/db/library", () => ({
   setEntryNotifyNewEpisodes: mocks.setEntryNotifyNewEpisodes,
   totalEpisodes: (seasons: { episodes: number }[]) =>
     seasons.reduce((sum, season) => sum + season.episodes, 0),
+}));
+vi.mock("~server/db/favorites", () => ({
+  setEntryFavorite: mocks.setEntryFavorite,
 }));
 vi.mock("~server/db/list-items", () => ({
   listsForTitle: mocks.listsForTitle,
@@ -74,6 +78,7 @@ const stored = {
   visibility: "private",
   version: "2026-11-01 10:00:00.123456",
   notifyNewEpisodes: true,
+  favorite: false,
   updatedAt: new Date(),
 };
 
@@ -90,6 +95,7 @@ beforeEach(() => {
   mocks.removeEntry.mockReset().mockResolvedValue(true);
   mocks.rewatchEntry.mockReset().mockResolvedValue("saved");
   mocks.setEntryNotifyNewEpisodes.mockReset().mockResolvedValue(true);
+  mocks.setEntryFavorite.mockReset().mockResolvedValue(true);
   mocks.listViewings.mockReset().mockResolvedValue([]);
   mocks.listsForTitle.mockReset().mockResolvedValue([]);
   mocks.addViewing.mockReset().mockResolvedValue("ok");
@@ -719,6 +725,90 @@ describe("the alerts of new episodes of a title (SAG-101)", () => {
     );
     expect(await statusOf(send({ intent: "notify", notify: "on" }))).toBe(302);
     expect(mocks.setEntryNotifyNewEpisodes).not.toHaveBeenCalled();
+  });
+});
+
+describe("the favorite mark of a title (SAG-112)", () => {
+  type Answer = {
+    data: Record<string, unknown>;
+    init?: { headers?: Record<string, string> };
+  };
+
+  it("gives the page the mark of the entry", async () => {
+    const off = (await load()) as unknown as { entry: { favorite: boolean } };
+    mocks.getEntry.mockResolvedValue({ ...stored, favorite: true });
+    const on = (await load()) as unknown as { entry: { favorite: boolean } };
+
+    expect(off.entry.favorite).toBe(false);
+    expect(on.entry.favorite).toBe(true);
+  });
+
+  it.each([
+    ["on", true, "favorite_on"],
+    ["off", false, "favorite_off"],
+  ] as const)(
+    "marks it %s for the person of the session and the title of the page, and says so",
+    async (value, favorite, saved) => {
+      const result = (await send({
+        intent: "favorite",
+        favorite: value,
+      })) as unknown as Answer;
+
+      expect(mocks.setEntryFavorite).toHaveBeenCalledWith(
+        { fake: "database" },
+        "user-1",
+        mediaId,
+        favorite,
+      );
+      expect(result.data).toMatchObject({ ok: true, saved });
+      expect(typeof result.data.savedAt).toBe("number");
+      expect(result.init?.headers?.["Cache-Control"]).toBe("private, no-store");
+      expect(mocks.getEntry).not.toHaveBeenCalled();
+      expect(mocks.saveEntry).not.toHaveBeenCalled();
+    },
+  );
+
+  it("answers 404 when the person has no such entry, which is also what somebody else's looks like", async () => {
+    mocks.setEntryFavorite.mockResolvedValue(false);
+
+    expect(await statusOf(send({ intent: "favorite", favorite: "on" }))).toBe(
+      404,
+    );
+  });
+
+  it.each([
+    ["no value", {}],
+    ["a yes written out", { favorite: "true" }],
+    ["a field the form does not have", { favorite: "on", status: "completed" }],
+    ["the person in the form", { favorite: "on", userId: "someone-else" }],
+  ])("refuses %s and saves nothing", async (_name, extra) => {
+    expect(await statusOf(send({ intent: "favorite", ...extra }))).toBe(400);
+    expect(mocks.setEntryFavorite).not.toHaveBeenCalled();
+  });
+
+  it("is refused from another site, without a session and over the limit, like every other write", async () => {
+    expect(
+      await statusOf(
+        send(
+          { intent: "favorite", favorite: "on" },
+          { Origin: "https://evil.example" },
+        ),
+      ),
+    ).toBe(403);
+
+    mocks.limit.mockResolvedValue({ success: false });
+    expect(await statusOf(send({ intent: "favorite", favorite: "on" }))).toBe(
+      429,
+    );
+    mocks.limit.mockResolvedValue({ success: true });
+
+    mocks.requireUser.mockRejectedValue(
+      new Response(null, { status: 302, headers: { Location: "/sign-in" } }),
+    );
+    expect(await statusOf(send({ intent: "favorite", favorite: "on" }))).toBe(
+      302,
+    );
+    expect(mocks.setEntryFavorite).not.toHaveBeenCalled();
   });
 });
 

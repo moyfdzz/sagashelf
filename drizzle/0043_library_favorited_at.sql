@@ -1,0 +1,2 @@
+ALTER TABLE "library_entries" ADD COLUMN "favorited_at" timestamp with time zone;--> statement-breakpoint
+CREATE INDEX "library_entries_user_favorited_idx" ON "library_entries" USING btree ("user_id","favorited_at" DESC NULLS LAST) WHERE "library_entries"."favorited_at" is not null;
