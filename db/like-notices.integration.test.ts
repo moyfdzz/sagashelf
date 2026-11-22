@@ -345,6 +345,35 @@ describe("what the inbox reads from a like notice (SAG-271)", () => {
     expect((await inbox(bea)).items).toEqual([]);
   });
 
+  it("hides the notice of a review while a moderator has it removed", async () => {
+    const { owner, bea } = await scene();
+    const event = await eventOf(owner, { type: "reviewed" });
+    // A review is shown to others only once its author's account is a day old (ADR-053).
+    await db.execute(
+      sql`UPDATE users SET created_at = now() - interval '2 days' WHERE id = ${owner.id}::uuid`,
+    );
+    await db.execute(sql`
+      INSERT INTO reviews (user_id, media_id, body, fingerprint, visibility, activity_id)
+      VALUES (${owner.id}::uuid, ${event.mediaId}::uuid, repeat('a', 500), repeat('0', 64),
+              'public', ${event.id}::uuid)`);
+    expect(await setLike(db, bea.id, event.id, true)).toEqual({ likes: 1 });
+    expect((await inbox(owner)).items).toEqual([
+      "like.received:reviewed:1:bea",
+    ]);
+
+    await db.execute(
+      sql`UPDATE reviews SET removed_at = now() WHERE activity_id = ${event.id}::uuid`,
+    );
+    expect(await inbox(owner)).toEqual({ items: [], unread: 0, header: 0 });
+
+    await db.execute(
+      sql`UPDATE reviews SET removed_at = NULL WHERE activity_id = ${event.id}::uuid`,
+    );
+    expect((await inbox(owner)).items).toEqual([
+      "like.received:reviewed:1:bea",
+    ]);
+  });
+
   it("hides the notice when its event is deleted", async () => {
     const { owner, bea, event } = await scene();
     await setLike(db, bea.id, event.id, true);

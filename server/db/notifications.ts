@@ -62,31 +62,42 @@ const followActorShown = (n: SQL): SQL => sql`EXISTS (
 )`;
 
 /**
- * The like of the user `lu` counts in a like notice of `owner` (SAG-271, ADR-061): not erased, no
- * block either way and not muted by the owner. Naming the person needs more (`requesterCardShown`:
- * not Total privacy, which also covers a ban); a person who may not be named is still counted.
+ * The likes of the event `ev` that count in a like notice of `owner` (SAG-271, ADR-061), as
+ * `FROM ... WHERE ...` over `l` (the like) and `lu` (who gave it): not erased, no block either way
+ * and not muted by the owner. Naming the person needs more (`requesterCardShown`: not Total privacy,
+ * which also covers a ban); a person who may not be named is still counted.
  */
-const likerCounted = (owner: SQL): SQL => sql`
-  lu.deleted_at IS NULL
-  AND NOT ${blockedBetween(owner, sql`lu.id`)}
-  AND NOT EXISTS (SELECT 1 FROM mutes m WHERE m.muter_id = ${owner} AND m.muted_id = lu.id)`;
+const countedLikes = (owner: SQL): SQL => sql`
+  FROM likes l JOIN users lu ON lu.id = l.user_id
+  WHERE l.activity_id = ev.id
+    AND lu.deleted_at IS NULL
+    AND NOT ${blockedBetween(owner, sql`lu.id`)}
+    AND NOT EXISTS (SELECT 1 FROM mutes m WHERE m.muter_id = ${owner} AND m.muted_id = lu.id)`;
 
 /**
- * A like notice (SAG-271) is shown while its event is still the owner's, its title may be shown to
- * the owner (not a custom title, and an adult one only with the owner's switch on) and at least one
- * like on it counts. A like taken back, an erased account or a new mute can empty it; it comes back
- * if that changes back.
+ * The event `ev` (with its title `lm`) of the like notice `n` (SAG-271), as `FROM ... WHERE ...`:
+ * still the owner's, its title may be shown to the owner (not a custom title, and an adult one only
+ * with the owner's switch on), and for a review, not removed by a moderator. Read by
+ * `likeNoticeShown` and by the inbox, so the page and the counts cannot disagree.
  */
-const likeNoticeShown = (n: SQL): SQL => sql`EXISTS (
-  SELECT 1 FROM activity ev
+const likedEventOf = (n: SQL): SQL => sql`
+  FROM activity ev
   JOIN media_items lm ON lm.id = ev.media_id
-  JOIN likes l ON l.activity_id = ev.id
-  JOIN users lu ON lu.id = l.user_id
+  LEFT JOIN reviews rv ON rv.activity_id = ev.id
   WHERE ev.id = (${n}.payload->>'activityId')::uuid
     AND ev.actor_id = ${n}.user_id
+    AND rv.removed_at IS NULL
     AND ${sharedTitleSql("lm")}
-    AND ${adultShownSql("lm", sql`${n}.user_id`)}
-    AND ${likerCounted(sql`${n}.user_id`)}
+    AND ${adultShownSql("lm", sql`${n}.user_id`)}`;
+
+/**
+ * A like notice (SAG-271) is shown while its event may be (`likedEventOf`) and at least one like on
+ * it counts (`countedLikes`). A like taken back, an erased account or a new mute can empty it; it
+ * comes back if that changes back.
+ */
+const likeNoticeShown = (n: SQL): SQL => sql`EXISTS (
+  SELECT 1 ${likedEventOf(n)}
+    AND EXISTS (SELECT 1 ${countedLikes(sql`${n}.user_id`)})
 )`;
 
 /**
@@ -133,24 +144,15 @@ export async function listNotifications(
     LEFT JOIN LATERAL (
       SELECT ev.type::text AS event_type, ev.payload AS event_payload, lm.id AS media_id,
              lm.type::text AS media_type, ${localizedTitleSql("lm", locale)} AS media_title,
+             (SELECT count(*) ${countedLikes(owner)})::int AS like_count,
              (
-               SELECT count(*) FROM likes l JOIN users lu ON lu.id = l.user_id
-               WHERE l.activity_id = ev.id AND ${likerCounted(owner)}
-             )::int AS like_count,
-             (
-               SELECT lu.username::text FROM likes l JOIN users lu ON lu.id = l.user_id
-               WHERE l.activity_id = ev.id AND ${likerCounted(owner)}
+               SELECT lu.username::text ${countedLikes(owner)}
                  AND ${requesterCardShown(sql`lu.privacy`)}
                ORDER BY l.created_at DESC, lu.id
                LIMIT 1
              ) AS liker_username
-      FROM activity ev
-      JOIN media_items lm ON lm.id = ev.media_id
-      WHERE n.type = ${likeReceivedType}
-        AND ev.id = (n.payload->>'activityId')::uuid
-        AND ev.actor_id = n.user_id
-        AND ${sharedTitleSql("lm")}
-        AND ${adultShownSql("lm", userId)}
+      ${likedEventOf(sql`n`)}
+        AND n.type = ${likeReceivedType}
     ) lk ON true
     WHERE n.user_id = ${owner} AND ${readableByOwner(sql`n`)}
     ORDER BY n.created_at DESC, n.id DESC
