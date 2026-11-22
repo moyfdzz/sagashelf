@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import type { SqlExecutor } from "./clerk-sync";
 import type { Locale, MediaKind, ProviderId } from "../providers/types";
 import type { LocalizedText } from "./schema/shared";
-import { localizedTitleSql, sharedTitleSql } from "./titles";
+import { adultShownSql, localizedTitleSql, sharedTitleSql } from "./titles";
 
 /** A title from our own database, with how well it matched. */
 export type LocalHit = {
@@ -74,6 +74,8 @@ export async function searchLocal(
       WHERE media_id = m.id ORDER BY created_at LIMIT 1
     ) e ON true
     WHERE ${sharedTitleSql("m")}
+      -- The answer is kept in a cache shared by everybody, so it never holds adult titles.
+      AND ${adultShownSql("m", null)}
       AND (${type ?? null}::media_type IS NULL OR m.type = ${type ?? null}::media_type)
       AND (
         m.search_vector @@ to_tsquery('simple', ${tsQuery})

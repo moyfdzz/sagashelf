@@ -48,11 +48,20 @@ const titlesOf = (rows: { title: string }[]) => rows.map((row) => row.title);
 const stranger: ListViewing = {
   relationship: "stranger",
   profileLevel: "public",
+  viewerId: null,
 };
 /** A friend of the owner of a profile that is for friends: sees the public and friends lists. */
-const friend: ListViewing = { relationship: "friend", profileLevel: "friends" };
+const friend: ListViewing = {
+  relationship: "friend",
+  profileLevel: "friends",
+  viewerId: null,
+};
 /** The owner: sees everything. */
-const mine: ListViewing = { relationship: "owner", profileLevel: "public" };
+const mine: ListViewing = {
+  relationship: "owner",
+  profileLevel: "public",
+  viewerId: null,
+};
 
 describe("listViewableLists", () => {
   it("gives only the lists whose level the viewer may see, and the three to the owner", async () => {
@@ -76,6 +85,7 @@ describe("listViewableLists", () => {
       await listViewableLists(db, owner.id, {
         relationship: "blocked",
         profileLevel: "public",
+        viewerId: null,
       }),
     ).toEqual([]);
   });
@@ -144,6 +154,7 @@ describe("getViewableList", () => {
       await getViewableList(db, owner.id, mid.id, {
         relationship: "blocked",
         profileLevel: "public",
+        viewerId: null,
       }),
     ).toBeNull();
   });
@@ -215,7 +226,7 @@ describe("listViewableItems", () => {
         db,
         owner.id,
         open.id,
-        { relationship: "blocked", profileLevel: "public" },
+        { relationship: "blocked", profileLevel: "public", viewerId: null },
         "es",
       ),
     ).toEqual([]);
@@ -258,7 +269,11 @@ describe("what a route can read, by who is looking (SAG-163)", () => {
           position: 0,
         })),
       );
-      const viewing: ListViewing = { relationship, profileLevel };
+      const viewing: ListViewing = {
+        relationship,
+        profileLevel,
+        viewerId: null,
+      };
 
       expect(
         titlesOf(await listViewableLists(db, owner.id, viewing)).sort(),

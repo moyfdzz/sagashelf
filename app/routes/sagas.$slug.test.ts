@@ -94,6 +94,7 @@ describe("the saga page loader (SAG-25)", () => {
     expect(mocks.getSagaBySlug).toHaveBeenCalledWith(
       { fake: "database" },
       "attack-on-titan",
+      null,
     );
     expect(result).toMatchObject({
       title: "Ataque a los Titanes",
@@ -131,6 +132,12 @@ describe("the saga page loader (SAG-25)", () => {
     );
 
     const result = await load("attack-on-titan");
+    // Whether an adult title of the saga is linked is the setting of who looks (SAG-70).
+    expect(mocks.getSagaBySlug).toHaveBeenCalledWith(
+      { fake: "database" },
+      "attack-on-titan",
+      "user-1",
+    );
 
     expect(mocks.getSagaProgress).toHaveBeenCalledWith(
       { fake: "database" },

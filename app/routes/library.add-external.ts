@@ -96,6 +96,7 @@ export async function action(args: Route.ActionArgs) {
     db,
     parsed.data.provider,
     parsed.data.id,
+    user.id,
   );
   if (!title) {
     // Only a call to the provider counts, against the same per-person limit as /media/open.

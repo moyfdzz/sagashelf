@@ -164,6 +164,7 @@ describe("the other formats of a story (SAG-16)", () => {
     expect(mocks.getRelatedFormats).toHaveBeenCalledWith(
       { fake: "database" },
       id,
+      null,
     );
     expect(result.related).toEqual([
       {
@@ -357,6 +358,17 @@ describe("the detail page loader", () => {
     const result = await load("movie", `matrix-${id}`);
 
     expect(result).toMatchObject({ library: { signedIn: true, status: null } });
+    // Whether an adult title is shown and linked is the setting of who looks (SAG-70).
+    expect(mocks.getMediaDetail).toHaveBeenCalledWith(
+      { fake: "database" },
+      id,
+      "user-1",
+    );
+    expect(mocks.getRelatedFormats).toHaveBeenCalledWith(
+      { fake: "database" },
+      id,
+      "user-1",
+    );
     expect(mocks.getEntry).toHaveBeenCalledWith(
       { fake: "database" },
       "user-1",

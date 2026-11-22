@@ -14,6 +14,7 @@ const base: AccountExport = {
     locale: "es",
     privacy: "private",
     createdAt: "2026-01-01T00:00:00.000Z",
+    adultContentSince: null,
   },
   libraryEntries: [],
   customEntries: [],
@@ -50,6 +51,7 @@ describe("profileCsv", () => {
       "language,es",
       "privacy,private",
       "created_at,2026-01-01T00:00:00.000Z",
+      "adult_content_since,",
       "",
     ]);
   });

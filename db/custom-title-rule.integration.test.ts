@@ -36,8 +36,13 @@ beforeEach(async () => {
 const stranger: ListViewing = {
   relationship: "stranger",
   profileLevel: "public",
+  viewerId: null,
 };
-const mine: ListViewing = { relationship: "owner", profileLevel: "public" };
+const mine: ListViewing = {
+  relationship: "owner",
+  profileLevel: "public",
+  viewerId: null,
+};
 
 /** An owner with a public list and a public library entry for a catalog title and a custom one. */
 async function ownerWithOneCustomTitle() {
@@ -115,6 +120,7 @@ describe("a custom title and the people who may see a shared list or entry", () 
       owner.id,
       "public",
       "stranger",
+      null,
       "en",
     );
 
@@ -132,6 +138,7 @@ describe("a custom title and the people who may see a shared list or entry", () 
       owner.id,
       "public",
       "stranger",
+      null,
       {
         status: "planned",
         type: null,
@@ -152,6 +159,7 @@ describe("a custom title and the people who may see a shared list or entry", () 
       owner.id,
       "public",
       "owner",
+      null,
       "en",
     );
 

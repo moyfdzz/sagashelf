@@ -163,3 +163,99 @@ describe("the rule for a custom title (SAG-196)", () => {
     }
   });
 });
+
+// SAG-70: "an adult title is shown only to a person who turned it on" is written once, as
+// `adultShownSql` in `server/db/titles.ts`, and what counts is the setting of the person who looks.
+// The same text checks as above: a copy of the rule fails, and so does a reader of `media_items`
+// that neither uses it nor is listed here with the reason it may show every title. The integration
+// test `db/adult-title-rule.integration.test.ts` is what proves the answers.
+
+// The rule in any spelling: the flag of a title read from SQL, or the setting of a person tested.
+const writesTheAdultRule = /\b[a-z_]+\.adult\b|\badult_content_at\s+IS\b/i;
+
+const usesTheAdultRule = (code: string) =>
+  [...code.matchAll(/\badultShownSql\(/g)].length;
+
+// Readers of `media_items` that may show adult titles to anybody: the person's own full copy of
+// "My data", the erasure, the administration (a moderator must see what was reported), and the
+// jobs that refresh the catalog by id.
+const showsEveryTitle = [
+  "account/export.ts",
+  "db/admin-content.ts",
+  "db/erase-user.ts",
+  "db/media-store.ts",
+  "db/moderation.ts",
+  "db/next-episodes.ts",
+  // A review is read through `reviewShown` (in `reviews.ts`, which uses the rule); the reporter's
+  // own report and the moderation actions are the administration.
+  "db/review-reports.ts",
+];
+
+// Reads of `media_items` that do not call the rule themselves, per file, as they were checked when
+// this list was written. Do not raise a number to make the test pass.
+const readsWithoutTheAdultRule: Record<string, number> = {
+  // The sagas of a title already shown on its page.
+  "db/sagas.ts": 1,
+  // The titles of a ranking that was made only from titles that pass the rule.
+  "db/site-favorites.ts": 1,
+  // Every read of the statistics goes through `ofType`, which uses the rule.
+  "db/stats.ts": 8,
+  // The job that picks the titles to look up in Wikidata.
+  "db/wikidata-store.ts": 1,
+};
+
+describe("the rule for an adult title (SAG-70)", () => {
+  it("is written in one place", () => {
+    const offenders = sources
+      .filter(
+        (file) => file.path !== shared && writesTheAdultRule.test(file.code),
+      )
+      .map((file) => file.path);
+    expect(offenders).toEqual([]);
+  });
+
+  it("is used by every reader of the titles that is not listed as showing every title", () => {
+    const offenders = sources
+      .filter((file) => file.path !== shared && readsTitles.test(file.code))
+      .filter((file) => usesTheAdultRule(file.code) === 0)
+      .map((file) => file.path)
+      .filter((path) => !showsEveryTitle.includes(path));
+    expect(offenders).toEqual([]);
+    for (const path of showsEveryTitle) {
+      expect(
+        sources.map((file) => file.path),
+        path,
+      ).toContain(path);
+    }
+  });
+
+  it("has no new query that reads the titles without the rule", () => {
+    const found = Object.fromEntries(
+      sources
+        .filter(
+          (file) =>
+            file.path !== shared && !showsEveryTitle.includes(file.path),
+        )
+        .map((file): [string, number] => [
+          file.path,
+          Math.max(0, readsOfTitles(file.code) - usesTheAdultRule(file.code)),
+        ])
+        .filter(
+          ([path, count]) => count > 0 || path in readsWithoutTheAdultRule,
+        ),
+    );
+    expect(found).toEqual(readsWithoutTheAdultRule);
+  });
+
+  it("recognizes the spellings it is meant to catch", () => {
+    for (const bad of [
+      "WHERE NOT m.adult",
+      "AND media_items.adult = false",
+      "WHERE v.adult_content_at IS NOT NULL",
+    ]) {
+      expect(writesTheAdultRule.test(bad), bad).toBe(true);
+    }
+    expect(writesTheAdultRule.test("adult_content_at = NULL,")).toBe(false);
+    expect(writesTheAdultRule.test("const adult = true;")).toBe(false);
+  });
+});

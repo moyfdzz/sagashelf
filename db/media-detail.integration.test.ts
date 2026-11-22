@@ -41,10 +41,10 @@ describe("getMediaDetail", () => {
     });
     const anime = await saveMedia(db, titan);
 
-    expect((await getMediaDetail(db, book))?.creators).toEqual([
+    expect((await getMediaDetail(db, book, null))?.creators).toEqual([
       "Frank Herbert",
     ]);
-    expect((await getMediaDetail(db, anime))?.creators).toEqual([]);
+    expect((await getMediaDetail(db, anime, null))?.creators).toEqual([]);
   });
 
   it("reads the genres of a title in the order they were saved, and an empty list for a title with none (SAG-71)", async () => {
@@ -62,13 +62,13 @@ describe("getMediaDetail", () => {
       externalId: { provider: "tmdb", id: "tv/3" },
     });
 
-    expect((await getMediaDetail(db, withGenres))?.genres).toEqual([
+    expect((await getMediaDetail(db, withGenres, null))?.genres).toEqual([
       "drama",
       "action",
       "isekai",
     ]);
-    expect((await getMediaDetail(db, noneFits))?.genres).toEqual([]);
-    expect((await getMediaDetail(db, neverAsked))?.genres).toEqual([]);
+    expect((await getMediaDetail(db, noneFits, null))?.genres).toEqual([]);
+    expect((await getMediaDetail(db, neverAsked, null))?.genres).toEqual([]);
   });
 
   it("leaves out a genre key that is no longer on the list (SAG-71)", async () => {
@@ -77,7 +77,7 @@ describe("getMediaDetail", () => {
       sql`UPDATE media_items SET genres = '["action", "taken_out", 7]'::jsonb WHERE id = ${id}::uuid`,
     );
 
-    expect((await getMediaDetail(db, id))?.genres).toEqual(["action"]);
+    expect((await getMediaDetail(db, id, null))?.genres).toEqual(["action"]);
   });
 
   it("reads a title with its source id and its seasons and episodes in order", async () => {
@@ -118,7 +118,7 @@ describe("getMediaDetail", () => {
       },
     ]);
 
-    const detail = await getMediaDetail(db, id);
+    const detail = await getMediaDetail(db, id, null);
 
     expect(detail).toMatchObject({
       id,
@@ -156,12 +156,12 @@ describe("getMediaDetail", () => {
       externalId: { provider: "tmdb", id: "movie/1" },
     });
 
-    expect((await getMediaDetail(db, id))?.seasons).toEqual([]);
+    expect((await getMediaDetail(db, id, null))?.seasons).toEqual([]);
   });
 
   it("finds nothing for an id we do not hold", async () => {
     expect(
-      await getMediaDetail(db, "0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e6f"),
+      await getMediaDetail(db, "0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e6f", null),
     ).toBeNull();
   });
 
@@ -176,8 +176,10 @@ describe("getMediaDetail", () => {
       VALUES (${String(row?.id)}::uuid, 'tmdb', 'movie/999')
     `);
 
-    expect(await getMediaDetail(db, String(row?.id))).toBeNull();
-    expect(await findMediaByExternalId(db, "tmdb", "movie/999")).toBeNull();
+    expect(await getMediaDetail(db, String(row?.id), null)).toBeNull();
+    expect(
+      await findMediaByExternalId(db, "tmdb", "movie/999", null),
+    ).toBeNull();
   });
 });
 
@@ -185,7 +187,7 @@ describe("findMediaByExternalId", () => {
   it("finds a title by the id its source gave it", async () => {
     const id = await saveMedia(db, titan);
 
-    expect(await findMediaByExternalId(db, "tmdb", "tv/1429")).toEqual({
+    expect(await findMediaByExternalId(db, "tmdb", "tv/1429", null)).toEqual({
       id,
       type: "anime",
       title: "Ataque a los Titanes",
@@ -193,6 +195,6 @@ describe("findMediaByExternalId", () => {
   });
 
   it("finds nothing for an id we do not hold", async () => {
-    expect(await findMediaByExternalId(db, "tmdb", "tv/0")).toBeNull();
+    expect(await findMediaByExternalId(db, "tmdb", "tv/0", null)).toBeNull();
   });
 });

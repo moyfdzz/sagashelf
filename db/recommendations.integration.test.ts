@@ -507,6 +507,24 @@ describe("getSagaSuggestions (SAG-87)", () => {
     });
   });
 
+  it("lists an adult work of the saga by its name only for a person who has adult titles off (SAG-70)", async () => {
+    const off = await newUser();
+    const on = await newUser({ adultContentAt: new Date() });
+    const { anime, manga } = await titanSaga();
+    await db.execute(
+      sql`UPDATE media_items SET adult = true WHERE id = ${manga}::uuid`,
+    );
+    for (const user of [off, on]) {
+      await hold(user.id, anime, { status: "in_progress" });
+    }
+
+    const [forOff] = await getSagaSuggestions(db, off.id);
+    const [forOn] = await getSagaSuggestions(db, on.id);
+
+    expect(forOff?.missing[0]).toMatchObject({ qid: "Q1", media: null });
+    expect(forOn?.missing[0]?.media).toMatchObject({ id: manga });
+  });
+
   it("says nothing of a saga the person has not started, and nothing when they have every work", async () => {
     const user = await newUser();
     const { anime, manga } = await titanSaga();

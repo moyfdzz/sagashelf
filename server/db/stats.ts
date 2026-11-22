@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 
 import type { ProfileDb } from "./profile";
 import { type Genre, isGenre } from "../providers/genres";
-import { localizedTitleSql } from "./titles";
+import { adultShownSql, localizedTitleSql } from "./titles";
 import type { Locale } from "../providers/types";
 
 // Neon (HTTP) and `pg` both answer a raw statement with `{ rows }`; the type of the shared
@@ -24,8 +24,12 @@ export const isStatsType = (value: unknown): value is StatsType =>
   (statsTypes as readonly string[]).includes(value);
 
 /** A condition on the type of the title, as part of a `WHERE`, or nothing when no type is asked. */
-const ofType = (alias: string, type: StatsType | undefined) =>
-  type ? sql`AND ${sql.raw(alias)}.type = ${type}::media_type` : sql``;
+// Every read of the titles of the person goes through here: the type asked for, and no adult title
+// while the person has them off (SAG-70; hidden from the numbers, never deleted).
+const ofType = (alias: string, userId: string, type: StatsType | undefined) =>
+  sql`AND ${adultShownSql(alias, userId)} ${
+    type ? sql`AND ${sql.raw(alias)}.type = ${type}::media_type` : sql``
+  }`;
 
 /** A title of the library, as the lists of the statistics page show it. */
 type TitleRef = {
@@ -125,7 +129,7 @@ const entriesOf = (userId: string, type?: StatsType) => sql`
            ) AS total_episodes
     FROM library_entries le
     JOIN media_items mi ON mi.id = le.media_id
-    WHERE le.user_id = ${userId}::uuid ${ofType("mi", type)}
+    WHERE le.user_id = ${userId}::uuid ${ofType("mi", userId, type)}
   ),
   t AS (
     SELECT e.*,
@@ -206,12 +210,12 @@ export async function getStats(
     WITH finished AS (
       SELECT le.finished_at AS day FROM library_entries le
       JOIN media_items mi ON mi.id = le.media_id
-      WHERE le.user_id = ${userId}::uuid AND le.status = 'completed' ${ofType("mi", type)}
+      WHERE le.user_id = ${userId}::uuid AND le.status = 'completed' ${ofType("mi", userId, type)}
       UNION ALL
       SELECT v.finished_on FROM library_viewings v
       JOIN library_entries le ON le.id = v.entry_id
       JOIN media_items mi ON mi.id = le.media_id
-      WHERE le.user_id = ${userId}::uuid ${ofType("mi", type)}
+      WHERE le.user_id = ${userId}::uuid ${ofType("mi", userId, type)}
     )
     SELECT extract(year FROM day)::int AS year, extract(month FROM day)::int AS month,
            count(*)::int AS total
@@ -223,7 +227,7 @@ export async function getStats(
            mi.year, le.score
     FROM library_entries le
     JOIN media_items mi ON mi.id = le.media_id
-    WHERE le.user_id = ${userId}::uuid AND le.score IS NOT NULL ${ofType("mi", type)}
+    WHERE le.user_id = ${userId}::uuid AND le.score IS NOT NULL ${ofType("mi", userId, type)}
     ORDER BY le.score DESC, le.updated_at DESC, le.id
     LIMIT ${bestCount}
   `)) as RawRows;
@@ -254,12 +258,12 @@ export async function getStats(
     WITH finished AS (
       SELECT le.started_at AS started, le.finished_at AS finished FROM library_entries le
       JOIN media_items mi ON mi.id = le.media_id
-      WHERE le.user_id = ${userId}::uuid AND le.status = 'completed' ${ofType("mi", type)}
+      WHERE le.user_id = ${userId}::uuid AND le.status = 'completed' ${ofType("mi", userId, type)}
       UNION ALL
       SELECT v.started_on, v.finished_on FROM library_viewings v
       JOIN library_entries le ON le.id = v.entry_id
       JOIN media_items mi ON mi.id = le.media_id
-      WHERE le.user_id = ${userId}::uuid ${ofType("mi", type)}
+      WHERE le.user_id = ${userId}::uuid ${ofType("mi", userId, type)}
     )
     SELECT count(*)::int AS total,
            count(*) FILTER (WHERE started IS NOT NULL AND finished IS NOT NULL)::int AS counted,
@@ -273,7 +277,7 @@ export async function getStats(
            mi.year, le.created_at::date::text AS added_on
     FROM library_entries le
     JOIN media_items mi ON mi.id = le.media_id
-    WHERE le.user_id = ${userId}::uuid AND le.status = 'planned' ${ofType("mi", type)}
+    WHERE le.user_id = ${userId}::uuid AND le.status = 'planned' ${ofType("mi", userId, type)}
     ORDER BY le.created_at, le.id
     LIMIT ${shortListCount}
   `)) as RawRows;

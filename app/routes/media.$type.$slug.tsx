@@ -94,7 +94,10 @@ export async function loader(args: Route.LoaderArgs) {
   if (!id || !isMediaKind(params.type)) throw data(null, { status: 404 });
 
   const db = await getDb();
-  const stored = await getMediaDetail(db, id);
+  // Who looks decides whether an adult title shows (SAG-70); for anybody else it is a 404.
+  const user = await getOptionalUser(args);
+  const viewerId = user?.id ?? null;
+  const stored = await getMediaDetail(db, id, viewerId);
   if (!stored) throw data(null, { status: 404 });
   let detail = stored;
 
@@ -113,7 +116,7 @@ export async function loader(args: Route.LoaderArgs) {
     // and a later visit tries again.
     try {
       await refresh(AbortSignal.timeout(firstVisitWaitMs));
-      detail = (await getMediaDetail(db, id)) ?? detail;
+      detail = (await getMediaDetail(db, id, viewerId)) ?? detail;
     } catch (error) {
       logRefreshFailed(stored.provider, error);
     }
@@ -144,7 +147,6 @@ export async function loader(args: Route.LoaderArgs) {
 
   // What the signed-in person has done with this title. The page is the same for everyone
   // otherwise, so only this block changes.
-  const user = await getOptionalUser(args);
   const entry = user ? await getEntry(db, user.id, detail.id, locale) : null;
   // The lists of the person, for the button "Add to a list"; a visitor has none.
   const lists = user ? await listsForTitle(db, user.id, detail.id) : [];
@@ -169,7 +171,7 @@ export async function loader(args: Route.LoaderArgs) {
   // What Wikidata says is the same story. The page is useful without it, so a failure only hides
   // the list.
   const related = groupRelated(
-    await getRelatedFormats(db, detail.id).catch((error: unknown) => {
+    await getRelatedFormats(db, detail.id, viewerId).catch((error: unknown) => {
       console.log(
         JSON.stringify({
           event: "media.related_failed",

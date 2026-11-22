@@ -10,7 +10,7 @@ import {
   reviewShown,
   reviewsFrom,
 } from "./reviews";
-import { localizedTitleSql, sharedTitleSql } from "./titles";
+import { adultShownSql, localizedTitleSql, sharedTitleSql } from "./titles";
 import type { ActivityKind } from "../library/activity";
 import type { Locale } from "../providers/types";
 import { reviewExcerptLength } from "../reviews/rules";
@@ -107,7 +107,8 @@ const levelNow = sql`(CASE WHEN a.type = 'reviewed' THEN ${reviewLevelSql}
  * author), `le` (the current entry of its title) and `m` (the title). Their own, whatever the
  * level; or of somebody they follow, not muted, with no block either way, that `canView` allows for
  * a follower, or for a friend when the author follows them back. Erased authors, titles a person
- * made for themselves and kinds the feed does not show are left out. A `reviewed` event is read
+ * made for themselves, adult titles the viewer has not turned on (SAG-70) and kinds the feed does
+ * not show are left out. A `reviewed` event is read
  * through its review (`r`): with no review it never shows, and to others only while the review was
  * not removed and the author's account is a day old (ADR-053).
  */
@@ -133,6 +134,7 @@ const shownEvents = (viewerId: string): SQL => {
         SELECT ${viewer} UNION ALL SELECT fl.followee_id FROM follows fl WHERE fl.follower_id = ${viewer}
       )
       AND ${sharedTitleSql("m")}
+      AND ${adultShownSql("m", viewerId)}
       AND a.type::text IN (${sql.join(
         feedKinds.map((kind) => sql`${kind}`),
         sql`, `,

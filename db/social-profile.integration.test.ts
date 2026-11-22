@@ -261,6 +261,7 @@ describe("getProfileSections (SAG-107): the library on the profile", () => {
           owner.id,
           profile,
           relationship,
+          null,
           "es",
         );
 
@@ -290,6 +291,7 @@ describe("getProfileSections (SAG-107): the library on the profile", () => {
       owner.id,
       "public",
       "stranger",
+      null,
       "es",
     );
 
@@ -316,6 +318,7 @@ describe("getProfileSections (SAG-107): the library on the profile", () => {
       owner.id,
       "public",
       "stranger",
+      null,
       "es",
     );
 
@@ -342,6 +345,7 @@ describe("getProfileSections (SAG-107): the library on the profile", () => {
       owner.id,
       "public",
       "stranger",
+      null,
       "en",
     );
     const spanish = await getProfileSections(
@@ -349,6 +353,7 @@ describe("getProfileSections (SAG-107): the library on the profile", () => {
       owner.id,
       "public",
       "stranger",
+      null,
       "es",
     );
 
@@ -372,6 +377,7 @@ describe("getProfileSections (SAG-107): the library on the profile", () => {
       owner.id,
       "public",
       "stranger",
+      null,
       "es",
     );
 
@@ -391,6 +397,7 @@ describe("getProfileSections (SAG-107): the library on the profile", () => {
       owner.id,
       "public",
       "stranger",
+      null,
       "es",
     );
 
@@ -406,6 +413,7 @@ describe("getProfileSections (SAG-107): the library on the profile", () => {
       owner.id,
       "public",
       "blocked",
+      null,
       "es",
     );
 

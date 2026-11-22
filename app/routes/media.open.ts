@@ -31,18 +31,20 @@ export async function loader(args: Route.LoaderArgs) {
   if (!query.success) throw data(null, { status: 400 });
 
   const db = await getDb();
-  const known = await findMediaByExternalId(
-    db,
-    query.data.provider,
-    query.data.id,
-  );
-  if (known) {
-    return redirect(mediaPath(known.type, known.title, known.id), 302);
-  }
+  const find = (viewerId: string | null) =>
+    findMediaByExternalId(db, query.data.provider, query.data.id, viewerId);
+  // A title we hold opens without reading the session. Only an adult title is hidden from a
+  // visitor, so the session is read when the first look finds nothing (SAG-70).
+  const held = await find(null);
+  if (held) return redirect(mediaPath(held.type, held.title, held.id), 302);
 
   // Nobody without a session saves a title. The way back is this same address, so signing in
   // ends in the title that was asked for.
   const user = await getOptionalUser(args);
+  const known = user ? await find(user.id) : null;
+  if (known) {
+    return redirect(mediaPath(known.type, known.title, known.id), 302);
+  }
   if (!user) {
     return redirectDocument(signInPath(request.url), {
       status: 302,

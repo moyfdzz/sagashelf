@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import type { SqlExecutor } from "./clerk-sync";
 import { levelAllowed } from "./person-visibility";
 import { isStatsType, type StatsType } from "./stats";
-import { localizedTitleSql, sharedTitleSql } from "./titles";
+import { adultShownSql, localizedTitleSql, sharedTitleSql } from "./titles";
 import type { Locale } from "../providers/types";
 import { canView } from "../social/can-view";
 
@@ -121,6 +121,8 @@ export async function getSiteFavorites(
         -- The type asked is never custom, so this rule changes no answer today. It stays so that
         -- the day a custom title can be shared (SAG-19) the one rule decides, not this query.
         AND ${sharedTitleSql("m")}
+        -- The page is the same for everybody and kept at the edge: never an adult title (SAG-70).
+        AND ${adultShownSql("m", null)}
         AND u.deleted_at IS NULL
         AND ${publicEntry}
         AND ${publicProfile}

@@ -35,7 +35,11 @@ export async function loader(args: Route.LoaderArgs) {
 
   // The data functions work out which levels of list this viewer may see from who they are and the
   // level of the profile (the strictest of the list and the profile, ADR-045).
-  const viewing = { relationship, profileLevel: owner.privacy };
+  const viewing = {
+    relationship,
+    profileLevel: owner.privacy,
+    viewerId: viewer?.id ?? null,
+  };
   const locale = getLocale(context) === "en" ? "en" : "es";
   // Both statements filter by those levels, so a list the viewer may not see gives no titles
   // either, and the 404 below drops them. Asking together saves a round trip.

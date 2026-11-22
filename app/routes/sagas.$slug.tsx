@@ -33,7 +33,9 @@ export async function loader(args: Route.LoaderArgs) {
   }
 
   const db = await getDb();
-  const saga = await getSagaBySlug(db, params.slug);
+  // Who is looking decides whether an adult title of the saga is linked (SAG-70).
+  const user = await getOptionalUser(args);
+  const saga = await getSagaBySlug(db, params.slug, user?.id ?? null);
   if (!saga) throw data(null, { status: 404 });
 
   const locale = getLocale(context) === "en" ? "en" : "es";
@@ -47,7 +49,6 @@ export async function loader(args: Route.LoaderArgs) {
   const ordered = orderMembers(saga.members, order);
 
   // What the signed-in person has done with the works we hold. Everyone else sees the same page.
-  const user = await getOptionalUser(args);
   const progress = user
     ? await getSagaProgress(
         db,

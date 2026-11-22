@@ -5,7 +5,7 @@ import { escapeLike } from "./escape-like";
 import { activityOf, rewatchActivity } from "../library/activity";
 import type { ProfileDb } from "./profile";
 import { libraryEntries, mediaItems } from "./schema";
-import { localizedTitleSql, sharedTitleSql } from "./titles";
+import { adultShownSql, localizedTitleSql, sharedTitleSql } from "./titles";
 import type { Locale } from "../providers/types";
 import type { EntryState, SeasonCount } from "../library/rules";
 import {
@@ -101,6 +101,8 @@ export async function getEntry(
       and(
         eq(libraryEntries.userId, userId),
         eq(libraryEntries.mediaId, mediaId),
+        // An adult title is hidden, not deleted, while the person has it off (SAG-70).
+        adultShownSql("media_items", userId),
       ),
     )
     .limit(1);
@@ -142,7 +144,9 @@ export async function addEntry(
 ): Promise<boolean> {
   const { rows } = (await db.execute(sql`
     WITH target AS (
-      SELECT id FROM media_items WHERE id = ${mediaId}::uuid AND ${sharedTitleSql("media_items")}
+      SELECT id FROM media_items
+      WHERE id = ${mediaId}::uuid AND ${sharedTitleSql("media_items")}
+        AND ${adultShownSql("media_items", userId)}
     ),
     added AS (
       INSERT INTO library_entries (user_id, media_id)
@@ -375,7 +379,11 @@ function filtersOf(
   query: LibraryQuery,
   withType: boolean,
 ): SQL {
-  const parts: SQL[] = [eq(libraryEntries.userId, userId)];
+  const parts: SQL[] = [
+    eq(libraryEntries.userId, userId),
+    // An adult title is hidden, not deleted, while the person has it off (SAG-70).
+    adultShownSql("media_items", userId),
+  ];
   if (withType && query.type) parts.push(eq(mediaItems.type, query.type));
   if (query.year) parts.push(eq(mediaItems.year, query.year));
   // "Score" filters by a minimum: 8 shows everything rated 8 or higher. "none" is the opposite end:

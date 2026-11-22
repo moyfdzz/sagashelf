@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import type { SqlExecutor } from "./clerk-sync";
-import { sharedTitleSql } from "./titles";
+import { adultShownSql, sharedTitleSql } from "./titles";
 import type { LocalizedText } from "./schema/shared";
 import {
   isWikidataFormat,
@@ -209,11 +209,13 @@ export const relatedLimit = 30;
 /**
  * What Wikidata says is the same story as a title: the other members of its media franchises and
  * the works it is based on or that are based on it. Each one carries the title of our catalog that
- * it matches (by the item it was looked up as, or by an id in TMDB, Open Library or MangaDex).
+ * it matches (by the item it was looked up as, or by an id in TMDB, Open Library or MangaDex), unless
+ * it is an adult title that `viewerId` has not turned on (SAG-70): then only its name is listed.
  */
 export async function getRelatedFormats(
   db: SqlExecutor,
   mediaId: string,
+  viewerId: string | null,
 ): Promise<RelatedFormat[]> {
   const { rows } = await db.execute(sql`
     WITH me AS (
@@ -251,7 +253,7 @@ export async function getRelatedFormats(
     LEFT JOIN LATERAL (
       SELECT m.id, m.type::text AS type, m.title, m.titles
       FROM media_items m
-      WHERE ${sharedTitleSql("m")} AND ${mediaMatchesItem}
+      WHERE ${sharedTitleSql("m")} AND ${adultShownSql("m", viewerId)} AND ${mediaMatchesItem}
       ORDER BY m.id
       LIMIT 1
     ) matched ON true

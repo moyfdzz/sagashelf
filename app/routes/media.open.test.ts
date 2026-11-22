@@ -90,6 +90,33 @@ describe("opening a title from a search result", () => {
     expect(mocks.getOptionalUser).not.toHaveBeenCalled();
     expect(mocks.importMedia).not.toHaveBeenCalled();
     expect(mocks.limit).not.toHaveBeenCalled();
+    expect(mocks.findMediaByExternalId).toHaveBeenCalledWith(
+      { fake: "database" },
+      "tmdb",
+      "tv/1429",
+      null,
+    );
+  });
+
+  it("looks again with the person of the session when a visitor would not find it (SAG-70)", async () => {
+    // Only an adult title is found for a person and not for a visitor.
+    mocks.findMediaByExternalId.mockImplementation(
+      (_db: unknown, _provider: string, _id: string, viewerId: string | null) =>
+        Promise.resolve(
+          viewerId === "user-1"
+            ? { id, type: "anime", title: "Ataque a los Titanes" }
+            : null,
+        ),
+    );
+
+    const response = (await open("?provider=tmdb&id=tv%2F1429")) as Response;
+
+    expect(response.headers.get("Location")).toBe(
+      `/media/anime/ataque-a-los-titanes-${id}`,
+    );
+    expect(mocks.findMediaByExternalId).toHaveBeenCalledTimes(2);
+    expect(mocks.importMedia).not.toHaveBeenCalled();
+    expect(mocks.limit).not.toHaveBeenCalled();
   });
 
   describe("a title that only a provider knows (SAG-130)", () => {

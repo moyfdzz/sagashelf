@@ -498,9 +498,9 @@ describe("a draft is never seen by a visitor", () => {
   it("shows a published saga on its page and on the badge of its titles", async () => {
     const { media } = await publishedSaga();
 
-    expect((await getSagaBySlug(db, "attack-on-titan"))?.members).toHaveLength(
-      3,
-    );
+    expect(
+      (await getSagaBySlug(db, "attack-on-titan", null))?.members,
+    ).toHaveLength(3);
     expect(await getSagasOfMedia(db, media)).toHaveLength(1);
   });
 
@@ -509,11 +509,11 @@ describe("a draft is never seen by a visitor", () => {
     const { id, media } = await publishedSaga();
 
     await setSagaStatus(db, id, "draft", admin.id);
-    expect(await getSagaBySlug(db, "attack-on-titan")).toBeNull();
+    expect(await getSagaBySlug(db, "attack-on-titan", null)).toBeNull();
     expect(await getSagasOfMedia(db, media)).toEqual([]);
 
     await setSagaStatus(db, id, "published", admin.id);
-    expect(await getSagaBySlug(db, "attack-on-titan")).not.toBeNull();
+    expect(await getSagaBySlug(db, "attack-on-titan", null)).not.toBeNull();
     expect(await getSagasOfMedia(db, media)).toHaveLength(1);
   });
 
@@ -528,7 +528,7 @@ describe("a draft is never seen by a visitor", () => {
     await addSagaMember(db, id, "Q2", admin.id);
     await publishedSaga();
 
-    expect(await getSagaBySlug(db, "secret")).toBeNull();
+    expect(await getSagaBySlug(db, "secret", null)).toBeNull();
   });
 });
 
@@ -626,7 +626,7 @@ describe("the drafts Wikidata suggests (SAG-92)", () => {
 
     await proposeSagaDrafts(db);
 
-    expect(await getSagaBySlug(db, "cafe-saga-debut")).toBeNull();
+    expect(await getSagaBySlug(db, "cafe-saga-debut", null)).toBeNull();
     expect(await db.select().from(auditLog)).toMatchObject([
       {
         actorId: null,

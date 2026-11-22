@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import type { ProfileDb } from "./profile";
-import { sharedTitleSql } from "./titles";
+import { adultShownSql, sharedTitleSql } from "./titles";
 
 // Neon (HTTP) and `pg` both answer a raw statement with `{ rows }`; the type of the shared
 // database does not say so.
@@ -43,6 +43,7 @@ export async function lookupTitles(
     FROM jsonb_to_recordset(${JSON.stringify(sources)}::jsonb) AS x(provider text, id text)
     JOIN media_external_ids e ON e.provider::text = x.provider AND e.external_id = x.id
     JOIN media_items m ON m.id = e.media_id AND ${sharedTitleSql("m")}
+      AND ${adultShownSql("m", userId)}
   `)) as RawRows;
   return new Map(
     rows.map((row) => [

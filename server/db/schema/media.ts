@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  boolean,
   check,
   date,
   index,
@@ -61,6 +62,9 @@ export const mediaItems = pgTable(
     crossIds: jsonb("cross_ids").$type<Record<string, string>>(),
     imageUrl: text("image_url"),
     status: mediaStatus("status").notNull().default("unknown"),
+    // Adult material as its source rates it (SAG-70, ADR-058): TMDB `adult`, MangaDex `erotica` or
+    // `pornographic`. Shown only to a person who turned it on (`adultShownSql` in `titles.ts`).
+    adult: boolean("adult").notNull().default(false),
     popularity: real("popularity").notNull().default(0),
     // When a provider last gave us this row. TMDB lets us keep what it sends for 6 months at
     // most (ADR-016), so a row older than that must be refreshed or have its provider data

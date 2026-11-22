@@ -8,7 +8,7 @@ import { mediaMatchesItem } from "./wikidata-store";
 import { type Genre, isGenre } from "../providers/genres";
 import { isWikidataFormat } from "../providers/wikidata/map";
 import type { Locale, MediaKind } from "../providers/types";
-import { localizedTitleSql, sharedTitleSql } from "./titles";
+import { adultShownSql, localizedTitleSql, sharedTitleSql } from "./titles";
 
 /**
  * What the recommendations page reads (SAG-87, ADR-028). Both queries read the library of the person
@@ -66,6 +66,7 @@ export async function getGenreRecommendations(
       JOIN media_items mi ON mi.id = le.media_id
       CROSS JOIN LATERAL jsonb_array_elements_text(coalesce(mi.genres, '[]'::jsonb)) AS g(genre)
       WHERE le.user_id = ${userId}::uuid AND le.status <> 'planned'
+        AND ${adultShownSql("mi", userId)}
       GROUP BY g.genre
     ),
     liked AS (SELECT genre, w FROM weighed WHERE w > 0),
@@ -76,7 +77,7 @@ export async function getGenreRecommendations(
              jsonb_agg(l.genre ORDER BY l.w DESC, l.genre) AS because
       FROM media_items m
       JOIN liked l ON jsonb_exists(m.genres, l.genre)
-      WHERE ${sharedTitleSql("m")}
+      WHERE ${sharedTitleSql("m")} AND ${adultShownSql("m", userId)}
         ${type ? sql`AND m.type = ${type}::media_type` : sql``}
         AND NOT EXISTS (
           SELECT 1 FROM library_entries own
@@ -143,7 +144,7 @@ export async function getSagaSuggestions(
       LEFT JOIN LATERAL (
         SELECT m.id, m.type::text AS type, m.title, m.titles
         FROM media_items m
-        WHERE ${sharedTitleSql("m")} AND ${mediaMatchesItem}
+        WHERE ${sharedTitleSql("m")} AND ${adultShownSql("m", userId)} AND ${mediaMatchesItem}
         ORDER BY m.id
         LIMIT 1
       ) matched ON true
