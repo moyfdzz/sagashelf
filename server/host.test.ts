@@ -1,6 +1,28 @@
 import { describe, expect, it } from "vitest";
 
-import { apexRedirectUrl } from "./host";
+import { apexRedirectUrl, isIndexableHost } from "./host";
+
+describe("isIndexableHost", () => {
+  it("keeps search engines out of every workers.dev host", () => {
+    expect(
+      isIndexableHost("https://sagashelf-staging.example.workers.dev/"),
+    ).toBe(false);
+    expect(
+      isIndexableHost("https://feat-x-sagashelf.example.workers.dev/u/ana"),
+    ).toBe(false);
+    expect(isIndexableHost("https://sagashelf.example.workers.dev/")).toBe(
+      false,
+    );
+  });
+
+  it("lets the apex domain, www and localhost be indexed (Lighthouse scores localhost)", () => {
+    expect(isIndexableHost("https://sagashelf.app/media/movie/x")).toBe(true);
+    expect(isIndexableHost("https://www.sagashelf.app/")).toBe(true);
+    expect(isIndexableHost("http://localhost:4173/")).toBe(true);
+    // A host that only contains the words is not one of them.
+    expect(isIndexableHost("https://workers.dev.example.com/")).toBe(true);
+  });
+});
 
 describe("apexRedirectUrl", () => {
   it("sends www to the apex domain keeping path and query", () => {

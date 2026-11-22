@@ -161,14 +161,20 @@ function isHtml(headers: Headers): boolean {
 
 /**
  * Adds the security headers to any response. A page's own CSP (with its nonce)
- * is set where the page is rendered and is never replaced here.
+ * is set where the page is rendered and is never replaced here. A response of a host that must not
+ * be indexed (`isIndexableHost`) also says so, which a page's `robots` meta cannot do for every
+ * route at once.
  */
-export function applySecurityHeaders(response: Response): Response {
+export function applySecurityHeaders(
+  response: Response,
+  { indexable = true }: { indexable?: boolean } = {},
+): Response {
   const headers = new Headers(response.headers);
 
   for (const [name, value] of Object.entries(baseSecurityHeaders)) {
     headers.set(name, value);
   }
+  if (!indexable) headers.set("X-Robots-Tag", "noindex, nofollow");
   if (!headers.has("Content-Security-Policy") && !isHtml(headers)) {
     headers.set("Content-Security-Policy", nonPageContentSecurityPolicy);
   }

@@ -1,7 +1,7 @@
 import { createRequestHandler } from "react-router";
 
 import { answerAndDrain } from "~server/http/drain-after";
-import { apexRedirectUrl } from "~server/host";
+import { apexRedirectUrl, isIndexableHost } from "~server/host";
 import { jobsForCron } from "~server/jobs/scheduled";
 import { hasProviderCalls } from "~server/providers/call-log";
 import { flushProviderCalls } from "~server/providers/flush";
@@ -33,8 +33,11 @@ export default {
       }
     }
 
-    // Every response the Worker produces carries the security headers.
-    return applySecurityHeaders(response);
+    // Every response the Worker produces carries the security headers, and no workers.dev host
+    // may be indexed (staging, the previews and production's second address, SAG-268).
+    return applySecurityHeaders(response, {
+      indexable: isIndexableHost(request.url),
+    });
   },
   // The trigger lives in wrangler.jsonc. Each job is a small function in server/jobs (ADR-007).
   async scheduled(controller, _env, ctx) {

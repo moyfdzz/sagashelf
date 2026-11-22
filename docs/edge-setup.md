@@ -258,3 +258,33 @@ Nobody is told today when the site fails or when a free plan limit is near. Item
 - [ ] **Cloudflare Notifications:** Notifications, add one for Workers usage and one for errors if the Free plan offers them. Write what the screen offered, the thresholds and the date.
 - [ ] **Clerk:** once a month look at the dashboard for monthly active users against the Free plan limit (read the limit in the Clerk pricing page and write it here with the date).
 - [ ] Check that a stopped database makes the database route fail: in a copy of the Neon branch you do not use (never production), or by reading the unit test, which makes the statement fail and the open fail and expects `503`. Do not stop the production database to test this.
+
+## 18. Staging (SAG-268)
+
+A second Worker, `sagashelf-staging`, built from `main`, with a Neon branch of its own and the Clerk **development** instance, so a feature can be tried signed in before it reaches production ([ADR-065](adr/065-staging.md)). Staging must never reach the production database, the production Clerk instance or a real webhook. Never paste a connection string or a key into the repository, an issue or a chat.
+
+### Neon
+
+- [ ] In the Neon console, count the branches of the project (the Free plan allows 10, counting the main one) and write here which ones exist, by name only.
+- [ ] Create the branch `staging` from the production branch with **schema only** (no data). Compute size: the smallest (0.25 CU); scale to zero stays on (5 minutes, it cannot be turned off on Free).
+- [ ] On the branch `staging`, create a database named exactly `sagashelf_staging`, owned by the same role. The staging seed refuses any other name.
+- [ ] Two connection strings of that database (database `sagashelf_staging`, not the default one): the **direct** one, used only in your own terminal for the migrations and the seed (the pooler cannot run every statement a migration needs), and the **pooled** one, only for the Worker secret below.
+- [ ] Apply every migration to it from your terminal (the same one-line pattern as the `apply-migration` skill, with the direct staging string): `npm.cmd run db:migrate`. Check in the SQL Editor of the branch, database `sagashelf_staging`, that `SELECT count(*) FROM drizzle.__drizzle_migrations` equals the number of entries of `drizzle/meta/_journal.json`.
+- [ ] Load the synthetic data, still with the direct staging string in that terminal: `npm.cmd run db:seed:staging -- sagashelf_staging`. It prints `Seeded 3 users, ...`. It refuses with "does not name the database sagashelf_staging" if the string points elsewhere. Remove `DATABASE_URL` from the terminal afterwards.
+
+### Cloudflare
+
+- [ ] Workers & Pages, Create, Import a repository: the same GitHub repository, Worker name `sagashelf-staging`, production branch `main`, build command `CLOUDFLARE_ENV=staging npm run build`, deploy command `npx wrangler deploy`. Turn **off** builds for non-production branches (the previews stay on the production Worker). If the dashboard refuses because the repository is already connected, stop and tell the agent: the other way is a GitHub Actions workflow with a Cloudflare token (a new GitHub secret, decided separately).
+- [ ] After the first build, open `https://sagashelf-staging.<account subdomain>.workers.dev/`: the home page loads, and the response has `X-Robots-Tag: noindex, nofollow`. In Settings, Triggers, there is **no** Cron Trigger and no custom domain.
+- [ ] Secrets, each with `npx wrangler secret put <NAME> --env staging` (it asks for the value; never type it in the command): `DATABASE_URL` (the pooled string of `sagashelf_staging`), `CLERK_SECRET_KEY` (the `sk_test_` key of the **development** instance), and, after the Clerk step, `CLERK_WEBHOOK_SIGNING_SECRET`. Optional: `TMDB_READ_ACCESS_TOKEN` to add titles from a search. Leave `OPEN_LIBRARY_ENABLED`, `MANGADEX_ENABLED`, `WIKIDATA_ENABLED`, `TVMAZE_ENABLED`, `WEBHOOKS_ENABLED`, `ANALYTICS_ENABLED` and the Sightengine values unset.
+- [ ] Check with `npx wrangler secret list --env staging` that the names are there (it shows names only).
+
+### Clerk (development instance)
+
+- [ ] Configure, Webhooks, Add endpoint: `https://sagashelf-staging.<account subdomain>.workers.dev/webhooks/clerk`, subscribed to `user.created`, `user.updated` and `user.deleted` only. Copy its signing secret into the Worker secret above. An unsigned request must now answer `401`, not `503`.
+- [ ] Sign up on staging with a test account (email and password, typed by you), never with the usernames `ana_demo`, `bruno_demo` or `carla_demo` or an `@example.test` email of the seed (a reset would then fail on the duplicate), one for each case to try: a public profile, a Private profile, a Total privacy profile, and one that will be the administrator. Check that each one has its row in `users` of `sagashelf_staging`.
+- [ ] For the administrator only, in the SQL Editor of the branch `staging`: set `role = 'admin'` on that account's row. `/admin` also needs a verified Google login, so try it with an account that signed up with Google.
+
+### What it costs (2026-11-22)
+
+Neon's 100 CU-hours a month are shared by every branch of the project: staging sleeps after 5 minutes without a query and has no cron, so an hour of testing costs about 0.25 CU-hours. Look at it in the usage check of the 15th and the 25th (section 17). Workers requests (100,000 a day) are per account, and each merge now builds twice from the 3,000 build minutes a month.
