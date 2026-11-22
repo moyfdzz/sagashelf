@@ -125,7 +125,7 @@ describe("listNotifications", () => {
     await notify(ana.id, { createdAt: minutesAgo(5), dedupeKey: "new" });
     await notify(ben.id, { createdAt: minutesAgo(1), dedupeKey: "his" });
 
-    const rows = await listNotifications(db, ana.id);
+    const rows = await listNotifications(db, ana.id, "es");
 
     expect(rows.map((row) => minutesAgoOf(row.createdAt))).toEqual([5, 30]);
     expect(rows).toHaveLength(2);
@@ -140,7 +140,7 @@ describe("listNotifications", () => {
     });
     await notify(person.id, { dedupeKey: "b", createdAt: minutesAgo(10) });
 
-    const [first, second] = await listNotifications(db, person.id);
+    const [first, second] = await listNotifications(db, person.id, "es");
 
     expect(first?.readAt).toBeInstanceOf(Date);
     expect(first?.payload).toMatchObject({ title: "A", number: 3 });
@@ -159,7 +159,7 @@ describe("listNotifications", () => {
       })),
     );
 
-    expect(await listNotifications(db, person.id)).toHaveLength(pageSize);
+    expect(await listNotifications(db, person.id, "es")).toHaveLength(pageSize);
   });
 });
 
@@ -182,12 +182,12 @@ describe("the alerts of reports are for administrators only (SAG-177)", () => {
     });
     await notify(admin.id);
 
-    expect(await listNotifications(db, admin.id)).toHaveLength(3);
+    expect(await listNotifications(db, admin.id, "es")).toHaveLength(3);
     expect(await countUnread(db, admin.id)).toBe(3);
 
     await db.update(users).set({ role: "user" }).where(eq(users.id, admin.id));
 
-    const left = await listNotifications(db, admin.id);
+    const left = await listNotifications(db, admin.id, "es");
     expect(left.map((row) => row.type)).toEqual(["episode.aired"]);
     expect(await countUnread(db, admin.id)).toBe(1);
   });

@@ -282,6 +282,26 @@ describe("eraseAccount", () => {
     expect(again.username).toBe("ana_reads");
   });
 
+  it("erases two accounts made in the same millisecond (their ids share the time part)", async () => {
+    // A UUID v7 starts with the time in milliseconds, so the erased username must not come from
+    // the start of the id: the second erasure failed on the unique username (SAG-271's CI).
+    await newUser({
+      id: "01a20146-c121-7000-8000-00000000000a",
+      clerkId: "user_same_1",
+      username: "same_one",
+      emailCanonical: "same1@example.test",
+    });
+    await newUser({
+      id: "01a20146-c121-7000-8000-00000000000b",
+      clerkId: "user_same_2",
+      username: "same_two",
+      emailCanonical: "same2@example.test",
+    });
+
+    expect(await eraseAccount(db, "user_same_1")).toBe(true);
+    expect(await eraseAccount(db, "user_same_2")).toBe(true);
+  });
+
   it("does nothing the second time and for an unknown account", async () => {
     await personWithEverything();
 

@@ -65,6 +65,7 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   createdAt: new Date("2026-11-03T12:00:00Z"),
   readAt: null,
   actorUsername: null,
+  like: null,
   ...overrides,
 });
 
@@ -118,6 +119,7 @@ describe("the inbox of notifications (SAG-102)", () => {
       expect(mocks.listNotifications).toHaveBeenCalledWith(
         db,
         "user-from-session",
+        "es",
       );
       expect(mocks.countUnread).toHaveBeenCalledWith(db, "user-from-session");
     });
@@ -371,6 +373,60 @@ describe("the inbox of notifications (SAG-102)", () => {
       ]);
       // The other person's id never reaches the page.
       expect(JSON.stringify(result)).not.toContain(actorId);
+    });
+
+    it("tells who liked an event, how many more, or only how many, with a link to the title (SAG-271)", async () => {
+      const likerId = "0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e81";
+      const like = {
+        eventType: "completed",
+        eventPayload: {},
+        mediaId,
+        mediaType: "anime",
+        mediaTitle: "Frieren",
+        count: 1,
+        username: "ana",
+      };
+      mocks.listNotifications.mockResolvedValue([
+        row({
+          type: "like.received",
+          payload: { activityId: "e", likerIds: [likerId] },
+          like: { ...like, eventType: "reviewed", count: 3 },
+        }),
+        row({ type: "like.received", payload: {}, like }),
+        row({
+          type: "like.received",
+          payload: {},
+          like: { ...like, eventType: "started", username: null, count: 2 },
+        }),
+      ]);
+
+      const result = await load();
+
+      expect(result.items).toEqual([
+        expect.objectContaining({
+          title: "notifications.like.many.reviewed",
+          which: null,
+          href: `/media/anime/frieren-${mediaId}#reviews`,
+        }),
+        expect.objectContaining({
+          title: "notifications.like.one.completed",
+          href: `/media/anime/frieren-${mediaId}`,
+        }),
+        expect.objectContaining({
+          title: "notifications.like.unnamed.started",
+          href: `/media/anime/frieren-${mediaId}`,
+        }),
+      ]);
+      // The ids of the people who liked never reach the page.
+      expect(JSON.stringify(result)).not.toContain(likerId);
+    });
+
+    it("leaves out a like notice it cannot read", async () => {
+      mocks.listNotifications.mockResolvedValue([
+        row({ type: "like.received", payload: {} }),
+      ]);
+
+      expect((await load()).items).toEqual([]);
     });
 
     it("leaves out a follow notice whose person could not be read", async () => {

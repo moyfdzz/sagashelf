@@ -3,6 +3,7 @@ import { sql, type SQL } from "drizzle-orm";
 import type { SqlExecutor } from "./clerk-sync";
 import { followNoticeTypesSql } from "./notifications";
 import { reportCreatedType } from "./reports";
+import { likeReceivedType } from "../social/like-notice";
 
 /**
  * Every table with a column that points at `users.id` and holds what the person made or
@@ -40,14 +41,19 @@ export const erasedColumns: readonly (readonly [string, string])[] = [
  * both can be used again. What stays is the row itself, with its id, its Clerk id and the role,
  * marked as deleted: the Clerk id is what stops a late `user.updated` from bringing the
  * account back, and the id keeps the rows that point at it (a report, the audit log) valid.
- * None of that says who the person was.
+ * None of that says who the person was. The new username takes the END of the id: a UUID v7
+ * starts with the time in milliseconds, so two accounts made in the same millisecond shared the
+ * start and the second erasure failed on the unique username.
  *
  * The alerts that administrators got about this person (SAG-177) go too, because they hold the
  * username. A row written before the id was stored is found by the username, which the statement
  * still reads as it was (every CTE sees the same snapshot). That fallback can take an alert about
  * somebody else who once had the same username (a rename); it only touches rows older than this
  * change, which the 30 day cleanup removes, and it deletes an alert, it never shows one (SAG-177).
- * The follow notices that name this person in other inboxes go as well (SAG-160).
+ * The follow notices that name this person in other inboxes go as well (SAG-160), and their id
+ * leaves the list of likers of every like notice (SAG-271): their likes go with the account, so
+ * those notices stop counting them on their own. A person's own rows of `notifications` are
+ * deleted by `erasedColumns`, never the rows this updates (nobody likes their own event).
  *
  * It is one statement, and a statement is atomic: the account is erased whole or not at all.
  */
@@ -78,6 +84,14 @@ export function erasureCtes(clerkUpdatedAt: SQL): SQL {
       WHERE type IN (${followNoticeTypesSql})
         AND payload->>'actorId' IN (SELECT id::text FROM target)
     ),
+    erase_like_notice_ids AS (
+      UPDATE notifications
+      SET payload = jsonb_set(
+        payload, '{likerIds}', (payload->'likerIds') - (SELECT id::text FROM target)
+      )
+      WHERE type = ${likeReceivedType}
+        AND payload->'likerIds' @> (SELECT jsonb_build_array(id::text) FROM target)
+    ),
     erase_custom_titles AS (
       DELETE FROM media_items
       WHERE id IN (
@@ -88,7 +102,7 @@ export function erasureCtes(clerkUpdatedAt: SQL): SQL {
     written AS (
       UPDATE users SET
         deleted_at = now(),
-        username = 'deleted-' || substr(replace(id::text, '-', ''), 1, 12),
+        username = 'deleted-' || right(replace(id::text, '-', ''), 12),
         email_canonical = 'deleted:' || id::text,
         username_changed_at = NULL,
         avatar_uploads_day = NULL,
