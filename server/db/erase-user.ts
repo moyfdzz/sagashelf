@@ -41,7 +41,9 @@ export const erasedColumns: readonly (readonly [string, string])[] = [
  * both can be used again. What stays is the row itself, with its id, its Clerk id and the role,
  * marked as deleted: the Clerk id is what stops a late `user.updated` from bringing the
  * account back, and the id keeps the rows that point at it (a report, the audit log) valid.
- * None of that says who the person was.
+ * None of that says who the person was. The new username takes the END of the id: a UUID v7
+ * starts with the time in milliseconds, so two accounts made in the same millisecond shared the
+ * start and the second erasure failed on the unique username.
  *
  * The alerts that administrators got about this person (SAG-177) go too, because they hold the
  * username. A row written before the id was stored is found by the username, which the statement
@@ -100,7 +102,7 @@ export function erasureCtes(clerkUpdatedAt: SQL): SQL {
     written AS (
       UPDATE users SET
         deleted_at = now(),
-        username = 'deleted-' || substr(replace(id::text, '-', ''), 1, 12),
+        username = 'deleted-' || right(replace(id::text, '-', ''), 12),
         email_canonical = 'deleted:' || id::text,
         username_changed_at = NULL,
         avatar_uploads_day = NULL,
