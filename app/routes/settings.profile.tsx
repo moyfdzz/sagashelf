@@ -474,12 +474,28 @@ export default function ProfileSettings({
             >
               {t("settings.data.csv")}
             </button>
+            <button
+              type="submit"
+              name="format"
+              value="reviews"
+              className={secondaryButtonClass}
+            >
+              {t("settings.data.reviews")}
+            </button>
           </Form>
           {/* A plain link: the import page has its own security policy, which only a new
               document gets. */}
           <p className="mt-4">
             <a href="/settings/import" className={wrappingSecondaryLinkClass}>
               {t("settings.data.import")}
+            </a>
+          </p>
+          <p className="mt-2">
+            <a
+              href="/settings/import-reviews"
+              className={wrappingSecondaryLinkClass}
+            >
+              {t("settings.data.importReviews")}
             </a>
           </p>
         </section>

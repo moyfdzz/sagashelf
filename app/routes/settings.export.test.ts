@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   requireUser: vi.fn(),
   getDb: vi.fn(),
   exportAccount: vi.fn(),
+  exportReviews: vi.fn(),
   limit: vi.fn<(options: { key: string }) => Promise<{ success: boolean }>>(),
 }));
 
@@ -14,6 +15,9 @@ vi.mock("~server/auth/require", () => ({ requireUser: mocks.requireUser }));
 vi.mock("~server/runtime-env", () => ({
   getDb: mocks.getDb,
   getWriteLimiter: () => ({ limit: mocks.limit }),
+}));
+vi.mock("~server/account/export-reviews", () => ({
+  exportReviews: mocks.exportReviews,
 }));
 vi.mock("~server/account/export", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~server/account/export")>()),
@@ -51,6 +55,12 @@ beforeEach(() => {
   mocks.requireUser.mockReset().mockResolvedValue(session);
   mocks.getDb.mockReset().mockResolvedValue(db);
   mocks.exportAccount.mockReset().mockResolvedValue(account);
+  mocks.exportReviews.mockReset().mockResolvedValue({
+    schemaVersion: 1,
+    kind: "reviews",
+    exportedAt: "2026-10-24T01:00:00.000Z",
+    reviews: [],
+  });
   mocks.limit.mockReset().mockResolvedValue({ success: true });
 });
 
@@ -93,6 +103,19 @@ describe("POST /settings/export", () => {
     expect(text).toContain("username,ana_reads");
     // The bio starts with "=": a quote in front keeps it as text.
     expect(text).toContain("bio,'=HYPERLINK(1)");
+  });
+
+  it("gives only the reviews as their own JSON file, which their import reads (SAG-270)", async () => {
+    const result = (await submit({ format: "reviews" })) as Response;
+
+    expect(mocks.exportReviews).toHaveBeenCalledWith(db, "user-from-session");
+    expect(mocks.exportAccount).not.toHaveBeenCalled();
+    expect(result.headers.get("Content-Type")).toContain("application/json");
+    expect(result.headers.get("Content-Disposition")).toBe(
+      'attachment; filename="sagashelf-reviews-2026-10-24.json"',
+    );
+    expect(result.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(JSON.parse(await result.text())).toMatchObject({ kind: "reviews" });
   });
 
   it("refuses a format that is not on the page, and any other field", async () => {

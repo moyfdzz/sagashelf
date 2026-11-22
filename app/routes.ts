@@ -59,6 +59,7 @@ export default [
   route("settings/content", "routes/settings.content.tsx"),
   route("settings/export", "routes/settings.export.ts"),
   route("settings/import", "routes/settings.import.tsx"),
+  route("settings/import-reviews", "routes/settings.import-reviews.tsx"),
   route("settings/delete", "routes/settings.delete.ts"),
   route("settings/username", "routes/settings.username.ts"),
   route("settings/avatar", "routes/settings.avatar.ts"),

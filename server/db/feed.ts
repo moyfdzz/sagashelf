@@ -117,6 +117,14 @@ export type FeedPage = { events: FeedEvent[]; next: FeedCursor | null };
 const levelNow = sql`(CASE WHEN a.type = 'reviewed' THEN ${reviewLevelSql}
   ELSE GREATEST(a.visibility, le.visibility, u.privacy) END)`;
 
+/**
+ * The event `a` was written by an import of reviews (SAG-270, ADR-063): it carries the likes of its
+ * review, which the title page shows, but the feed never shows it, so an import does not fill the
+ * feed of the people who follow its author. `importedPayload` is what the import writes.
+ */
+export const importedPayload = { imported: true } as const;
+const importedEventSql = sql`coalesce((a.payload->>'imported')::boolean, false)`;
+
 /** Who wrote the events of a tab, and the rule of who may see them, as two pieces of `WHERE`. */
 const tabRules = (
   viewerId: string,
@@ -173,7 +181,8 @@ const tabRules = (
  *   way, that `canView` allows for a stranger, the viewer's own included only on those terms.
  *
  * Erased authors, titles a person made for themselves, adult titles the viewer has not turned on
- * (SAG-70) and kinds the feed does not show are left out of both. A `reviewed` event is read through
+ * (SAG-70), events written by an import (SAG-270) and kinds the feed does not show are left out of
+ * both. A `reviewed` event is read through
  * its review (`r`): with no review it never shows, and to others only while the review was not
  * removed and the author's account is a day old (ADR-053); in `everyone` its author is one of the
  * others.
@@ -190,6 +199,7 @@ const shownEvents = (viewerId: string, tab: FeedTab): SQL => {
     JOIN media_items m ON m.id = a.media_id
     LEFT JOIN reviews r ON r.activity_id = a.id
     WHERE u.deleted_at IS NULL
+      AND NOT ${importedEventSql}
       AND (
         a.type <> 'reviewed'
         OR (

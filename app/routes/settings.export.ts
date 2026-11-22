@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type { Route } from "./+types/settings.export";
 import { exportAccount } from "~server/account/export";
+import { exportReviews } from "~server/account/export-reviews";
 import { profileCsv } from "~server/account/export-csv";
 import { requireUser } from "~server/auth/require";
 import { rateLimit } from "~server/rate-limit";
@@ -14,7 +15,10 @@ import { checkWrite } from "~server/http/write-guard";
 // The form has one button. Anything bigger is not from this page.
 const maxFormBytes = 1024;
 
-const formSchema = z.strictObject({ format: z.enum(["json", "csv"]) });
+// `reviews` is the file of only the reviews, the one their import reads (SAG-270).
+const formSchema = z.strictObject({
+  format: z.enum(["json", "csv", "reviews"]),
+});
 
 // Only the button of the settings page asks for the file, with a POST.
 export function loader() {
@@ -47,7 +51,19 @@ export async function action(args: Route.ActionArgs) {
     return data({ error: "invalid_request" }, { status: 400 });
   }
 
-  const account = await exportAccount(await getDb(), user.id);
+  const db = await getDb();
+  if (parsed.data.format === "reviews") {
+    const file = await exportReviews(db, user.id);
+    return new Response(JSON.stringify(file, null, 2), {
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Content-Disposition": `attachment; filename="sagashelf-reviews-${file.exportedAt.slice(0, 10)}.json"`,
+        ...privateHeaders,
+      },
+    });
+  }
+
+  const account = await exportAccount(db, user.id);
   if (!account) throw data({ error: "forbidden" }, { status: 403 });
 
   const day = account.exportedAt.slice(0, 10);

@@ -31,6 +31,35 @@ export const isReviewable = (status: string) =>
   (reviewableStatuses as readonly string[]).includes(status);
 
 /**
+ * The person may write a new review of the title `media` (a SQL expression): it is in their library
+ * in a status that allows one, and it is not a title they made for themselves nor an adult one they
+ * have not turned on (ADR-053). Written once for `saveReview` and the import (ADR-063).
+ */
+export const startedEntrySql = (userId: string, media: SQL): SQL => sql`EXISTS (
+  SELECT 1 FROM library_entries le JOIN media_items m ON m.id = le.media_id
+  WHERE le.user_id = ${userId}::uuid AND le.media_id = ${media} AND ${sharedTitleSql("m")}
+    AND ${adultShownSql("m", userId)}
+    AND le.status::text IN (${sql.join(
+      reviewableStatuses.map((status) => sql`${status}`),
+      sql`, `,
+    )})
+)`;
+
+/**
+ * The text of `fingerprint` (a SQL expression) is already the person's review of a title other than
+ * `media`: a review is refused then (ADR-053). Written once for `saveReview` and the import.
+ */
+export const sameTextSql = (
+  userId: string,
+  fingerprint: SQL,
+  media: SQL,
+): SQL => sql`EXISTS (
+  SELECT 1 FROM reviews same
+  WHERE same.user_id = ${userId}::uuid AND same.media_id <> ${media}
+    AND same.fingerprint = ${fingerprint}
+)`;
+
+/**
  * The level a review shows at, over the aliases `r` (the review) and `u` (its author). Its own level,
  * independent of the library entry and of a locked (`friends`) profile; a profile with Total privacy
  * hides every review but to its author (ADR-053).
@@ -294,22 +323,14 @@ export async function saveReview(
   const windowOpen = sql`(reviews_hour_start IS NOT NULL AND reviews_hour_start > now() - interval '1 hour')`;
   const { rows } = await db.execute(sql`
     WITH entry AS (
-      SELECT le.id FROM library_entries le JOIN media_items m ON m.id = le.media_id
-      WHERE le.user_id = ${me} AND le.media_id = ${media} AND ${sharedTitleSql("m")}
-        AND ${adultShownSql("m", userId)}
-        AND le.status::text IN (${sql.join(
-          reviewableStatuses.map((status) => sql`${status}`),
-          sql`, `,
-        )})
+      SELECT 1 WHERE ${startedEntrySql(userId, media)}
     ),
     existing AS (
       SELECT id, removed_at IS NOT NULL AS removed
       FROM reviews WHERE user_id = ${me} AND media_id = ${media}
     ),
     duplicate AS (
-      SELECT 1 FROM reviews
-      WHERE user_id = ${me} AND media_id <> ${media} AND fingerprint = ${input.fingerprint}
-      LIMIT 1
+      SELECT 1 WHERE ${sameTextSql(userId, sql`${input.fingerprint}`, media)}
     ),
     -- A new review takes one unit of the hourly counter of the person, in the row of users: the
     -- update locks it, so two reviews sent together cannot both take the last unit, and a deleted
@@ -398,6 +419,11 @@ export async function deleteReview(
 
 export type ExportedReview = {
   title: string;
+  /**
+   * Where the title comes from (SAG-270): the public catalog id an import matches the title by, the
+   * same one the library entries of the export carry. Null for a title with no catalog id.
+   */
+  source: { provider: string; id: string } | null;
   body: string;
   spoiler: boolean;
   visibility: string;
@@ -415,6 +441,11 @@ export async function reviewsForExport(
 ): Promise<ExportedReview[]> {
   const { rows } = (await db.execute(sql`
     SELECT m.title, r.body, r.spoiler, r.visibility::text AS visibility,
+           (
+             SELECT jsonb_build_object('provider', e.provider, 'id', e.external_id)
+             FROM media_external_ids e WHERE e.media_id = r.media_id
+             ORDER BY e.created_at, e.id LIMIT 1
+           ) AS source,
            r.removed_at IS NOT NULL AS removed, r.spoiler_requested_at,
            r.created_at, r.updated_at
     FROM reviews r JOIN media_items m ON m.id = r.media_id
@@ -423,6 +454,7 @@ export async function reviewsForExport(
   `)) as { rows: Record<string, unknown>[] };
   return rows.map((row) => ({
     title: String(row.title),
+    source: (row.source ?? null) as ExportedReview["source"],
     body: String(row.body),
     spoiler: row.spoiler === true,
     visibility: String(row.visibility),

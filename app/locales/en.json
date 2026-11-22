@@ -189,7 +189,9 @@
       "description": "Download a copy of what SagaShelf keeps about you: your profile, your library, your lists, your activity and the rest of your account.",
       "json": "Download everything (JSON)",
       "csv": "Download the profile (CSV)",
-      "import": "Import my library from a file"
+      "import": "Import my library from a file",
+      "reviews": "Download only my reviews (JSON)",
+      "importReviews": "Import my reviews from a file"
     },
     "delete": {
       "title": "Delete account",
@@ -365,6 +367,62 @@
         "file_missing": "Choose a file.",
         "file_too_large": "The file is bigger than {{mb}} MB.",
         "generic": "We could not process the request. Try again."
+      }
+    },
+    "importReviews": {
+      "title": "Import your reviews",
+      "description": "Bring back your reviews from the file you downloaded in My data: the reviews-only file or the full one. Only the reviews are read; the rest of the file is ignored.",
+      "rules": "Each review follows the same rules as one written here: 500 to 5000 characters, no links, not the same text as another of your reviews, and the title must be in your library and not in Planned. It keeps its original date and never shows in the feed of the people who follow you. You can import once a day and up to {{max}} reviews per file.",
+      "back": "Back to my data",
+      "file": "SagaShelf JSON file",
+      "fileHint": "Up to {{mb}} MB and {{max}} reviews. If you already have a review of that title, yours stays and the one in the file is skipped.",
+      "previewButton": "See what would be imported",
+      "previewing": "Checking the file…",
+      "waitHours_one": "You already imported reviews today. You can import again in {{count}} hour.",
+      "waitHours_other": "You already imported reviews today. You can import again in {{count}} hours.",
+      "preview": {
+        "title": "This is what would happen",
+        "add_one": "{{count}} review will be added.",
+        "add_other": "{{count}} reviews will be added.",
+        "sharedPublic_one": "{{count}} of the new reviews is public in the file. It will be private unless you check the box below.",
+        "sharedPublic_other": "{{count}} of the new reviews are public in the file. They will be private unless you check the box below.",
+        "sharedFriends_one": "{{count}} of the new reviews is for friends in the file. It will be private unless you check the box below.",
+        "sharedFriends_other": "{{count}} of the new reviews are for friends in the file. They will be private unless you check the box below."
+      },
+      "keepVisibility": "Keep the visibility of the file",
+      "keepVisibilityHint": "If you leave it unchecked, every review added is private. If you check it, they keep the level they have in the file (public, friends or private).",
+      "confirm": "Import",
+      "importing": "Importing…",
+      "done": {
+        "title": "Import finished",
+        "imported_one": "{{count}} review was added.",
+        "imported_other": "{{count}} reviews were added."
+      },
+      "skippedTitle_one": "{{count}} review was not imported",
+      "skippedTitle_other": "{{count}} reviews were not imported",
+      "skippedLine": "{{title}}: {{reason}}",
+      "untitled": "Untitled",
+      "reasons": {
+        "invalid": "invalid data",
+        "no_source": "no catalog id",
+        "duplicate": "repeated in the file",
+        "removed": "removed by a moderator",
+        "too_short": "shorter than 500 characters",
+        "too_long": "longer than 5000 characters",
+        "link": "it has a link",
+        "not_found": "the title is not on SagaShelf",
+        "not_started": "the title is not in your library or is still in Planned",
+        "exists": "you already have a review of that title",
+        "duplicate_text": "the same text is already in another of your reviews"
+      },
+      "errors": {
+        "invalid_file": "The file is not a valid SagaShelf export.",
+        "unsupported_version": "This file is from a version that cannot be imported. Download a new one in My data.",
+        "too_many": "The file has too many reviews (at most {{max}}).",
+        "file_missing": "Choose a file.",
+        "file_too_large": "The file is larger than {{mb}} MB.",
+        "too_soon": "You already imported reviews in the last 24 hours, so nothing was added.",
+        "generic": "We could not process the request. Please try again."
       }
     },
     "avatar": {
@@ -621,7 +679,7 @@
     },
     "rights": {
       "title": "Your rights",
-      "body": "In your settings you can download a copy of your data (including your library), import it back, change your profile and delete your account. For any other request (access, correction or objection to the use of your data, the ARCO rights and their equivalents in other laws) write to {{email}}."
+      "body": "In your settings you can download a copy of your data (including your library and your reviews, or only your reviews), import your library and your reviews back, change your profile and delete your account. For any other request (access, correction or objection to the use of your data, the ARCO rights and their equivalents in other laws) write to {{email}}."
     },
     "age": {
       "title": "Minors",
