@@ -118,11 +118,14 @@ export function genresOfTags(tags: readonly MangadexTag[]): Genre[] {
 export const coverBase = "https://uploads.mangadex.org/covers";
 
 /**
- * The ratings we show. Adult material (`erotica`, `pornographic`) is left out of the request and
- * out of the mapping too, so a title opened by its id does not get around it (SAG-70 will let a
- * person choose).
+ * The ratings asked for everybody. `erotica` is asked for only when the person who searches turned
+ * adult material on (SAG-70, ADR-058), and a title with it is saved as adult. `pornographic` is
+ * never asked for and never mapped, so a title opened by its id does not get around it either:
+ * pornography does not come into SagaShelf from any source (ADR-058).
  */
 export const allowedRatings = ["safe", "suggestive"] as const;
+export const adultRatings = ["erotica"] as const;
+const shownRatings: readonly string[] = [...allowedRatings, ...adultRatings];
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -213,13 +216,8 @@ export function mapManga(
   const id = parseExternalId(raw.id ?? "");
   const attributes = raw.attributes;
   if (!id || !attributes) return null;
-  if (
-    !allowedRatings.includes(
-      (attributes.contentRating ?? "safe") as (typeof allowedRatings)[number],
-    )
-  ) {
-    return null;
-  }
+  const rating = attributes.contentRating ?? "safe";
+  if (!shownRatings.includes(rating)) return null;
   const title = chooseTitle(attributes, locale);
   if (!title) return null;
 
@@ -263,6 +261,8 @@ export function mapManga(
     status: statusOf(attributes.status),
     // MangaDex sends no popularity with a search; the order is its relevance, which is kept.
     popularity: 0,
+    // MangaDex always rates a manga, so a title that stops being adult is saved as not adult.
+    adult: (adultRatings as readonly string[]).includes(rating),
     externalId: { provider: "mangadex", id },
   };
 }

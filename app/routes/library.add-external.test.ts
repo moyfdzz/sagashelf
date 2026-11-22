@@ -175,6 +175,22 @@ describe("adding a title that a search found", () => {
     expect(result).toMatchObject({ data: { ok: false, error: "not_found" } });
   });
 
+  it("does not add a new adult title for a person who has the setting off (SAG-70)", async () => {
+    mocks.importMedia.mockResolvedValue({ ...saved, adult: true });
+
+    const result = await send();
+
+    expect(mocks.addEntry).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ data: { ok: false, error: "not_found" } });
+
+    mocks.getOptionalUser.mockResolvedValue({
+      id: "user-1",
+      adultContent: true,
+    });
+    await send();
+    expect(mocks.addEntry).toHaveBeenCalledTimes(1);
+  });
+
   it("does not call the provider, nor spend the open limit, for a title we already hold", async () => {
     mocks.findMediaByExternalId.mockResolvedValue(held);
 

@@ -10,6 +10,8 @@ import type {
 /** The shapes TMDB sends, reduced to the fields that are read. */
 export type TmdbTitle = {
   id: number;
+  /** TMDB sets it only on hardcore pornography (its contribution bible), never shown here. */
+  adult?: boolean;
   title?: string;
   original_title?: string;
   name?: string;

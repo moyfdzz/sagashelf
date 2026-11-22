@@ -101,6 +101,21 @@ beforeEach(() => {
 });
 
 describe("importMedia", () => {
+  it("says the title is adult when its source rates it so, for the caller to check the setting (SAG-70)", async () => {
+    const source = provider({
+      getById: vi.fn(async () => ({ ...movie, adult: true })),
+    });
+
+    const saved = await importMedia(
+      { db, providers: [source] },
+      "tmdb",
+      "movie/603",
+      "es",
+    );
+
+    expect(saved?.adult).toBe(true);
+  });
+
   it("asks the provider in the visitor's language and saves the title and its parts", async () => {
     const tmdb = provider();
 
@@ -111,7 +126,12 @@ describe("importMedia", () => {
       "es",
     );
 
-    expect(saved).toEqual({ id: "id-1", type: "movie", title: "Matrix" });
+    expect(saved).toEqual({
+      id: "id-1",
+      type: "movie",
+      title: "Matrix",
+      adult: false,
+    });
     expect(tmdb.getById).toHaveBeenCalledWith("movie/603", { locale: "es" });
     expect(mocks.saveMedia).toHaveBeenCalledWith(db, movie, "es");
     expect(mocks.saveParts).toHaveBeenCalledWith(db, "id-1", []);

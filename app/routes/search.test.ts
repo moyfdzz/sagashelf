@@ -10,12 +10,14 @@ const mocks = vi.hoisted(() => ({
   searchLocal: vi.fn(),
   providers: vi.fn<() => { capabilities: { types: string[] } }[]>(),
   getOptionalUser: vi.fn(),
+  getOptionalUserQuietly: vi.fn(),
   getEntryStatuses: vi.fn(),
 }));
 
 vi.mock("~server/search/pipeline", () => ({ runSearch: mocks.runSearch }));
 vi.mock("~server/auth/require", () => ({
   getOptionalUser: mocks.getOptionalUser,
+  getOptionalUserQuietly: mocks.getOptionalUserQuietly,
 }));
 vi.mock("~server/db/library", () => ({
   getEntryStatuses: mocks.getEntryStatuses,
@@ -45,6 +47,7 @@ beforeEach(() => {
   mocks.searchLocal.mockReset().mockResolvedValue([]);
   mocks.providers.mockReset().mockReturnValue([]);
   mocks.getOptionalUser.mockReset().mockResolvedValue(null);
+  mocks.getOptionalUserQuietly.mockReset().mockResolvedValue(null);
   mocks.getEntryStatuses.mockReset().mockResolvedValue(new Map());
 });
 
@@ -112,6 +115,7 @@ describe("the search page loader", () => {
       query: "dune",
       type: "movie",
       locale: "es",
+      includeAdult: false,
     });
     expect(result).toMatchObject({
       status: "done",
@@ -190,7 +194,56 @@ describe("the search page loader", () => {
       "dune",
       undefined,
       "es",
+      { viewerId: null },
     );
+  });
+});
+
+describe("the adult setting of the person who searches (SAG-70)", () => {
+  it.each([
+    ["a visitor", null, false],
+    ["a person with it off", { id: "user-1", adultContent: false }, false],
+    ["a person with it on", { id: "user-1", adultContent: true }, true],
+  ])(
+    "asks the providers for adult titles only for %s with it on",
+    async (_name, user, includeAdult) => {
+      mocks.getOptionalUser.mockResolvedValue(user);
+
+      await load("?q=dune");
+
+      expect(mocks.runSearch.mock.calls[0][1]).toMatchObject({ includeAdult });
+    },
+  );
+
+  it("gives the database search the id of who searches", async () => {
+    mocks.getOptionalUser.mockResolvedValue({
+      id: "user-1",
+      adultContent: true,
+    });
+
+    await load("?q=dune");
+    await mocks.runSearch.mock.calls[0][0].searchLocal("dune", undefined, "es");
+
+    expect(mocks.searchLocal).toHaveBeenCalledWith(
+      { fake: "database" },
+      "dune",
+      undefined,
+      "es",
+      { viewerId: "user-1" },
+    );
+  });
+
+  it("follows the setting in the suggestions of the search box too", async () => {
+    mocks.getOptionalUserQuietly.mockResolvedValue({
+      id: "user-1",
+      adultContent: true,
+    });
+
+    await load("?q=dune&suggest=1");
+
+    expect(mocks.runSearch.mock.calls[0][1]).toMatchObject({
+      includeAdult: true,
+    });
   });
 });
 
@@ -256,12 +309,13 @@ describe("the search page loader for a person who is signed in", () => {
   });
 
   it("does not look at the library when the results are only suggestions for the search box", async () => {
-    mocks.getOptionalUser.mockResolvedValue({ id: "user-1" });
+    mocks.getOptionalUserQuietly.mockResolvedValue({ id: "user-1" });
 
     const result = (await load("?q=dune&suggest=1")) as { signedIn: boolean };
 
     expect(result.signedIn).toBe(false);
     expect(mocks.getOptionalUser).not.toHaveBeenCalled();
+    expect(mocks.getOptionalUserQuietly).toHaveBeenCalledTimes(1);
     expect(mocks.getEntryStatuses).not.toHaveBeenCalled();
   });
 
@@ -325,13 +379,16 @@ describe("a person whom an administrator restricted (SAG-150)", () => {
     expect(mocks.getEntryStatuses).not.toHaveBeenCalled();
   });
 
-  it("still gets the suggestions of the search box, which are public data and read no session", async () => {
+  it("still gets the suggestions of the search box, answered as a visitor instead of sent away", async () => {
     mocks.getOptionalUser.mockReset();
 
     const result = (await load("?q=dune&suggest=1")) as { signedIn: boolean };
 
     expect(result.signedIn).toBe(false);
     expect(mocks.getOptionalUser).not.toHaveBeenCalled();
+    expect(mocks.runSearch.mock.calls[0][1]).toMatchObject({
+      includeAdult: false,
+    });
   });
 });
 

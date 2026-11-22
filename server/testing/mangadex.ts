@@ -12,6 +12,7 @@ export const mangadexBase = "https://api.mangadex.org";
 export const berserkId = "00000000-0000-4000-8000-000000000001";
 export const vrmmoId = "b00acc54-2bf1-440e-8f33-da87227d82d6";
 export const adultId = "00000000-0000-4000-8000-0000000000ad";
+export const eroticId = "00000000-0000-4000-8000-0000000000e0";
 
 /** The title is in romaji, the English one is an alternative title, as MangaDex sends them. */
 export const berserk: MangadexManga = {
@@ -109,6 +110,22 @@ export const vrmmo: MangadexManga = {
   ],
 };
 
+/** Rated `erotica`: shown only to a person who turned adult material on (SAG-70). */
+export const erotic: MangadexManga = {
+  id: eroticId,
+  type: "manga",
+  attributes: {
+    title: { en: "Erotic tale" },
+    altTitles: [],
+    description: {},
+    originalLanguage: "ja",
+    status: "finished",
+    year: 2015,
+    contentRating: "erotica",
+  },
+  relationships: [],
+};
+
 /** Something the API would not return for the ratings we ask for; the adapter checks anyway. */
 export const adult: MangadexManga = {
   id: adultId,
@@ -141,7 +158,7 @@ export function mangadexHandlers(seen: SeenRequest[] = []) {
       const title = new URL(request.url).searchParams.get("title");
       if (title === "qzxwvkjhgfdsa") return HttpResponse.json({ data: [] });
       if (title === "berserk") {
-        return HttpResponse.json({ data: [berserk, vrmmo, adult] });
+        return HttpResponse.json({ data: [berserk, vrmmo, erotic, adult] });
       }
       return HttpResponse.json({ data: [berserk] });
     }),
@@ -149,6 +166,7 @@ export function mangadexHandlers(seen: SeenRequest[] = []) {
       record(request);
       if (params.id === berserkId) return HttpResponse.json({ data: berserk });
       if (params.id === adultId) return HttpResponse.json({ data: adult });
+      if (params.id === eroticId) return HttpResponse.json({ data: erotic });
       return HttpResponse.json({ result: "error" }, { status: 404 });
     }),
   ];

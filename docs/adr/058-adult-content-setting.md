@@ -2,8 +2,9 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-21
-- **Implementation:** Partial (SAG-70). First part: the flag on each title, the setting on each person and one rule in every reader, with nothing flagged yet. Second part: the switch in the settings, the providers, the search cache, the title page headers and the legal texts.
+- **Implementation:** Done (SAG-70). First part: the flag on each title, the setting on each person and one rule in every reader, with nothing flagged yet. Second part: the switch in the settings, the providers, the search cache, the title page headers and the legal texts.
 - **Tickets:** SAG-70
+- **Amended by:** [ADR-059](059-no-pornography.md) (pornography never comes in, so TMDB `adult` and MangaDex `pornographic` are dropped instead of flagged; the local search follows the person who searches)
 
 ## Context
 
@@ -19,7 +20,7 @@ Decided with the owner on 2026-11-21.
 - **A setting on each person**, `users.adult_content_at`: when they confirmed they are 18 or older and turned it on, null while it is off (the default). A visitor never sees adult material.
 - **The setting of the person who looks decides, always.** An adult title in somebody's library or list is not shown, nor counted, to a visitor of their profile who has it off. A person who turns it off sees their own adult titles disappear from their library, lists, statistics, recommendations and episode alerts; nothing is deleted, and they come back when it is turned on again.
 - **One rule written once**, `adultShownSql` in `server/db/titles.ts`, used by every reader of `media_items` that shows a title to a person. It reads the setting from `users` in the query itself, so a loader never passes it and it is never stale. `server/db/custom-title-rule.test.ts` fails on a copy of the rule and on a new reader that does not use it; `db/adult-title-rule.integration.test.ts` proves the answers.
-- **Pages that are the same for everybody never show an adult title**: the local search (its answer goes into a cache shared by everybody) and the favorites of the site (kept at the edge).
+- **Pages that are the same for everybody never show an adult title**: the local search (its answer goes into a cache shared by everybody) and the favorites of the site (kept at the edge). **Amended by ADR-059:** the local search answer was never kept in a shared cache, so it follows the person who searches.
 - **The administration and the person's own data are not filtered**: the moderation panel (a moderator must see what was reported), the copy of "My data" and the erasure.
 - **Covers are not blurred** for a person who turned it on: they chose to see them.
 - **Age:** a checkbox "I am 18 or older", with the moment stored. Clerk holds no date of birth, so nothing can be verified.

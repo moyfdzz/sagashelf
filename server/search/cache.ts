@@ -9,35 +9,35 @@ export const negativeCacheTtlSeconds = 60 * 60;
 /** What the cache keeps: the answer of the providers to one query. */
 export type CachedAnswer = { results: SearchResult[] };
 
-export type SearchCache = {
-  get(
-    query: string,
-    type: SearchType | undefined,
-    locale: Locale,
-  ): Promise<CachedAnswer | null>;
-  put(
-    query: string,
-    type: SearchType | undefined,
-    locale: Locale,
-    answer: CachedAnswer,
-  ): Promise<void>;
+/**
+ * What one answer depends on. `adult` is whether the person who searched turned adult material on
+ * (SAG-70): the providers are asked for more titles then, so the two answers are kept apart.
+ */
+export type CacheKey = {
+  query: string;
+  type: SearchType | undefined;
+  locale: Locale;
+  adult: boolean;
 };
 
-// The version in the address changes when the shape of an answer does (v2 added the poster, v3 the authors, v4 the Spanish title of a book), so
-// answers kept in the old shape are not read.
+export type SearchCache = {
+  get(key: CacheKey): Promise<CachedAnswer | null>;
+  put(key: CacheKey, answer: CachedAnswer): Promise<void>;
+};
+
+// The version in the address changes when the shape of an answer does (v2 added the poster, v3 the
+// authors, v4 the Spanish title of a book, v5 the adult setting in the key), so answers kept in the
+// old shape are not read: a v4 answer was asked without adult titles and has no `adult` in its key.
 // The cache is keyed by a made-up address on a host that never exists. The query is encoded
 // into the address, so two queries cannot collide or add parameters to each other.
-function keyFor(
-  query: string,
-  type: SearchType | undefined,
-  locale: Locale,
-): Request {
+function keyFor({ query, type, locale, adult }: CacheKey): Request {
   const params = new URLSearchParams({
     q: query,
     type: type ?? "all",
     locale,
+    adult: adult ? "1" : "0",
   });
-  return new Request(`https://search-cache.sagashelf.internal/v4?${params}`);
+  return new Request(`https://search-cache.sagashelf.internal/v5?${params}`);
 }
 
 /**
@@ -48,10 +48,10 @@ function keyFor(
  */
 export function createSearchCache(cache: Cache | null): SearchCache {
   return {
-    async get(query, type, locale) {
+    async get(key) {
       if (!cache) return null;
       try {
-        const hit = await cache.match(keyFor(query, type, locale));
+        const hit = await cache.match(keyFor(key));
         if (!hit) return null;
         const body = (await hit.json()) as CachedAnswer;
         return Array.isArray(body?.results) ? body : null;
@@ -60,13 +60,13 @@ export function createSearchCache(cache: Cache | null): SearchCache {
       }
     },
 
-    async put(query, type, locale, answer) {
+    async put(key, answer) {
       if (!cache) return;
       const seconds =
         answer.results.length === 0 ? negativeCacheTtlSeconds : cacheTtlSeconds;
       try {
         await cache.put(
-          keyFor(query, type, locale),
+          keyFor(key),
           new Response(JSON.stringify(answer), {
             headers: {
               "Content-Type": "application/json",

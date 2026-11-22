@@ -238,6 +238,7 @@ export async function loader(args: Route.LoaderArgs) {
     source: mediaSource(detail.provider, detail.externalId),
     canonicalUrl,
     shareImageUrl,
+    adult: detail.adult,
     jsonLd: buildJsonLd({
       type: detail.type,
       externalId: detail.externalId,
@@ -279,6 +280,14 @@ export function shouldRevalidate({
 
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [];
+  // An adult title (SAG-70) is seen only by a person who turned it on: nothing for a search engine,
+  // and no card or data block that would show it where the link is shared.
+  if (loaderData.adult) {
+    return [
+      { title: loaderData.pageTitle },
+      { name: "robots", content: "noindex, nofollow" },
+    ];
+  }
   return [
     { title: loaderData.pageTitle },
     ...(loaderData.description

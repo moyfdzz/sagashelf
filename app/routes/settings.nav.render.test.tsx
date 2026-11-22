@@ -46,6 +46,7 @@ describe("the navigation of the settings (SAG-27)", () => {
       ["Eliminar cuenta", "#delete"],
       ["Avisos en Discord", "/settings/notifications"],
       ["Bloqueadas", "/settings/people"],
+      ["Contenido", "/settings/content"],
     ]);
   });
 
@@ -68,6 +69,7 @@ describe("the navigation of the settings (SAG-27)", () => {
       "Delete account",
       "Discord alerts",
       "Blocked",
+      "Content",
     ]);
   });
 });

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
+import { setAdultContent } from "../server/db/adult-setting";
 import { announceNewEpisodes } from "../server/db/episode-alerts";
 import { readFeed, setLike } from "../server/db/feed";
 import { lookupTitles } from "../server/db/import";
@@ -129,12 +130,29 @@ describe("an adult title and who may see it (SAG-70)", () => {
     ).toBe(adult.id);
   });
 
-  it("never comes out of the local search, whose answer is shared by everybody", async () => {
-    await world();
+  it("comes out of the local search only for a person who searches with it on", async () => {
+    const { off, on } = await world();
+    const titlesFor = async (viewerId: string | null) =>
+      (await searchLocal(db, "story", undefined, "en", { viewerId }))
+        .map((hit) => hit.title)
+        .sort();
 
-    const hits = await searchLocal(db, "story", undefined, "en");
+    expect(await titlesFor(null)).toEqual(["Plain story"]);
+    expect(await titlesFor(off.id)).toEqual(["Plain story"]);
+    expect(await titlesFor(on.id)).toEqual(["Adult story", "Plain story"]);
+  });
 
-    expect(hits.map((hit) => hit.title)).toEqual(["Plain story"]);
+  it("follows the setting as setAdultContent changes it, and comes back after off and on", async () => {
+    const { off } = await world();
+    const titlesFor = async () =>
+      (await searchLocal(db, "story", undefined, "en", { viewerId: off.id }))
+        .map((hit) => hit.title)
+        .sort();
+
+    await setAdultContent(db, off.id, true);
+    expect(await titlesFor()).toEqual(["Adult story", "Plain story"]);
+    await setAdultContent(db, off.id, false);
+    expect(await titlesFor()).toEqual(["Plain story"]);
   });
 
   it("is in the sections of a profile only for a viewer who turned it on, the owner included", async () => {

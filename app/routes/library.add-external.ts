@@ -10,6 +10,7 @@ import { findMediaByExternalId } from "~server/db/media-detail";
 import { externalTitleSchema } from "~server/library/schema";
 import { importMedia } from "~server/media/import";
 import { mediaPath } from "~server/media/slug";
+import type { MediaKind } from "~server/providers/types";
 import { ProviderError } from "~server/providers/http";
 import { refundOpenUnits, spendOpenUnit } from "~server/open-limit";
 import { rateLimit } from "~server/rate-limit";
@@ -100,7 +101,12 @@ export async function action(args: Route.ActionArgs) {
   );
   // A title we hold that this person may not see (SAG-70) is not found, and costs no unit.
   if (held && !held.shown) return refuse("not_found", 404);
-  let title: Awaited<ReturnType<typeof importMedia>> = held;
+  let title: {
+    id: string;
+    type: MediaKind;
+    title: string;
+    adult?: boolean;
+  } | null = held;
   if (!title) {
     // Only a call to the provider counts, against the same per-person limit as /media/open.
     const slowed = await spendOpenUnit(request, db, user.id);
@@ -122,6 +128,8 @@ export async function action(args: Route.ActionArgs) {
       throw error;
     }
     if (!title) return refuse("not_found", 404);
+    // An adult title for a person who has the setting off is kept, hidden, and not found (SAG-70).
+    if (title.adult && !user.adultContent) return refuse("not_found", 404);
   }
 
   // A title that is not ours to add (one a person made for themselves) is the same as not found.

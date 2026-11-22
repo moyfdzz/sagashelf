@@ -2,7 +2,12 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { mswServer } from "../../testing/msw";
-import { tmdbBase, tmdbHandlers, type SeenRequest } from "../../testing/tmdb";
+import {
+  matrix,
+  tmdbBase,
+  tmdbHandlers,
+  type SeenRequest,
+} from "../../testing/tmdb";
 import { createTmdbProviderWithToken } from ".";
 
 // No pauses between retries, so the tests are quick.
@@ -164,6 +169,55 @@ describe("the TMDB provider (contract)", () => {
       "Ataque a los Titanes",
     ]);
     expect(anime?.map((item) => item.title)).toEqual(["Ataque a los Titanes"]);
+  });
+});
+
+// TMDB flags adult only on hardcore pornography, which its API terms forbid in an app (ADR-058).
+describe("a title TMDB flags adult (SAG-70)", () => {
+  const flagged = { ...matrix, id: 604, title: "Flagged", adult: true };
+
+  it("is dropped from a search even if TMDB sends it", async () => {
+    mswServer.use(
+      http.get(`${tmdbBase}/search/movie`, () =>
+        HttpResponse.json({ results: [matrix, flagged] }),
+      ),
+    );
+    const provider = createTmdbProviderWithToken("demo-token", fast);
+
+    const items = await provider.search("x", {
+      type: "movie",
+      locale: "es",
+      includeAdult: true,
+    });
+
+    expect(items.map((item) => item.title)).toEqual(["Matrix"]);
+  });
+
+  it("is dropped from trending", async () => {
+    mswServer.use(
+      http.get(`${tmdbBase}/trending/:path/:window`, () =>
+        HttpResponse.json({
+          results: [
+            { ...matrix, media_type: "movie" },
+            { ...flagged, media_type: "movie" },
+          ],
+        }),
+      ),
+    );
+    const provider = createTmdbProviderWithToken("demo-token", fast);
+
+    const items = await provider.trending?.("day", { locale: "es" });
+
+    expect(items?.map((item) => item.title)).toEqual(["Matrix"]);
+  });
+
+  it("is not found when opened by its id", async () => {
+    mswServer.use(
+      http.get(`${tmdbBase}/movie/604`, () => HttpResponse.json(flagged)),
+    );
+    const provider = createTmdbProviderWithToken("demo-token", fast);
+
+    expect(await provider.getById("movie/604", { locale: "es" })).toBeNull();
   });
 });
 

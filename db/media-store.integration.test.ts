@@ -290,6 +290,42 @@ describe("saveMedia", () => {
     expect(await db.select().from(mediaExternalIds)).toHaveLength(1);
   });
 
+  it("saves the adult rating of the source, both ways, and keeps it when a source has none (SAG-70)", async () => {
+    const adultOf = async (id: string) =>
+      (
+        await db
+          .select({ adult: mediaItems.adult })
+          .from(mediaItems)
+          .where(eq(mediaItems.id, id))
+      )[0]?.adult;
+
+    const plain = await saveMedia(db, titan);
+    expect(await adultOf(plain)).toBe(false);
+
+    const manga = await saveMedia(db, {
+      ...titan,
+      type: "manga",
+      adult: true,
+      externalId: { provider: "mangadex", id: "m-1" },
+    });
+    expect(await adultOf(manga)).toBe(true);
+
+    // A refresh from a source with no rating keeps it; one that rates it again decides.
+    await saveMedia(db, {
+      ...titan,
+      type: "manga",
+      externalId: { provider: "mangadex", id: "m-1" },
+    });
+    expect(await adultOf(manga)).toBe(true);
+    await saveMedia(db, {
+      ...titan,
+      type: "manga",
+      adult: false,
+      externalId: { provider: "mangadex", id: "m-1" },
+    });
+    expect(await adultOf(manga)).toBe(false);
+  });
+
   it("keeps a movie and a series with the same number apart", async () => {
     const movie = await saveMedia(db, {
       ...titan,

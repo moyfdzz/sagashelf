@@ -67,7 +67,10 @@ export async function loader(args: Route.LoaderArgs) {
       query.data.id,
       getLocale(context) === "en" ? "en" : "es",
     );
-    if (!saved) throw data(null, { status: 404 });
+    // An adult title for a person who has the setting off is kept, hidden, and not found (SAG-70).
+    if (!saved || (saved.adult && !user.adultContent)) {
+      throw data(null, { status: 404 });
+    }
     return redirect(mediaPath(saved.type, saved.title, saved.id), 302);
   } catch (error) {
     if (error instanceof ProviderError) {

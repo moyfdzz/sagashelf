@@ -69,6 +69,21 @@ export async function getOptionalUser(
   return user;
 }
 
+/**
+ * Like `getOptionalUser`, but a suspended or banned person is answered as a visitor instead of being
+ * sent away. For an answer read in the background, such as the suggestions of the search box: a
+ * redirect there would only break the box, and the next page they open sends them on (SAG-70).
+ */
+export async function getOptionalUserQuietly(
+  args: LoaderFunctionArgs,
+): Promise<SessionUser | null> {
+  if (!getClerkKeys()) return null;
+  const { userId } = await getAuth(args);
+  if (!userId) return null;
+  const user = await findUser(userId);
+  return user && !user.restricted ? user : null;
+}
+
 /** The signed-in user from our own table, or a redirect to sign in, or 403. */
 export function requireUser(args: LoaderFunctionArgs) {
   return guard(args);

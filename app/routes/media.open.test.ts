@@ -208,6 +208,23 @@ describe("opening a title from a search result", () => {
     expect(await status(open("?provider=tmdb&id=movie%2F0"))).toBe(404);
   });
 
+  it("answers 404 for a new adult title to a person who has the setting off, and opens it for one who has it on (SAG-70)", async () => {
+    mocks.importMedia.mockResolvedValue({
+      id,
+      type: "manga",
+      title: "Erotic tale",
+      adult: true,
+    });
+
+    expect(await status(open("?provider=mangadex&id=x"))).toBe(404);
+
+    mocks.getOptionalUser.mockResolvedValue({
+      id: "user-1",
+      adultContent: true,
+    });
+    expect(await status(open("?provider=mangadex&id=x"))).toBe(302);
+  });
+
   it("answers 502 when the provider fails", async () => {
     mocks.importMedia.mockRejectedValue(new ProviderError("tmdb", "timeout"));
 

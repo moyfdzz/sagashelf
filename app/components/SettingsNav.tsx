@@ -17,6 +17,7 @@ export function SettingsNav() {
     { href: "#delete", label: t("settings.nav.delete") },
     { href: "/settings/notifications", label: t("settings.nav.notifications") },
     { href: "/settings/people", label: t("settings.nav.people") },
+    { href: "/settings/content", label: t("settings.nav.content") },
   ];
 
   return (

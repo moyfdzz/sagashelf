@@ -36,7 +36,13 @@ export async function importMedia(
   externalId: string,
   locale: Locale,
   signal?: AbortSignal,
-): Promise<{ id: string; type: MediaKind; title: string } | null> {
+): Promise<{
+  id: string;
+  type: MediaKind;
+  title: string;
+  /** Whether the source rates it as adult (SAG-70): the caller checks the setting of the person. */
+  adult: boolean;
+} | null> {
   const source = deps.providers.find((candidate) => candidate.id === provider);
   if (!source) return null;
 
@@ -55,5 +61,10 @@ export async function importMedia(
       // The title is useful without its seasons; the next refresh tries again.
     }
   }
-  return { id, type: media.type, title: media.title };
+  return {
+    id,
+    type: media.type,
+    title: media.title,
+    adult: media.adult === true,
+  };
 }

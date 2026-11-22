@@ -84,10 +84,11 @@ function setup(overrides: Partial<SearchDeps> = {}) {
   return { deps, logs, raw };
 }
 
-const ask = (query: string, type?: "movie") => ({
+const ask = (query: string, type?: "movie", includeAdult = false) => ({
   query,
   type,
   locale: "es" as const,
+  includeAdult,
 });
 
 describe("runSearch", () => {
@@ -316,5 +317,68 @@ describe("runSearch", () => {
 
     expect(books).not.toHaveBeenCalled();
     expect(films).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the adult setting of the person who searches (SAG-70)", () => {
+  const erotic = { ...media("Dune erotica", "manga-1"), adult: true };
+  const plain = media("Dune", "movie/1");
+
+  const rating = (search: MediaProvider["search"]): MediaProvider => {
+    const base = provider("mangadex", search, ["manga"]);
+    return {
+      ...base,
+      capabilities: { ...base.capabilities, adultRatings: true },
+    };
+  };
+
+  it("tells the providers, and keeps two answers when a provider rates its titles", async () => {
+    const search = vi.fn<MediaProvider["search"]>(async () => [plain]);
+    const { deps, raw } = setup({ providers: [rating(search)] });
+
+    await runSearch(deps, ask("dune", undefined, true));
+    await runSearch(deps, ask("dune", undefined, false));
+
+    expect(
+      search.mock.calls.map(([, options]) => options.includeAdult),
+    ).toEqual([true, false]);
+    const addresses = raw.put.mock.calls.map(([request]) => request.url);
+    expect(addresses).toHaveLength(2);
+    expect(addresses[0]).toContain("adult=1");
+    expect(addresses[1]).toContain("adult=0");
+  });
+
+  it("shares one answer when no provider of the search rates its titles", async () => {
+    const tmdb = vi.fn<MediaProvider["search"]>(async () => [plain]);
+    const manga = vi.fn<MediaProvider["search"]>(async () => []);
+    const { deps } = setup({
+      providers: [provider("tmdb", tmdb), rating(manga)],
+    });
+
+    await runSearch(deps, ask("dune", "movie", true));
+    const second = await runSearch(deps, ask("dune", "movie", false));
+
+    expect(tmdb).toHaveBeenCalledTimes(1);
+    expect(second.source).toBe("cache");
+  });
+
+  it("drops a title rated adult that a provider sends to a person who has it off", async () => {
+    const { deps } = setup({
+      providers: [provider("mangadex", async () => [plain, erotic])],
+    });
+
+    const off = await runSearch(deps, ask("dune"));
+
+    expect(off.results.map((result) => result.title)).toEqual(["Dune"]);
+  });
+
+  it("keeps it for a person who turned it on", async () => {
+    const { deps } = setup({
+      providers: [provider("mangadex", async () => [plain, erotic])],
+    });
+
+    const on = await runSearch(deps, ask("dune", undefined, true));
+
+    expect(on.results.map((result) => result.title)).toContain("Dune erotica");
   });
 });

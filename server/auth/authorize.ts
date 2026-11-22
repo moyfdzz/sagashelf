@@ -10,6 +10,11 @@ export type SessionUser = {
    * already issued, nor on how long a lock of Clerk lasts.
    */
   restricted?: boolean;
+  /**
+   * True when the person confirmed they are 18 or older and turned adult material on (SAG-70,
+   * ADR-058). Read with the row, so a search knows it without another query.
+   */
+  adultContent?: boolean;
 };
 
 export type Denial = "signed_out" | "no_account" | "restricted" | "forbidden";

@@ -50,6 +50,11 @@ export type NormalizedMedia = {
   imageUrl: string | null;
   status: MediaStatus;
   popularity: number;
+  /**
+   * True when the source rates the title as adult material we may show to a person who turned it
+   * on (SAG-70, ADR-058). Left out when the source has no such rating, which keeps what we hold.
+   */
+  adult?: boolean;
   /** The id in the source. One (provider, id) pair belongs to one title. */
   externalId: { provider: ProviderId; id: string };
 };
@@ -79,6 +84,11 @@ export type SearchOptions = {
   type?: MediaKind;
   locale: Locale;
   signal?: AbortSignal;
+  /**
+   * Whether the person who searches turned on adult material (SAG-70). A provider that can rate
+   * its titles asks for the adult ones only then; the others ignore it.
+   */
+  includeAdult?: boolean;
 };
 
 /** The most requests `matchByYear` may make: two searches and three shows to read. */
@@ -93,6 +103,11 @@ export interface MediaProvider {
     types: readonly MediaKind[];
     parts: boolean;
     trending: boolean;
+    /**
+     * True when the provider rates its titles and answers `includeAdult` with more of them (SAG-70).
+     * Only then does the search cache keep two answers for one query.
+     */
+    adultRatings?: boolean;
   };
   readonly attribution: Attribution;
 

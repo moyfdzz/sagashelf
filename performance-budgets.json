@@ -31,6 +31,7 @@
     "routes/sagas.$slug": 210,
     "routes/search": 234,
     "routes/settings.import": 273,
+    "routes/settings.content": 242,
     "routes/settings.notifications": 244,
     "routes/settings.people": 242,
     "routes/settings.profile": 275,

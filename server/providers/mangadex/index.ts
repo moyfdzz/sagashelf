@@ -2,6 +2,7 @@ import { createHttpClient, ProviderError, type HttpClient } from "../http";
 import { isRemoved } from "../removed";
 import type { MediaProvider, NormalizedMedia } from "../types";
 import {
+  adultRatings,
   allowedRatings,
   mapManga,
   parseExternalId,
@@ -43,7 +44,12 @@ export function createMangadexProvider(
 
   return {
     id: "mangadex",
-    capabilities: { types: ["manga"], parts: false, trending: false },
+    capabilities: {
+      types: ["manga"],
+      parts: false,
+      trending: false,
+      adultRatings: true,
+    },
     attribution: {
       name: "MangaDex",
       url: "https://mangadex.org",
@@ -51,22 +57,29 @@ export function createMangadexProvider(
         "Manga data from MangaDex. Metadata only: chapters are not shown.",
     },
 
-    async search(query, { type, locale, signal }) {
+    async search(query, { type, locale, signal, includeAdult }) {
       const text = query.trim();
       if (text === "" || (type !== undefined && type !== "manga")) return [];
 
       const search = params({ title: text, limit: String(pageSize) });
       search.append("order[relevance]", "desc");
-      for (const rating of allowedRatings) {
+      const ratings = includeAdult
+        ? [...allowedRatings, ...adultRatings]
+        : allowedRatings;
+      for (const rating of ratings) {
         search.append("contentRating[]", rating);
       }
       const data = await http.getJson<Collection>(
         `${baseUrl}/manga?${search}`,
         { signal },
       );
-      return (data.data ?? [])
-        .map((raw) => mapManga(raw, locale))
-        .filter(shown);
+      return (
+        (data.data ?? [])
+          .map((raw) => mapManga(raw, locale))
+          .filter(shown)
+          // A rating that was not asked for and came anyway is dropped too.
+          .filter((item) => includeAdult || !item.adult)
+      );
     },
 
     async getById(externalId, { locale, signal }) {
