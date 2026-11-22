@@ -9,72 +9,24 @@ import {
 } from "../server/db/feed";
 import type { Level } from "../server/social/can-view";
 import { exportAccount } from "../server/account/export";
+import { feedFixtures, type Person } from "./feed-fixtures";
 import { createTestDb } from "./test-database";
-import { factories } from "./test-helpers";
 
 // SAG-22, ADR-055: the feed of /social and its likes, against the real Postgres.
 
 const { db, pool } = createTestDb();
-const { newUser, newMedia } = factories(db);
+const { reset, person, follow, eventOf } = feedFixtures(db);
 
 afterAll(async () => {
   await pool.end();
 });
 
-let minutes = 0;
-
 beforeEach(async () => {
-  await db.execute(sql`TRUNCATE users, media_items RESTART IDENTITY CASCADE`);
-  minutes = 0;
+  await reset();
 });
 
-type Person = { id: string; username: string };
-
-async function person(privacy: Level = "public"): Promise<Person> {
-  const row = await newUser({ privacy });
-  return { id: row.id, username: row.username };
-}
-
-async function follow(follower: Person, followee: Person) {
-  await db.execute(
-    sql`INSERT INTO follows (follower_id, followee_id) VALUES (${follower.id}::uuid, ${followee.id}::uuid)`,
-  );
-}
-
-/**
- * An event of `actor` on a new title with an entry of the given level. Each one is a minute later
- * than the one before, so the order of the feed is the order they were made in.
- */
-async function eventOf(
-  actor: Person,
-  options: {
-    event?: Level;
-    entry?: Level;
-    type?: string;
-    mediaType?: "anime" | "custom";
-  } = {},
-): Promise<{ id: string; mediaId: string }> {
-  const media = await newMedia({
-    type: options.mediaType ?? "anime",
-    title: `Title ${minutes}`,
-  });
-  // Written by hand: `addEntry` refuses a custom title, and the test of that rule needs an entry.
-  await db.execute(sql`
-    INSERT INTO library_entries (user_id, media_id, status, visibility)
-    VALUES (${actor.id}::uuid, ${media.id}::uuid, 'completed',
-            ${options.entry ?? "public"}::privacy_level)`);
-  minutes += 1;
-  const { rows } = await db.execute(sql`
-    INSERT INTO activity (actor_id, type, media_id, payload, visibility, created_at)
-    VALUES (${actor.id}::uuid, ${options.type ?? "completed"}::activity_type, ${media.id}::uuid,
-            '{}'::jsonb, ${options.event ?? "public"}::privacy_level,
-            '2026-11-20T00:00:00Z'::timestamptz + ${minutes} * interval '1 minute')
-    RETURNING id`);
-  return { id: String(rows[0]?.id), mediaId: media.id };
-}
-
 const feedOf = async (viewer: Person, before: FeedCursor | null = null) =>
-  readFeed(db, viewer.id, "es", before);
+  readFeed(db, viewer.id, "es", "following", before);
 
 const idsOf = async (viewer: Person) =>
   (await feedOf(viewer)).events.map((event) => event.id);
@@ -313,6 +265,7 @@ describe("likes", () => {
     const open = await eventOf(ana);
 
     expect(await setLike(db, follower.id, friendsOnly.id, true)).toBeNull();
+    // Not in "everyone" either: the account of the author is less than a day old.
     expect(await setLike(db, stranger.id, open.id, true)).toBeNull();
     expect(
       await setLike(

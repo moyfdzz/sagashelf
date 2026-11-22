@@ -226,7 +226,7 @@ describe("an adult title and who may see it (SAG-70)", () => {
   it("is in the feed and its reviews are read and liked only by a person who turned it on", async () => {
     const { owner, off, on, adult } = await world();
     const reviewedTitles = async (viewer: Person) =>
-      (await readFeed(db, viewer.id, "en", null)).events
+      (await readFeed(db, viewer.id, "en", "following", null)).events
         .filter((event) => event.type === "reviewed")
         .map((event) => event.media.title)
         .sort();

@@ -30,13 +30,25 @@ async function render(element: ReactNode, locale: "es" | "en" = "es") {
   );
 }
 
+const feedTabs = [
+  { key: "following", href: "/social" },
+  { key: "everyone", href: "/social?tab=everyone" },
+];
+const emptyFeed = {
+  tab: "following",
+  tabs: feedTabs,
+  items: [],
+  newest: null,
+  older: null,
+};
+
 const page = (overrides: Record<string, unknown> = {}) => {
   const loaderData = {
     title: "Social",
     q: "",
     status: "idle",
     people: [],
-    feed: { items: [], next: null, older: false },
+    feed: emptyFeed,
     ...overrides,
   };
   return (
@@ -134,7 +146,7 @@ const item = (overrides: Record<string, unknown> = {}) => ({
 const feedPage = (
   items: ReturnType<typeof item>[],
   extra: Record<string, unknown> = {},
-) => page({ feed: { items, next: null, older: false, ...extra } });
+) => page({ feed: { ...emptyFeed, items, ...extra } });
 
 describe("the feed (SAG-22)", () => {
   it("says what to expect when there is no activity yet", async () => {
@@ -214,12 +226,55 @@ describe("the feed (SAG-22)", () => {
 
   it("links to the older page and back to the newest", async () => {
     const html = await render(
-      feedPage([item()], { next: "1_abc", older: true }),
+      feedPage([item()], {
+        older: "/social?before=1_abc",
+        newest: "/social",
+      }),
     );
 
-    expect(html).toContain('href="/social?before=1_abc"');
-    expect(html).toContain("Ver actividad anterior");
-    expect(html).toContain('href="/social"');
-    expect(html).toContain("Volver a lo más reciente");
+    expect(html).toMatch(
+      /<a [^>]*href="\/social\?before=1_abc"[^>]*>Ver actividad anterior/,
+    );
+    expect(html).toMatch(
+      /<a [^>]*href="\/social"[^>]*>Volver a lo más reciente/,
+    );
+  });
+});
+
+describe("the tabs of the feed (SAG-272)", () => {
+  it("marks the people followed as the tab shown, with a link to everyone", async () => {
+    const html = await render(feedPage([]));
+
+    expect(html).toContain('aria-label="Qué actividad ver"');
+    expect(html).toMatch(
+      /<a aria-current="page"[^>]*href="\/social"[^>]*>Siguiendo<\/a>/,
+    );
+    expect(html).toMatch(
+      /<a [^>]*href="\/social\?tab=everyone"[^>]*>Todos<\/a>/,
+    );
+    expect(html).not.toMatch(/aria-current="page"[^>]*>Todos</);
+    expect(html).toContain("Lo que hacen las personas que sigues");
+  });
+
+  it("marks everyone, with its own description and empty text", async () => {
+    const html = await render(feedPage([], { tab: "everyone" }), "en");
+
+    expect(html).toMatch(
+      /<a aria-current="page"[^>]*href="\/social\?tab=everyone"[^>]*>Everyone<\/a>/,
+    );
+    expect(html).not.toMatch(/aria-current="page"[^>]*>Following</);
+    expect(html).toContain("What the community is doing");
+    expect(html).toContain("No community activity yet.");
+  });
+
+  it("says there is nothing older on a later page of either tab", async () => {
+    const html = await render(
+      feedPage([], { tab: "everyone", newest: "/social?tab=everyone" }),
+    );
+
+    expect(html).toContain("No hay actividad anterior.");
+    expect(html).toMatch(
+      /<a [^>]*href="\/social\?tab=everyone"[^>]*>Volver a lo más reciente/,
+    );
   });
 });

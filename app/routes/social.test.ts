@@ -169,9 +169,19 @@ describe("the feed (SAG-22)", () => {
       db,
       "user-from-session",
       "en",
+      "following",
       null,
     );
-    expect(result.feed).toEqual({ items: [], next: null, older: false });
+    expect(result.feed).toEqual({
+      tab: "following",
+      tabs: [
+        { key: "following", href: "/social" },
+        { key: "everyone", href: "/social?tab=everyone" },
+      ],
+      items: [],
+      newest: null,
+      older: null,
+    });
     // The feed alone never spends the limit of searches.
     expect(mocks.limit).not.toHaveBeenCalled();
   });
@@ -197,15 +207,18 @@ describe("the feed (SAG-22)", () => {
 
     const result = await load(`?before=${cursor}`);
 
-    expect(mocks.readFeed).toHaveBeenCalledWith(db, "user-from-session", "en", {
-      micros: "1763640000123456",
-      id: eventId,
-    });
+    expect(mocks.readFeed).toHaveBeenCalledWith(
+      db,
+      "user-from-session",
+      "en",
+      "following",
+      { micros: "1763640000123456", id: eventId },
+    );
     expect(result.feed.items).toEqual([
       expect.objectContaining({ id: eventId, kind: "rated", score: 9 }),
     ]);
-    expect(result.feed.next).toBe(`1_${eventId}`);
-    expect(result.feed.older).toBe(true);
+    expect(result.feed.older).toBe(`/social?before=1_${eventId}`);
+    expect(result.feed.newest).toBe("/social");
   });
 
   it("reads the newest page when the cursor is not one we wrote", async () => {
@@ -215,10 +228,49 @@ describe("the feed (SAG-22)", () => {
       db,
       "user-from-session",
       "en",
+      "following",
       null,
     );
-    expect(result.feed.older).toBe(false);
+    expect(result.feed.newest).toBeNull();
   });
+});
+
+describe("the tabs of the feed (SAG-272)", () => {
+  it("reads the tab of the address and keeps it in the links of its pages", async () => {
+    mocks.readFeed.mockResolvedValue({
+      events: [],
+      next: { micros: "1", id: eventId },
+    });
+
+    const result = await load(`?tab=everyone&before=${cursor}`);
+
+    expect(mocks.readFeed).toHaveBeenCalledWith(
+      db,
+      "user-from-session",
+      "en",
+      "everyone",
+      { micros: "1763640000123456", id: eventId },
+    );
+    expect(result.feed.tab).toBe("everyone");
+    expect(result.feed.newest).toBe("/social?tab=everyone");
+    expect(result.feed.older).toBe(`/social?tab=everyone&before=1_${eventId}`);
+  });
+
+  it.each(["", "?tab=following", "?tab=nobody", "?tab=EVERYONE"])(
+    "reads the people followed for %j",
+    async (search) => {
+      const result = await load(search);
+
+      expect(mocks.readFeed).toHaveBeenCalledWith(
+        db,
+        "user-from-session",
+        "en",
+        "following",
+        null,
+      );
+      expect(result.feed.tab).toBe("following");
+    },
+  );
 });
 
 const origin = "http://localhost";
