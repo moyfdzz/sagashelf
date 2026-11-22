@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { SqlExecutor } from "./clerk-sync";
+import { sectionsOfEntrySql } from "./favorites";
 import { adultShownSql, localizedTitleSql, titleShownSql } from "./titles";
 import { libraryTypes, type LibraryType } from "../library/schema";
 import type { Locale } from "../providers/types";
@@ -35,11 +36,8 @@ export type ProfileSectionKey = (typeof profileSectionKeys)[number];
 const isProfileSectionKey = (value: string): value is ProfileSectionKey =>
   (profileSectionKeys as readonly string[]).includes(value);
 
-// Each entry is read once for its status and once more when it is a favorite, so one window gives
-// every section its own order and count. An entry of a status with no section (paused, dropped)
-// is only in the favorites.
-const sectionsOfEntry = sql`CROSS JOIN LATERAL (VALUES (le.status::text),
-  (CASE WHEN le.favorited_at IS NOT NULL THEN 'favorites' END)) AS s(section)`;
+// An entry of a status with no section on the profile (paused, dropped) is only in the favorites.
+const sectionsOfEntry = sectionsOfEntrySql("le");
 
 // The favorites by when they were marked; the statuses by when the entry last changed.
 const sectionOrderKey = sql`(CASE WHEN s.section = 'favorites' THEN le.favorited_at ELSE le.updated_at END)`;

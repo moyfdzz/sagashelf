@@ -237,6 +237,36 @@ describe("the favorites (SAG-112)", () => {
     expect(html.split("Matrix").length - 1).toBeGreaterThanOrEqual(2);
   });
 
+  it("leave the +1 to the section of the status, so one title never has two", async () => {
+    const watching = row("a", "Ataque a los Titanes", "in_progress", {
+      progress: 1,
+      totalEpisodes: 12,
+    });
+    const html = await render(
+      "es",
+      <Library
+        {...props({
+          sections: [
+            {
+              status: "favorites",
+              total: 1,
+              page: 1,
+              pages: 1,
+              rows: [watching],
+            },
+            ...sectionsOf({ in_progress: [watching] }),
+          ] as unknown as Section[],
+        })}
+      />,
+    );
+
+    expect(html.match(/action="\/library\/a\/step"/g) ?? []).toHaveLength(1);
+    // The one there is, is in the section of the status, after the favorites.
+    expect(html.indexOf('action="/library/a/step"')).toBeGreaterThan(
+      html.indexOf(">En curso"),
+    );
+  });
+
   it("are left out while there are none", async () => {
     const html = await render(
       "es",

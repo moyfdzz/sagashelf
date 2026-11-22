@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 
 import { activityCtes } from "./activity";
 import { escapeLike } from "./escape-like";
+import { sectionsOfEntrySql } from "./favorites";
 import { activityOf, rewatchActivity } from "../library/activity";
 import type { ProfileDb } from "./profile";
 import { libraryEntries, mediaItems } from "./schema";
@@ -427,10 +428,8 @@ export type Library = {
   sections: LibrarySection[];
 };
 
-// Each entry is in the section of its status, and a favorite also in `favorites` (SAG-112): the
-// entry is read once for each section it is in, so one window gives every section its own page.
-const sectionsOfEntry = sql`CROSS JOIN LATERAL (VALUES (${libraryEntries.status}::text),
-  (CASE WHEN ${libraryEntries.favoritedAt} IS NOT NULL THEN 'favorites' END)) AS s(section)`;
+// Each entry is in the section of its status, and a favorite also in `favorites` (SAG-112).
+const sectionsOfEntry = sectionsOfEntrySql("library_entries");
 
 /**
  * The library of this person for one tab: how many entries each tab has, and a page of every

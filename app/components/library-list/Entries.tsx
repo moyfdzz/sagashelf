@@ -15,13 +15,19 @@ import {
   type Row,
 } from "./parts";
 
-/** The entries of one section, drawn as covers, as titles or as a grid. */
+/**
+ * The entries of one section, drawn as covers, as titles or as a grid. `step` is false in the
+ * favorites (SAG-112): a favorite is also in the section of its status, and two "+1" of one title
+ * would share one request and say its failure twice.
+ */
 export function Entries({
   rows,
   view,
+  step = true,
 }: {
   rows: Row[];
   view: LibraryData["view"];
+  step?: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -101,9 +107,7 @@ export function Entries({
               ) : null}
             </div>
             <ProgressWords row={row} className="sr-only" />
-            <div className="mt-1">
-              <StepButton row={row} />
-            </div>
+            <div className="mt-1">{step ? <StepButton row={row} /> : null}</div>
           </li>
         ))}
       </ul>
@@ -141,7 +145,7 @@ export function Entries({
                 <ProgressWords row={row} className="text-sm" />
                 <Bar row={row} className="mt-1" />
                 <div className="mt-2">
-                  <StepButton row={row} />
+                  {step ? <StepButton row={row} /> : null}
                 </div>
               </div>
             ) : null}

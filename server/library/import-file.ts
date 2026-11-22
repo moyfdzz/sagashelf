@@ -34,6 +34,9 @@ const isoDate = z
     );
   });
 
+/** The first instant Postgres can store: it has no year 0. */
+const firstInstant = Date.parse("0001-01-01T00:00:00Z");
+
 // The text counts characters, as the database does: an emoji is one.
 const shortText = (max: number) =>
   z
@@ -83,7 +86,13 @@ export const importEntrySchema = z.object({
   notifyNewEpisodes: z.boolean().catch(true),
   // When the title was marked as a favorite (SAG-112). Missing (a file from before favorites) or not
   // a time with its offset reads as "not a favorite".
-  favoritedAt: z.iso.datetime({ offset: true }).nullable().catch(null),
+  // Postgres has no year 0, so a time before the year 1 (in UTC, after its offset) would make the
+  // statement that writes the whole file fail: it reads as "not a favorite" too.
+  favoritedAt: z.iso
+    .datetime({ offset: true })
+    .refine((value) => Date.parse(value) >= firstInstant)
+    .nullable()
+    .catch(null),
   viewings: z.array(viewingSchema).max(maxViewings).catch([]),
 });
 

@@ -78,7 +78,11 @@ export function Sections({ sections, query, view, searching, pathTo }: Props) {
               </p>
             ) : (
               <>
-                <Entries rows={section.rows} view={view} />
+                <Entries
+                  rows={section.rows}
+                  view={view}
+                  step={section.status !== "favorites"}
+                />
                 {section.pages > 1 ? (
                   <nav
                     aria-label={t("library.pagination.label", {

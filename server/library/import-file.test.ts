@@ -432,6 +432,12 @@ describe("the favorite mark of an entry (SAG-112)", () => {
     );
   });
 
+  it("reads the first instant Postgres can store", () => {
+    expect(read({ favoritedAt: "0001-01-01T00:00:00Z" }).favoritedAt).toBe(
+      "0001-01-01T00:00:00Z",
+    );
+  });
+
   it("reads it as not a favorite when the file does not say, as in a file from before favorites", () => {
     expect(read().favoritedAt).toBeNull();
   });
@@ -443,6 +449,10 @@ describe("the favorite mark of an entry (SAG-112)", () => {
     ["2026-11-20T18:30:00"],
     [0],
     [[]],
+    // Postgres has no year 0: it would make the statement of the whole file fail.
+    ["0000-06-01T00:00:00Z"],
+    // The year 1 in its own zone, but the year 0 in UTC.
+    ["0001-01-01T00:00:00+05:00"],
   ])(
     "reads %j as not a favorite: only a time with its offset is one",
     (value) => {

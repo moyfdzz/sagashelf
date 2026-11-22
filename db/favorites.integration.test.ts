@@ -381,6 +381,20 @@ describe("favorites in the export and the import", () => {
     expect((await rowOf(ana.id, plain))?.favoritedAt).toBeNull();
   });
 
+  it("writes the first instant Postgres can store, the lowest the import lets through", async () => {
+    const ana = await newUser();
+    const mediaId = (await newMedia()).id;
+
+    await writeEntries(
+      db,
+      ana.id,
+      [toWrite(mediaId, "0001-01-01T00:00:00Z")],
+      false,
+    );
+
+    expect((await rowOf(ana.id, mediaId))?.favoritedAt).not.toBeNull();
+  });
+
   it("never writes a time from the future", async () => {
     const ana = await newUser();
     const mediaId = (await newMedia()).id;
