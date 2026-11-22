@@ -196,9 +196,10 @@ See [ADR-010](adr/010-ci-cd-and-repository-rules.md).
 | ----------- | -------------------------------------- | ------------- | ---------------------------------------------------------- |
 | Local       | `npm run dev`, <http://localhost:5173> | `production`* | Create `.dev.vars` with `APP_ENV=development` to change it |
 | Preview     | One URL per branch from Workers Builds | `preview`     | Publicly reachable for now                                 |
+| Staging     | `sagashelf-staging` on `workers.dev`   | `staging`     | Built from `main`, own Neon branch, `noindex` (ADR-065)    |
 | Production  | <https://sagashelf.app>                | `production`  | `www` redirects to the apex domain (SAG-7)                 |
 
-\* The default value comes from `wrangler.jsonc`. Nothing reads `APP_ENV` yet.
+\* The default value comes from `wrangler.jsonc`. Nothing reads `APP_ENV` yet. Only the apex domain may be indexed: every Worker response from another host says `X-Robots-Tag: noindex, nofollow`.
 
 ## Limits that shape the design
 

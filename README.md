@@ -63,7 +63,7 @@ Commits follow Conventional Commits with the ticket as scope, for example `feat(
 
 ## Database (local)
 
-The database needs Docker. `npm run db:up` starts Postgres 18 on this computer, `npm run db:migrate` builds the schema, and `npm run db:seed` loads synthetic data (no real people). `npm run test:integration` runs the tests that need Postgres, and `npm run check:full` runs every check.
+The database needs Docker. `npm run db:up` starts Postgres 18 on this computer, `npm run db:migrate` builds the schema, and `npm run db:seed` loads synthetic data (no real people). Staging, a second Worker where a feature is tried signed in before production, is described in [ADR-065](docs/adr/065-staging.md). `npm run test:integration` runs the tests that need Postgres, and `npm run check:full` runs every check.
 
 For the app to use it, copy `.env.example` to `.dev.vars` and set `DATABASE_URL=postgres://sagashelf@127.0.0.1:5432/sagashelf`. Production and previews use Neon; their connection strings are Workers secrets and never go in a file.
 

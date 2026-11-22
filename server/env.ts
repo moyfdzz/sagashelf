@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const envSchema = z.object({
-  APP_ENV: z.enum(["development", "preview", "production"]),
+  APP_ENV: z.enum(["development", "preview", "staging", "production"]),
   // The Neon connection string, a Workers secret (pooled, for the HTTP driver). Optional so
   // previews and tests start without it; `getDb()` fails with a clear message if it is needed.
   DATABASE_URL: z

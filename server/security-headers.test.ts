@@ -283,6 +283,19 @@ describe("applySecurityHeaders", () => {
     ).toBeNull();
   });
 
+  it("asks search engines to stay out of a host that is not indexable", () => {
+    const hidden = applySecurityHeaders(Response.json({}), {
+      indexable: false,
+    });
+    const shown = applySecurityHeaders(Response.json({}), { indexable: true });
+
+    expect(hidden.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+    expect(shown.headers.get("X-Robots-Tag")).toBeNull();
+    expect(
+      applySecurityHeaders(Response.json({})).headers.get("X-Robots-Tag"),
+    ).toBeNull();
+  });
+
   it("keeps other headers such as cookies and redirects", () => {
     const response = applySecurityHeaders(
       new Response(null, {

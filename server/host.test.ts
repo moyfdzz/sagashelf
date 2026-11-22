@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { apexRedirectUrl } from "./host";
+import { apexRedirectUrl, isIndexableHost } from "./host";
+
+describe("isIndexableHost", () => {
+  it("indexes only the apex domain", () => {
+    expect(isIndexableHost("https://sagashelf.app/media/movie/x")).toBe(true);
+    expect(
+      isIndexableHost("https://sagashelf-staging.example.workers.dev/"),
+    ).toBe(false);
+    expect(isIndexableHost("https://sagashelf.example.workers.dev/")).toBe(
+      false,
+    );
+    expect(isIndexableHost("https://www.sagashelf.app/")).toBe(false);
+    expect(isIndexableHost("http://localhost:5173/")).toBe(false);
+  });
+});
 
 describe("apexRedirectUrl", () => {
   it("sends www to the apex domain keeping path and query", () => {

@@ -109,6 +109,51 @@
       },
     ],
   },
+  // Staging (SAG-268, ADR-065): a second Worker, `sagashelf-staging`, built from `main` with
+  // `CLOUDFLARE_ENV=staging` and deployed by Workers Builds. It uses the Clerk development instance
+  // (the same public values as the previews) and a Neon branch of its own; its secrets are set with
+  // `wrangler secret put <NAME> --env staging`. `routes` and `triggers` are inherited from the top
+  // level unless an environment sets them, so both are emptied here: staging has no custom domain,
+  // and no Cron Trigger (the account has 5 and 4 are used; a job is run there by hand).
+  "env": {
+    "staging": {
+      "routes": [],
+      "workers_dev": true,
+      "triggers": { "crons": [] },
+      "vars": {
+        "APP_ENV": "staging",
+        "CLERK_PUBLISHABLE_KEY": "pk_test_bGl0ZXJhdGUtaGFtc3Rlci04MjQ0LmNsZXJrLmFjY291bnRzLmRldiQ",
+        "CLERK_JWT_KEY": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2er+f8L/gIqGpXhKmnjg\nl4V/OfOfwRXg0BOlCMFftbEWIhAu/ViXLRrwugrLsYY2ZlBLFGQ0hBNVdFP4xT8C\nTF9eTWF6STs96SqF6pleJQ1VSl7Z1p3FGn224Q1KbF9x189gT6aq1yr5rRg9uqy0\nfPetqLuQ2W1zEmE+Db7/yvqHGEhlGZ9xtErBtoe+pcNPF2z+a6NoppdjDFNf8KOh\nG0zq2gF8YmqHJyQb3t3bGWcqdSPYAFhiclEtmfe9B37eks74Xg3s8fWRftLHD6AT\n+nE0gORgqO4S7EfHjsr+Oo016L1mUI/QuM31x4feJztSH2w1gSoJ/SjSOBoYO7Wl\nZQIDAQAB\n-----END PUBLIC KEY-----",
+      },
+      "ratelimits": [
+        {
+          "name": "WRITE_LIMITER",
+          "namespace_id": "3001",
+          "simple": { "limit": 30, "period": 60 },
+        },
+        {
+          "name": "SEARCH_LIMITER",
+          "namespace_id": "3002",
+          "simple": { "limit": 60, "period": 60 },
+        },
+        {
+          "name": "IMAGE_LIMITER",
+          "namespace_id": "3003",
+          "simple": { "limit": 300, "period": 60 },
+        },
+        {
+          "name": "OPEN_LIMITER",
+          "namespace_id": "3004",
+          "simple": { "limit": 10, "period": 60 },
+        },
+        {
+          "name": "COLLECT_LIMITER",
+          "namespace_id": "3005",
+          "simple": { "limit": 60, "period": 60 },
+        },
+      ],
+    },
+  },
   // The `scheduled` handler dispatches the jobs in server/jobs (ADR-007). Every 6 hours, UTC, the
   // first Cron Trigger refreshes the titles close to TMDB's 6 months (SAG-54), looks the titles up
   // in Wikidata and brings the sagas (SAG-16, SAG-25). The second one, half an hour later, asks
