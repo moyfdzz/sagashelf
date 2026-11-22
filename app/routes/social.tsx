@@ -133,6 +133,10 @@ export default function Social({ loaderData }: Route.ComponentProps) {
       <p className="text-fg-muted mt-2">{t("social.description")}</p>
 
       <Form method="get" role="search" className="mt-6">
+        {/* A search from Everyone keeps that tab in the feed below. */}
+        {feed.tab === "everyone" ? (
+          <input type="hidden" name="tab" value="everyone" />
+        ) : null}
         <label htmlFor="people-search" className="font-semibold">
           {t("social.inputLabel")}
         </label>

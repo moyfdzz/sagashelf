@@ -3,10 +3,12 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
   feedPageSize,
+  likesForExport,
   readFeed,
   setLike,
   type FeedCursor,
 } from "../server/db/feed";
+import type { ProfileDb } from "../server/db/profile";
 import type { Level } from "../server/social/can-view";
 import { feedFixtures, type Person } from "./feed-fixtures";
 import { reviewFixtures } from "./review-fixtures";
@@ -179,6 +181,30 @@ describe("the tab of everyone", () => {
     expect(await shownTo(ana)).toEqual([open]);
   });
 
+  // A review has its own level (ADR-053): the title page shows a public review to a stranger
+  // whatever the entry and a Private profile, and never one of a Total privacy profile. The tab
+  // shows the same. Written by hand from ADR-053.
+  it.each<[Level, Level, Level, boolean]>([
+    // review, entry, profile, shown
+    ["public", "private", "public", true],
+    ["public", "public", "friends", true],
+    ["public", "private", "friends", true],
+    ["public", "public", "private", false],
+    ["friends", "public", "public", false],
+    ["private", "public", "public", false],
+  ])(
+    "a review %s on an entry %s of a profile %s: shown %s",
+    async (reviewLevel, entryLevel, profileLevel, shown) => {
+      const ana = await aged(profileLevel);
+      const bea = await aged();
+      const mediaId = await reviews.titleOf(ana, { entry: entryLevel });
+      await reviews.review(ana, mediaId, { visibility: reviewLevel });
+
+      const ids = (await everyoneOf(bea)).events.map((event) => event.media.id);
+      expect(ids).toEqual(shown ? [mediaId] : []);
+    },
+  );
+
   it("reads newest first across people, a page at a time", async () => {
     const people = [await aged(), await aged(), await aged()];
     const viewer = await aged();
@@ -217,13 +243,16 @@ describe("the tab of everyone", () => {
     expect(rows.map((row) => row.likers)).toEqual([[bea.id]]);
   });
 
-  it("reads the public events of the whole site through activity_public_feed_idx", async () => {
+  /**
+   * 50,000 events of one person, one in ten public, so reading the whole table or the whole index
+   * would be the slow plan; and something that runs a statement under EXPLAIN and keeps the plan.
+   */
+  async function manyEvents() {
     const [ana, bea] = [await aged(), await aged()];
     const media = await newMedia({ type: "anime", title: "Many" });
     await db.execute(sql`
       INSERT INTO library_entries (user_id, media_id, status, visibility)
       VALUES (${ana.id}::uuid, ${media.id}::uuid, 'completed', 'public')`);
-    // Many events, most of them not public, so reading the whole table would be the slow plan.
     await db.execute(sql`
       INSERT INTO activity (actor_id, type, media_id, visibility, created_at)
       SELECT ${ana.id}::uuid, 'progressed', ${media.id}::uuid,
@@ -231,9 +260,6 @@ describe("the tab of everyone", () => {
              '2026-01-01T00:00:00Z'::timestamptz + g * interval '1 second'
       FROM generate_series(1, 50000) AS g`);
     await db.execute(sql`ANALYZE activity`);
-
-    // Runs the real query of the tab under EXPLAIN and keeps the plan, for the newest page and a
-    // later one.
     const plan: string[] = [];
     const explainer = {
       async execute(query: SQL) {
@@ -242,6 +268,13 @@ describe("the tab of everyone", () => {
         return { rows: [] };
       },
     };
+    return { ana, bea, plan, explainer };
+  }
+
+  it("reads the public events of the whole site through activity_public_feed_idx", async () => {
+    const { bea, plan, explainer } = await manyEvents();
+
+    // The newest page and a later one.
     await readFeed(explainer, bea.id, "es", "everyone", null);
     await readFeed(explainer, bea.id, "es", "everyone", {
       micros: "1767225600000000",
@@ -253,5 +286,18 @@ describe("the tab of everyone", () => {
     expect(text.match(/activity_public_feed_idx/g)).toHaveLength(2);
     // The later page starts reading the index at the cursor.
     expect(text).toMatch(/Index Cond: \(+created_at </);
+  });
+
+  it("reads each liked event of the export by its id, never the whole tab", async () => {
+    const { ana, bea, plan, explainer } = await manyEvents();
+    const { rows } = await db.execute(sql`
+      SELECT id FROM activity WHERE actor_id = ${ana.id}::uuid AND visibility = 'public' LIMIT 1`);
+    await setLike(db, bea.id, String(rows[0]?.id), true);
+
+    await likesForExport(explainer as unknown as ProfileDb, bea.id);
+
+    const text = plan.join("\n");
+    expect(text).not.toContain("Seq Scan on activity");
+    expect(text).not.toContain("activity_public_feed_idx");
   });
 });

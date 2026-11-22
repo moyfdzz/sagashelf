@@ -254,6 +254,7 @@ describe("the tabs of the feed (SAG-272)", () => {
     );
     expect(html).not.toMatch(/aria-current="page"[^>]*>Todos</);
     expect(html).toContain("Lo que hacen las personas que sigues");
+    expect(html).not.toContain('name="tab"');
   });
 
   it("marks everyone, with its own description and empty text", async () => {
@@ -265,6 +266,8 @@ describe("the tabs of the feed (SAG-272)", () => {
     expect(html).not.toMatch(/aria-current="page"[^>]*>Following</);
     expect(html).toContain("What the community is doing");
     expect(html).toContain("No community activity yet.");
+    // A search of people keeps the tab.
+    expect(html).toMatch(/<input type="hidden" name="tab" value="everyone"\/>/);
   });
 
   it("says there is nothing older on a later page of either tab", async () => {

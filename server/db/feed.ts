@@ -406,7 +406,11 @@ export async function likesForExport(
     SELECT a.type::text AS type, still.title, l.created_at
     FROM likes l
     JOIN activity a ON a.id = l.activity_id
-    LEFT JOIN (${likeableEvents(userId)}) still ON still.id = l.activity_id
+    -- One liked event at a time: the filter on the id reaches every branch of the union, so the
+    -- tab of everyone is never read for the whole site (SAG-272).
+    LEFT JOIN LATERAL (
+      SELECT e.title FROM (${likeableEvents(userId)}) e WHERE e.id = l.activity_id LIMIT 1
+    ) still ON TRUE
     WHERE l.user_id = ${userId}::uuid
     ORDER BY l.created_at, l.activity_id
   `)) as { rows: Record<string, unknown>[] };
