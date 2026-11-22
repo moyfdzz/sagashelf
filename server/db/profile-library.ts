@@ -19,13 +19,30 @@ import {
  * owner, whatever the level of the entry.
  */
 
-/** The sections of the profile, in the order they are shown. */
-export const profileStatuses = ["in_progress", "planned", "completed"] as const;
+/**
+ * The sections of the profile, in the order they are shown: the favorites (SAG-112, of any status,
+ * the newest marked first), then three statuses (the newest changed first).
+ */
+export const profileSectionKeys = [
+  "favorites",
+  "in_progress",
+  "planned",
+  "completed",
+] as const;
 
-export type ProfileStatus = (typeof profileStatuses)[number];
+export type ProfileSectionKey = (typeof profileSectionKeys)[number];
 
-const isProfileStatus = (value: string): value is ProfileStatus =>
-  (profileStatuses as readonly string[]).includes(value);
+const isProfileSectionKey = (value: string): value is ProfileSectionKey =>
+  (profileSectionKeys as readonly string[]).includes(value);
+
+// Each entry is read once for its status and once more when it is a favorite, so one window gives
+// every section its own order and count. An entry of a status with no section (paused, dropped)
+// is only in the favorites.
+const sectionsOfEntry = sql`CROSS JOIN LATERAL (VALUES (le.status::text),
+  (CASE WHEN le.favorited_at IS NOT NULL THEN 'favorites' END)) AS s(section)`;
+
+// The favorites by when they were marked; the statuses by when the entry last changed.
+const sectionOrderKey = sql`(CASE WHEN s.section = 'favorites' THEN le.favorited_at ELSE le.updated_at END)`;
 
 /** How many entries of each section the profile shows. */
 export const entriesPerSection = 12;
@@ -41,9 +58,10 @@ export type ProfileEntry = {
 
 export type ProfileSection = { total: number; entries: ProfileEntry[] };
 
-export type ProfileSections = Record<ProfileStatus, ProfileSection>;
+export type ProfileSections = Record<ProfileSectionKey, ProfileSection>;
 
 const empty = (): ProfileSections => ({
+  favorites: { total: 0, entries: [] },
   in_progress: { total: 0, entries: [] },
   planned: { total: 0, entries: [] },
   completed: { total: 0, entries: [] },
@@ -65,8 +83,8 @@ const countsByType = z.record(z.string(), z.coerce.number());
 const entryRows = z.array(z.record(z.string(), z.unknown()));
 
 /**
- * The sections "watching or reading now", "want to watch or read" and "completed" of a profile, as
- * the viewer may see them: the newest changed first, a few of each, and how many there are in all.
+ * The sections "favorites", "watching or reading now", "want to watch or read" and "completed" of a
+ * profile, as the viewer may see them: a few of each, newest first, and how many there are in all.
  * Ask for it only after `findProfile` said `full`.
  */
 export async function getProfileSections(
@@ -84,16 +102,19 @@ export async function getProfileSections(
   const { rows } = await db.execute(sql`
     SELECT * FROM (
       SELECT le.media_id, ${localizedTitleSql("m", locale)} AS title, m.type::text AS type,
-             m.year, m.image_url, le.status::text AS status, le.score,
-             row_number() OVER (PARTITION BY le.status ORDER BY le.updated_at DESC, le.id) AS rn,
-             count(*) OVER (PARTITION BY le.status)::int AS total
+             m.year, m.image_url, s.section, le.score,
+             row_number() OVER (
+               PARTITION BY s.section ORDER BY ${sectionOrderKey} DESC, le.id
+             ) AS rn,
+             count(*) OVER (PARTITION BY s.section)::int AS total
       FROM library_entries le
       JOIN media_items m ON m.id = le.media_id
+      ${sectionsOfEntry}
       WHERE le.user_id = ${ownerId}::uuid
         AND ${titleShownSql("m", relationship)}
         AND ${adultShownSql("m", viewerId)}
-        AND le.status::text IN (${sql.join(
-          profileStatuses.map((status) => sql`${status}`),
+        AND s.section IN (${sql.join(
+          profileSectionKeys.map((key) => sql`${key}`),
           sql`, `,
         )})
         AND le.visibility::text IN (${sql.join(
@@ -102,13 +123,13 @@ export async function getProfileSections(
         )})
     ) ranked
     WHERE ranked.rn <= ${entriesPerSection}::int
-    ORDER BY ranked.status, ranked.rn
+    ORDER BY ranked.section, ranked.rn
   `);
 
   for (const row of rows) {
-    const status = String(row.status);
-    if (!isProfileStatus(status)) continue;
-    const section = sections[status];
+    const key = String(row.section);
+    if (!isProfileSectionKey(key)) continue;
+    const section = sections[key];
     section.total = Number(row.total);
     section.entries.push(toEntry(row));
   }
@@ -142,7 +163,7 @@ const noCounts = (): ProfileSectionCounts => ({
 /**
  * One page of one section of a profile (SAG-127), with the same rule as `getProfileSections`: only
  * the levels `canView` allows are read, in the query, so the entries and the counts hold nothing
- * the viewer may not see. The notes are not read. The newest changed first. A title of a type with
+ * the viewer may not see. The notes are not read. In the same order as `getProfileSections`. A title of a type with
  * no tab of its own is only under "all". Ask for it only after the viewer may see the profile.
  */
 export async function getProfileSectionPage(
@@ -152,7 +173,7 @@ export async function getProfileSectionPage(
   relationship: Relationship,
   viewerId: string | null,
   query: {
-    status: ProfileStatus;
+    status: ProfileSectionKey;
     type: LibraryType | null;
     page: number;
     locale: Locale;
@@ -170,15 +191,16 @@ export async function getProfileSectionPage(
   const offset = (page - 1) * entriesPerPage;
   const { rows } = await db.execute(sql`
     WITH visible AS (
-      SELECT le.id, le.media_id, le.score, le.updated_at,
+      SELECT le.id, le.media_id, le.score, ${sectionOrderKey} AS sort_at,
              ${localizedTitleSql("m", query.locale)} AS title, m.type::text AS type,
              m.year, m.image_url
       FROM library_entries le
       JOIN media_items m ON m.id = le.media_id
+      ${sectionsOfEntry}
       WHERE le.user_id = ${ownerId}::uuid
         AND ${titleShownSql("m", relationship)}
         AND ${adultShownSql("m", viewerId)}
-        AND le.status::text = ${query.status}
+        AND s.section = ${query.status}
         AND le.visibility::text IN (${sql.join(
           allowed.map((level) => sql`${level}`),
           sql`, `,
@@ -187,7 +209,7 @@ export async function getProfileSectionPage(
     shown AS (
       SELECT * FROM visible
       ${query.type ? sql`WHERE type = ${query.type}` : sql``}
-      ORDER BY updated_at DESC, id
+      ORDER BY sort_at DESC, id
       LIMIT ${entriesPerPage + 1}::int OFFSET ${offset}::int
     )
     SELECT
@@ -197,7 +219,7 @@ export async function getProfileSectionPage(
          jsonb_build_object(
            'media_id', media_id, 'title', title, 'type', type,
            'year', year, 'image_url', image_url, 'score', score
-         ) ORDER BY updated_at DESC, id
+         ) ORDER BY sort_at DESC, id
        ) FROM shown) AS entries
   `);
 

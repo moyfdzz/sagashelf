@@ -8,6 +8,7 @@ import { Entries } from "./Entries";
 // The color of the stripe of a section. It reuses the colors of the design (light and dark); the
 // name of the section is always written, so the color is never the only signal.
 const stripe: Record<LibraryData["sections"][number]["status"], string> = {
+  favorites: "border-l-danger-text",
   in_progress: "border-l-accent",
   planned: "border-l-fg-muted",
   paused: "border-l-fg-muted",
@@ -23,13 +24,21 @@ type Props = {
   pathTo: (change: LibraryPathChange) => string;
 };
 
-/** One collapsible block for each status, with its entries and its own pages. */
+/**
+ * One collapsible block for the favorites (SAG-112) and for each status, with its entries and its
+ * own pages. The favorites are left out while there are none: an empty block on top would only
+ * push the library down.
+ */
 export function Sections({ sections, query, view, searching, pathTo }: Props) {
   const { t } = useTranslation();
   return (
     <div className="mt-4 space-y-4">
       {sections.map((section) => {
-        const name = t(`library.status.${section.status}`);
+        if (section.status === "favorites" && section.total === 0) return null;
+        const name =
+          section.status === "favorites"
+            ? t("library.sections.favorites")
+            : t(`library.status.${section.status}`);
         // The one with the finished titles is the long one: it starts closed, and opens by
         // itself when the person is looking for something or is on its later pages.
         const open =

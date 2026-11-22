@@ -1,15 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import { entryBackPath, libraryBackPath, libraryPath } from "./path";
-import { libraryQuerySchema, sectionOrder, type LibraryStatus } from "./schema";
+import {
+  libraryQuerySchema,
+  librarySections,
+  type LibrarySectionKey,
+} from "./schema";
 
 const origin = "https://sagashelf.app";
 
 const queryOf = (search: string) =>
   libraryQuerySchema.parse(Object.fromEntries(new URLSearchParams(search)));
 const firstPages = Object.fromEntries(
-  sectionOrder.map((status) => [status, 1]),
-) as Record<LibraryStatus, number>;
+  librarySections.map((section) => [section, 1]),
+) as Record<LibrarySectionKey, number>;
 
 describe("libraryPath", () => {
   it("is the plain library when nothing is set", () => {
@@ -133,6 +137,22 @@ describe("libraryPath", () => {
         section: { status: "planned", page: 2 },
       }),
     ).toBe("/library?planned_page=2");
+  });
+
+  it("keeps the page of the favorites like the page of a status (SAG-112)", () => {
+    const query = queryOf("favorites_page=3&planned_page=2");
+
+    expect(query.pages.favorites).toBe(3);
+    expect(
+      libraryPath(query, query.pages, {
+        section: { status: "planned", page: 1 },
+      }),
+    ).toBe("/library?favorites_page=3");
+    expect(
+      libraryPath(query, firstPages, {
+        section: { status: "favorites", page: 2 },
+      }),
+    ).toBe("/library?favorites_page=2");
   });
 });
 

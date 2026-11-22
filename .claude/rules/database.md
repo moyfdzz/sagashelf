@@ -24,6 +24,7 @@ Read before touching a query, the schema, a migration or an integration test. A 
 - **A backtick inside a `sql` template ends the JavaScript string**, even in a `--` comment. Write SQL comments without backticks, or put the comment above the template.
 - Drizzle's `$onUpdate` stamps `updated_at` on every update; a setter that must not move an entry up the "changed lately" list sets `updatedAt: sql` of the column itself.
 - **Ids are UUID v7: the first 12 hex digits are the time in milliseconds.** A unique value made from part of an id takes the end (the random part), never the start: the erased username used the start and two accounts made in the same millisecond could not both be erased (found by SAG-271's CI).
+- **`LEAST` and `GREATEST` skip a null**: `least(NULL, now())` is `now()`. Capping a nullable value is a `CASE` (`CASE WHEN x > now() THEN now() ELSE x END`); `least` marked every imported entry as a favorite until a test caught it (SAG-112).
 - **Renumbering in SQL:** `row_number()` starts at 1, a stored `position` at 0 (`moveListItem`, SAG-113). Number from 0 and assert that an edge move writes nothing.
 
 ## Rules written once (guard tests fail on a copy)

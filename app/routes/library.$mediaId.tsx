@@ -11,6 +11,7 @@ import { AddToList } from "~/components/lists/AddToList";
 import { AlertsSection } from "~/components/library-entry/AlertsSection";
 import { EntryForm } from "~/components/library-entry/EntryForm";
 import { EntryHeader } from "~/components/library-entry/EntryHeader";
+import { FavoriteButton } from "~/components/library-entry/FavoriteButton";
 import { RemoveEntry } from "~/components/library-entry/RemoveEntry";
 import {
   useEntryErrors,
@@ -30,6 +31,7 @@ import {
   setEntryNotifyNewEpisodes,
   totalEpisodes,
 } from "~server/db/library";
+import { setEntryFavorite } from "~server/db/favorites";
 import { listsForTitle } from "~server/db/list-items";
 import {
   addViewing,
@@ -147,6 +149,7 @@ export async function loader(args: Route.LoaderArgs) {
       notes: entry.notes,
       visibility: entry.visibility,
       notifyNewEpisodes: entry.notifyNewEpisodes,
+      favorite: Boolean(entry.favorite),
     },
     media: {
       title: entry.title,
@@ -233,6 +236,21 @@ export async function action(args: Route.ActionArgs) {
     if (!saved) throw data(null, { status: 404 });
     return data(
       { ok: true as const, saved: "notify" as const, savedAt: Date.now() },
+      { headers: privateHeaders },
+    );
+  }
+
+  if (parsed.data.intent === "favorite") {
+    const favorite = parsed.data.favorite === "on";
+    const saved = await setEntryFavorite(db, user.id, mediaId.data, favorite);
+    // Somebody else's entry and no entry at all look the same.
+    if (!saved) throw data(null, { status: 404 });
+    return data(
+      {
+        ok: true as const,
+        saved: favorite ? ("favorite_on" as const) : ("favorite_off" as const),
+        savedAt: Date.now(),
+      },
       { headers: privateHeaders },
     );
   }
@@ -382,6 +400,7 @@ export default function LibraryEntry({
     >
       <main className="container mx-auto max-w-2xl px-4 py-10">
         <EntryHeader media={media} libraryPathBack={libraryPathBack} />
+        <FavoriteButton favorite={entry.favorite} saving={saving} />
 
         <StatusRegion
           message={
@@ -391,11 +410,14 @@ export default function LibraryEntry({
                 ? t("library.editor.rewatched", { context })
                 : actionData.saved === "notify"
                   ? t("library.editor.alerts.saved")
-                  : actionData.saved === "viewing_add" ||
-                      actionData.saved === "viewing_save" ||
-                      actionData.saved === "viewing_remove"
-                    ? t(`library.editor.viewings.toast.${actionData.saved}`)
-                    : t("library.editor.saved")
+                  : actionData.saved === "favorite_on" ||
+                      actionData.saved === "favorite_off"
+                    ? t(`library.editor.favorite.${actionData.saved}`)
+                    : actionData.saved === "viewing_add" ||
+                        actionData.saved === "viewing_save" ||
+                        actionData.saved === "viewing_remove"
+                      ? t(`library.editor.viewings.toast.${actionData.saved}`)
+                      : t("library.editor.saved")
           }
           messageKey={actionData?.ok === true ? actionData.savedAt : undefined}
         />

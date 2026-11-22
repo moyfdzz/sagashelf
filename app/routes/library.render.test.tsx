@@ -67,6 +67,7 @@ const entryProps = (
         notes: "una nota",
         visibility: "private",
         notifyNewEpisodes: true,
+        favorite: false,
         ...entry,
       },
       media: {
@@ -686,6 +687,45 @@ describe("the library block of the title page while a change is on its way", () 
       /<button[^>]*value="completed"[^>]*aria-pressed="true"/,
     );
     expect(html).not.toContain('aria-label="+1');
+  });
+});
+
+describe("the favorite button of a title (SAG-112)", () => {
+  const form = (html: string) =>
+    html.match(
+      /<form[^>]*>(?:(?!<\/form>).)*value="favorite"(?:(?!<\/form>).)*<\/form>/s,
+    )?.[0] ?? "";
+
+  it("offers to add a title that is not a favorite, in both languages", async () => {
+    const es = form(await render("es", <LibraryEntry {...entryProps()} />));
+    const en = form(await render("en", <LibraryEntry {...entryProps()} />));
+
+    expect(es).toContain('method="post"');
+    expect(es).toContain('name="favorite" value="on"');
+    expect(es).toContain("Agregar a favoritos");
+    expect(en).toContain("Add to favorites");
+  });
+
+  it("offers to take out a title that is a favorite, with the heart filled", async () => {
+    const html = form(
+      await render("es", <LibraryEntry {...entryProps({ favorite: true })} />),
+    );
+
+    expect(html).toContain('name="favorite" value="off"');
+    expect(html).toContain("Quitar de favoritos");
+    expect(html).toContain('fill="currentColor"');
+  });
+
+  it.each([
+    ["favorite_on", "Se agregó a tus favoritos."],
+    ["favorite_off", "Se quitó de tus favoritos."],
+  ])("says what was done after %s", async (saved, message) => {
+    const html = await render(
+      "es",
+      <LibraryEntry {...entryProps({}, { ok: true, saved, savedAt: 1 })} />,
+    );
+
+    expect(html).toContain(message);
   });
 });
 

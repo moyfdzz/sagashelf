@@ -8,6 +8,7 @@ import {
   pgTable,
   smallint,
   text,
+  timestamp,
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -46,6 +47,9 @@ export const libraryEntries = pgTable(
     // by default, which is what it did before there was a switch. It only matters for a series or an
     // anime that is "in progress", and for a person with a webhook that asked for the alert.
     notifyNewEpisodes: boolean("notify_new_episodes").notNull().default(true),
+    // When the person marked this title as one of their favorites (SAG-112, ADR-064), or null when
+    // it is not one. A time rather than a yes or no, so the profile can show the newest first.
+    favoritedAt: timestamp("favorited_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
@@ -74,6 +78,10 @@ export const libraryEntries = pgTable(
       sql`char_length(${t.notes}) <= 2000`,
     ),
     index("library_entries_user_status_idx").on(t.userId, t.status),
+    // Partial index: the favorites of one person, newest first, without reading the rest.
+    index("library_entries_user_favorited_idx")
+      .on(t.userId, t.favoritedAt.desc())
+      .where(sql`${t.favoritedAt} is not null`),
     // Partial index: what a visitor can see (public entries of a title) stays cheap to find.
     index("library_entries_public_media_idx")
       .on(t.mediaId)

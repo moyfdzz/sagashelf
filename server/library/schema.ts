@@ -129,6 +129,11 @@ export const libraryActionSchema = z.discriminatedUnion("intent", [
     intent: z.literal("notify"),
     notify: z.literal("on").optional(),
   }),
+  // Marks or unmarks this title as a favorite (SAG-112). The button says which one it is.
+  z.strictObject({
+    intent: z.literal("favorite"),
+    favorite: z.enum(["on", "off"]),
+  }),
   z
     .strictObject({ intent: z.literal("viewing_add"), ...viewingFields })
     .superRefine(datesInOrder),
@@ -178,6 +183,13 @@ export const sectionOrder = [
   "completed",
 ] as const satisfies readonly LibraryStatus[];
 
+/**
+ * Every section of the library page: the favorites first (SAG-112), then one for each status. A
+ * favorite is also in the section of its status.
+ */
+export const librarySections = ["favorites", ...sectionOrder] as const;
+export type LibrarySectionKey = (typeof librarySections)[number];
+
 export const libraryTypes = [
   "anime",
   "movie",
@@ -215,6 +227,7 @@ export const libraryQuerySchema = z
       .catch(undefined),
     view: z.enum(libraryViews).optional().catch(undefined),
     visibility: z.enum(visibilityLevels).optional().catch(undefined),
+    favorites_page: pageParam,
     in_progress_page: pageParam,
     planned_page: pageParam,
     paused_page: pageParam,
@@ -251,6 +264,7 @@ export const libraryQuerySchema = z
   })
   .transform(
     ({
+      favorites_page,
       in_progress_page,
       planned_page,
       paused_page,
@@ -260,12 +274,13 @@ export const libraryQuerySchema = z
     }) => ({
       ...rest,
       pages: {
+        favorites: favorites_page,
         in_progress: in_progress_page,
         planned: planned_page,
         paused: paused_page,
         dropped: dropped_page,
         completed: completed_page,
-      } satisfies Record<LibraryStatus, number>,
+      } satisfies Record<LibrarySectionKey, number>,
     }),
   );
 

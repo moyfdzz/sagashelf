@@ -627,7 +627,7 @@
       "google": "Google sign-in: if you choose it, Google shares your email, name and profile photo with Clerk. We do not access anything else in your Google account.",
       "profile": "Profile: your display name, bio, language, privacy level and the photo you choose. Before a photo is sent, your browser crops and shrinks it, which also removes data the file may carry, such as the place where it was taken.",
       "adultContent": "Adult content: if you confirm in Settings that you are 18 or older and turn erotic manga on, we keep the date you did it; if you turn it off, we delete it. While it is off, your erotic titles are hidden, not deleted. It is in your data export.",
-      "library": "Library: for each title you save, its status, your progress, your score, the dates you started and finished it, how many times you watched it again, your notes and a visibility level (private by default). If you change the level of an entry, the people that level allows will see it (see \"Who sees your profile\"). Nobody else sees your notes.",
+      "library": "Library: for each title you save, its status, your progress, your score, the dates you started and finished it, how many times you watched it again, your notes, whether you marked it as a favorite and when, and a visibility level (private by default). If you change the level of an entry, the people that level allows will see it (see \"Who sees your profile\"). Nobody else sees your notes.",
       "favorites": "Site favorites: entries with public visibility from people with a public profile count, without a name, in the Trending lists, and a title only appears when at least 3 people share it. If you change an entry's visibility, your profile level or delete your account, you stop counting within an hour.",
       "viewings": "Viewing history: the dates and notes of each time you watched a title, if you choose to record them.",
       "activity": "Activity: when you start, progress in, finish, drop or score a title, we keep that event (what happened, the title, your progress or the score, and the date) for the feed. In the Following tab it is seen by the people who follow you; in the Everyone tab it is seen by anybody who is signed in, but only when your profile, the entry and the event are public and your account is more than 24 hours old. To keep it out of Everyone, make the entry or your profile more private. A review follows its own level, as on the title page: when it is visible to everyone, it shows in Everyone even if the entry or your profile is private, except with Total privacy; to take it out of Everyone, change the level of the review. It can be seen by whoever the stricter of the entry's level and your profile's level allows, and if you later make either one more private, it stops showing. Your notes are never part of it, and what you import from a file creates no activity. It is deleted when you remove the title from your library or delete your account, and it is in your data export.",
@@ -699,7 +699,7 @@
       "public": "Public: anyone, signed in or not, sees your username, your name, your picture, your bio, how many people follow you, how many you follow and how many are your friends, and the entries of your library that you marked as visible to everyone. The activity of those entries also shows in the Everyone tab of the Social page. Anyone signed in can also find you by your username on the Social page.",
       "friends": "Private: anyone you have not blocked sees only your username, your name and your picture, and can send you a request to follow you. Anyone signed in can also find you by your username on the Social page. Your bio, your counts and your library are seen only by your friends (people who follow you and whom you follow). If you accept a request, that person follows you, but does not see your content until you follow them too; you can do that when you accept, and if their profile is also private, they have to accept your request.",
       "private": "Total privacy: nobody but you sees your profile, not even that it exists, nobody can find you in the search and nobody can send you requests.",
-      "rules": "Each entry of your library has its own level, and the stricter of the entry and your profile applies. Nobody sees your notes. The people who follow you appear in your list of followers according to the level of their own profile. If you block someone, or they block you, they stop seeing and finding your profile and you stop seeing and finding theirs, and the follows between you are removed.",
+      "rules": "Each entry of your library has its own level, and the stricter of the entry and your profile applies. Your favorites show on your profile under the same rule: whoever cannot see an entry does not see it among your favorites either. Nobody sees your notes. The people who follow you appear in your list of followers according to the level of their own profile. If you block someone, or they block you, they stop seeing and finding your profile and you stop seeing and finding theirs, and the follows between you are removed.",
       "requests": "We keep the follow requests you send and receive until they are answered, cancelled, one of you blocks the other or one of the accounts is deleted. If you decline a request nobody is told: we keep it as declined, and to the person who sent it, it still looks sent until they cancel it. It is part of the copy of your data that you can download."
     }
   },
@@ -810,6 +810,7 @@
       "grid": "Grid"
     },
     "sections": {
+      "favorites": "Favorites",
       "empty": "You have no entries in {{section}}."
     },
     "filters": {
@@ -935,6 +936,12 @@
         "link": "Go to Discord alerts",
         "save": "Save alerts",
         "saved": "Alerts saved."
+      },
+      "favorite": {
+        "add": "Add to favorites",
+        "remove": "Remove from favorites",
+        "favorite_on": "Added to your favorites.",
+        "favorite_off": "Removed from your favorites."
       },
       "remove": {
         "summary": "Remove from my library",
@@ -2020,6 +2027,7 @@
       "report_cancelled": "You cancelled your report."
     },
     "sections": {
+      "favorites": "Favorites",
       "in_progress": "Watching or reading now",
       "planned": "Want to watch or read",
       "completed": "Completed",

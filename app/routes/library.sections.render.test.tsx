@@ -202,6 +202,69 @@ describe("the tabs", () => {
   });
 });
 
+describe("the favorites (SAG-112)", () => {
+  const withFavorites = (favorites: ReturnType<typeof row>[], pages = 1) =>
+    [
+      {
+        status: "favorites",
+        total: favorites.length,
+        page: 1,
+        pages,
+        rows: favorites,
+      },
+      ...threeEntries(),
+    ] as unknown as Section[];
+
+  it("come first, open, with their count, and keep the real status of each title", async () => {
+    const html = await render(
+      "es",
+      <Library
+        {...props({
+          sections: withFavorites([
+            row("c", "Matrix", "completed", { type: "movie" }),
+          ]),
+        })}
+      />,
+    );
+
+    const favorites = html.indexOf(">Favoritos");
+    expect(favorites).toBeGreaterThan(0);
+    expect(favorites).toBeLessThan(html.indexOf(">En curso"));
+    const details = html.match(/<details[^>]*>/g) ?? [];
+    expect(details).toHaveLength(6);
+    expect(details[0]).toContain(" open");
+    // The title is in the favorites and in its status, each time with its status written.
+    expect(html.split("Matrix").length - 1).toBeGreaterThanOrEqual(2);
+  });
+
+  it("are left out while there are none", async () => {
+    const html = await render(
+      "es",
+      <Library {...props({ sections: withFavorites([]) })} />,
+    );
+
+    expect(html).not.toContain(">Favoritos");
+    expect(html.match(/<details[^>]*>/g) ?? []).toHaveLength(5);
+  });
+
+  it("have their own page links, named in English too", async () => {
+    const html = await render(
+      "en",
+      <Library
+        {...props({
+          sections: withFavorites(
+            [row("a", "Ataque a los Titanes", "in_progress")],
+            2,
+          ),
+        })}
+      />,
+    );
+
+    expect(html).toContain(">Favorites");
+    expect(html).toContain('href="/library?favorites_page=2"');
+  });
+});
+
 describe("the sections", () => {
   it("come in a fixed order, each with its count", async () => {
     const html = await render(

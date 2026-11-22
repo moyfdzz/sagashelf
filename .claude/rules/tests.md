@@ -21,6 +21,7 @@ paths:
 - **MSW** (`server/testing/`) fails any unhandled request, so tests never reach the network; each provider adds its fixtures there.
 - **Fake secrets stay obviously fake and low entropy**: gitleaks scans every commit of a PR and flags a made-up token.
 - The lint forbids `!` in tests too (`no-non-null-assertion`).
+- **`getFullYear`, `getDate` and `getHours` read the local time zone** (Mexico City, UTC-6): `2999-01-01T00:00:00Z` is still 2998 there, and a test that compared the year passed without the code it tested (SAG-112's mutation check). Compare `getTime()` or use the `getUTC...` methods.
 - **Vitest strips types without checking them**: a test that lost a type import still passes, and only `npm run typecheck` fails (SAG-272, after moving helpers to another file). Run the typecheck after moving code between test files.
 - **Vitest 5 cannot print an error thrown by a `globalSetup`**: it shows "No test files found" and `code.charCodeAt is not a function` instead. Write the reason with `console.error` before throwing (`stopRun` in `db/global-setup.ts`), and read the lines above that message.
 

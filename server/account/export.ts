@@ -246,6 +246,8 @@ export async function exportAccount(
         visibility: libraryEntries.visibility,
         // Whether the person is told about the new episodes of the title (SAG-101).
         notifyNewEpisodes: libraryEntries.notifyNewEpisodes,
+        // When the person marked the title as a favorite, or null (SAG-112).
+        favoritedAt: libraryEntries.favoritedAt,
         createdAt: libraryEntries.createdAt,
       })
       .from(libraryEntries)

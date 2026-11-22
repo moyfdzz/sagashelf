@@ -67,6 +67,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [061](061-like-notices.md)                       | A like is told to the author, one notice per event, names read when drawn                    | Accepted | Done (SAG-271)                        |
 | [062](062-feed-tabs.md)                          | The feed has a tab of everyone, which shows only what a stranger may see                     | Accepted | Done (SAG-272)                        |
 | [063](063-review-import.md)                      | Reviews are exported and imported on their own, one import a day                             | Accepted | Done (SAG-270)                        |
+| [064](064-favorites.md)                          | Favorites are a time on the library entry, shown first in the library and on the profile     | Accepted | Done (SAG-112)                        |
 | [021](021-books-open-library.md)                 | Books through Open Library: authors column, covers by redirect, switched on by a variable    | Accepted | Done (SAG-14)                         |
 | [020](020-library-import.md)                     | Restoring the library from the data export (the CSV import is SAG-52)                        | Accepted | Partial (SAG-41)                      |
 

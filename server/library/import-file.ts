@@ -81,6 +81,9 @@ export const importEntrySchema = z.object({
   // Missing (a file from before the switch existed) or anything but false reads as on, which is what
   // an entry did before there was a switch (SAG-101).
   notifyNewEpisodes: z.boolean().catch(true),
+  // When the title was marked as a favorite (SAG-112). Missing (a file from before favorites) or not
+  // a time with its offset reads as "not a favorite".
+  favoritedAt: z.iso.datetime({ offset: true }).nullable().catch(null),
   viewings: z.array(viewingSchema).max(maxViewings).catch([]),
 });
 
@@ -267,6 +270,7 @@ export function normalizeImported(
   notes: string | null;
   visibility: ImportEntry["visibility"];
   notifyNewEpisodes: boolean;
+  favoritedAt: string | null;
 } {
   let { status, progress } = entry;
   const allowed = progressUnitsFor(title.type);
@@ -289,5 +293,6 @@ export function normalizeImported(
     notes: entry.notes,
     visibility: keepVisibility ? entry.visibility : "private",
     notifyNewEpisodes: entry.notifyNewEpisodes,
+    favoritedAt: entry.favoritedAt,
   };
 }
