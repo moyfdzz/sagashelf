@@ -67,6 +67,19 @@ describe("assertStagingTarget", () => {
       "neondb",
     );
   });
+
+  it("refuses a string that does not parse without repeating it", () => {
+    const pasted =
+      '"postgresql://someone:fake-word@ep-example/sagashelf_staging';
+    let message = "";
+    try {
+      databaseNameInUrl(pasted);
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).toBe("DATABASE_URL is not a valid connection string");
+    expect(message).not.toContain("fake-word");
+  });
 });
 
 describe("resetStagingData", () => {
@@ -99,6 +112,43 @@ describe("resetStagingData", () => {
     const entries = await db.select().from(libraryEntries);
     expect(entries.filter((e) => e.userId === tester.id)).toEqual([]);
     expect(entries).toHaveLength(5);
+  });
+
+  it("starts the counters of the people kept again", async () => {
+    const tester = await newUser({
+      clerkId: "user_staging_tester",
+      avatarUploadsDay: "2026-11-22",
+      avatarUploadsCount: 3,
+      titleFetchesDay: "2026-11-22",
+      titleFetchesCount: 40,
+      reviewsHourStart: new Date("2026-11-22T10:00:00Z"),
+      reviewsHourCount: 5,
+      reviewsImportedAt: new Date("2026-11-22T10:00:00Z"),
+      usernameChangedAt: new Date("2026-11-22T10:00:00Z"),
+    });
+
+    await resetStagingData(db);
+
+    const [row] = await db.select().from(users).where(eq(users.id, tester.id));
+    expect({
+      avatarUploadsDay: row?.avatarUploadsDay,
+      avatarUploadsCount: row?.avatarUploadsCount,
+      titleFetchesDay: row?.titleFetchesDay,
+      titleFetchesCount: row?.titleFetchesCount,
+      reviewsHourStart: row?.reviewsHourStart,
+      reviewsHourCount: row?.reviewsHourCount,
+      reviewsImportedAt: row?.reviewsImportedAt,
+      usernameChangedAt: row?.usernameChangedAt,
+    }).toEqual({
+      avatarUploadsDay: null,
+      avatarUploadsCount: 0,
+      titleFetchesDay: null,
+      titleFetchesCount: 0,
+      reviewsHourStart: null,
+      reviewsHourCount: 0,
+      reviewsImportedAt: null,
+      usernameChangedAt: null,
+    });
   });
 
   it("changes nothing when it fails halfway", async () => {

@@ -268,9 +268,9 @@ A second Worker, `sagashelf-staging`, built from `main`, with a Neon branch of i
 - [ ] In the Neon console, count the branches of the project (the Free plan allows 10, counting the main one) and write here which ones exist, by name only.
 - [ ] Create the branch `staging` from the production branch with **schema only** (no data). Compute size: the smallest (0.25 CU); scale to zero stays on (5 minutes, it cannot be turned off on Free).
 - [ ] On the branch `staging`, create a database named exactly `sagashelf_staging`, owned by the same role. The staging seed refuses any other name.
-- [ ] Copy the **pooled** connection string of that database (database `sagashelf_staging`, not the default one). It is used only in your own terminal and as the Worker secret below.
-- [ ] Apply every migration to it from your terminal (the same one-line pattern as the `apply-migration` skill, with the staging string): `npm.cmd run db:migrate`. Check in the SQL Editor of the branch, database `sagashelf_staging`, that `SELECT count(*) FROM drizzle.__drizzle_migrations` equals the number of entries of `drizzle/meta/_journal.json`.
-- [ ] Load the synthetic data, still with the staging string in that terminal: `npm.cmd run db:seed:staging -- sagashelf_staging`. It prints `Seeded 3 users, ...`. It refuses with "does not name the database sagashelf_staging" if the string points elsewhere. Remove `DATABASE_URL` from the terminal afterwards.
+- [ ] Two connection strings of that database (database `sagashelf_staging`, not the default one): the **direct** one, used only in your own terminal for the migrations and the seed (the pooler cannot run every statement a migration needs), and the **pooled** one, only for the Worker secret below.
+- [ ] Apply every migration to it from your terminal (the same one-line pattern as the `apply-migration` skill, with the direct staging string): `npm.cmd run db:migrate`. Check in the SQL Editor of the branch, database `sagashelf_staging`, that `SELECT count(*) FROM drizzle.__drizzle_migrations` equals the number of entries of `drizzle/meta/_journal.json`.
+- [ ] Load the synthetic data, still with the direct staging string in that terminal: `npm.cmd run db:seed:staging -- sagashelf_staging`. It prints `Seeded 3 users, ...`. It refuses with "does not name the database sagashelf_staging" if the string points elsewhere. Remove `DATABASE_URL` from the terminal afterwards.
 
 ### Cloudflare
 
@@ -282,7 +282,7 @@ A second Worker, `sagashelf-staging`, built from `main`, with a Neon branch of i
 ### Clerk (development instance)
 
 - [ ] Configure, Webhooks, Add endpoint: `https://sagashelf-staging.<account subdomain>.workers.dev/webhooks/clerk`, subscribed to `user.created`, `user.updated` and `user.deleted` only. Copy its signing secret into the Worker secret above. An unsigned request must now answer `401`, not `503`.
-- [ ] Sign up on staging with a test account (email and password, typed by you), one for each case to try: a public profile, a Private profile, a Total privacy profile, and one that will be the administrator. Check that each one has its row in `users` of `sagashelf_staging`.
+- [ ] Sign up on staging with a test account (email and password, typed by you), never with the usernames `ana_demo`, `bruno_demo` or `carla_demo` or an `@example.test` email of the seed (a reset would then fail on the duplicate), one for each case to try: a public profile, a Private profile, a Total privacy profile, and one that will be the administrator. Check that each one has its row in `users` of `sagashelf_staging`.
 - [ ] For the administrator only, in the SQL Editor of the branch `staging`: set `role = 'admin'` on that account's row. `/admin` also needs a verified Google login, so try it with an account that signed up with Google.
 
 ### What it costs (2026-11-22)
