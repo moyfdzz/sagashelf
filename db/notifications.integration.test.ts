@@ -82,11 +82,14 @@ describe("the table of notifications (SAG-102)", () => {
       "moderation.review_removed",
       "moderation.review_spoiler",
       "contact.created",
+      "import.finished",
+      "follow.created",
+      "follow.accepted",
     ]) {
       await notify(person.id, { type, dedupeKey: `k:${type}` });
     }
 
-    expect(await db.select().from(notifications)).toHaveLength(6);
+    expect(await db.select().from(notifications)).toHaveLength(9);
   });
 
   it("refuses a type nobody knows", async () => {

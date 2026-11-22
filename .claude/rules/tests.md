@@ -16,6 +16,8 @@ paths:
 - **A test that a custom title stays hidden must write its library entry by hand**: `addEntry` refuses a custom title, so a reader that joins the entry hides the row for that reason and the test passes without `sharedTitleSql` (SAG-22's mutation check missed it until the entry was inserted with SQL).
 - **A fixture or a test can be wrong, not the code**, and a real defect can hide in a test that "fails for a silly reason": read the failure before changing the code. `dialog.close()` fires its `close` event later, so a listener attached right after takes it for the user.
 - **A test of the repo can pin a pending decision** (`app/styles.test.ts` forbade `scrollbar-gutter` until SAG-63 decided): read the ticket that wrote a test before changing it.
+- **A boolean read from a nullable column is mapped with `Boolean(...)`** so a missing value reads as off, and a test covers a row without the column (SAG-70: `!== null` read `undefined` as on).
+- **A test that something is not written or is hidden passes on the old code too**: prove it with a mutation that removes the one condition (SAG-160: two of eight mutations were missed until a test covered a follow whose notice was already cleaned up, and an account marked erased without the erasure).
 - **MSW** (`server/testing/`) fails any unhandled request, so tests never reach the network; each provider adds its fixtures there.
 - **Fake secrets stay obviously fake and low entropy**: gitleaks scans every commit of a PR and flags a made-up token.
 - The lint forbids `!` in tests too (`no-non-null-assertion`).

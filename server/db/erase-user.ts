@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 
 import type { SqlExecutor } from "./clerk-sync";
+import { followAcceptedType, followCreatedType } from "../social/follow-notice";
 import { reportCreatedType } from "./reports";
 
 /**
@@ -46,6 +47,7 @@ export const erasedColumns: readonly (readonly [string, string])[] = [
  * still reads as it was (every CTE sees the same snapshot). That fallback can take an alert about
  * somebody else who once had the same username (a rename); it only touches rows older than this
  * change, which the 30 day cleanup removes, and it deletes an alert, it never shows one (SAG-177).
+ * The follow notices that name this person in other inboxes go as well (SAG-160).
  *
  * It is one statement, and a statement is atomic: the account is erased whole or not at all.
  */
@@ -70,6 +72,11 @@ export function erasureCtes(clerkUpdatedAt: SQL): SQL {
             )
           )
         )
+    ),
+    erase_follow_notices AS (
+      DELETE FROM notifications
+      WHERE type IN (${followCreatedType}, ${followAcceptedType})
+        AND payload->>'actorId' IN (SELECT id::text FROM target)
     ),
     erase_custom_titles AS (
       DELETE FROM media_items

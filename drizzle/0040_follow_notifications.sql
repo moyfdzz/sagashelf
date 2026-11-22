@@ -1,0 +1,2 @@
+ALTER TABLE "notifications" DROP CONSTRAINT "notifications_type_check";--> statement-breakpoint
+ALTER TABLE "notifications" ADD CONSTRAINT "notifications_type_check" CHECK ("notifications"."type" in ('episode.aired', 'report.created', 'moderation.warning', 'moderation.review_removed', 'moderation.review_spoiler', 'contact.created', 'import.finished', 'follow.created', 'follow.accepted'));

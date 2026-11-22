@@ -281,6 +281,13 @@
       "when": 1795303837910,
       "tag": "0039_adult_content",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1795313357943,
+      "tag": "0040_follow_notifications",
+      "breakpoints": true
     }
   ]
 }
