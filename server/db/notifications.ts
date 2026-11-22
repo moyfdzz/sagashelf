@@ -4,8 +4,11 @@ import type { SqlExecutor } from "./clerk-sync";
 import { asDate } from "./dates";
 import { contactCreatedType } from "../account/contact-schema";
 import { followNoticeTypes } from "../social/follow-notice";
+import { likeReceivedType, type LikeFacts } from "../social/like-notice";
+import type { Locale } from "../providers/types";
 import { blockedBetween, requesterCardShown } from "./person-visibility";
 import { reportCreatedType } from "./reports";
+import { adultShownSql, localizedTitleSql, sharedTitleSql } from "./titles";
 
 /**
  * What the inbox of notifications reads and writes (SAG-102, ADR-030). The rows are written by
@@ -31,6 +34,8 @@ export type NotificationView = {
   readAt: Date | null;
   /** The current username of the person a follow notice names (SAG-160), null for other types. */
   actorUsername: string | null;
+  /** What a like notice speaks of, read now (SAG-271), null for other types. */
+  like: LikeFacts | null;
 };
 
 /** The types of the follow notices as a SQL list, for an `IN (...)` (SAG-160). */
@@ -57,11 +62,40 @@ const followActorShown = (n: SQL): SQL => sql`EXISTS (
 )`;
 
 /**
+ * The like of the user `lu` counts in a like notice of `owner` (SAG-271, ADR-061): not erased, no
+ * block either way and not muted by the owner. Naming the person needs more (`requesterCardShown`:
+ * not Total privacy, which also covers a ban); a person who may not be named is still counted.
+ */
+const likerCounted = (owner: SQL): SQL => sql`
+  lu.deleted_at IS NULL
+  AND NOT ${blockedBetween(owner, sql`lu.id`)}
+  AND NOT EXISTS (SELECT 1 FROM mutes m WHERE m.muter_id = ${owner} AND m.muted_id = lu.id)`;
+
+/**
+ * A like notice (SAG-271) is shown while its event is still the owner's, its title may be shown to
+ * the owner (not a custom title, and an adult one only with the owner's switch on) and at least one
+ * like on it counts. A like taken back, an erased account or a new mute can empty it; it comes back
+ * if that changes back.
+ */
+const likeNoticeShown = (n: SQL): SQL => sql`EXISTS (
+  SELECT 1 FROM activity ev
+  JOIN media_items lm ON lm.id = ev.media_id
+  JOIN likes l ON l.activity_id = ev.id
+  JOIN users lu ON lu.id = l.user_id
+  WHERE ev.id = (${n}.payload->>'activityId')::uuid
+    AND ev.actor_id = ${n}.user_id
+    AND ${sharedTitleSql("lm")}
+    AND ${adultShownSql("lm", sql`${n}.user_id`)}
+    AND ${likerCounted(sql`${n}.user_id`)}
+)`;
+
+/**
  * The notifications row `n` may be shown to its owner (SAG-177). The alert of a report holds the
  * username of the person reported, and a contact message alert points to the administration: both
  * are for administrators, and somebody who lost the role is not shown the old ones. A follow notice
- * is shown only while its other person may be (`followActorShown`, SAG-160). THE one place of this
- * rule; the page, the count, the header and the data export read it.
+ * is shown only while its other person may be (`followActorShown`, SAG-160), and a like notice
+ * while one of its likes may be (`likeNoticeShown`, SAG-271). THE one place of this rule; the page,
+ * the count, the header and the data export read it.
  */
 export const readableByOwner = (n: SQL): SQL => sql`(
   (
@@ -72,20 +106,53 @@ export const readableByOwner = (n: SQL): SQL => sql`(
     ${n}.type NOT IN (${followNoticeTypesSql})
     OR ${followActorShown(n)}
   )
+  AND (
+    ${n}.type <> ${likeReceivedType}
+    OR ${likeNoticeShown(n)}
+  )
 )`;
 
-/** The newest notifications of one person, unread or not. */
+/**
+ * The newest notifications of one person, unread or not. A like notice also reads its event, its
+ * title in the language of the page, how many likes count and the newest liker who may be named.
+ */
 export async function listNotifications(
   db: SqlExecutor,
   userId: string,
+  locale: Locale,
 ): Promise<NotificationView[]> {
+  const owner = sql`${userId}::uuid`;
   const { rows } = await db.execute(sql`
-    SELECT n.id, n.type, n.payload, n.created_at, n.read_at, a.username::text AS actor_username
+    SELECT n.id, n.type, n.payload, n.created_at, n.read_at, a.username::text AS actor_username,
+           lk.event_type, lk.event_payload, lk.media_id, lk.media_type, lk.media_title,
+           lk.like_count, lk.liker_username
     FROM notifications n
     LEFT JOIN users a
       ON n.type IN (${followNoticeTypesSql})
       AND a.id = (n.payload->>'actorId')::uuid
-    WHERE n.user_id = ${userId}::uuid AND ${readableByOwner(sql`n`)}
+    LEFT JOIN LATERAL (
+      SELECT ev.type::text AS event_type, ev.payload AS event_payload, lm.id AS media_id,
+             lm.type::text AS media_type, ${localizedTitleSql("lm", locale)} AS media_title,
+             (
+               SELECT count(*) FROM likes l JOIN users lu ON lu.id = l.user_id
+               WHERE l.activity_id = ev.id AND ${likerCounted(owner)}
+             )::int AS like_count,
+             (
+               SELECT lu.username::text FROM likes l JOIN users lu ON lu.id = l.user_id
+               WHERE l.activity_id = ev.id AND ${likerCounted(owner)}
+                 AND ${requesterCardShown(sql`lu.privacy`)}
+               ORDER BY l.created_at DESC, lu.id
+               LIMIT 1
+             ) AS liker_username
+      FROM activity ev
+      JOIN media_items lm ON lm.id = ev.media_id
+      WHERE n.type = ${likeReceivedType}
+        AND ev.id = (n.payload->>'activityId')::uuid
+        AND ev.actor_id = n.user_id
+        AND ${sharedTitleSql("lm")}
+        AND ${adultShownSql("lm", userId)}
+    ) lk ON true
+    WHERE n.user_id = ${owner} AND ${readableByOwner(sql`n`)}
     ORDER BY n.created_at DESC, n.id DESC
     LIMIT ${pageSize}::int
   `);
@@ -100,6 +167,24 @@ export async function listNotifications(
     readAt: row.read_at ? asDate(row.read_at) : null,
     actorUsername:
       typeof row.actor_username === "string" ? row.actor_username : null,
+    like:
+      typeof row.event_type === "string"
+        ? {
+            eventType: row.event_type,
+            eventPayload:
+              row.event_payload && typeof row.event_payload === "object"
+                ? (row.event_payload as Record<string, unknown>)
+                : {},
+            mediaId: String(row.media_id),
+            mediaType: String(row.media_type),
+            mediaTitle: String(row.media_title),
+            count: Number(row.like_count ?? 0),
+            username:
+              typeof row.liker_username === "string"
+                ? row.liker_username
+                : null,
+          }
+        : null,
   }));
 }
 

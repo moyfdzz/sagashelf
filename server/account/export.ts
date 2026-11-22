@@ -25,6 +25,7 @@ import {
   webhookEndpoints,
 } from "../db/schema";
 import { followNoticeTypes, withoutActor } from "../social/follow-notice";
+import { likeReceivedType, withoutLikers } from "../social/like-notice";
 import { maskWebhookUrl } from "../webhooks/discord-url";
 import { timesWatched } from "../library/rules";
 
@@ -519,10 +520,13 @@ export async function exportAccount(
     notifications: inbox.map((notification) => ({
       type: notification.type,
       // A follow notice names another person by internal id (SAG-160): that id is theirs, not part
-      // of this person's data, so only the rest of the payload is exported.
+      // of this person's data, so only the rest of the payload is exported. The same for the ids of
+      // the people who liked an event (SAG-271).
       payload: followNoticeTypes.includes(notification.type)
         ? withoutActor(notification.payload)
-        : notification.payload,
+        : notification.type === likeReceivedType
+          ? withoutLikers(notification.payload)
+          : notification.payload,
       createdAt: notification.createdAt.toISOString(),
       readAt: notification.readAt?.toISOString() ?? null,
     })),

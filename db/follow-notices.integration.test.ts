@@ -57,7 +57,7 @@ const table = async () => {
 
 /** What the inbox, the count and the header say to one person. */
 const inbox = async (user: { id: string; clerkId: string }) => ({
-  items: (await listNotifications(db, user.id)).map(
+  items: (await listNotifications(db, user.id, "es")).map(
     (row) => `${row.type}:${row.actorUsername}`,
   ),
   unread: await countUnread(db, user.id),

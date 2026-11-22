@@ -15,6 +15,7 @@ import type { ActivityKind } from "../library/activity";
 import type { Locale } from "../providers/types";
 import { reviewExcerptLength } from "../reviews/rules";
 import { canView, type Level } from "../social/can-view";
+import { likeReceivedType } from "../social/like-notice";
 
 /**
  * The activity feed of `/social` and its likes (SAG-22, ADR-055). The feed shows the events of the
@@ -262,7 +263,9 @@ export async function readFeed(
  * null when they may not see the
  * event (it is gone, hidden or never theirs to see), the same whatever the reason. Taking a like
  * back always deletes it and always answers, even when the event can no longer be seen; then the
- * count is null, so a hidden event never tells how many likes it has.
+ * count is null, so a hidden event never tells how many likes it has. A like also writes or moves
+ * the notice of the author (SAG-271), in the same statement; taking it back leaves the notice,
+ * which reads its likes when it is drawn.
  */
 export async function setLike(
   db: SqlExecutor,
@@ -283,6 +286,30 @@ export async function setLike(
         INSERT INTO likes (user_id, activity_id)
         SELECT ${viewer}, id FROM shown
         ON CONFLICT DO NOTHING
+        RETURNING 1
+      ),
+      -- The author is told (SAG-271, ADR-061), never by somebody they muted: one notice per event,
+      -- and a person already in its list of likers neither moves it up nor marks it unread again.
+      -- Only a new like: repeating one that is already there tells nobody.
+      noticed AS (
+        INSERT INTO notifications (user_id, type, payload, dedupe_key)
+        SELECT ev.actor_id, ${likeReceivedType}::text,
+               jsonb_build_object('activityId', ev.id, 'likerIds', jsonb_build_array(${viewerId}::text)),
+               'like:' || ev.id::text
+        FROM activity ev JOIN shown ON shown.id = ev.id
+        WHERE EXISTS (SELECT 1 FROM added) AND NOT EXISTS (
+          SELECT 1 FROM mutes mu WHERE mu.muter_id = ev.actor_id AND mu.muted_id = ${viewer}
+        )
+        ON CONFLICT (user_id, dedupe_key) DO UPDATE SET
+          payload = jsonb_set(
+            notifications.payload,
+            '{likerIds}',
+            coalesce(notifications.payload->'likerIds', '[]'::jsonb) || jsonb_build_array(${viewerId}::text)
+          ),
+          created_at = now(),
+          read_at = NULL
+        WHERE NOT coalesce(notifications.payload->'likerIds', '[]'::jsonb) @> jsonb_build_array(${viewerId}::text)
+        RETURNING 1
       )
       SELECT (
         SELECT count(*) FROM likes l WHERE l.activity_id = shown.id AND l.user_id <> ${viewer}

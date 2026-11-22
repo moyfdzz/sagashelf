@@ -995,6 +995,49 @@
       "accepted": "@{{username}} aceptó tu solicitud para seguir su perfil",
       "acceptedBack": "@{{username}} aceptó tu solicitud y ahora también te sigue"
     },
+    "like": {
+      "one": {
+        "started": "A @{{username}} le gustó que empezaste {{title}}",
+        "restarted": "A @{{username}} le gustó que volviste a empezar {{title}}",
+        "progressed": "A @{{username}} le gustó tu avance en {{title}}",
+        "completed": "A @{{username}} le gustó que terminaste {{title}}",
+        "dropped": "A @{{username}} le gustó que dejaste {{title}}",
+        "rated": "A @{{username}} le gustó tu calificación de {{title}}",
+        "reviewed": "A @{{username}} le gustó tu reseña de {{title}}"
+      },
+      "many": {
+        "started_one": "A @{{username}} y {{count}} persona más les gustó que empezaste {{title}}",
+        "started_other": "A @{{username}} y {{count}} personas más les gustó que empezaste {{title}}",
+        "restarted_one": "A @{{username}} y {{count}} persona más les gustó que volviste a empezar {{title}}",
+        "restarted_other": "A @{{username}} y {{count}} personas más les gustó que volviste a empezar {{title}}",
+        "progressed_one": "A @{{username}} y {{count}} persona más les gustó tu avance en {{title}}",
+        "progressed_other": "A @{{username}} y {{count}} personas más les gustó tu avance en {{title}}",
+        "completed_one": "A @{{username}} y {{count}} persona más les gustó que terminaste {{title}}",
+        "completed_other": "A @{{username}} y {{count}} personas más les gustó que terminaste {{title}}",
+        "dropped_one": "A @{{username}} y {{count}} persona más les gustó que dejaste {{title}}",
+        "dropped_other": "A @{{username}} y {{count}} personas más les gustó que dejaste {{title}}",
+        "rated_one": "A @{{username}} y {{count}} persona más les gustó tu calificación de {{title}}",
+        "rated_other": "A @{{username}} y {{count}} personas más les gustó tu calificación de {{title}}",
+        "reviewed_one": "A @{{username}} y {{count}} persona más les gustó tu reseña de {{title}}",
+        "reviewed_other": "A @{{username}} y {{count}} personas más les gustó tu reseña de {{title}}"
+      },
+      "unnamed": {
+        "started_one": "A {{count}} persona le gustó que empezaste {{title}}",
+        "started_other": "A {{count}} personas les gustó que empezaste {{title}}",
+        "restarted_one": "A {{count}} persona le gustó que volviste a empezar {{title}}",
+        "restarted_other": "A {{count}} personas les gustó que volviste a empezar {{title}}",
+        "progressed_one": "A {{count}} persona le gustó tu avance en {{title}}",
+        "progressed_other": "A {{count}} personas les gustó tu avance en {{title}}",
+        "completed_one": "A {{count}} persona le gustó que terminaste {{title}}",
+        "completed_other": "A {{count}} personas les gustó que terminaste {{title}}",
+        "dropped_one": "A {{count}} persona le gustó que dejaste {{title}}",
+        "dropped_other": "A {{count}} personas les gustó que dejaste {{title}}",
+        "rated_one": "A {{count}} persona le gustó tu calificación de {{title}}",
+        "rated_other": "A {{count}} personas les gustó tu calificación de {{title}}",
+        "reviewed_one": "A {{count}} persona le gustó tu reseña de {{title}}",
+        "reviewed_other": "A {{count}} personas les gustó tu reseña de {{title}}"
+      }
+    },
     "result": {
       "read": "Notificación marcada como leída.",
       "allRead": "Notificaciones marcadas como leídas."

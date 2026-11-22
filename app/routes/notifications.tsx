@@ -49,6 +49,7 @@ import {
   importFinishedType,
 } from "~server/library/import-notice";
 import { followNotice } from "~server/social/follow-notice";
+import { likeNotice } from "~server/social/like-notice";
 import { episodeAiredEvent } from "~server/webhooks/events";
 import { episodeNotice } from "~server/webhooks/message";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
@@ -83,15 +84,15 @@ export async function loader(args: Route.LoaderArgs) {
   const keys = getClerkKeys();
   if (!keys) throw data({ error: "auth_not_configured" }, { status: 503 });
 
+  const locale = getLocale(args.context) === "en" ? "en" : "es";
   const db = await getDb();
   const [rows, unread, requests] = await Promise.all([
-    listNotifications(db, user.id),
+    listNotifications(db, user.id, locale),
     countUnread(db, user.id),
     listPendingRequests(db, user.id),
   ]);
 
   const { t } = getInstance(args.context);
-  const locale = getLocale(args.context) === "en" ? "en" : "es";
   return rootAuthLoader(args, () => ({
     title: t("app.pageTitle", { title: t("notifications.title") }),
     publishableKey: keys.publishableKey,
@@ -218,6 +219,35 @@ export async function loader(args: Route.LoaderArgs) {
                     }),
             which: null,
             href: `/u/${encodeURIComponent(follow.username)}`,
+            createdAt: row.createdAt.toISOString(),
+            read: row.readAt !== null,
+          },
+        ];
+      }
+      // Likes on an event of this person (SAG-271): the newest person who may be named and how many
+      // more, read now. The database already left out a like that may not be shown.
+      const like = likeNotice(row.type, row.like);
+      if (like) {
+        return [
+          {
+            id: row.id,
+            title: like.username
+              ? like.others > 0
+                ? t(`notifications.like.many.${like.kind}`, {
+                    username: like.username,
+                    count: like.others,
+                    title: like.title,
+                  })
+                : t(`notifications.like.one.${like.kind}`, {
+                    username: like.username,
+                    title: like.title,
+                  })
+              : t(`notifications.like.unnamed.${like.kind}`, {
+                  count: like.others,
+                  title: like.title,
+                }),
+            which: null,
+            href: like.href,
             createdAt: row.createdAt.toISOString(),
             read: row.readAt !== null,
           },

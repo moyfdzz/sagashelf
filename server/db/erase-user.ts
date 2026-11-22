@@ -3,6 +3,7 @@ import { sql, type SQL } from "drizzle-orm";
 import type { SqlExecutor } from "./clerk-sync";
 import { followNoticeTypesSql } from "./notifications";
 import { reportCreatedType } from "./reports";
+import { likeReceivedType } from "../social/like-notice";
 
 /**
  * Every table with a column that points at `users.id` and holds what the person made or
@@ -47,7 +48,10 @@ export const erasedColumns: readonly (readonly [string, string])[] = [
  * still reads as it was (every CTE sees the same snapshot). That fallback can take an alert about
  * somebody else who once had the same username (a rename); it only touches rows older than this
  * change, which the 30 day cleanup removes, and it deletes an alert, it never shows one (SAG-177).
- * The follow notices that name this person in other inboxes go as well (SAG-160).
+ * The follow notices that name this person in other inboxes go as well (SAG-160), and their id
+ * leaves the list of likers of every like notice (SAG-271): their likes go with the account, so
+ * those notices stop counting them on their own. A person's own rows of `notifications` are
+ * deleted by `erasedColumns`, never the rows this updates (nobody likes their own event).
  *
  * It is one statement, and a statement is atomic: the account is erased whole or not at all.
  */
@@ -77,6 +81,14 @@ export function erasureCtes(clerkUpdatedAt: SQL): SQL {
       DELETE FROM notifications
       WHERE type IN (${followNoticeTypesSql})
         AND payload->>'actorId' IN (SELECT id::text FROM target)
+    ),
+    erase_like_notice_ids AS (
+      UPDATE notifications
+      SET payload = jsonb_set(
+        payload, '{likerIds}', (payload->'likerIds') - (SELECT id::text FROM target)
+      )
+      WHERE type = ${likeReceivedType}
+        AND payload->'likerIds' @> (SELECT jsonb_build_array(id::text) FROM target)
     ),
     erase_custom_titles AS (
       DELETE FROM media_items

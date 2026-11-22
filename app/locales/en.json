@@ -995,6 +995,49 @@
       "accepted": "@{{username}} accepted your request to follow their profile",
       "acceptedBack": "@{{username}} accepted your request and now follows you too"
     },
+    "like": {
+      "one": {
+        "started": "@{{username}} liked that you started {{title}}",
+        "restarted": "@{{username}} liked that you started {{title}} again",
+        "progressed": "@{{username}} liked your progress in {{title}}",
+        "completed": "@{{username}} liked that you finished {{title}}",
+        "dropped": "@{{username}} liked that you dropped {{title}}",
+        "rated": "@{{username}} liked your rating of {{title}}",
+        "reviewed": "@{{username}} liked your review of {{title}}"
+      },
+      "many": {
+        "started_one": "@{{username}} and {{count}} more person liked that you started {{title}}",
+        "started_other": "@{{username}} and {{count}} more people liked that you started {{title}}",
+        "restarted_one": "@{{username}} and {{count}} more person liked that you started {{title}} again",
+        "restarted_other": "@{{username}} and {{count}} more people liked that you started {{title}} again",
+        "progressed_one": "@{{username}} and {{count}} more person liked your progress in {{title}}",
+        "progressed_other": "@{{username}} and {{count}} more people liked your progress in {{title}}",
+        "completed_one": "@{{username}} and {{count}} more person liked that you finished {{title}}",
+        "completed_other": "@{{username}} and {{count}} more people liked that you finished {{title}}",
+        "dropped_one": "@{{username}} and {{count}} more person liked that you dropped {{title}}",
+        "dropped_other": "@{{username}} and {{count}} more people liked that you dropped {{title}}",
+        "rated_one": "@{{username}} and {{count}} more person liked your rating of {{title}}",
+        "rated_other": "@{{username}} and {{count}} more people liked your rating of {{title}}",
+        "reviewed_one": "@{{username}} and {{count}} more person liked your review of {{title}}",
+        "reviewed_other": "@{{username}} and {{count}} more people liked your review of {{title}}"
+      },
+      "unnamed": {
+        "started_one": "{{count}} person liked that you started {{title}}",
+        "started_other": "{{count}} people liked that you started {{title}}",
+        "restarted_one": "{{count}} person liked that you started {{title}} again",
+        "restarted_other": "{{count}} people liked that you started {{title}} again",
+        "progressed_one": "{{count}} person liked your progress in {{title}}",
+        "progressed_other": "{{count}} people liked your progress in {{title}}",
+        "completed_one": "{{count}} person liked that you finished {{title}}",
+        "completed_other": "{{count}} people liked that you finished {{title}}",
+        "dropped_one": "{{count}} person liked that you dropped {{title}}",
+        "dropped_other": "{{count}} people liked that you dropped {{title}}",
+        "rated_one": "{{count}} person liked your rating of {{title}}",
+        "rated_other": "{{count}} people liked your rating of {{title}}",
+        "reviewed_one": "{{count}} person liked your review of {{title}}",
+        "reviewed_other": "{{count}} people liked your review of {{title}}"
+      }
+    },
     "result": {
       "read": "Notification marked as read.",
       "allRead": "Notifications marked as read."
