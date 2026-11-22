@@ -44,6 +44,7 @@ vi.mock("~/middleware/i18next", () => ({
 
 const savedId = "0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e6f";
 const saved = { id: savedId, type: "series", title: "The Pitt" };
+const held = { ...saved, shown: true };
 const fields = { provider: "tmdb", id: "tv/250307" };
 const fetchHeaders = { "Sec-Fetch-Dest": "empty" };
 
@@ -103,7 +104,7 @@ describe("adding a title that a search found", () => {
   });
 
   it("records the step for a title we already held, and for a form without JavaScript", async () => {
-    mocks.findMediaByExternalId.mockResolvedValue(saved);
+    mocks.findMediaByExternalId.mockResolvedValue(held);
     await send();
     await send(fields, {});
 
@@ -163,8 +164,19 @@ describe("adding a title that a search found", () => {
     expect(mocks.importMedia.mock.calls[0]?.[3]).toBe("en");
   });
 
+  it("refuses a title we hold that the person may not see, with no provider call and no unit (SAG-70)", async () => {
+    mocks.findMediaByExternalId.mockResolvedValue({ ...saved, shown: false });
+
+    const result = await send();
+
+    expect(mocks.importMedia).not.toHaveBeenCalled();
+    expect(mocks.openLimit).not.toHaveBeenCalled();
+    expect(mocks.addEntry).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ data: { ok: false, error: "not_found" } });
+  });
+
   it("does not call the provider, nor spend the open limit, for a title we already hold", async () => {
-    mocks.findMediaByExternalId.mockResolvedValue(saved);
+    mocks.findMediaByExternalId.mockResolvedValue(held);
 
     const result = await send();
 

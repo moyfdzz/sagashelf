@@ -561,6 +561,22 @@ describe("the detail page loader", () => {
     });
   });
 
+  it("answers 404 when the refresh of a first visit hides the title from this viewer (SAG-70)", async () => {
+    mocks.locale = "en";
+    // Read before the refresh, then hidden: the provider marked it adult.
+    mocks.getMediaDetail
+      .mockResolvedValueOnce(
+        detail({
+          titles: { es: "Matrix" },
+          synopsis: { es: "Un programador." },
+        }),
+      )
+      .mockResolvedValueOnce(null);
+    mocks.importMedia.mockResolvedValue({ id, type: "movie", title: "x" });
+
+    expect(await thrownStatus(load("movie", `matrix-${id}`))).toBe(404);
+  });
+
   it("shows what it holds, and logs, when the provider fails on the first visit in a language", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
     mocks.locale = "en";

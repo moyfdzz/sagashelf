@@ -9,6 +9,7 @@ import { findMediaByExternalId } from "~server/db/media-detail";
 import { importMedia } from "~server/media/import";
 import { mediaPath } from "~server/media/slug";
 import { ProviderError } from "~server/providers/http";
+import type { MediaKind } from "~server/providers/types";
 import { refundOpenUnits, spendOpenUnit } from "~server/open-limit";
 import { getDb, getMediaProviders } from "~server/runtime-env";
 import { privateHeaders, privateRouteHeaders } from "~server/http/cache";
@@ -33,24 +34,27 @@ export async function loader(args: Route.LoaderArgs) {
   const db = await getDb();
   const find = (viewerId: string | null) =>
     findMediaByExternalId(db, query.data.provider, query.data.id, viewerId);
+  const open = (title: { id: string; type: MediaKind; title: string }) =>
+    redirect(mediaPath(title.type, title.title, title.id), 302);
   // A title we hold opens without reading the session. Only an adult title is hidden from a
-  // visitor, so the session is read when the first look finds nothing (SAG-70).
-  const held = await find(null);
-  if (held) return redirect(mediaPath(held.type, held.title, held.id), 302);
+  // visitor, and then the session decides (SAG-70).
+  let held = await find(null);
+  if (held?.shown) return open(held);
 
   // Nobody without a session saves a title. The way back is this same address, so signing in
   // ends in the title that was asked for.
   const user = await getOptionalUser(args);
-  const known = user ? await find(user.id) : null;
-  if (known) {
-    return redirect(mediaPath(known.type, known.title, known.id), 302);
-  }
+  if (held && user) held = await find(user.id);
+  if (held?.shown) return open(held);
   if (!user) {
     return redirectDocument(signInPath(request.url), {
       status: 302,
       headers: privateHeaders,
     });
   }
+  // A title we hold that this person may not see: the same 404 as a title nobody knows, with no
+  // unit spent and no call to the provider.
+  if (held) throw data(null, { status: 404 });
 
   // Only a call to the provider counts against the limit, and it is counted per person.
   const limited = await spendOpenUnit(request, db, user.id);

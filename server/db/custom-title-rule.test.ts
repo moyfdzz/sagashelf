@@ -80,6 +80,8 @@ const ownRowsOnly = [
   "account/export.ts",
   "db/episode-alerts.ts",
   "db/erase-user.ts",
+  // The number of titles of the person's own lists, which hold their own custom titles too.
+  "db/lists.ts",
   "db/next-episodes.ts",
   "db/stats.ts",
 ];
@@ -170,8 +172,22 @@ describe("the rule for a custom title (SAG-196)", () => {
 // that neither uses it nor is listed here with the reason it may show every title. The integration
 // test `db/adult-title-rule.integration.test.ts` is what proves the answers.
 
-// The rule in any spelling: the flag of a title read from SQL, or the setting of a person tested.
-const writesTheAdultRule = /\b[a-z_]+\.adult\b|\badult_content_at\s+IS\b/i;
+// The rule in any spelling of SQL: the flag of a title tested, or the setting of a person tested. A
+// JavaScript property such as `item.adult === true` (a provider mapping) is not a copy.
+const adultRuleSpellings = [
+  /\bNOT\s+[a-z_]+\.adult\b/i,
+  /\b[a-z_]+\.adult\s*(?:=|IS)\s*(?:NOT\s+)?(?:true|false)\b/i,
+  /\b(?:WHERE|AND|OR)\s+[a-z_]+\.adult\b/,
+  /\badult_content_at\s+IS\b/i,
+];
+const writesTheAdultRule = {
+  test: (code: string) => adultRuleSpellings.some((one) => one.test(code)),
+};
+
+// The reads of the titles table, also in the Drizzle spelling of raw SQL (`JOIN ${mediaItems}`).
+const adultReadsOfTitles = (code: string) =>
+  readsOfTitles(code) +
+  [...code.matchAll(/\b(?:FROM|JOIN)\s+\$\{mediaItems\}/g)].length;
 
 const usesTheAdultRule = (code: string) =>
   [...code.matchAll(/\badultShownSql\(/g)].length;
@@ -183,6 +199,9 @@ const showsEveryTitle = [
   "account/export.ts",
   "db/admin-content.ts",
   "db/erase-user.ts",
+  // The import of the person's own file: an adult title we hold is matched, not asked again of the
+  // provider, and its entry is written and stays hidden while the setting is off (ADR-058).
+  "db/import.ts",
   "db/media-store.ts",
   "db/moderation.ts",
   "db/next-episodes.ts",
@@ -194,6 +213,8 @@ const showsEveryTitle = [
 // Reads of `media_items` that do not call the rule themselves, per file, as they were checked when
 // this list was written. Do not raise a number to make the test pass.
 const readsWithoutTheAdultRule: Record<string, number> = {
+  // Both reads of `listLibrary` (the counts and the page) go through `filtersOf`, which uses it.
+  "db/library.ts": 1,
   // The sagas of a title already shown on its page.
   "db/sagas.ts": 1,
   // The titles of a ranking that was made only from titles that pass the rule.
@@ -238,7 +259,10 @@ describe("the rule for an adult title (SAG-70)", () => {
         )
         .map((file): [string, number] => [
           file.path,
-          Math.max(0, readsOfTitles(file.code) - usesTheAdultRule(file.code)),
+          Math.max(
+            0,
+            adultReadsOfTitles(file.code) - usesTheAdultRule(file.code),
+          ),
         ])
         .filter(
           ([path, count]) => count > 0 || path in readsWithoutTheAdultRule,
@@ -255,7 +279,13 @@ describe("the rule for an adult title (SAG-70)", () => {
     ]) {
       expect(writesTheAdultRule.test(bad), bad).toBe(true);
     }
+    expect(writesTheAdultRule.test("WHERE m.adult")).toBe(true);
     expect(writesTheAdultRule.test("adult_content_at = NULL,")).toBe(false);
     expect(writesTheAdultRule.test("const adult = true;")).toBe(false);
+    expect(writesTheAdultRule.test("if (item.adult === true)")).toBe(false);
+    expect(writesTheAdultRule.test("adult: raw.adult ?? false,")).toBe(false);
+    expect(
+      adultReadsOfTitles("FROM ${libraryEntries} JOIN ${mediaItems} ON"),
+    ).toBe(1);
   });
 });

@@ -525,6 +525,20 @@ describe("getSagaSuggestions (SAG-87)", () => {
     expect(forOn?.missing[0]?.media).toMatchObject({ id: manga });
   });
 
+  it("does not offer as missing an adult work the person holds while they have it off (SAG-70)", async () => {
+    const off = await newUser();
+    const { anime, manga } = await titanSaga();
+    await db.execute(
+      sql`UPDATE media_items SET adult = true WHERE id = ${manga}::uuid`,
+    );
+    await hold(off.id, anime, { status: "in_progress" });
+    await hold(off.id, manga);
+
+    const [only] = await getSagaSuggestions(db, off.id);
+
+    expect(only?.missing.map((work) => work.qid)).toEqual(["Q3"]);
+  });
+
   it("says nothing of a saga the person has not started, and nothing when they have every work", async () => {
     const user = await newUser();
     const { anime, manga } = await titanSaga();

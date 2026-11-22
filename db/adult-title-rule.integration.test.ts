@@ -8,6 +8,7 @@ import { readFeed, setLike } from "../server/db/feed";
 import { lookupTitles } from "../server/db/import";
 import { addEntry, getEntry, listLibrary } from "../server/db/library";
 import { addListItem, listItemsOf } from "../server/db/list-items";
+import { listOwnLists } from "../server/db/lists";
 import {
   findMediaByExternalId,
   getMediaDetail,
@@ -114,17 +115,17 @@ describe("an adult title and who may see it (SAG-70)", () => {
     );
   });
 
-  it("is found by its source id only for a person who turned it on", async () => {
+  it("is found by its source id, and shown only to a person who turned it on", async () => {
     const { off, on, adult } = await world();
 
-    expect(await findMediaByExternalId(db, "tmdb", adult.source, null)).toBe(
-      null,
-    );
+    // Found, so nobody asks the provider again, but shown only to who turned it on.
+    const shownTo = async (viewerId: string | null) =>
+      (await findMediaByExternalId(db, "tmdb", adult.source, viewerId))?.shown;
+    expect(await shownTo(null)).toBe(false);
+    expect(await shownTo(off.id)).toBe(false);
+    expect(await shownTo(on.id)).toBe(true);
     expect(
-      await findMediaByExternalId(db, "tmdb", adult.source, off.id),
-    ).toBeNull();
-    expect(
-      (await findMediaByExternalId(db, "tmdb", adult.source, on.id))?.id,
+      (await findMediaByExternalId(db, "tmdb", adult.source, off.id))?.id,
     ).toBe(adult.id);
   });
 
@@ -259,6 +260,7 @@ describe("an adult title and who may see it (SAG-70)", () => {
       (await listItemsOf(db, owner.id, listId, "en")).map((item) => item.title),
     ).toEqual(["Plain story"]);
     expect((await getStats(db, owner.id, "en")).entries).toBe(1);
+    expect((await listOwnLists(db, owner.id))[0]?.items).toBe(1);
     // Nothing was deleted.
     expect(
       await count(
@@ -273,6 +275,7 @@ describe("an adult title and who may see it (SAG-70)", () => {
     expect(await libraryTitles()).toEqual(["Adult story", "Plain story"]);
     expect(await listItemsOf(db, owner.id, listId, "en")).toHaveLength(2);
     expect((await getStats(db, owner.id, "en")).entries).toBe(2);
+    expect((await listOwnLists(db, owner.id))[0]?.items).toBe(2);
     expect((await getEntry(db, owner.id, plain.id, "en"))?.mediaId).toBe(
       plain.id,
     );
@@ -295,17 +298,17 @@ describe("an adult title and who may see it (SAG-70)", () => {
     ).toBe(0);
   });
 
-  it("is not known to the import of a person who has it off", async () => {
+  it("is matched by the import of a person who has it off, so their own file is not lost", async () => {
     const { off, on, adult } = await world();
 
-    expect(
-      (await lookupTitles(db, off.id, [{ provider: "tmdb", id: adult.source }]))
-        .size,
-    ).toBe(0);
-    expect(
-      (await lookupTitles(db, on.id, [{ provider: "tmdb", id: adult.source }]))
-        .size,
-    ).toBe(1);
+    // Matched for both, so a restored file never asks the provider for a title we hold; the entry
+    // it writes stays hidden from the library while the setting is off.
+    for (const who of [off, on]) {
+      const found = await lookupTitles(db, who.id, [
+        { provider: "tmdb", id: adult.source },
+      ]);
+      expect(found.get(`tmdb:${adult.source}`)?.mediaId).toBe(adult.id);
+    }
   });
 
   it("is not recommended to a person who has it off", async () => {

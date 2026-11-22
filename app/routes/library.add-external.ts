@@ -92,12 +92,15 @@ export async function action(args: Route.ActionArgs) {
         );
 
   const db = await getDb();
-  let title = await findMediaByExternalId(
+  const held = await findMediaByExternalId(
     db,
     parsed.data.provider,
     parsed.data.id,
     user.id,
   );
+  // A title we hold that this person may not see (SAG-70) is not found, and costs no unit.
+  if (held && !held.shown) return refuse("not_found", 404);
+  let title: Awaited<ReturnType<typeof importMedia>> = held;
   if (!title) {
     // Only a call to the provider counts, against the same per-person limit as /media/open.
     const slowed = await spendOpenUnit(request, db, user.id);

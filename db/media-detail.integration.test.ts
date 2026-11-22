@@ -191,6 +191,7 @@ describe("findMediaByExternalId", () => {
       id,
       type: "anime",
       title: "Ataque a los Titanes",
+      shown: true,
     });
   });
 

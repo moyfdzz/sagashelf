@@ -33,6 +33,7 @@ import { entryBackPath } from "~server/library/path";
 import { searchBackPath } from "~server/search/path";
 import { getDb, getMediaProviders, runInBackground } from "~server/runtime-env";
 import { pickTitle } from "~server/db/titles";
+import { mediaSource } from "~/lib/media";
 import { privateRouteHeaders } from "~server/http/cache";
 import { titleReviews } from "~server/reviews/title-reviews";
 import { likeAction } from "~server/social/like-action";
@@ -62,32 +63,6 @@ const openGraphType = {
   manga: "book",
 } as const;
 
-/** Where the title is described: the key of its link text, the name to credit, and the page. */
-function sourceOf(provider: string, externalId: string) {
-  switch (provider) {
-    case "tmdb":
-      return {
-        name: "tmdb" as const,
-        label: "TMDB",
-        url: `https://www.themoviedb.org/${externalId}`,
-      };
-    case "open_library":
-      return {
-        name: "openLibrary" as const,
-        label: "Open Library",
-        url: `https://openlibrary.org/works/${externalId}`,
-      };
-    case "mangadex":
-      return {
-        name: "mangadex" as const,
-        label: "MangaDex",
-        url: `https://mangadex.org/title/${externalId}`,
-      };
-    default:
-      return null;
-  }
-}
-
 export async function loader(args: Route.LoaderArgs) {
   const { params, request, context } = args;
   const id = idFromSlug(params.slug);
@@ -116,10 +91,13 @@ export async function loader(args: Route.LoaderArgs) {
     // and a later visit tries again.
     try {
       await refresh(AbortSignal.timeout(firstVisitWaitMs));
-      detail = (await getMediaDetail(db, id, viewerId)) ?? detail;
     } catch (error) {
       logRefreshFailed(stored.provider, error);
     }
+    // Read again: the refresh may have marked the title adult, hidden from this viewer (SAG-70).
+    const fresh = await getMediaDetail(db, id, viewerId);
+    if (!fresh) throw data(null, { status: 404 });
+    detail = fresh;
   } else if (isStale(stored)) {
     // The page does not wait for the provider: this visit shows what we hold, the next one the
     // fresh data. A failure only means it is tried again on a later visit.
@@ -257,7 +235,7 @@ export async function loader(args: Route.LoaderArgs) {
     related,
     sagas,
     nextEpisode,
-    source: sourceOf(detail.provider, detail.externalId),
+    source: mediaSource(detail.provider, detail.externalId),
     canonicalUrl,
     shareImageUrl,
     jsonLd: buildJsonLd({

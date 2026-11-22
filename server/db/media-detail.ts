@@ -122,20 +122,26 @@ export async function getMediaDetail(
 }
 
 /**
- * The id of the title that holds this source id, or null when we do not hold it yet or it is an
- * adult title that `viewerId` has not turned on.
+ * The title that holds this source id, or null when we do not hold it yet. `shown` is false for an
+ * adult title that `viewerId` (null for a visitor) has not turned on (SAG-70): the caller answers
+ * as for a title it may not see, and never asks the provider for a title we already hold.
  */
 export async function findMediaByExternalId(
   db: SqlExecutor,
   provider: string,
   externalId: string,
   viewerId: string | null,
-): Promise<{ id: string; type: MediaKind; title: string } | null> {
+): Promise<{
+  id: string;
+  type: MediaKind;
+  title: string;
+  shown: boolean;
+} | null> {
   const { rows } = await db.execute(sql`
-    SELECT m.id, m.type::text AS type, m.title
+    SELECT m.id, m.type::text AS type, m.title, ${adultShownSql("m", viewerId)} AS shown
     FROM media_external_ids e JOIN media_items m ON m.id = e.media_id
     WHERE e.provider = ${provider}::external_provider AND e.external_id = ${externalId}
-      AND ${sharedTitleSql("m")} AND ${adultShownSql("m", viewerId)}
+      AND ${sharedTitleSql("m")}
   `);
   const row = rows[0];
   return row
@@ -143,6 +149,7 @@ export async function findMediaByExternalId(
         id: String(row.id),
         type: row.type as MediaKind,
         title: String(row.title),
+        shown: row.shown === true,
       }
     : null;
 }

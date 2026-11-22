@@ -37,7 +37,10 @@ Decided with the owner on 2026-11-21.
 
 - Every query that shows titles carries one more condition; the setting is read by a subquery that Postgres evaluates once per statement.
 - A new reader of `media_items` must use the rule or be listed in the guard test with its reason.
-- In a person's own list with hidden titles, moving a title up or down can look like it did nothing when it passes over a hidden one.
+- In a person's own list with hidden titles, moving a title up or down can look like it did nothing when it passes over a hidden one, and a hidden title still takes a place under the limit of titles of a list (its row is kept); the counts the person sees leave it out.
+- An alert of a new episode written before the person turned the setting off stays in their inbox, and its link answers 404 until they turn it on again. Alerts are deleted after 30 days, so this was left as it is instead of making every reader of `notifications` read the titles.
+- The import of a person's own file matches an adult title we hold even while they have the setting off: the provider is not asked again and the entry is written, hidden like the others. `/media/open` and adding a title from the search answer 404 for a held title the person may not see, before any unit of the limit is spent.
+- Saga suggestions still match an adult title the person has off, so a work they hold is not offered as missing; it is listed by its name only.
 - The second part must add the setting to the cache key of the search before any adult title can be found through a provider.
 
 ## Open questions
