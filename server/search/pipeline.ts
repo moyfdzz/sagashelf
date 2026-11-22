@@ -105,7 +105,19 @@ export async function runSearch(
     };
   }
 
-  const key = { query: normalized, type, locale, adult: includeAdult };
+  // Two answers are kept only where they can differ: when a provider that covers this search
+  // rates its titles. A movie search asks TMDB the same either way, so both share one answer.
+  const rated = deps.providers.some(
+    (provider) =>
+      provider.capabilities.adultRatings === true &&
+      (type === undefined || provider.capabilities.types.includes(type)),
+  );
+  const key = {
+    query: normalized,
+    type,
+    locale,
+    adult: includeAdult && rated,
+  };
   const cached = await deps.cache.get(key);
   if (cached) {
     return {

@@ -31,6 +31,8 @@ describe("the MangaDex provider (contract)", () => {
       types: ["manga"],
       parts: false,
       trending: false,
+      // It rates its titles, so the search keeps an answer for each setting (SAG-70).
+      adultRatings: true,
     });
     expect(provider.attribution.name).toBe("MangaDex");
   });

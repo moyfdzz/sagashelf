@@ -103,7 +103,8 @@ export async function loader(args: Route.LoaderArgs) {
   );
 
   // A signed-in person sees which of the results they already hold. The suggestions of the search
-  // box ask without it (`suggest=1`), so typing does not cost a query for the person on every pause.
+  // box (`suggest=1`) read only the session row, for the adult setting, and skip this query, so
+  // typing costs one lookup of the person on every pause and not two.
   const held =
     user && !suggest
       ? await getEntryStatuses(

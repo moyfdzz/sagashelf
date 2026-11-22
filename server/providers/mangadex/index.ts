@@ -44,7 +44,12 @@ export function createMangadexProvider(
 
   return {
     id: "mangadex",
-    capabilities: { types: ["manga"], parts: false, trending: false },
+    capabilities: {
+      types: ["manga"],
+      parts: false,
+      trending: false,
+      adultRatings: true,
+    },
     attribution: {
       name: "MangaDex",
       url: "https://mangadex.org",

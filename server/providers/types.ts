@@ -103,6 +103,11 @@ export interface MediaProvider {
     types: readonly MediaKind[];
     parts: boolean;
     trending: boolean;
+    /**
+     * True when the provider rates its titles and answers `includeAdult` with more of them (SAG-70).
+     * Only then does the search cache keep two answers for one query.
+     */
+    adultRatings?: boolean;
   };
   readonly attribution: Attribution;
 
