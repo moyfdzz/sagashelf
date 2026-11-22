@@ -1,6 +1,8 @@
 // Refuses to deploy a build as staging unless it really is the staging configuration (SAG-268,
 // ADR-065). Run by `npm run deploy:staging`, the deploy command of the staging Worker in Workers
-// Builds, right before `wrangler deploy`.
+// Builds, right before `wrangler deploy --config build/server/wrangler.json`: the deploy is given the
+// very file checked here, never the redirect of `.wrangler/deploy` or the root `wrangler.jsonc`,
+// which is production's and would take the custom domains.
 //
 // Usage: CLOUDFLARE_ENV=staging npm run build, then npm run deploy:staging
 import { existsSync, readFileSync } from "node:fs";

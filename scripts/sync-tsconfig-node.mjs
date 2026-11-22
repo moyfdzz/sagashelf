@@ -25,6 +25,8 @@ const rootFiles = [
   "vitest.integration.config.ts",
   "playwright.config.ts",
   "drizzle.config.ts",
+  // The check that runs before every staging deploy (SAG-268): typed like the rest.
+  "scripts/check-staging-build.ts",
 ];
 const rootFolders = ["e2e", "db"];
 
