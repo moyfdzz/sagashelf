@@ -84,10 +84,11 @@ function setup(overrides: Partial<SearchDeps> = {}) {
   return { deps, logs, raw };
 }
 
-const ask = (query: string, type?: "movie") => ({
+const ask = (query: string, type?: "movie", includeAdult = false) => ({
   query,
   type,
   locale: "es" as const,
+  includeAdult,
 });
 
 describe("runSearch", () => {
@@ -316,5 +317,46 @@ describe("runSearch", () => {
 
     expect(books).not.toHaveBeenCalled();
     expect(films).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the adult setting of the person who searches (SAG-70)", () => {
+  const erotic = { ...media("Dune erotica", "manga-1"), adult: true };
+  const plain = media("Dune", "movie/1");
+
+  it("tells the providers, and keeps the two answers apart in the cache", async () => {
+    const search = vi.fn<MediaProvider["search"]>(async () => [plain]);
+    const { deps, raw } = setup({ providers: [provider("tmdb", search)] });
+
+    await runSearch(deps, ask("dune", undefined, true));
+    await runSearch(deps, ask("dune", undefined, false));
+
+    expect(
+      search.mock.calls.map(([, options]) => options.includeAdult),
+    ).toEqual([true, false]);
+    const addresses = raw.put.mock.calls.map(([request]) => request.url);
+    expect(addresses).toHaveLength(2);
+    expect(addresses[0]).toContain("adult=1");
+    expect(addresses[1]).toContain("adult=0");
+  });
+
+  it("drops a title rated adult that a provider sends to a person who has it off", async () => {
+    const { deps } = setup({
+      providers: [provider("mangadex", async () => [plain, erotic])],
+    });
+
+    const off = await runSearch(deps, ask("dune"));
+
+    expect(off.results.map((result) => result.title)).toEqual(["Dune"]);
+  });
+
+  it("keeps it for a person who turned it on", async () => {
+    const { deps } = setup({
+      providers: [provider("mangadex", async () => [plain, erotic])],
+    });
+
+    const on = await runSearch(deps, ask("dune", undefined, true));
+
+    expect(on.results.map((result) => result.title)).toContain("Dune erotica");
   });
 });

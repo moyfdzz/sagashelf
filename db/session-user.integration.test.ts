@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { users } from "../server/db/schema";
+import { setAdultContent } from "../server/db/adult-setting";
 import { findSessionUser } from "../server/db/session-user";
 import { createTestDb } from "./test-database";
 import { factories } from "./test-helpers";
@@ -25,6 +26,7 @@ describe("findSessionUser", () => {
       id: ana.id,
       clerkId: "user_ana",
       role: "moderator",
+      adultContent: false,
     });
   });
 
@@ -48,5 +50,47 @@ describe("findSessionUser", () => {
       .where(eq(users.id, gone.id));
 
     expect(await findSessionUser(db, "user_gone")).toBeNull();
+  });
+});
+
+// SAG-70, ADR-058: the setting is the date the person confirmed their age and turned it on.
+describe("setAdultContent", () => {
+  const since = async (id: string) =>
+    (
+      await db
+        .select({ at: users.adultContentAt })
+        .from(users)
+        .where(eq(users.id, id))
+    )[0]?.at ?? null;
+
+  it("turns it on with the date of the first time, keeps that date, and clears it when off", async () => {
+    const ana = await newUser({ clerkId: "user_ana" });
+
+    await setAdultContent(db, ana.id, true);
+    const first = await since(ana.id);
+    expect(first).toBeInstanceOf(Date);
+    expect((await findSessionUser(db, "user_ana"))?.adultContent).toBe(true);
+
+    await setAdultContent(db, ana.id, true);
+    expect(await since(ana.id)).toEqual(first);
+
+    await setAdultContent(db, ana.id, false);
+    expect(await since(ana.id)).toBeNull();
+    expect((await findSessionUser(db, "user_ana"))?.adultContent).toBe(false);
+  });
+
+  it("changes only the person it is given, and never an erased account", async () => {
+    const ana = await newUser({ clerkId: "user_ana" });
+    const ben = await newUser({ clerkId: "user_ben" });
+    await db
+      .update(users)
+      .set({ deletedAt: sql`now()` })
+      .where(eq(users.id, ben.id));
+
+    await setAdultContent(db, ana.id, true);
+    await setAdultContent(db, ben.id, true);
+
+    expect(await since(ana.id)).toBeInstanceOf(Date);
+    expect(await since(ben.id)).toBeNull();
   });
 });

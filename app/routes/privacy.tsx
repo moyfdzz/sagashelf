@@ -47,6 +47,7 @@ export default function Privacy() {
             t("privacy.data.account"),
             t("privacy.data.google"),
             t("privacy.data.profile"),
+            t("privacy.data.adultContent"),
             t("privacy.data.library"),
             t("privacy.data.favorites"),
             t("privacy.data.viewings"),

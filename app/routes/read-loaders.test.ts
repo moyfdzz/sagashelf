@@ -77,6 +77,7 @@ const rows: Row[] = [
   row("settings.import.tsx", "session", "/settings/import"),
   row("settings.notifications.tsx", "session", "/settings/notifications"),
   row("settings.people.tsx", "session", "/settings/people"),
+  row("settings.content.tsx", "session", "/settings/content"),
   row("settings.profile.tsx", "session", "/settings/profile"),
 
   row("admin.stats.tsx", "admin", "/admin/stats"),

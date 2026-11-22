@@ -42,7 +42,7 @@ const find = (
   query: string,
   type?: "anime" | "movie" | "series",
   limit?: number,
-) => searchLocal(db, normalizeQuery(query), type, "es", limit);
+) => searchLocal(db, normalizeQuery(query), type, "es", { limit });
 
 describe("searchLocal", () => {
   it("brings the authors of a book, and an empty list for a title with none", async () => {

@@ -158,6 +158,7 @@ describe("mapManga", () => {
       imageUrl: `https://uploads.mangadex.org/covers/${berserkId}/11111111-2222-4333-8444-555555555555.jpg`,
       status: "ongoing",
       popularity: 0,
+      adult: false,
       externalId: { provider: "mangadex", id: berserkId },
     });
   });
@@ -201,10 +202,28 @@ describe("mapManga", () => {
     expect(bare?.genres).toEqual([]);
   });
 
-  it("is null for adult material, for a record with no title and for a bad id", () => {
+  it("maps erotica as adult and the ratings for everybody as not adult (SAG-70)", () => {
+    const rated = (contentRating: string) =>
+      mapManga(
+        { id: vrmmoId, attributes: { title: { en: "Rated" }, contentRating } },
+        "en",
+      )?.adult;
+
+    expect(rated("erotica")).toBe(true);
+    expect(rated("suggestive")).toBe(false);
+    expect(rated("safe")).toBe(false);
+  });
+
+  it("is null for pornography, a rating it does not know, a record with no title and a bad id", () => {
     expect(mapManga(adult, "en")).toBeNull();
     expect(
-      mapManga({ ...adult, attributes: { contentRating: "erotica" } }, "en"),
+      mapManga(
+        {
+          id: vrmmoId,
+          attributes: { title: { en: "X" }, contentRating: "new" },
+        },
+        "en",
+      ),
     ).toBeNull();
     expect(
       mapManga({ id: vrmmoId, attributes: { title: {} } }, "en"),

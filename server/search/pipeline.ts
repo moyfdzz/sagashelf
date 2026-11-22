@@ -65,10 +65,16 @@ function localToResult(hit: LocalHit, locale: Locale): SearchResult {
  */
 export async function runSearch(
   deps: SearchDeps,
-  input: { query: string; type: SearchType | undefined; locale: Locale },
+  input: {
+    query: string;
+    type: SearchType | undefined;
+    locale: Locale;
+    /** Whether the person who searches turned adult material on (SAG-70). Off for a visitor. */
+    includeAdult: boolean;
+  },
 ): Promise<SearchResponse> {
   const log = deps.log ?? ((line: string) => console.log(line));
-  const { type, locale } = input;
+  const { type, locale, includeAdult } = input;
   const normalized = normalizeQuery(input.query);
   if ([...normalized].length < queryMinLength) {
     return { results: [], failed: [], source: "short" };
@@ -99,7 +105,8 @@ export async function runSearch(
     };
   }
 
-  const cached = await deps.cache.get(normalized, type, locale);
+  const key = { query: normalized, type, locale, adult: includeAdult };
+  const cached = await deps.cache.get(key);
   if (cached) {
     return {
       results: rankResults(mergeResults(local, cached.results), normalized),
@@ -111,7 +118,7 @@ export async function runSearch(
   const outcome = await searchAll(
     deps.providers,
     normalized,
-    { type, locale },
+    { type, locale, includeAdult },
     { deadlineMs: deps.deadlineMs },
   );
   for (const timing of outcome.timings) {
@@ -127,12 +134,14 @@ export async function runSearch(
     );
   }
 
-  const fromProviders = outcome.results.map(({ item }) =>
-    toResult(item, locale, "provider"),
-  );
+  // A provider asks for adult titles only when told to; this is the second guard, so a title its
+  // source rates as adult never reaches a person who has the setting off.
+  const fromProviders = outcome.results
+    .filter(({ item }) => includeAdult || item.adult !== true)
+    .map(({ item }) => toResult(item, locale, "provider"));
   // Only a complete answer is kept: a partial one would hide the titles of the provider that failed.
   if (outcome.failures.length === 0 && deps.providers.length > 0) {
-    await deps.cache.put(normalized, type, locale, { results: fromProviders });
+    await deps.cache.put(key, { results: fromProviders });
   }
 
   return {

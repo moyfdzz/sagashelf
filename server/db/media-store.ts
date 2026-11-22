@@ -51,6 +51,8 @@ export async function saveMedia(
   const genres = media.genres ? JSON.stringify(media.genres) : null;
   // The same for the ids in other catalogs: an empty object is kept only when we hold nothing.
   const crossIds = media.crossIds ? JSON.stringify(media.crossIds) : null;
+  // Null says "the source has no adult rating" (Open Library), which keeps what we hold (SAG-70).
+  const adult = media.adult ?? null;
   const { rows } = await db.execute(sql`
     WITH fresh AS (SELECT uuidv7() AS id),
     claimed AS (
@@ -62,13 +64,13 @@ export async function saveMedia(
     created AS (
       INSERT INTO media_items
         (id, type, title, titles, original_title, year, creators, synopsis, image_url, status,
-         popularity, runtime_minutes, genres, cross_ids)
+         popularity, runtime_minutes, genres, cross_ids, adult)
       SELECT media_id, ${media.type}::media_type, ${media.title}, ${titles}::jsonb,
              ${media.originalTitle}, ${media.year}, ${creators}::jsonb,
              ${noSynopsis}::jsonb || ${synopsis}::jsonb, ${media.imageUrl},
              ${media.status}::media_status, ${media.popularity},
              coalesce(${media.runtimeMinutes ?? null}::int, ${askedRuntime}::int),
-             ${genres}::jsonb, ${crossIds}::jsonb
+             ${genres}::jsonb, ${crossIds}::jsonb, coalesce(${adult}::boolean, false)
       FROM claimed WHERE inserted
       RETURNING id
     ),
@@ -101,6 +103,8 @@ export async function saveMedia(
         status = CASE WHEN ${media.status} = 'unknown' THEN status
                       ELSE ${media.status}::media_status END,
         popularity = ${media.popularity},
+        -- The source decides, both ways: a title it no longer rates as adult is shown again.
+        adult = coalesce(${adult}::boolean, adult),
         fetched_at = CASE WHEN ${markFresh} THEN now() ELSE fetched_at END,
         updated_at = now()
       WHERE id IN (SELECT media_id FROM claimed WHERE NOT inserted)

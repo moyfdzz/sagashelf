@@ -38,6 +38,8 @@ export type MediaDetail = {
   provider: ProviderId;
   externalId: string;
   seasons: MediaSeason[];
+  /** Rated adult by its source (SAG-70): only a viewer who turned it on gets here at all. */
+  adult: boolean;
 };
 
 type PartRow = {
@@ -61,7 +63,7 @@ export async function getMediaDetail(
   const { rows } = await db.execute(sql`
     SELECT m.id, m.type::text AS type, m.title, m.titles, m.original_title, m.year, m.creators,
            m.genres, m.synopsis,
-           m.image_url, m.status::text AS status, m.fetched_at,
+           m.image_url, m.status::text AS status, m.fetched_at, m.adult,
            e.provider::text AS provider, e.external_id,
            COALESCE((
              SELECT jsonb_agg(jsonb_build_object(
@@ -118,6 +120,7 @@ export async function getMediaDetail(
     provider: row.provider as ProviderId,
     externalId: String(row.external_id),
     seasons,
+    adult: row.adult === true,
   };
 }
 

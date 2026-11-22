@@ -20,11 +20,13 @@ export async function findSessionUser(
       clerkId: users.clerkId,
       role: users.role,
       status: users.moderationStatus,
+      adultContentAt: users.adultContentAt,
     })
     .from(users)
     .where(and(eq(users.clerkId, clerkId), isNull(users.deletedAt)))
     .limit(1);
   if (!row) return null;
-  const { status, ...user } = row;
+  const { status, adultContentAt, ...rest } = row;
+  const user = { ...rest, adultContent: Boolean(adultContentAt) };
   return status === "active" ? user : { ...user, restricted: true };
 }

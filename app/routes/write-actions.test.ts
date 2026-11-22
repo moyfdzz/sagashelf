@@ -209,6 +209,13 @@ const rows: Row[] = [
     limitKey: "webhooks:user-1",
   },
   {
+    file: "settings.content.tsx",
+    path: "/settings/content",
+    params: {},
+    who: "user",
+    limitKey: "content:user-1",
+  },
+  {
     file: "settings.people.tsx",
     path: "/settings/people",
     params: {},

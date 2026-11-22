@@ -34,6 +34,14 @@ const seasonsPerRequest = 20;
 
 type Results = { results?: TmdbTitle[] };
 
+/**
+ * TMDB flags `adult` only on hardcore pornography; 18+ erotic films are not flagged and stay. Its
+ * API terms forbid an app used with pornographic material (section 1.C, read 2026-11-21), so a
+ * flagged title is dropped everywhere, whatever the setting of the person (ADR-058). Searches send
+ * `include_adult=false` too; this also covers trending and a title opened by its id.
+ */
+const notPornography = (raw: TmdbTitle) => raw.adult !== true;
+
 /** Builds a TMDB URL. The token goes in a header, never in the URL. */
 function url(path: string, params: Record<string, string>): string {
   return `${baseUrl}${path}?${new URLSearchParams(params)}`;
@@ -65,7 +73,9 @@ export function createTmdbProvider(http: HttpClient): MediaProvider {
       }),
       { signal, schema: resultsAnswer },
     );
-    return (data.results ?? []).map((raw) => mapTitle(kind, raw, locale));
+    return (data.results ?? [])
+      .filter(notPornography)
+      .map((raw) => mapTitle(kind, raw, locale));
   }
 
   /** Movies and series are asked for together, each with its own endpoint. */
@@ -121,7 +131,8 @@ export function createTmdbProvider(http: HttpClient): MediaProvider {
           }),
           { signal, schema: titleAnswer },
         );
-        return mapTitle(parsed.kind, raw, locale);
+        // Opened by its id, a title TMDB flags adult is "not found" here too.
+        return notPornography(raw) ? mapTitle(parsed.kind, raw, locale) : null;
       } catch (error) {
         if (error instanceof ProviderError && error.status === 404) return null;
         throw error;
@@ -221,7 +232,7 @@ export function createTmdbProvider(http: HttpClient): MediaProvider {
         { signal, schema: resultsAnswer },
       );
       return (data.results ?? [])
-        .filter((raw) => raw.media_type !== "person")
+        .filter((raw) => raw.media_type !== "person" && notPornography(raw))
         .map((raw) => {
           const kind: TmdbKind =
             path === "all" ? (raw.media_type === "tv" ? "tv" : "movie") : path;

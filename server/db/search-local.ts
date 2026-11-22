@@ -44,14 +44,19 @@ export function toTsQuery(normalizedQuery: string): string {
  * both without accents. Exact titles first, then the closest, then the most popular. Titles that
  * people made themselves (`custom`) are private and never come out of here. The title that comes
  * back is the one in `locale`; what is matched is still `title` and `original_title`.
- * `normalizedQuery` comes from `normalizeQuery`.
+ * `normalizedQuery` comes from `normalizeQuery`. `viewerId` is who searches (null for a visitor):
+ * an adult title comes out only for a person who turned adult material on (SAG-70). The answer is
+ * never kept in the shared cache, which holds only what the providers send.
  */
 export async function searchLocal(
   db: SqlExecutor,
   normalizedQuery: string,
   type: MediaKind | undefined,
   locale: Locale,
-  limit = 20,
+  {
+    limit = 20,
+    viewerId = null,
+  }: { limit?: number; viewerId?: string | null } = {},
 ): Promise<LocalHit[]> {
   const tsQuery = toTsQuery(normalizedQuery);
   if (tsQuery === "") return [];
@@ -74,8 +79,7 @@ export async function searchLocal(
       WHERE media_id = m.id ORDER BY created_at LIMIT 1
     ) e ON true
     WHERE ${sharedTitleSql("m")}
-      -- The answer is kept in a cache shared by everybody, so it never holds adult titles.
-      AND ${adultShownSql("m", null)}
+      AND ${adultShownSql("m", viewerId)}
       AND (${type ?? null}::media_type IS NULL OR m.type = ${type ?? null}::media_type)
       AND (
         m.search_vector @@ to_tsquery('simple', ${tsQuery})

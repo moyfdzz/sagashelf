@@ -79,6 +79,7 @@ function detail(overrides: Partial<MediaDetail> = {}): MediaDetail {
     provider: "tmdb",
     externalId: "movie/603",
     seasons: [],
+    adult: false,
     ...overrides,
   };
 }
@@ -783,6 +784,23 @@ describe("the detail page meta", () => {
         }),
       ]),
     );
+  });
+});
+
+describe("the meta of an adult title (SAG-70)", () => {
+  it("is not for search engines, and has no card nor data block to share", async () => {
+    mocks.getMediaDetail.mockResolvedValue(detail({ adult: true }));
+    const loaderData = (await load(
+      "movie",
+      `matrix-${id}`,
+    )) as Route.MetaArgs["loaderData"];
+
+    const tags = meta({ loaderData } as unknown as Route.MetaArgs);
+
+    expect(tags).toEqual([
+      { title: "Matrix | SagaShelf" },
+      { name: "robots", content: "noindex, nofollow" },
+    ]);
   });
 });
 

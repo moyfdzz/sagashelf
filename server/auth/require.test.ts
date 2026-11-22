@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LoaderFunctionArgs } from "react-router";
 
-import { getOptionalUser, requireRole, requireUser } from "./require";
+import {
+  getOptionalUser,
+  getOptionalUserQuietly,
+  requireRole,
+  requireUser,
+} from "./require";
 
 const mocks = vi.hoisted(() => ({
   getClerkKeys: vi.fn(),
@@ -29,14 +34,20 @@ const args = (method = "POST") =>
     context: {},
   }) as unknown as LoaderFunctionArgs;
 
-/** A signed-in person whose row has this state. */
-function signedInAs(status: string, role = "user") {
+/** A signed-in person whose row has this state, and the adult setting off unless a date is given. */
+function signedInAs(
+  status: string,
+  role = "user",
+  adultContentAt: Date | null = null,
+) {
   mocks.getAuth.mockResolvedValue({ userId: "user_1" });
   mocks.getDb.mockResolvedValue({
     select: () => ({
       from: () => ({
         where: () => ({
-          limit: async () => [{ id: "u1", clerkId: "user_1", role, status }],
+          limit: async () => [
+            { id: "u1", clerkId: "user_1", role, status, adultContentAt },
+          ],
         }),
       }),
     }),
@@ -135,7 +146,14 @@ describe("requireUser", () => {
       id: "u1",
       clerkId: "user_1",
       role: "user",
+      adultContent: false,
     });
+  });
+
+  it("says whether the person turned adult material on, from the date of the setting (SAG-70)", async () => {
+    signedInAs("active", "user", new Date("2026-11-21T12:00:00Z"));
+
+    expect(await requireUser(args())).toMatchObject({ adultContent: true });
   });
 
   it.each(["suspended", "banned"])(
@@ -178,6 +196,7 @@ describe("getOptionalUser", () => {
       id: "u1",
       clerkId: "user_1",
       role: "user",
+      adultContent: false,
     });
   });
 
@@ -209,6 +228,55 @@ describe("getOptionalUser", () => {
     mocks.getClerkKeys.mockReturnValue(null);
 
     expect(await getOptionalUser(readArgs())).toBeNull();
+    expect(mocks.getAuth).not.toHaveBeenCalled();
+  });
+});
+
+describe("a session row whose setting cannot be read (SAG-70)", () => {
+  it("reads it as off: adult material is never turned on by a missing value", async () => {
+    mocks.getAuth.mockResolvedValue({ userId: "user_1" });
+    mocks.getDb.mockResolvedValue({
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: async () => [
+              { id: "u1", clerkId: "user_1", role: "user", status: "active" },
+            ],
+          }),
+        }),
+      }),
+    });
+
+    expect(await getOptionalUser(readArgs())).toMatchObject({
+      adultContent: false,
+    });
+  });
+});
+
+describe("getOptionalUserQuietly", () => {
+  it("is null for a visitor, and the person for an active account", async () => {
+    expect(await getOptionalUserQuietly(readArgs())).toBeNull();
+
+    signedInAs("active", "user", new Date("2026-11-21T12:00:00Z"));
+    expect(await getOptionalUserQuietly(readArgs())).toMatchObject({
+      id: "u1",
+      adultContent: true,
+    });
+  });
+
+  it.each(["suspended", "banned"])(
+    "answers a %s person as a visitor instead of sending them away",
+    async (status) => {
+      signedInAs(status, "user", new Date("2026-11-21T12:00:00Z"));
+
+      expect(await getOptionalUserQuietly(readArgs())).toBeNull();
+    },
+  );
+
+  it("is null with no Clerk keys, and does not ask for the session", async () => {
+    mocks.getClerkKeys.mockReturnValue(null);
+
+    expect(await getOptionalUserQuietly(readArgs())).toBeNull();
     expect(mocks.getAuth).not.toHaveBeenCalled();
   });
 });

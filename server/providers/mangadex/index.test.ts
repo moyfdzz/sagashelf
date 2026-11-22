@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { mswServer } from "../../testing/msw";
 import {
   adultId,
+  eroticId,
   berserkId,
   mangadexBase,
   mangadexHandlers,
@@ -69,7 +70,38 @@ describe("the MangaDex provider (contract)", () => {
       "safe",
       "suggestive",
     ]);
+    const titles = items.map((item) => item.title);
+    expect(titles).not.toContain("Adults only");
+    expect(titles).not.toContain("Erotic tale");
+  });
+
+  it("asks for erotica too for a person who turned adult material on, never for pornography (SAG-70)", async () => {
+    const seen: SeenRequest[] = [];
+    const provider = setup(seen);
+
+    const items = await provider.search("berserk", {
+      locale: "en",
+      includeAdult: true,
+    });
+
+    expect(seen[0]?.url.searchParams.getAll("contentRating[]")).toEqual([
+      "safe",
+      "suggestive",
+      "erotica",
+    ]);
+    const adultTitles = items.filter((item) => item.adult);
+    expect(adultTitles.map((item) => item.title)).toEqual(["Erotic tale"]);
     expect(items.map((item) => item.title)).not.toContain("Adults only");
+    expect(items.length).toBe(3);
+  });
+
+  it("reads an erotica manga by its id as adult, so the readers hide it from who has it off", async () => {
+    const provider = setup([]);
+
+    expect(await provider.getById(eroticId, { locale: "en" })).toMatchObject({
+      title: "Erotic tale",
+      adult: true,
+    });
   });
 
   it("sends the User-Agent that identifies the app, and no Via header", async () => {

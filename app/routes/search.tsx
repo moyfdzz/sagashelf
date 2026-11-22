@@ -9,7 +9,7 @@ import type { Route } from "./+types/search";
 import { SearchBox } from "~/components/SearchBox";
 import { linkClass, smallButtonClass, tabClass } from "~/lib/ui";
 import { getInstance, getLocale } from "~/middleware/i18next";
-import { getOptionalUser } from "~server/auth/require";
+import { getOptionalUser, getOptionalUserQuietly } from "~server/auth/require";
 import { getEntryStatuses } from "~server/db/library";
 import type { LibraryStatus } from "~server/library/schema";
 import { getMediaProviders } from "~server/runtime-env";
@@ -39,13 +39,14 @@ export async function loader(args: Route.LoaderArgs) {
   const type: SearchType | undefined = typeResult.success
     ? typeResult.data
     : undefined;
-  // The session is read first, for every request but the suggestions of the search box, which are
-  // public data: a suspended or banned person is sent to the page that says why on the empty page
-  // too, not only after a search (SAG-150). The same person is used for the statuses of the library.
-  const user =
-    url.searchParams.get("suggest") === "1"
-      ? null
-      : await getOptionalUser(args);
+  // The session is read first: a suspended or banned person is sent to the page that says why on the
+  // empty page too, not only after a search (SAG-150). The suggestions of the search box are read in
+  // the background, where a redirect would only break the box, so there a restricted person is
+  // answered as a visitor. Both need the person for the adult setting (SAG-70).
+  const suggest = url.searchParams.get("suggest") === "1";
+  const user = suggest
+    ? await getOptionalUserQuietly(args)
+    : await getOptionalUser(args);
   const title = t("search.title");
   const providers = getMediaProviders();
   // Books and manga get a tab only when a provider can answer them; the others are always there.
@@ -87,22 +88,30 @@ export async function loader(args: Route.LoaderArgs) {
   const response = await runSearch(
     {
       searchLocal: async (normalized, kind, language) =>
-        searchLocal(await getDb(), normalized, kind, language),
+        searchLocal(await getDb(), normalized, kind, language, {
+          viewerId: user?.id ?? null,
+        }),
       providers,
       cache: getSearchCache(),
     },
-    { query: q, type, locale: getLocale(context) === "en" ? "en" : "es" },
+    {
+      query: q,
+      type,
+      locale: getLocale(context) === "en" ? "en" : "es",
+      includeAdult: user?.adultContent === true,
+    },
   );
 
   // A signed-in person sees which of the results they already hold. The suggestions of the search
   // box ask without it (`suggest=1`), so typing does not cost a query for the person on every pause.
-  const held = user
-    ? await getEntryStatuses(
-        await getDb(),
-        user.id,
-        response.results.flatMap((result) => (result.id ? [result.id] : [])),
-      )
-    : new Map<string, LibraryStatus>();
+  const held =
+    user && !suggest
+      ? await getEntryStatuses(
+          await getDb(),
+          user.id,
+          response.results.flatMap((result) => (result.id ? [result.id] : [])),
+        )
+      : new Map<string, LibraryStatus>();
 
   return {
     title,
@@ -110,7 +119,7 @@ export async function loader(args: Route.LoaderArgs) {
     type,
     tabs,
     status: "done" as const,
-    signedIn: user !== null,
+    signedIn: user !== null && !suggest,
     // A title we hold opens at once; one that only a provider knows is saved when it is opened.
     results: response.results.map((result) => ({
       ...result,
