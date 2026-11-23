@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
 import {
+  appliedProblems,
   destructiveWords,
   frozenProblems,
   lastAppliedTag,
@@ -138,6 +140,53 @@ describe("pendingEntries and lastAppliedTag", () => {
   });
 });
 
+describe("appliedProblems", () => {
+  const row = (sql: string, createdAt: number) => ({
+    hash: createHash("sha256").update(sql).digest("hex"),
+    createdAt,
+  });
+
+  it("accepts a database whose migrations are these files, with either line ending", () => {
+    expect(appliedProblems(base, [])).toEqual([]);
+    expect(
+      appliedProblems(base, [
+        row("create table a ();", 100),
+        row("create table b ();", 200),
+      ]),
+    ).toEqual([]);
+    const lf = { entries: [a], sql: { "0000_a": "create table a ();\n" } };
+    expect(appliedProblems(lf, [row("create table a ();\r\n", 100)])).toEqual(
+      [],
+    );
+  });
+
+  it("stops on a migration this folder does not have, or one edited after it was applied", () => {
+    expect(
+      appliedProblems(base, [
+        row("create table a ();", 100),
+        row("create table z ();", 250),
+      ]),
+    ).toEqual([
+      "the database has a migration this drizzle/ does not (created_at 250): another branch's migration was applied here",
+    ]);
+    expect(
+      appliedProblems(base, [
+        row("create table a ();", 100),
+        row("create table old_b ();", 200),
+      ]),
+    ).toEqual([
+      "0001_b.sql changed after it was applied here: an applied migration is never edited, write a new one",
+    ]);
+    expect(
+      appliedProblems({ entries: [a, b], sql: { "0000_a": "x" } }, [
+        row("y", 200),
+      ]),
+    ).toEqual([
+      "the database has a migration this drizzle/ does not (created_at 200): another branch's migration was applied here",
+    ]);
+  });
+});
+
 describe("destructiveWords", () => {
   it("finds what changes or deletes data", () => {
     expect(destructiveWords('DROP TABLE "a";')).toEqual(["DROP"]);
@@ -152,6 +201,27 @@ describe("destructiveWords", () => {
         'ALTER TABLE "a" ALTER COLUMN "x" TYPE integer USING x::integer;',
       ),
     ).toEqual(["ALTER ... TYPE"]);
+    expect(
+      destructiveWords('ALTER TABLE "a" ALTER COLUMN "my col" TYPE bigint;'),
+    ).toEqual(["ALTER ... TYPE"]);
+    expect(
+      destructiveWords(
+        "MERGE INTO a USING b ON true WHEN MATCHED THEN DO NOTHING;",
+      ),
+    ).toEqual(["MERGE"]);
+  });
+
+  it("is not blinded by -- inside a block comment or a string", () => {
+    expect(destructiveWords("/* note -- old */ DROP TABLE x;")).toEqual([
+      "DROP",
+    ]);
+    expect(destructiveWords("SELECT '--'; DELETE FROM t;")).toEqual(["DELETE"]);
+    expect(destructiveWords("SELECT '/*'; TRUNCATE t; SELECT '*/';")).toEqual([
+      "TRUNCATE",
+    ]);
+    expect(
+      destructiveWords("COMMENT ON TABLE a IS 'it''s safe to drop';"),
+    ).toEqual([]);
   });
 
   it("ignores comments and the ON DELETE / ON UPDATE of a foreign key", () => {

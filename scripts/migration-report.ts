@@ -16,12 +16,14 @@ import { join } from "node:path";
 import pg from "pg";
 
 import {
+  appliedProblems,
   destructiveWords,
   frozenProblems,
   lastAppliedTag,
   migrationsMarkdown,
   newEntries,
   pendingEntries,
+  type AppliedRow,
   type JournalEntry,
   type MigrationSet,
 } from "../server/migrations/migration-files";
@@ -72,16 +74,25 @@ async function connect(): Promise<pg.Client> {
   return client;
 }
 
-async function lastAppliedMillis(client: pg.Client): Promise<number | null> {
+// Every migration drizzle-kit recorded (none when the table does not exist yet).
+async function appliedRows(client: pg.Client): Promise<AppliedRow[]> {
   const table = await client.query<{ name: string | null }>(
     "select to_regclass('drizzle.__drizzle_migrations')::text as name",
   );
-  if (table.rows[0]?.name == null) return null;
-  const last = await client.query<{ last: string | null }>(
-    "select max(created_at)::text as last from drizzle.__drizzle_migrations",
+  if (table.rows[0]?.name == null) return [];
+  const rows = await client.query<{ hash: string; created_at: string }>(
+    "select hash, created_at::text from drizzle.__drizzle_migrations",
   );
-  const value = last.rows[0]?.last;
-  return value == null ? null : Number(value);
+  return rows.rows.map((row) => ({
+    hash: row.hash,
+    createdAt: Number(row.created_at),
+  }));
+}
+
+function newest(rows: AppliedRow[]): number | null {
+  return rows.length === 0
+    ? null
+    : Math.max(...rows.map((row) => row.createdAt));
 }
 
 function plan(baseFolder: string) {
@@ -135,7 +146,15 @@ async function pending() {
         `${facts.others} tables of public belong to another role than ${facts.role}: the migration role is set up wrong (docs/migrations.md)`,
       );
     }
-    const last = await lastAppliedMillis(client);
+    const rows = await appliedRows(client);
+    const applied = appliedProblems(set, rows);
+    if (applied.length > 0) {
+      for (const problem of applied) console.error(`::error::${problem}`);
+      fail(
+        "The migrations this database already has do not match drizzle/: stopping before any change (docs/migrations.md)",
+      );
+    }
+    const last = newest(rows);
     const waiting = pendingEntries(set.entries, last);
     summary(
       `Database \`${facts.database}\`, role \`${facts.role}\`, newest applied migration \`${lastAppliedTag(set.entries, last)}\`.\n`,
@@ -162,7 +181,7 @@ async function applied() {
   const set = readSet("drizzle");
   const client = await connect();
   try {
-    const last = await lastAppliedMillis(client);
+    const last = newest(await appliedRows(client));
     summary(
       `Newest applied migration now: \`${lastAppliedTag(set.entries, last)}\`.\n`,
     );

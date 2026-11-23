@@ -16,7 +16,11 @@ export type MigrationSet = {
 
 /** SHA-256 of a migration file, with Windows line endings read as Unix ones. */
 export function migrationHash(sql: string): string {
-  return createHash("sha256").update(sql.replace(/\r\n/g, "\n")).digest("hex");
+  return sha256(sql.replace(/\r\n/g, "\n"));
+}
+
+function sha256(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
 }
 
 /**
@@ -96,6 +100,41 @@ export function lastAppliedTag(
   );
 }
 
+/** A row of `drizzle.__drizzle_migrations`: the SHA-256 drizzle-kit stored and the `when`. */
+export type AppliedRow = { hash: string; createdAt: number };
+
+/**
+ * Why the migrations a database already has disagree with this `drizzle/`. drizzle-kit compares
+ * only the newest `created_at`, so it says nothing when the database has a migration this folder
+ * does not know (another branch's, applied to staging and never merged: drizzle-kit would then skip
+ * an older new one) or when a file changed after it was applied (it is never run again). Either
+ * way the schemas of staging and production would drift apart in silence, so the run stops.
+ */
+export function appliedProblems(
+  set: MigrationSet,
+  rows: AppliedRow[],
+): string[] {
+  const problems: string[] = [];
+  for (const row of rows) {
+    const entry = set.entries.find((item) => item.when === row.createdAt);
+    const sql = entry && set.sql[entry.tag];
+    if (!entry || sql === undefined) {
+      problems.push(
+        `the database has a migration this drizzle/ does not (created_at ${String(row.createdAt)}): another branch's migration was applied here`,
+      );
+    } else if (
+      // drizzle-kit hashes the file as read: a checkout with Windows line endings stores that hash.
+      migrationHash(sql) !== row.hash &&
+      sha256(sql.replace(/\r?\n/g, "\r\n")) !== row.hash
+    ) {
+      problems.push(
+        `${entry.tag}.sql changed after it was applied here: an applied migration is never edited, write a new one`,
+      );
+    }
+  }
+  return problems;
+}
+
 // Words that change or delete data, or rewrite a column. `ON DELETE` and `ON UPDATE` of a foreign
 // key are removed first, since they change nothing when the migration runs.
 const destructivePatterns: [string, RegExp][] = [
@@ -103,18 +142,27 @@ const destructivePatterns: [string, RegExp][] = [
   ["DELETE", /\bDELETE\b/i],
   ["UPDATE", /\bUPDATE\b/i],
   ["TRUNCATE", /\bTRUNCATE\b/i],
-  ["ALTER ... TYPE", /\bALTER\s+COLUMN\s+\S+\s+(SET\s+DATA\s+)?TYPE\b/i],
+  ["MERGE", /\bMERGE\b/i],
+  [
+    "ALTER ... TYPE",
+    /\bALTER\s+COLUMN\s+("[^"]+"|\S+)\s+(SET\s+DATA\s+)?TYPE\b/i,
+  ],
 ];
+
+// Read left to right, so a `--` inside a string or a block comment, or a `/*` inside a string,
+// does not hide the statements after it. A doubled quote inside a string ('it''s') reads as two
+// strings side by side, which is the same.
+const stringOrComment = /'[^']*'|\/\*[\s\S]*?\*\/|--[^\n]*/g;
 
 /**
  * The destructive words in a migration, for the snapshot rule (`docs/backups.md`): the production
  * job refuses to run one unless the person who started the workflow says a Neon snapshot was
- * taken. It errs on the side of asking: `DROP DEFAULT` or a word inside a string also counts.
+ * taken. Comments and string values are not read. It errs on the side of asking: `DROP DEFAULT`,
+ * or a word inside the body of a function (`$$ ... $$`), also counts.
  */
 export function destructiveWords(sql: string): string[] {
   const code = sql
-    .replace(/--[^\n]*/g, " ")
-    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(stringOrComment, (match) => (match.startsWith("'") ? "''" : " "))
     .replace(/\bON\s+(DELETE|UPDATE)\b/gi, " ");
   return destructivePatterns
     .filter(([, pattern]) => pattern.test(code))
