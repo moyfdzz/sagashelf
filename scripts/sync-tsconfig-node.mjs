@@ -27,6 +27,8 @@ const rootFiles = [
   "drizzle.config.ts",
   // The check that runs before every staging deploy (SAG-268): typed like the rest.
   "scripts/check-staging-build.ts",
+  // The steps of the migration workflow (SAG-267).
+  "scripts/migration-report.ts",
 ];
 const rootFolders = ["e2e", "db"];
 

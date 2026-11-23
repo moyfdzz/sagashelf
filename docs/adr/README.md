@@ -7,7 +7,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | ADR                                              | Decision                                                                                     | Status   | Implementation                        |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------- | -------- | ------------------------------------- |
 | [001](001-runtime-react-router-on-workers.md)    | React Router v8 (framework mode, SSR) on Cloudflare Workers                                  | Accepted | Done (SAG-3)                          |
-| [002](002-data-postgres-neon-drizzle.md)         | Postgres on Neon with Drizzle                                                                | Accepted | Done (SAG-9)                          |
+| [002](002-data-postgres-neon-drizzle.md)         | Postgres on Neon with Drizzle (migrations by hand superseded by ADR-066)                     | Accepted | Done (SAG-9)                          |
 | [003](003-auth-clerk.md)                         | Clerk for accounts, local `users` mirror                                                     | Accepted | Done (SAG-10, SAG-11, SAG-12)         |
 | [004](004-search-strategy.md)                    | Search: local first, parallel typed fan-out, fallback chains, caching                        | Accepted | Partial (SAG-15)                      |
 | [005](005-providers-and-licensing.md)            | Data providers, their terms, and the ones we do not use                                      | Accepted | Partial (SAG-13, 17, 31; 14, 16 next) |
@@ -69,6 +69,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [063](063-review-import.md)                      | Reviews are exported and imported on their own, one import a day                             | Accepted | Done (SAG-270)                        |
 | [064](064-favorites.md)                          | Favorites are a time on the library entry, shown first in the library and on the profile     | Accepted | Done (SAG-112)                        |
 | [065](065-staging.md)                            | A fixed staging Worker with its own Neon branch and the Clerk development instance           | Accepted | Partial (SAG-268)                     |
+| [066](066-migration-workflow.md)                 | Migrations through a GitHub workflow: staging first, production after the owner's approval   | Accepted | Partial (SAG-267)                     |
 | [021](021-books-open-library.md)                 | Books through Open Library: authors column, covers by redirect, switched on by a variable    | Accepted | Done (SAG-14)                         |
 | [020](020-library-import.md)                     | Restoring the library from the data export (the CSV import is SAG-52)                        | Accepted | Partial (SAG-41)                      |
 

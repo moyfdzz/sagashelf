@@ -3,7 +3,7 @@
 What does not change from one session to the next. Read this before writing code. It is the core; the rest is split so a session only reads what it needs:
 
 - **Area rules** in `.claude/rules/` (database, routes and security, UI, end-to-end tests, crons and providers, tests). Claude Code loads each one when it reads a file of that area (`paths:` at the top of each file). Another agent must open the file of the area by hand.
-- **Procedures** in `.claude/skills/`: `apply-migration` (a migration in production, applied by the owner) and `browser-review` (the signed-in pages in a real browser).
+- **Procedures** in `.claude/skills/`: `apply-migration` (a migration in staging and production: the workflow **Database migrations** with the owner's approval, ADR-066, or by hand as the fallback) and `browser-review` (the signed-in pages in a real browser).
 - **The state of the day** is not here: it is in `CLAUDE.local.md` (ignored by git, rewritten by `/handoff`), in the ticket In Progress and in the memory folder.
 - **What the owner still has to try in production** is the pinned ticket SAG-265 of `moyfdzz/sagashelf-tickets`.
 
@@ -69,6 +69,9 @@ Say what was verified, what was not and why, and never claim something works tha
 
 ## CI and deploys
 
+- **Since staging has its own `DATABASE_URL`, `/api/health/database` answers 200 on both Workers and no longer shows which one serves a domain**: compare the Clerk key prefix that `/sign-in` serves (`pk_live_` in production, `pk_test_` in staging).
+- **A `workflow_dispatch` run executes the YAML of the ref it is started on**, so an environment that holds a secret accepts `main` only, and a workflow that needs a branch's files copies just those files (the migration workflow takes `drizzle/` at the commit its plan job read, ADR-066). Prevent self-review stays off on `production-db`: the owner is the only reviewer.
+- **A Postgres role cannot make another role its member without the `ADMIN` option on itself** (Postgres 16 and later: `permission denied to grant role`, tried on Postgres 18 on 2026-11-23). Neon's main role is made by Neon, so a role that "acts as the main role" may be refused there; `docs/migrations.md` has the fallback.
 - **The Workers Builds check can stay queued with no build** (PR #132, during a Cloudflare incident). Look at the Cloudflare status page; afterwards an empty commit with the usual scope starts it (`git commit --allow-empty`). It is required (ruleset `gh api repos/moyfdzz/sagashelf/rulesets/25519450`), so the PR cannot merge until then.
 - **Dashboard variables are deleted by a deployment** unless `keep_vars` is set (it is). Changing a variable in the dashboard also creates a deployment. A preview deployment does not share the production session cookie, so a signed-in feature is tried on the staging Worker (ADR-065, edge setup section 18) once the owner has set it up, and in production after the merge.
 - **A Wrangler environment is chosen when Vite builds, not when Wrangler deploys**: `CLOUDFLARE_ENV=staging npm run build`, then a plain `npx wrangler deploy` reads `build/server/wrangler.json`. An environment **inherits `routes` and `triggers`** (staging would take the domain and the four crons) and **not the bindings**: `server/wrangler-config.test.ts` reads the config through `unstable_readConfig` of `wrangler`, the way a deployment does.

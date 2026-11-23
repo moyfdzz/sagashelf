@@ -43,6 +43,7 @@ Read before touching a query, the schema, a migration or an integration test. A 
 - The list of tables in `db/constraints.integration.test.ts` grows with each new table.
 - A file under `server/` that a test of `db/` imports must be in the `include` of `tsconfig.node.json`; `npm run typecheck` writes it there (`scripts/sync-tsconfig-node.mjs`), so commit the change. That project cannot type Worker-only code (`cloudflare:workers`), so a `db/` test must not import it, even through another module.
 - Schema change: edit `server/db/schema`, `npm run db:generate`, read the SQL, rename the generated file and its `tag` in `drizzle/meta/_journal.json`, add a test for each new constraint in `db/`. Extensions and indexes Drizzle cannot express go in a custom migration.
+- **Every migration file has its SHA-256 in `drizzle/applied-sha256.json`** (`server/migrations/migration-files.test.ts` fails and prints the line to add). Add the line with the new file; never change the line of a migration that is on `main`, and the migration workflow refuses a branch that edits one (ADR-066).
 - **A migration can be edited until the owner applies it** (the test database is rebuilt from the files on every run), but then the local development database and the snapshot in `drizzle/meta` must be aligned by hand. Ask whether it was applied before editing. After it is applied, any change is a new migration.
 
 ## Integration tests

@@ -16,10 +16,10 @@ The copy holds personal data (accounts, libraries, who follows whom), so it is *
 
 ## Before a migration that changes or deletes data
 
-Migrations are applied by hand (ADR-002). Adding a nullable column does not need this. Dropping or rewriting a column, a table or rows does.
+Migrations are applied by the workflow **Database migrations** ([migrations](migrations.md), ADR-066), which refuses one that changes or deletes data unless the run says a snapshot was taken. Adding a nullable column does not need this. Dropping or rewriting a column, a table or rows does.
 
 1. In the Neon console, open the project and look for **Backup & restore** (the menu names change), then **Snapshots**, and create a snapshot of the production branch. The Free plan includes 1, so Neon may ask you to delete the previous one first.
-2. Apply the migration (`npm.cmd run db:migrate` with the direct string in your terminal, as in the handoff).
+2. Apply the migration: run the workflow with **snapshot_taken** ticked ([migrations](migrations.md)). The fallback is `npm.cmd run db:migrate` with the direct string in your terminal (the `apply-migration` skill).
 3. Check the site. If it is wrong, restore from the snapshot (Neon console) the same day.
 
 ## One-time setup (the owner, about 30 minutes)
@@ -72,7 +72,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO backup_reade
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON SEQUENCES TO backup_reader;
 ```
 
-The role is made with SQL on purpose: a role made in the Neon console becomes a member of `neon_superuser`, which is far more than reading ([Neon docs](https://neon.com/docs/manage/database-access), read 2026-11-05). This role can read every table and change nothing, so a leaked backup secret cannot delete data. The last two lines make the tables of future migrations readable too, as long as the same Neon role applies the migrations.
+The role is made with SQL on purpose: a role made in the Neon console becomes a member of `neon_superuser`, which is far more than reading ([Neon docs](https://neon.com/docs/manage/database-access), read 2026-11-05). This role can read every table and change nothing, so a leaked backup secret cannot delete data. The last two lines make the tables of future migrations readable too, as long as the same Neon role applies the migrations. The migration workflow keeps it so: its role is the main role, or `migrator` acting as the main role, and it stops before migrating if any table of `public` belongs to another role ([migrations](migrations.md)).
 
 The editor keeps the statements that worked before one that failed. If `role "backup_reader" already exists` appears on a second try, do not make it again: set the password with `ALTER ROLE backup_reader WITH PASSWORD '<the password>';` and run the `GRANT` and `ALTER DEFAULT` lines, which are safe to repeat. To check the result:
 

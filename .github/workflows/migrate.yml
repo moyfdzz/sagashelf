@@ -1,0 +1,167 @@
+name: Database migrations
+
+# Applies the migrations of drizzle/ to staging, then to production after the owner approves
+# (SAG-267, ADR-066). Started by hand from the Actions tab, always on main: the jobs that hold a
+# database secret run main's code, and a pull request branch only lends its drizzle/ folder, at the
+# commit the plan job read. Setup, the roles and what to do when it fails: docs/migrations.md.
+on:
+  workflow_dispatch:
+    inputs:
+      pr_branch:
+        description: "Pull request branch whose drizzle/ to apply before the merge (empty: main)"
+        required: false
+        type: string
+        default: ""
+      snapshot_taken:
+        description: "I took a Neon snapshot of production (needed when a new migration changes or deletes data)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One run at a time. A run that has started (or waits for the approval) is never cancelled; a
+# newer run started meanwhile waits, and replaces any older one that was still queued.
+concurrency:
+  group: database-migrations
+  cancel-in-progress: false
+
+env:
+  HUSKY: "0"
+
+jobs:
+  plan:
+    name: Plan (no database)
+    if: github.repository == 'moyfdzz/sagashelf'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      commit: ${{ steps.branch.outputs.commit }}
+    steps:
+      - name: Refuse any ref but main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Start this workflow on main and name the pull request branch in pr_branch."
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Keep main's drizzle/
+        run: cp -r drizzle "$RUNNER_TEMP/main-drizzle"
+
+      - name: Take drizzle/ from the pull request branch
+        id: branch
+        env:
+          PR_BRANCH: ${{ inputs.pr_branch }}
+        run: |
+          set -euo pipefail
+          if [ -z "$PR_BRANCH" ]; then
+            echo "commit=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! [[ "$PR_BRANCH" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] || [[ "$PR_BRANCH" == *..* ]]; then
+            echo "::error::pr_branch is not a branch name."
+            exit 1
+          fi
+          git fetch --no-tags --depth=1 origin "refs/heads/$PR_BRANCH"
+          commit=$(git rev-parse FETCH_HEAD)
+          git checkout FETCH_HEAD -- drizzle
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "Migrations of \`$PR_BRANCH\` at \`$commit\`." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: Check main's migrations are unchanged and list the new ones
+        run: npx tsx scripts/migration-report.ts plan "$RUNNER_TEMP/main-drizzle"
+
+  staging:
+    name: Apply to staging
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging-db
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Take drizzle/ from the commit the plan read
+        if: needs.plan.outputs.commit != ''
+        env:
+          COMMIT: ${{ needs.plan.outputs.commit }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$COMMIT"
+          git checkout FETCH_HEAD -- drizzle
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: Check the database and list what will run
+        env:
+          DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+        run: npx tsx scripts/migration-report.ts pending --expect-database sagashelf_staging
+
+      - name: Migrate
+        env:
+          DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+        run: npx drizzle-kit migrate
+
+      - name: Report
+        env:
+          DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+        run: npx tsx scripts/migration-report.ts applied
+
+  production:
+    name: Apply to production (after approval)
+    needs: [plan, staging]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Required reviewer: the owner. Deployment branches: main only. The secret is given to this
+    # job only after the approval.
+    environment: production-db
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Take drizzle/ from the commit the plan read
+        if: needs.plan.outputs.commit != ''
+        env:
+          COMMIT: ${{ needs.plan.outputs.commit }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$COMMIT"
+          git checkout FETCH_HEAD -- drizzle
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: Check the database, the snapshot and list what will run
+        env:
+          DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          SNAPSHOT_TAKEN: ${{ inputs.snapshot_taken }}
+        run: npx tsx scripts/migration-report.ts pending --refuse-database sagashelf_staging --require-snapshot
+
+      - name: Migrate
+        env:
+          DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+        run: npx drizzle-kit migrate
+
+      - name: Report
+        env:
+          DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+        run: npx tsx scripts/migration-report.ts applied

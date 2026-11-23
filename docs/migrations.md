@@ -1,0 +1,83 @@
+# Migrations: the workflow with approval
+
+The migrations of `drizzle/` reach the staging and production databases through the GitHub Actions workflow **Database migrations** (`.github/workflows/migrate.yml`, [ADR-066](adr/066-migration-workflow.md), SAG-267). It applies them to staging first, then waits for the owner's approval in GitHub, and only then applies them to production. Nobody types a connection string for a normal migration. The hand procedure of the `apply-migration` skill stays as the fallback.
+
+Never paste a connection string into the repository, an issue, a pull request or a chat.
+
+## Applying a migration (each time)
+
+The order with the deploy does not change: an additive migration that the new code reads or writes on a common path is applied **before the merge**, with the pull request open; one that the code can live without may go after. The pull request says which.
+
+1. If the migration changes or deletes data (the plan below marks it "changes or deletes data"), take a Neon snapshot of production first ([backups](backups.md)). The check is on purpose cautious: replacing a `CHECK` constraint (`DROP CONSTRAINT` then `ADD CONSTRAINT`) also asks for it, and a snapshot takes a minute.
+2. GitHub, the repository, **Actions**, **Database migrations**, **Run workflow**:
+   - **Use workflow from:** `main` (always; any other branch is refused).
+   - **pr_branch:** the branch of the pull request, for a migration before the merge (for example `feat/SAG-12-saga-page`). Leave it empty after the merge.
+   - **snapshot_taken:** tick it only if you took the snapshot of step 1.
+3. Open the run. The job **Plan (no database)** lists the new migrations with their SQL in its summary. It fails if a migration that is already on `main` was edited.
+4. **Apply to staging** runs by itself. Its summary says the database (`sagashelf_staging`), the role, the newest applied migration and the SQL it is about to run. If it fails, production is not touched.
+5. **Apply to production** waits: **Review deployments**, tick `production-db`, read the summaries, **Approve and deploy**. When it ends, its summary says `Newest applied migration now: <tag>`. That tag is the new "last applied migration" of the handoff.
+
+The workflow takes from the pull request branch **only the folder `drizzle/`**, at the commit the plan read: a later push to the branch does not change what an approved run applies, and the code that holds the secret is always `main`'s.
+
+`drizzle/applied-sha256.json` holds the SHA-256 of every migration file, and a unit test (`server/migrations/migration-files.test.ts`, part of `npm run check`) fails if a file and its line disagree. A new migration adds its line in the pull request that adds the file (the failing test prints the line). The line of a migration that is on `main` never changes.
+
+## When a step fails
+
+| Message                                                                           | What it means and what to do                                                                                                                                                              |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Start this workflow on main`                                                     | Run it again with **Use workflow from: main** and the branch in `pr_branch`.                                                                                                              |
+| `A migration of main changed`                                                     | The branch edited a migration that is on `main`. Undo that edit and write a new migration.                                                                                                |
+| `DATABASE_URL is empty`                                                           | The environment has no secret `MIGRATION_DATABASE_URL` (setup, step 3).                                                                                                                   |
+| `Could not connect to the database`                                               | The secret is wrong, the password was reset, or the string is the pooled one. Make a new direct string (setup, step 1) and replace the secret.                                            |
+| `This secret opens X, not sagashelf_staging` / `which this job must never change` | The secrets of the two environments are swapped or point at the wrong database. Nothing was changed. Fix the secrets.                                                                     |
+| `N tables of public belong to another role`                                       | The role of the secret would create tables the app and the backup cannot read. Nothing was changed. Use the main role or set up `migrator` again (setup, step 1).                         |
+| `... changes or deletes data: take a Neon snapshot`                               | Take the snapshot, then run again with **snapshot_taken** ticked. Staging already has the migration; running again is safe (drizzle-kit skips what is applied).                           |
+| The migration itself fails                                                        | drizzle-kit runs all the pending migrations in one transaction, so a failure leaves none of them applied. Read the error in the log, fix the migration in the pull request and run again. |
+
+## One-time setup (the owner, about 20 minutes)
+
+Do it for **staging first**, try a run, and only then production.
+
+### 1. The role of the secret (Neon)
+
+The workflow must create tables with **the same owner as the existing ones** (the main role of the project): a table owned by another role could not be read by the app or by `backup_reader`, whose default privileges cover only tables of the main role ([backups](backups.md)). The workflow checks this before every migration and stops if it is not so.
+
+Roles belong to a Neon branch: do this once on the branch `staging` and once on the production branch.
+
+**Option A, tried first: a role `migrator` with its own password that acts as the main role.** Its password can be reset without touching the Worker. In the **SQL Editor**, branch `staging` (any database), replace `<main role>` with the name of the main role (the user of the address that **Connect** shows) and run:
+
+```sql
+CREATE ROLE migrator WITH LOGIN PASSWORD '<a new long password>';
+GRANT "<main role>" TO migrator;
+ALTER ROLE migrator SET role = '<main role>';
+```
+
+- If `GRANT` answers **`permission denied to grant role`**, Neon does not let the main role share itself (plain Postgres 18 refuses it too, tried on 2026-11-23). Run `DROP ROLE migrator;` and use **option B**.
+- If all three worked, make the address by hand like the one of `backup_reader` ([backups](backups.md), step 2): **Connect**, database `sagashelf_staging` (production: the default database), **Connection pooling off**, and replace only `<main role>:<main password>` between `//` and `@` with `migrator:<the new password>`. Keep it in your password manager.
+
+**Option B: the main role's own direct address.** **Connect**, the right database, **Connection pooling off** (no `-pooler` in the host), copy. Resetting this password later also breaks every place that uses it (the Worker, if its `DATABASE_URL` uses the main role): rotate both together ([secrets](secrets.md)).
+
+### 2. The two environments (GitHub)
+
+Repository, **Settings**, **Environments**, **New environment**:
+
+- **`staging-db`:** Deployment branches and tags, **Selected branches and tags**, add `main`. No reviewers.
+- **`production-db`:** **Required reviewers**: you. **Prevent self-review: off** (you are the only reviewer and the one who starts the run; on, nobody could approve). **Allow administrators to bypass configured protection rules: off.** Deployment branches and tags, **Selected branches and tags**, add `main`.
+
+On the Free plan these exist only while the repository is public ([GitHub docs](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments), read 2026-11-23). If the repository turns private, the reviewers and the environment secrets are ignored: delete the secrets before.
+
+### 3. The secrets (GitHub)
+
+In each environment, **Environment secrets**, **Add secret**, name `MIGRATION_DATABASE_URL`, value the **direct** address of step 1 for that branch (`staging-db`: the one of `sagashelf_staging`; `production-db`: production's). They are environment secrets, never repository secrets: no other workflow can read them, and the production one is given to the job only after the approval.
+
+### 4. The first run
+
+Run the workflow from `main` with nothing in `pr_branch`. Both summaries must say role = the main role, `Migrations to apply now: None`, and the newest applied migration of the handoff. Then the setup is done.
+
+## The fallback by hand
+
+If GitHub Actions is down or the workflow cannot be used, the `apply-migration` skill has the one-line PowerShell command. Use the direct address of the main role (or `migrator`) in your own terminal only.
+
+## Rotating
+
+Reset the password of the role in Neon (on that branch), make the new direct address, and replace `MIGRATION_DATABASE_URL` in that environment. With option B, also replace the Worker's `DATABASE_URL` right after ([secrets](secrets.md)).
