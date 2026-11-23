@@ -38,11 +38,11 @@ Production migrations were applied from the owner's PowerShell with the direct c
 - Two more secrets with the power to change the database live in GitHub. They are environment secrets (no other workflow can read them) and the production one needs the owner's approval for each use.
 - On the Free plan, required reviewers and environment secrets exist only while the repository is public. If it turns private they are ignored, so the secrets must be deleted before.
 - The destructive-word check errs on the side of asking: replacing a `CHECK` constraint (`DROP CONSTRAINT`, then `ADD CONSTRAINT`) also asks for the snapshot.
-- If option A is refused by Neon, the secret is the main role's address, and rotating it means rotating the Worker's `DATABASE_URL` too (when the Worker uses the main role).
+- Neon refused option A (below), so each secret is the main role's address (`neondb_owner`), and rotating it means rotating the Worker's `DATABASE_URL` too (when the Worker uses the main role).
 
 ## Open questions
 
-- Whether Neon lets the main role grant its membership to `migrator`. Plain Postgres 18 refuses it without the `ADMIN` option (tried locally on 2026-11-23), and Neon's docs do not say. The owner tries it on the branch `staging` first.
+None. Whether Neon lets the main role grant its membership to `migrator` was open: Neon refused it on the branch `staging` on 2026-11-23 (`permission denied to grant role "neondb_owner"`), as plain Postgres 18 does without the `ADMIN` option. Both environments use option B, the main role's direct address.
 
 ## References
 

@@ -1,7 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 
 /** Where the header stops being a menu (`xl` in Tailwind), in pixels. */
-const wideScreen = 1280;
+export const wideScreen = 1280;
+
+/** Whether the links of the header are behind the "Menu" button at this window's width. */
+export function hasMenu(page: Page) {
+  return (page.viewportSize()?.width ?? Infinity) < wideScreen;
+}
 
 /**
  * On a phone the links of the header are in a panel that the "Menu" button shows (SAG-96); on a wide
@@ -17,8 +22,7 @@ export async function openMenuIfCollapsed(
 ) {
   // The width decides, not whether the button is on screen yet: while a page loads, its style
   // sheet may not be applied, and a button that a wide screen hides would show for a moment.
-  const width = page.viewportSize()?.width ?? Infinity;
-  if (width >= wideScreen) return;
+  if (!hasMenu(page)) return;
   const button = page.locator("header").getByRole("button", { name });
   await expect(async () => {
     if ((await button.getAttribute("aria-expanded")) !== "true") {

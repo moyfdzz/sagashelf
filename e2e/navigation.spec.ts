@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openMenuIfCollapsed } from "./header";
+import { hasMenu, openMenuIfCollapsed } from "./header";
 
 test.use({ locale: "es-MX" });
 
@@ -36,11 +36,11 @@ test("a visitor sees no links that need a session in the header", async ({
   }
 });
 
-test.describe("the menu of a phone", () => {
+test.describe("the menu of a phone or a tablet", () => {
   test("shows the links in a panel that Escape, a click outside and a new route close", async ({
     page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== "mobile", "Only phones have the panel");
+  }) => {
+    test.skip(!hasMenu(page), "Only phones and tablets have the panel");
     await page.goto("/");
 
     const header = page.locator("header");
@@ -70,10 +70,8 @@ test.describe("the menu of a phone", () => {
     await expect(button).toHaveAttribute("aria-expanded", "false");
   });
 
-  test("does not scroll sideways, open or closed", async ({
-    page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== "mobile", "Only phones have the panel");
+  test("does not scroll sideways, open or closed", async ({ page }) => {
+    test.skip(!hasMenu(page), "Only phones and tablets have the panel");
     await page.goto("/");
 
     const overflow = () =>
@@ -89,8 +87,10 @@ test.describe("the menu of a phone", () => {
 
   test("draws an icon in front of each link only from 1536 px, in one row at every width (SAG-157)", async ({
     page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name === "mobile", "Measured on wide windows");
+    isMobile,
+  }) => {
+    // A phone or a tablet keeps its own width: the wide windows are measured on the desktop.
+    test.skip(isMobile, "Measured on wide windows");
     await page.goto("/");
     const links = page.locator("header nav li");
 
@@ -113,10 +113,10 @@ test.describe("the menu of a phone", () => {
     }
   });
 
-  test("shows an icon and the word of each link in the panel of a phone (SAG-157)", async ({
+  test("shows an icon and the word of each link in the panel of a phone or a tablet (SAG-157)", async ({
     page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== "mobile", "Only phones have the panel");
+  }) => {
+    test.skip(!hasMenu(page), "Only phones and tablets have the panel");
     await page.goto("/");
     await openMenuIfCollapsed(page);
 
@@ -171,8 +171,8 @@ test.describe("the menu of a phone", () => {
 
   test("keeps the name, the language, the theme and the menu in one row, and opens the panel right under the button (SAG-104)", async ({
     page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== "mobile", "Only phones have the panel");
+  }) => {
+    test.skip(!hasMenu(page), "Only phones and tablets have the panel");
     await page.goto("/");
 
     const header = page.locator("header");
@@ -200,8 +200,13 @@ test.describe("the menu of a phone", () => {
     expect(language.x + language.width).toBeLessThanOrEqual(theme.x);
     expect(theme.x + theme.width).toBeLessThanOrEqual(menu.x);
     expect(logo.width).toBeGreaterThanOrEqual(130); // text-xl below 640 px (SAG-257)
-    // A phone of 412 px has room for the icon only; the word stays as the name of the button.
-    expect(menu.width).toBeLessThan(50);
+    // Up to 420 px there is room for the icon only; the word stays as the name of the button.
+    if ((page.viewportSize()?.width ?? 0) <= 420) {
+      expect(menu.width).toBeLessThan(50);
+    } else {
+      // A tablet has room for the word next to the icon.
+      await expect(button).toHaveText("Menú", { useInnerText: true });
+    }
     expect(menu.height).toBeGreaterThanOrEqual(36);
 
     await openMenuIfCollapsed(page);
@@ -222,8 +227,8 @@ test.describe("the menu of a phone", () => {
 
   test("is not there on a wide screen, where the links are in the bar", async ({
     page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "Only wide screens");
+  }) => {
+    test.skip(hasMenu(page), "Only wide screens");
     await page.goto("/");
 
     const header = page.locator("header");
@@ -234,12 +239,12 @@ test.describe("the menu of a phone", () => {
 
 test("the language buttons say ES and EN on a phone and the whole word on a wide screen, and are named by the word (SAG-104)", async ({
   page,
-}, testInfo) => {
+}) => {
   await page.goto("/");
 
   const header = page.locator("header");
   // `useInnerText`: what a person sees, not the text of the hidden span next to it.
-  const phone = testInfo.project.name === "mobile";
+  const phone = hasMenu(page);
   await expect(header.getByRole("button", { name: "Español" })).toHaveText(
     phone ? "ES" : "Español",
     { useInnerText: true },

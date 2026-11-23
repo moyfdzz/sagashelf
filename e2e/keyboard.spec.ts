@@ -8,7 +8,7 @@ test.use({ locale: "es-MX" });
 
 test.skip(
   ({ isMobile }) => isMobile,
-  "The phone hides the header controls in a panel; navigation.spec.ts covers it",
+  "Phones and tablets hide the header controls in a panel; navigation.spec.ts covers it",
 );
 
 type Stop = {
