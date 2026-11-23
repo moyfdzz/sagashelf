@@ -294,6 +294,137 @@ header[data-chrome] {
   }
 }
 
+/* The landing of the home (SAG-277) moves with the scroll and no script: CSS scroll-driven
+   animations. Only a browser that has them, for a person who did not ask for less motion, runs
+   them; everyone else sees each element where it ends, still, and the saga section at its normal
+   height. Text is never faded: axe and Lighthouse read the contrast of an element halfway through,
+   so it is moved and uncovered instead. The inset is negative at the end so a focus ring is not cut. */
+@keyframes home-reveal {
+  from {
+    translate: 0 2rem;
+    clip-path: inset(-1rem -1rem 100% -1rem);
+  }
+  to {
+    translate: 0 0;
+    clip-path: inset(-1rem);
+  }
+}
+
+/* The covers start stacked on the middle of the grid, each turned a little, and spread to their places. */
+@keyframes home-fan {
+  from {
+    transform: translate(var(--fan-x), var(--fan-y)) rotate(var(--fan-r));
+  }
+}
+
+@keyframes home-grow {
+  from {
+    scale: 0 1;
+  }
+}
+
+@keyframes home-float {
+  50% {
+    translate: 0 -0.75rem;
+  }
+}
+
+/* A time animation, so the rule for less motion above stops it. It moves once and for 5 s only:
+   motion that starts by itself and lasts longer needs a way to pause it (WCAG 2.2.2). */
+.home-float {
+  animation: home-float 5s ease-in-out;
+}
+
+/* Where each cover starts: half a card and half a gap (1rem) from its place toward the middle,
+   on two columns and then on four. */
+.home-fan:nth-child(1) {
+  --fan-x: calc(50% + 0.5rem);
+  --fan-y: calc(50% + 0.5rem);
+  --fan-r: -8deg;
+}
+.home-fan:nth-child(2) {
+  --fan-x: calc(-50% - 0.5rem);
+  --fan-y: calc(50% + 0.5rem);
+  --fan-r: 4deg;
+}
+.home-fan:nth-child(3) {
+  --fan-x: calc(50% + 0.5rem);
+  --fan-y: calc(-50% - 0.5rem);
+  --fan-r: -3deg;
+}
+.home-fan:nth-child(4) {
+  --fan-x: calc(-50% - 0.5rem);
+  --fan-y: calc(-50% - 0.5rem);
+  --fan-r: 7deg;
+}
+@media (width >= 40rem) {
+  .home-fan:nth-child(n) {
+    --fan-y: 0;
+  }
+  .home-fan:nth-child(1) {
+    --fan-x: calc(150% + 1.5rem);
+  }
+  .home-fan:nth-child(2) {
+    --fan-x: calc(50% + 0.5rem);
+  }
+  .home-fan:nth-child(3) {
+    --fan-x: calc(-50% - 0.5rem);
+  }
+  .home-fan:nth-child(4) {
+    --fan-x: calc(-150% - 1.5rem);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .home-reveal {
+      animation: home-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 80%;
+    }
+  }
+
+  /* The saga is a tall section whose scene stays on the screen while the scroll plays it. On a screen
+     too short for the whole scene (a phone on its side) the end of it would play below the fold, so
+     there it is still. */
+  @media (prefers-reduced-motion: no-preference) and (min-height: 36rem) {
+    .home-saga {
+      height: 260svh;
+      view-timeline-name: --home-saga;
+    }
+    .home-saga-stage {
+      position: sticky;
+      top: 0;
+      display: flex;
+      align-items: center;
+      min-height: 100svh;
+    }
+    .home-fan,
+    .home-shelf,
+    .home-caption {
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --home-saga;
+    }
+    .home-fan {
+      animation-name: home-fan;
+      animation-range: contain 10% contain 55%;
+    }
+    .home-shelf {
+      animation-name: home-grow;
+      animation-range: contain 50% contain 70%;
+    }
+    .home-caption {
+      animation-name: home-reveal;
+      animation-range: contain 65% contain 85%;
+    }
+    /* The scene does not scroll to a link that takes the focus while it is still covered: show it. */
+    .home-caption:focus-within {
+      animation: none;
+    }
+  }
+}
+
 /* A modal dialog blocks the clicks and the focus behind it, but not the scroll of the page: while
    one is open, the page stays where it is, and it scrolls again when the dialog closes. Hiding the
    scroll also hides the scrollbar, which widens the window and moved everything centered by half of
