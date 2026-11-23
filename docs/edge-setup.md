@@ -296,10 +296,10 @@ Neon's 100 CU-hours a month are shared by every branch of the project: staging s
 
 Migrations reach `sagashelf_staging` and then production through the GitHub workflow **Database migrations**, production after the owner's approval ([ADR-066](adr/066-migration-workflow.md)). The steps, with the SQL and what to do if Neon refuses option A, are in [migrations](migrations.md), "One-time setup". Staging first.
 
-- [ ] Neon, branch `staging`: the role of the secret (option A `migrator`, or option B the main role). Write here which option worked.
-- [ ] GitHub: the environments `staging-db` (branch `main` only) and `production-db` (you as required reviewer, prevent self-review off, no administrator bypass, branch `main` only).
-- [ ] GitHub: `MIGRATION_DATABASE_URL` in `staging-db` (the **direct** address of `sagashelf_staging`).
-- [ ] A run from `main` with nothing in `pr_branch`: staging says `None` to apply and the newest applied migration of the handoff. It stops before production (no secret yet): **Reject** or cancel there.
-- [ ] Neon, production branch: the same role. GitHub: `MIGRATION_DATABASE_URL` in `production-db`.
-- [ ] A second run, approved: both summaries say `None` to apply and the same newest migration.
+- [x] Neon, branch `staging`: the role of the secret (option A `migrator`, or option B the main role). **Option B**: Neon refused option A (`permission denied to grant role "neondb_owner"`, 2026-11-23).
+- [x] GitHub: the environments `staging-db` (branch `main` only) and `production-db` (you as required reviewer, prevent self-review off, no administrator bypass, branch `main` only).
+- [x] GitHub: `MIGRATION_DATABASE_URL` in `staging-db` (the **direct** address of `sagashelf_staging`).
+- [x] A run from `main` with nothing in `pr_branch`: staging says `None` to apply and the newest applied migration of the handoff. It stops before production (no secret yet): **Reject** or cancel there.
+- [x] Neon, production branch: the same role. GitHub: `MIGRATION_DATABASE_URL` in `production-db`.
+- [x] A second run, approved: both summaries say `None` to apply and the same newest migration (2026-11-23).
 - [ ] The next migration goes through the workflow; then this section is done.

@@ -53,7 +53,7 @@ GRANT "<main role>" TO migrator;
 ALTER ROLE migrator SET role = '<main role>';
 ```
 
-- If `GRANT` answers **`permission denied to grant role`**, Neon does not let the main role share itself (plain Postgres 18 refuses it too, tried on 2026-11-23). Run `DROP ROLE migrator;` and use **option B**.
+- If `GRANT` answers **`permission denied to grant role`**, Neon does not let the main role share itself (plain Postgres 18 refuses it too, tried on 2026-11-23). Run `DROP ROLE migrator;` and use **option B**. **Neon refused it on 2026-11-23** (`permission denied to grant role "neondb_owner"`), so both environments use option B today.
 - If all three worked, make the address by hand like the one of `backup_reader` ([backups](backups.md), step 2): **Connect**, database `sagashelf_staging` (production: the default database), **Connection pooling off**, and replace only `<main role>:<main password>` between `//` and `@` with `migrator:<the new password>`. Keep it in your password manager.
 
 **Option B: the main role's own direct address.** **Connect**, the right database, **Connection pooling off** (no `-pooler` in the host), copy. Resetting this password later also breaks every place that uses it (the Worker, if its `DATABASE_URL` uses the main role): rotate both together ([secrets](secrets.md)).

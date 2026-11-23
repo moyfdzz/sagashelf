@@ -20,7 +20,7 @@ TypeScript (strict), React Router v8 (framework mode, SSR) on Cloudflare Workers
 | `npm run test`                       | Vitest unit tests                                                                                                         |
 | `npm run test:coverage`              | Vitest with coverage; `server/` must stay at 80% or more                                                                  |
 | `npm run test:a11y`                  | axe on the HTML that the render tests draw, at 320 px light and dark (run `npm run build` first; about 2 minutes)         |
-| `npm run test:e2e`                   | Playwright on desktop and Pixel 7, with axe and a no-sideways-scroll check (needs `npx playwright install chromium` once) |
+| `npm run test:e2e`                   | Playwright on desktop, Pixel 7 and a tablet: axe and a no-sideways-scroll check (needs `npx playwright install chromium`) |
 | `npm run test:e2e:local`             | The e2e suite like CI (production build, 2 workers, `.dev.vars` moved aside); `-- --a11y` adds `test:a11y`                |
 | `npm run build`                      | Builds the Worker                                                                                                         |
 | `npm run db:up`                      | Starts the local Postgres 18 (Docker); `db:down` stops it                                                                 |

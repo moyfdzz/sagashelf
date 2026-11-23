@@ -29,6 +29,15 @@ export default defineConfig({
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile", use: { ...devices["Pixel 7"] } },
+    // A tablet held upright (the width of an iPad), in Chromium: between the phone and the bar of
+    // links, which shows from 1280 px (SAG-276). Not WebKit: see `.claude/rules/e2e.md`.
+    {
+      name: "tablet",
+      use: {
+        ...devices["Galaxy Tab S4"],
+        viewport: { width: 810, height: 1080 },
+      },
+    },
   ],
   webServer: {
     command: process.env.CI ? "npm run preview" : "npm run dev",
