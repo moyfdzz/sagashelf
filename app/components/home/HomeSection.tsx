@@ -44,7 +44,7 @@ export function FeatureList({
   const List = ordered ? "ol" : "ul";
 
   return (
-    <List className={`mt-8 grid gap-4 ${columns}`}>
+    <List className={`mt-8 grid grid-cols-1 gap-4 ${columns}`}>
       {features.map(({ icon: Icon, title, body }) => (
         <li
           key={title}

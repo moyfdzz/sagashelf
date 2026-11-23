@@ -19,7 +19,7 @@ import { SearchBox } from "~/components/SearchBox";
 import {
   primaryButtonClass,
   secondaryButtonClass,
-  secondaryLinkClass,
+  wrappingSecondaryLinkClass,
 } from "~/lib/ui";
 import { getInstance } from "~/middleware/i18next";
 import type { loader as rootLoader } from "~/root";
@@ -62,7 +62,7 @@ export default function Home() {
 
   return (
     <main>
-      <section className="container mx-auto grid items-center gap-12 px-4 py-16 lg:grid-cols-2 lg:py-24">
+      <section className="container mx-auto grid grid-cols-1 items-center gap-12 px-4 py-16 lg:grid-cols-2 lg:py-24">
         <div>
           <p className="text-accent font-semibold">{t("home.hero.eyebrow")}</p>
           <h1 className="mt-2 text-4xl font-bold tracking-tight text-balance sm:text-5xl">
@@ -74,7 +74,7 @@ export default function Home() {
           <SearchBox initialQuery="" type={undefined} />
           <div className="mt-6 flex flex-wrap gap-3">
             {mainAction}
-            <Link to="/trending" className={secondaryLinkClass}>
+            <Link to="/trending" className={wrappingSecondaryLinkClass}>
               {t("home.hero.explore")}
             </Link>
           </div>
@@ -155,7 +155,7 @@ export default function Home() {
       >
         <a
           href="/settings/import"
-          className={`${secondaryButtonClass} mt-6 inline-flex items-center gap-2`}
+          className={`${secondaryButtonClass} mt-6 inline-flex max-w-full items-center gap-2 [overflow-wrap:anywhere]`}
         >
           <Upload aria-hidden="true" className="size-5" />
           {t("home.import.action")}
@@ -180,7 +180,7 @@ export default function Home() {
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               {mainAction}
-              <Link to="/sagas" className={secondaryLinkClass}>
+              <Link to="/sagas" className={wrappingSecondaryLinkClass}>
                 {t("home.saga.explore")}
               </Link>
             </div>
