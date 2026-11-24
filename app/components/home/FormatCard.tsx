@@ -51,7 +51,7 @@ const looks: Record<
   },
   series: {
     icon: MonitorPlay,
-    // A thinner frame than the TV's and no stand; the progress bar is drawn below the screen.
+    // A thinner frame than the TV's and no antennas; the progress bar is drawn below the screen.
     shell: "ring-border rounded-lg bg-(--header-bg) p-1 ring-1",
     face: "from-type-series-bg text-type-series-fg rounded-sm",
     dot: "bg-type-series-dot",
@@ -120,12 +120,21 @@ export function FormatCard({
           {title}
         </span>
       </div>
-      {/* The stand of the TV. */}
+      {/* The two antennas of the TV, which tell it apart from the series tablet at a glance: the TV
+          has its mark above, the tablet its progress bar below. They rise from one point above the
+          frame, as in its icon, and are short enough to stay inside the margin the shelf animations
+          leave around a cover. */}
       {format === "anime" ? (
-        <span
-          aria-hidden="true"
-          className="mx-auto mt-1 h-1 w-1/3 shrink-0 rounded-full bg-(--header-muted)"
-        />
+        <>
+          <span
+            aria-hidden="true"
+            className="absolute bottom-full left-1/2 h-5 w-1 origin-bottom -translate-x-1/2 -rotate-40 rounded-full bg-fg-muted"
+          />
+          <span
+            aria-hidden="true"
+            className="absolute bottom-full left-1/2 h-5 w-1 origin-bottom -translate-x-1/2 rotate-40 rounded-full bg-fg-muted"
+          />
+        </>
       ) : null}
       {/* The progress bar of the player of the tablet, partly watched. */}
       {format === "series" ? (
