@@ -35,7 +35,9 @@
     "hero": {
       "eyebrow": "Anime, películas, series, libros y manga",
       "title": "Todas tus historias en un solo estante",
-      "explore": "Ver tendencias"
+      "explore": "Ver tendencias",
+      "pause": "Pausar animación",
+      "resume": "Reanudar animación"
     },
     "saga": {
       "title": "Una historia, todos sus formatos",
@@ -68,14 +70,19 @@
       "privacy": "Privacidad",
       "privacyBody": "Tú eliges cuánto de tu perfil pueden ver los demás."
     },
-    "import": {
-      "title": "Trae tu historial",
-      "body": "¿Llevabas tu lista en Simkl? Importa su copia de seguridad y sigue donde te quedaste.",
-      "action": "Importar mi biblioteca"
-    },
     "closing": {
       "title": "Empieza tu estante",
       "body": "Gratis, sin anuncios y sin cookies de seguimiento."
+    },
+    "mock": {
+      "query": "dragón",
+      "result": "El dragón de jade",
+      "resultMovie": "El dragón de jade: la película",
+      "episode": "Episodio {{current}} de {{total}}",
+      "review": "“Me encantó el final. Lo volvería a ver.”",
+      "reviewer": "@ana",
+      "list": "Mis favoritas del año",
+      "followers": "Te siguen 12 personas"
     }
   },
   "search": {

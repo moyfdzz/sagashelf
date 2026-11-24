@@ -2,20 +2,20 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import { FormatCard, sagaFormats } from "~/components/home/FormatCard";
+import { useRevealOnView } from "~/components/home/useRevealOnView";
 import { forwardLinkClass } from "~/lib/ui";
 
 /**
- * What a saga is, told by the scroll (SAG-277). The four covers start as one stacked deck; as the
- * visitor scrolls, the scene stays on the screen while they spread into their places, a shelf grows
- * under them and the caption appears. All of it is CSS (`home-saga` and the rest in app/app.css): a
- * browser without scroll-driven animations, or a person who asked for less motion, sees the shelf as
- * it ends, in a section of normal height.
+ * What a saga is, as a short scene that plays by itself when it comes into view (SAG-277). The four
+ * covers start as one stacked deck and spread into their places, a shelf grows under them and the
+ * caption appears (`home-fan`, `home-shelf` and `home-caption` in app/app.css).
  */
 export function SagaStory() {
   const { t } = useTranslation();
+  const [stage, reveal] = useRevealOnView<HTMLDivElement>();
 
   return (
-    <section aria-labelledby="home-saga" className="home-saga">
+    <section aria-labelledby="home-saga">
       <div className="container mx-auto px-4 pt-16">
         <h2
           id="home-saga"
@@ -27,7 +27,7 @@ export function SagaStory() {
           {t("home.saga.body")}
         </p>
       </div>
-      <div className="home-saga-stage py-12">
+      <div ref={stage} data-reveal={reveal} className="py-12">
         <div className="container mx-auto px-4">
           <ul
             aria-label={t("home.saga.example")}

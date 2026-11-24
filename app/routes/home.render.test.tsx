@@ -54,7 +54,6 @@ describe("the home page", () => {
       "Una historia, todos sus formatos",
       "Cómo funciona",
       "Compártelo con quien quieras",
-      "Trae tu historial",
       "Empieza tu estante",
     ]) {
       expect(html).toMatch(new RegExp(`<h2[^>]*>${heading}</h2>`));
@@ -99,14 +98,56 @@ describe("the home page", () => {
     expect(anchor(html, "/sign-up")).toBeUndefined();
     // The closing call to start a shelf is for a visitor only.
     expect(html).not.toContain("Empieza tu estante");
-    expect(html).toContain("Trae tu historial");
+    expect(html).toContain("Compártelo con quien quieras");
   });
 
-  it("leaves for the session page of the import with a plain anchor", async () => {
+  it("no longer offers the import", async () => {
     const html = await render("es", false);
 
-    expect(anchor(html, "/settings/import")).toBeDefined();
-    expect(anchor(html, "/settings/import")).not.toContain("data-discover");
+    expect(anchor(html, "/settings/import")).toBeUndefined();
+    expect(html).not.toContain("Simkl");
+  });
+
+  it("is drawn in its end state, so nothing is hidden before the script runs", async () => {
+    const html = await render("es", false);
+
+    // Four parts play when they come into view: the saga, the two lists of cards and the
+    // closing panel. On the server they are all still.
+    expect(html.match(/data-reveal="still"/g)).toHaveLength(4);
+    expect(html).not.toMatch(/data-reveal="(armed|play)"/);
+  });
+
+  it("tells how it works as three numbered steps, each with a drawing of the app", async () => {
+    const html = await render("es", false);
+
+    const steps = /<ol[^>]*>([\s\S]*?)<\/ol>/.exec(html)?.[1] ?? "";
+    expect(steps.match(/<li class="home-reveal/g)).toHaveLength(3);
+    const order = ["01", "Busca", "02", "Guárdalo", "03", "Sigue tu avance"];
+    const at = order.map((text) => steps.indexOf(text));
+    expect(at.every((index) => index >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    // The drawings, hidden from a screen reader.
+    expect(steps).toContain("El dragón de jade");
+    expect(steps).toContain("Episodio 7 de 12");
+    expect(steps).toMatch(/aria-hidden="true"[^>]*><div[^>]*>[\s\S]*?En curso/);
+  });
+
+  it("shows the social side as four tiles of two widths", async () => {
+    const html = await render("es", false);
+
+    const tiles = html.match(/<li class="home-reveal[^"]*sm:col-span-[12]/g);
+    expect(tiles).toHaveLength(4);
+    expect(html).toContain("Te siguen 12 personas");
+    expect(html).toContain("Privado (solo amistades)");
+  });
+
+  it("offers a button to pause the floating covers", async () => {
+    expect(await render("es", false)).toMatch(
+      /<button type="button" aria-label="Pausar animación"/,
+    );
+    expect(await render("en", false)).toMatch(
+      /<button type="button" aria-label="Pause animation"/,
+    );
   });
 
   it("links to the public pages through the router", async () => {

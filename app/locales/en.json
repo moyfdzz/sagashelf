@@ -35,7 +35,9 @@
     "hero": {
       "eyebrow": "Anime, movies, series, books and manga",
       "title": "All your stories on one shelf",
-      "explore": "See what's trending"
+      "explore": "See what's trending",
+      "pause": "Pause animation",
+      "resume": "Resume animation"
     },
     "saga": {
       "title": "One story, every format",
@@ -68,14 +70,19 @@
       "privacy": "Privacy",
       "privacyBody": "You choose how much of your profile others can see."
     },
-    "import": {
-      "title": "Bring your history",
-      "body": "Kept your list on Simkl? Import its backup and pick up where you left off.",
-      "action": "Import my library"
-    },
     "closing": {
       "title": "Start your shelf",
       "body": "Free, with no ads and no tracking cookies."
+    },
+    "mock": {
+      "query": "dragon",
+      "result": "The jade dragon",
+      "resultMovie": "The jade dragon: the movie",
+      "episode": "Episode {{current}} of {{total}}",
+      "review": "“Loved the ending. I would watch it again.”",
+      "reviewer": "@ana",
+      "list": "My favorites of the year",
+      "followers": "12 people follow you"
     }
   },
   "search": {
