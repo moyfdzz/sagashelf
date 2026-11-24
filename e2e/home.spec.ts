@@ -51,6 +51,24 @@ test.describe("on a short screen", () => {
     await expect.poll(() => firstCoverTransform(page)).toBe("none");
   });
 
+  test("the saga plays again after it leaves the screen and comes back", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const stage = sagaStage(page);
+    await stage.scrollIntoViewIfNeeded();
+    await expect(stage).toHaveAttribute("data-reveal", "play");
+
+    // Wholly off the screen: armed again, stacked where nobody sees it.
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(stage).toHaveAttribute("data-reveal", "armed");
+    expect(await firstCoverTransform(page)).not.toBe("none");
+
+    await stage.scrollIntoViewIfNeeded();
+    await expect(stage).toHaveAttribute("data-reveal", "play");
+    await expect.poll(() => firstCoverTransform(page)).toBe("none");
+  });
+
   test.describe("for a person who asked for less motion", () => {
     test.use({ reducedMotion: "reduce" });
 

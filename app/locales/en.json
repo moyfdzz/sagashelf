@@ -75,9 +75,9 @@
       "body": "Free, with no ads and no tracking cookies."
     },
     "mock": {
-      "query": "dragon",
-      "result": "The jade dragon",
-      "resultMovie": "The jade dragon: the movie",
+      "query": "Breaking Bad",
+      "result": "Breaking Bad",
+      "resultMovie": "El Camino: A Breaking Bad Movie",
       "episode": "Episode {{current}} of {{total}}",
       "review": "“Loved the ending. I would watch it again.”",
       "reviewer": "@ana",

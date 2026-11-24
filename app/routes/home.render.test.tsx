@@ -127,7 +127,7 @@ describe("the home page", () => {
     expect(at.every((index) => index >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     // The drawings, hidden from a screen reader.
-    expect(steps).toContain("El dragón de jade");
+    expect(steps).toContain("El Camino: Una película de Breaking Bad");
     expect(steps).toContain("Episodio 7 de 12");
     expect(steps).toMatch(/aria-hidden="true"[^>]*><div[^>]*>[\s\S]*?En curso/);
   });
