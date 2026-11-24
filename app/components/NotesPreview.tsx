@@ -1,7 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { panelOffset, previewNotes } from "~/lib/notes";
+import { previewNotes } from "~/lib/notes";
+import { panelOffset } from "~/lib/panel-offset";
 import { secondaryButtonClass, secondaryLinkClass } from "~/lib/ui";
 
 type Props = {

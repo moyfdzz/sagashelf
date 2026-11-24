@@ -5,7 +5,10 @@
 export const mockClass =
   "border-border bg-surface rounded-lg border p-3 text-sm";
 
-const chip = "rounded-full border px-3 py-1 font-semibold";
+// A word may break only when the pill has no room for it: "Privado (solo amistades)" was 1.5 px
+// wider than a 320 px page with the text at 220% (SAG-280).
+const chip =
+  "rounded-full border px-3 py-1 font-semibold hyphens-auto [overflow-wrap:anywhere]";
 
 /** An option drawn as a pill, such as a status or a privacy level. */
 export const chipClass = `${chip} border-border`;

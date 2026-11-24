@@ -39,7 +39,7 @@
     "routes/sign-in": 293,
     "routes/sign-out": 241,
     "routes/sign-up": 293,
-    "routes/social": 205,
+    "routes/social": 206,
     "routes/stats": 210,
     "routes/terms": 210,
     "routes/trending": 212,
