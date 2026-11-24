@@ -67,19 +67,59 @@ describe("the home page", () => {
 
     expect(html).toMatch(/<h1[^>]*>All your stories on one shelf<\/h1>/);
     expect(html).toMatch(/<h2[^>]*>One story, every format<\/h2>/);
-    expect(html).toContain("Volume 1");
+    expect(html).toContain("The Odyssey");
+    expect(html).toContain("Dune: Part Two");
+    expect(html).toContain('aria-label="Examples of sagas"');
+    expect(html).toContain("Naruto · 3 formats");
   });
 
-  it("shows the example saga as a named list of four formats", async () => {
+  it("shows three sagas, each on its shelf with only the formats it has", async () => {
     const html = await render("es", false);
 
-    const list =
-      /<ul aria-label="Ejemplo de una saga"[^>]*>([\s\S]*?)<\/ul>/.exec(html);
-    expect(list?.[1].match(/<li /g)).toHaveLength(4);
-    for (const label of ["Manga", "Anime", "Película", "Libro"]) {
-      expect(list?.[1]).toContain(label);
+    const shelves =
+      /<ul aria-label="Ejemplos de sagas"[^>]*>([\s\S]*)<\/ul><div class="mt-8/.exec(
+        html,
+      )?.[1] ?? "";
+    // Each shelf is a list named by its saga, with its covers and a caption that counts them.
+    const shelf = (name: string) =>
+      new RegExp(`<ul aria-label="${name}"[^>]*>([\\s\\S]*?)</ul>`).exec(
+        shelves,
+      )?.[1] ?? "";
+    const kinds = (name: string) =>
+      [...shelf(name).matchAll(/rounded-full bg-type-(\w+)-dot/g)].map(
+        (match) => match[1],
+      );
+    expect(kinds("Naruto")).toEqual(["manga", "anime", "movie"]);
+    expect(kinds("Dune")).toEqual(["book", "movie"]);
+    expect(kinds("One-Punch Man")).toEqual(["manga", "anime"]);
+    for (const title of ["Shippuden", "The Last", "Dune: Parte dos"]) {
+      expect(shelves).toContain(title);
     }
-    expect(list?.[1]).toContain("home-fan");
+    for (const caption of [
+      "Naruto · 3 formatos",
+      "Dune · 2 formatos",
+      "One-Punch Man · 2 formatos",
+    ]) {
+      expect(shelves).toContain(`>${caption}</p>`);
+    }
+    // None of the titles of the hero (SAG-278).
+    for (const title of ["One Piece", "Death Note", "Titanic", "La Odisea"]) {
+      expect(shelves).not.toContain(title);
+    }
+  });
+
+  it("shows a famous title of each format on the covers of the hero", async () => {
+    const html = await render("es", false);
+
+    const covers =
+      /<div aria-hidden="true"[^>]*home-bobbing[^>]*>([\s\S]*?)<\/div><button/.exec(
+        html,
+      )?.[1] ?? "";
+    const at = ["One Piece", "Death Note", "Titanic", "La Odisea"].map(
+      (title) => covers.indexOf(title),
+    );
+    expect(at.every((index) => index >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
 
   it("asks a visitor to create an account, with a plain anchor", async () => {
@@ -111,9 +151,9 @@ describe("the home page", () => {
   it("is drawn in its end state, so nothing is hidden before the script runs", async () => {
     const html = await render("es", false);
 
-    // Four parts play when they come into view: the saga, the two lists of cards and the
-    // closing panel. On the server they are all still.
-    expect(html.match(/data-reveal="still"/g)).toHaveLength(4);
+    // Six parts play when they come into view: the three shelves of the saga, the two lists of
+    // cards and the closing panel. On the server they are all still.
+    expect(html.match(/data-reveal="still"/g)).toHaveLength(6);
     expect(html).not.toMatch(/data-reveal="(armed|play)"/);
   });
 

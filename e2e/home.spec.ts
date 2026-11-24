@@ -5,15 +5,17 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.use({ locale: "es-MX" });
 
+// The first shelf of the saga (Naruto), which plays on its own (SAG-278).
 const sagaStage = (page: Page) =>
   page
+    .getByRole("list", { name: "Ejemplos de sagas" })
     .locator("[data-reveal]")
-    .filter({ has: page.getByRole("list", { name: "Ejemplo de una saga" }) });
+    .first();
 
 const firstCoverTransform = (page: Page) =>
   page
-    .getByRole("list", { name: "Ejemplo de una saga" })
-    .locator("li")
+    .getByRole("list", { name: "Ejemplos de sagas" })
+    .locator(".home-fan")
     .first()
     .evaluate((li) => getComputedStyle(li).transform);
 

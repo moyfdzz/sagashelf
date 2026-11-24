@@ -7,59 +7,111 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-/** The four formats of the example saga of the home (SAG-277), in the order a story often grows. */
+/** The four formats of the drawn covers of the home (SAG-277). */
 export const sagaFormats = ["manga", "anime", "movie", "book"] as const;
 export type SagaFormat = (typeof sagaFormats)[number];
 
-// The colors of each content type (app/app.css). Whole class names: Tailwind only generates what it
-// can read in the code.
+// Each format is drawn as its object on a shelf (SAG-278): a slim manga volume with a narrow spine, a
+// hardcover book with a wide one, a TV for an anime and a strip of film for a movie. The outer box
+// (`shell`) is the object; the inner one (`face`) is the cover or the screen, in the colors of its
+// content type (app/app.css). The dark of the TV and the film is the header's, whose text colors are
+// already checked against it. Whole class names: Tailwind only generates what it can read.
 const looks: Record<
   SagaFormat,
-  { icon: LucideIcon; card: string; dot: string }
+  { icon: LucideIcon; shell: string; face: string; dot: string }
 > = {
   manga: {
     icon: BookOpen,
-    card: "from-type-manga-bg text-type-manga-fg",
+    shell:
+      "border-border border-l-type-manga-dot rounded-l-sm rounded-r-md border border-l-4",
+    face: "from-type-manga-bg text-type-manga-fg rounded-r-md",
     dot: "bg-type-manga-dot",
   },
   anime: {
     icon: Tv,
-    card: "from-type-anime-bg text-type-anime-fg",
+    shell: "ring-border rounded-xl bg-(--header-bg) p-1.5 ring-1",
+    face: "from-type-anime-bg text-type-anime-fg rounded-md",
     dot: "bg-type-anime-dot",
   },
   movie: {
     icon: Clapperboard,
-    card: "from-type-movie-bg text-type-movie-fg",
+    // The holes of the film run down both edges.
+    shell:
+      "ring-border rounded-md bg-(--header-bg) px-3 py-1.5 ring-1 before:absolute before:inset-y-1.5 before:left-1 before:w-1 before:bg-[repeating-linear-gradient(to_bottom,var(--header-muted)_0_4px,transparent_4px_9px)] before:content-[''] after:absolute after:inset-y-1.5 after:right-1 after:w-1 after:bg-[repeating-linear-gradient(to_bottom,var(--header-muted)_0_4px,transparent_4px_9px)] after:content-['']",
+    face: "from-type-movie-bg text-type-movie-fg rounded-sm",
     dot: "bg-type-movie-dot",
   },
   book: {
     icon: BookMarked,
-    card: "from-type-book-bg text-type-book-fg",
+    shell:
+      "border-border border-l-type-book-dot rounded-l-sm rounded-r-md border border-l-[10px]",
+    face: "from-type-book-bg text-type-book-fg rounded-r-md",
     dot: "bg-type-book-dot",
   },
 };
 
+const sizes = {
+  regular: {
+    face: "p-3",
+    label: "text-sm",
+    icon: "size-10 sm:size-12",
+    title: "text-sm",
+  },
+  small: {
+    face: "p-1.5 sm:p-2",
+    label: "text-xs",
+    icon: "size-7",
+    title: "text-xs",
+  },
+};
+
 /**
- * A drawn cover of one format of a story: the type with its dot, a large icon and a line such as
- * "Tomo 1". Not a real poster, so the home needs no database and no image from a provider. It fills
- * the box it is given.
+ * A drawn cover of one format of a story: the object of its format, the type with its dot, a large
+ * icon and a title. Not a real poster, so the home needs no database and no image from a provider. It
+ * fills the box it is given. Titles are kept short so they fit a phone (SAG-278); a longer one stops
+ * at two lines. `small` is for three covers side by side on a phone.
  */
-export function FormatCard({ format }: { format: SagaFormat }) {
+export function FormatCard({
+  format,
+  title,
+  size = "regular",
+}: {
+  format: SagaFormat;
+  title: string;
+  size?: keyof typeof sizes;
+}) {
   const { t } = useTranslation();
-  const { icon: Icon, card, dot } = looks[format];
+  const { icon: Icon, shell, face, dot } = looks[format];
+  const scale = sizes[size];
 
   return (
-    <div
-      className={`border-border to-surface-raised flex h-full flex-col justify-between rounded-xl border bg-linear-to-br p-3 shadow-md ${card}`}
-    >
-      <span className="flex items-center gap-1.5 text-sm font-semibold">
-        <span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />
-        {t(`media.kinds.${format}`)}
-      </span>
-      <Icon aria-hidden="true" className="size-10 self-center sm:size-12" />
-      <span className="text-fg text-sm font-medium">
-        {t(`home.saga.${format}`)}
-      </span>
+    <div className={`relative flex h-full flex-col shadow-md ${shell}`}>
+      <div
+        className={`to-surface-raised flex min-h-0 flex-1 flex-col justify-between bg-linear-to-br ${face} ${scale.face}`}
+      >
+        <span
+          className={`flex items-center gap-1.5 font-semibold ${scale.label}`}
+        >
+          <span
+            aria-hidden="true"
+            className={`size-2 shrink-0 rounded-full ${dot}`}
+          />
+          {t(`media.kinds.${format}`)}
+        </span>
+        <Icon aria-hidden="true" className={`self-center ${scale.icon}`} />
+        <span
+          className={`text-fg line-clamp-2 font-medium [overflow-wrap:anywhere] ${scale.title}`}
+        >
+          {title}
+        </span>
+      </div>
+      {/* The stand of the TV. */}
+      {format === "anime" ? (
+        <span
+          aria-hidden="true"
+          className="mx-auto mt-1 h-1 w-1/3 shrink-0 rounded-full bg-(--header-muted)"
+        />
+      ) : null}
     </div>
   );
 }
