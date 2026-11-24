@@ -40,11 +40,17 @@ const looks: Record<
 };
 
 /**
- * A drawn cover of one format of a story: the type with its dot, a large icon and a line such as
- * "Tomo 1". Not a real poster, so the home needs no database and no image from a provider. It fills
- * the box it is given.
+ * A drawn cover of one format of a story: the type with its dot, a large icon and a title. Not a
+ * real poster, so the home needs no database and no image from a provider. It fills the box it is
+ * given. Titles are kept short so they fit a phone (SAG-278); a longer one stops at two lines.
  */
-export function FormatCard({ format }: { format: SagaFormat }) {
+export function FormatCard({
+  format,
+  title,
+}: {
+  format: SagaFormat;
+  title: string;
+}) {
   const { t } = useTranslation();
   const { icon: Icon, card, dot } = looks[format];
 
@@ -57,9 +63,7 @@ export function FormatCard({ format }: { format: SagaFormat }) {
         {t(`media.kinds.${format}`)}
       </span>
       <Icon aria-hidden="true" className="size-10 self-center sm:size-12" />
-      <span className="text-fg text-sm font-medium">
-        {t(`home.saga.${format}`)}
-      </span>
+      <span className="text-fg line-clamp-2 text-sm font-medium">{title}</span>
     </div>
   );
 }

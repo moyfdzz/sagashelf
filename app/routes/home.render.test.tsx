@@ -67,7 +67,9 @@ describe("the home page", () => {
 
     expect(html).toMatch(/<h1[^>]*>All your stories on one shelf<\/h1>/);
     expect(html).toMatch(/<h2[^>]*>One story, every format<\/h2>/);
-    expect(html).toContain("Volume 1");
+    expect(html).toContain("The Odyssey");
+    expect(html).toContain('aria-label="Example of a saga"');
+    expect(html).toContain("One saga, four formats");
   });
 
   it("shows the example saga as a named list of four formats", async () => {
@@ -80,6 +82,24 @@ describe("the home page", () => {
       expect(list?.[1]).toContain(label);
     }
     expect(list?.[1]).toContain("home-fan");
+    // One real story in its four formats (SAG-278).
+    expect(list?.[1].match(/>Death Note</g)).toHaveLength(2);
+    expect(list?.[1]).toContain("Death Note (2006)");
+    expect(list?.[1]).toContain("Another Note");
+  });
+
+  it("shows a famous title of each format on the covers of the hero", async () => {
+    const html = await render("es", false);
+
+    const covers =
+      /<div aria-hidden="true"[^>]*home-bobbing[^>]*>([\s\S]*?)<\/div><button/.exec(
+        html,
+      )?.[1] ?? "";
+    const at = ["One Piece", "Death Note", "Titanic", "La Odisea"].map(
+      (title) => covers.indexOf(title),
+    );
+    expect(at.every((index) => index >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
 
   it("asks a visitor to create an account, with a plain anchor", async () => {

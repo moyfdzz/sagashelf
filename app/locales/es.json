@@ -37,16 +37,22 @@
       "title": "Todas tus historias en un solo estante",
       "explore": "Ver tendencias",
       "pause": "Pausar animación",
-      "resume": "Reanudar animación"
+      "resume": "Reanudar animación",
+      "covers": {
+        "manga": "One Piece",
+        "anime": "Death Note",
+        "movie": "Titanic",
+        "book": "La Odisea"
+      }
     },
     "saga": {
       "title": "Una historia, todos sus formatos",
       "body": "Una saga reúne el manga, el anime, la película y el libro de una misma historia. Ves de un vistazo qué llevas, qué te falta y en qué orden va.",
       "example": "Ejemplo de una saga",
-      "manga": "Tomo 1",
-      "anime": "Temporada 1",
-      "movie": "La película",
-      "book": "La novela",
+      "manga": "Death Note",
+      "anime": "Death Note",
+      "movie": "Death Note (2006)",
+      "book": "Another Note",
       "shelf": "Una saga, cuatro formatos",
       "explore": "Explorar sagas"
     },

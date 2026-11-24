@@ -35,7 +35,7 @@ export function SagaStory() {
           >
             {sagaFormats.map((format) => (
               <li key={format} className="home-fan h-36 sm:h-56">
-                <FormatCard format={format} />
+                <FormatCard format={format} title={t(`home.saga.${format}`)} />
               </li>
             ))}
           </ul>
