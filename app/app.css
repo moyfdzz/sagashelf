@@ -294,6 +294,151 @@ header[data-chrome] {
   }
 }
 
+/* The landing of the home (SAG-277). Each part plays once, by itself, when it comes into view: a
+   script (`useRevealOnView`) sets `data-reveal` to `armed` on a part still below the screen, which
+   puts its children where they start, and to `play` when it scrolls in, which moves them, with a
+   time, to where the page draws them. With no script, or for a person who asked for less motion,
+   nothing is armed and everything is drawn where it ends. Text is never faded: axe and Lighthouse
+   read the contrast of an element halfway through, so it is moved and uncovered instead. The inset
+   is negative so a shadow or a focus ring is not cut. */
+.home-reveal,
+.home-caption {
+  clip-path: inset(-1rem);
+}
+
+/* The covers of the hero float up and down for as long as the page is open, each at its own pace
+   so they do not move as one block. The button next to them pauses it (WCAG 2.2.2), and the rule for
+   less motion above stops it. It moves `transform`, because `translate` places two of the covers. */
+.home-bob {
+  animation: home-bob 6s ease-in-out infinite;
+}
+.home-bobbing > :nth-child(2) .home-bob {
+  animation-duration: 7s;
+  animation-delay: -2.5s;
+}
+.home-bobbing > :nth-child(3) .home-bob {
+  animation-duration: 5.5s;
+  animation-delay: -4s;
+}
+.home-bobbing > :nth-child(4) .home-bob {
+  animation-duration: 6.5s;
+  animation-delay: -1s;
+}
+.home-bobbing[data-paused] .home-bob {
+  animation-play-state: paused;
+}
+
+@keyframes home-bob {
+  50% {
+    transform: translateY(-0.75rem);
+  }
+}
+
+/* Where each cover starts: stacked on the middle of the grid, each turned a little. That is half a
+   card and half a gap (1rem) from its place toward the middle, on two columns and then on four. */
+.home-fan:nth-child(1) {
+  --fan-x: calc(50% + 0.5rem);
+  --fan-y: calc(50% + 0.5rem);
+  --fan-r: -8deg;
+}
+.home-fan:nth-child(2) {
+  --fan-x: calc(-50% - 0.5rem);
+  --fan-y: calc(50% + 0.5rem);
+  --fan-r: 4deg;
+}
+.home-fan:nth-child(3) {
+  --fan-x: calc(50% + 0.5rem);
+  --fan-y: calc(-50% - 0.5rem);
+  --fan-r: -3deg;
+}
+.home-fan:nth-child(4) {
+  --fan-x: calc(-50% - 0.5rem);
+  --fan-y: calc(-50% - 0.5rem);
+  --fan-r: 7deg;
+}
+@media (width >= 40rem) {
+  .home-fan:nth-child(n) {
+    --fan-y: 0;
+  }
+  .home-fan:nth-child(1) {
+    --fan-x: calc(150% + 1.5rem);
+  }
+  .home-fan:nth-child(2) {
+    --fan-x: calc(50% + 0.5rem);
+  }
+  .home-fan:nth-child(3) {
+    --fan-x: calc(-50% - 0.5rem);
+  }
+  .home-fan:nth-child(4) {
+    --fan-x: calc(-150% - 1.5rem);
+  }
+}
+
+[data-reveal="armed"] .home-fan {
+  transform: translate(var(--fan-x), var(--fan-y)) rotate(var(--fan-r));
+}
+[data-reveal="armed"] :is(.home-shelf, .home-progress) {
+  scale: 0 1;
+}
+[data-reveal="armed"] :is(.home-reveal, .home-caption) {
+  translate: 0 2rem;
+  clip-path: inset(-1rem -1rem 100% -1rem);
+}
+/* A link that takes the focus while its part is still armed is shown at once. */
+[data-reveal] :is(.home-caption, .home-reveal):focus-within {
+  translate: 0 0;
+  clip-path: inset(-1rem);
+}
+
+/* A page printed before the reader scrolled down prints every part where it ends. */
+@media print {
+  [data-reveal] * {
+    transform: none !important;
+    translate: none !important;
+    scale: none !important;
+    clip-path: none !important;
+  }
+}
+
+/* The deck holds for a moment, spreads with a soft stop, one cover after the other; then the shelf
+   grows and the caption rises. The cards of a list come up one after the other. */
+[data-reveal="play"] .home-fan {
+  transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1) 100ms;
+}
+[data-reveal="play"] .home-fan:nth-child(2) {
+  transition-delay: 160ms;
+}
+[data-reveal="play"] .home-fan:nth-child(3) {
+  transition-delay: 220ms;
+}
+[data-reveal="play"] .home-fan:nth-child(4) {
+  transition-delay: 280ms;
+}
+[data-reveal="play"] .home-shelf {
+  transition: scale 700ms cubic-bezier(0.22, 1, 0.36, 1) 700ms;
+}
+/* The bar of the progress drawing fills once its step is up. */
+[data-reveal="play"] .home-progress {
+  transition: scale 900ms cubic-bezier(0.22, 1, 0.36, 1) 800ms;
+}
+[data-reveal="play"] :is(.home-reveal, .home-caption) {
+  transition:
+    translate 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    clip-path 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-reveal="play"] .home-caption {
+  transition-delay: 900ms;
+}
+[data-reveal="play"] .home-reveal:nth-child(2) {
+  transition-delay: 120ms;
+}
+[data-reveal="play"] .home-reveal:nth-child(3) {
+  transition-delay: 240ms;
+}
+[data-reveal="play"] .home-reveal:nth-child(4) {
+  transition-delay: 360ms;
+}
+
 /* A modal dialog blocks the clicks and the focus behind it, but not the scroll of the page: while
    one is open, the page stays where it is, and it scrolls again when the dialog closes. Hiding the
    scroll also hides the scrollbar, which widens the window and moved everything centered by half of

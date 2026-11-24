@@ -31,7 +31,59 @@
     "label": "Idioma"
   },
   "home": {
-    "description": "Busca y da seguimiento a anime, películas, series, libros y manga. Las sagas reúnen todos los formatos de una historia en un solo lugar."
+    "description": "Busca y da seguimiento a anime, películas, series, libros y manga. Las sagas reúnen todos los formatos de una historia en un solo lugar.",
+    "hero": {
+      "eyebrow": "Anime, películas, series, libros y manga",
+      "title": "Todas tus historias en un solo estante",
+      "explore": "Ver tendencias",
+      "pause": "Pausar animación",
+      "resume": "Reanudar animación"
+    },
+    "saga": {
+      "title": "Una historia, todos sus formatos",
+      "body": "Una saga reúne el manga, el anime, la película y el libro de una misma historia. Ves de un vistazo qué llevas, qué te falta y en qué orden va.",
+      "example": "Ejemplo de una saga",
+      "manga": "Tomo 1",
+      "anime": "Temporada 1",
+      "movie": "La película",
+      "book": "La novela",
+      "shelf": "Una saga, cuatro formatos",
+      "explore": "Explorar sagas"
+    },
+    "steps": {
+      "title": "Cómo funciona",
+      "search": "Busca",
+      "searchBody": "Encuentra cualquier título en varias fuentes a la vez.",
+      "add": "Guárdalo",
+      "addBody": "Añádelo a tu biblioteca y marca si lo estás viendo, leyendo o si ya lo terminaste.",
+      "track": "Sigue tu avance",
+      "trackBody": "Lleva la cuenta de episodios y capítulos, y mira tus estadísticas."
+    },
+    "social": {
+      "title": "Compártelo con quien quieras",
+      "reviews": "Reseñas",
+      "reviewsBody": "Califica y cuenta qué te pareció.",
+      "lists": "Listas",
+      "listsBody": "Arma listas a tu gusto y compártelas.",
+      "follow": "Personas",
+      "followBody": "Sigue a otras personas y mira qué empiezan y terminan.",
+      "privacy": "Privacidad",
+      "privacyBody": "Tú eliges cuánto de tu perfil pueden ver los demás."
+    },
+    "closing": {
+      "title": "Empieza tu estante",
+      "body": "Gratis, sin anuncios y sin cookies de seguimiento."
+    },
+    "mock": {
+      "query": "Breaking Bad",
+      "result": "Breaking Bad",
+      "resultMovie": "El Camino: Una película de Breaking Bad",
+      "episode": "Episodio {{current}} de {{total}}",
+      "review": "“Me encantó el final. Lo volvería a ver.”",
+      "reviewer": "@ana",
+      "list": "Mis favoritas del año",
+      "followers": "Te siguen 12 personas"
+    }
   },
   "search": {
     "title": "Buscar",

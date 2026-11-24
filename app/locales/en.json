@@ -31,7 +31,59 @@
     "label": "Language"
   },
   "home": {
-    "description": "Search and track anime, movies, series, books and manga. Sagas group every format of a story in one place."
+    "description": "Search and track anime, movies, series, books and manga. Sagas group every format of a story in one place.",
+    "hero": {
+      "eyebrow": "Anime, movies, series, books and manga",
+      "title": "All your stories on one shelf",
+      "explore": "See what's trending",
+      "pause": "Pause animation",
+      "resume": "Resume animation"
+    },
+    "saga": {
+      "title": "One story, every format",
+      "body": "A saga brings together the manga, the anime, the movie and the book of one story. See at a glance what you have done, what is left and in which order it goes.",
+      "example": "Example of a saga",
+      "manga": "Volume 1",
+      "anime": "Season 1",
+      "movie": "The movie",
+      "book": "The novel",
+      "shelf": "One saga, four formats",
+      "explore": "Explore sagas"
+    },
+    "steps": {
+      "title": "How it works",
+      "search": "Search",
+      "searchBody": "Find any title across several sources at once.",
+      "add": "Save it",
+      "addBody": "Add it to your library and mark whether you are watching, reading or done with it.",
+      "track": "Track your progress",
+      "trackBody": "Keep count of episodes and chapters, and see your statistics."
+    },
+    "social": {
+      "title": "Share it with whoever you want",
+      "reviews": "Reviews",
+      "reviewsBody": "Rate it and say what you thought.",
+      "lists": "Lists",
+      "listsBody": "Make lists your way and share them.",
+      "follow": "People",
+      "followBody": "Follow other people and see what they start and finish.",
+      "privacy": "Privacy",
+      "privacyBody": "You choose how much of your profile others can see."
+    },
+    "closing": {
+      "title": "Start your shelf",
+      "body": "Free, with no ads and no tracking cookies."
+    },
+    "mock": {
+      "query": "Breaking Bad",
+      "result": "Breaking Bad",
+      "resultMovie": "El Camino: A Breaking Bad Movie",
+      "episode": "Episode {{current}} of {{total}}",
+      "review": "“Loved the ending. I would watch it again.”",
+      "reviewer": "@ana",
+      "list": "My favorites of the year",
+      "followers": "12 people follow you"
+    }
   },
   "search": {
     "title": "Search",

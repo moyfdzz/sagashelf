@@ -13,7 +13,12 @@ test("health endpoint answers 200", async ({ request }) => {
 test("home page renders", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { name: "SagaShelf" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "All your stories on one shelf",
+    }),
+  ).toBeVisible();
 });
 
 test("unknown URL shows the 404 page", async ({ page }) => {
