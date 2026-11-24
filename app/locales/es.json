@@ -47,14 +47,27 @@
     },
     "saga": {
       "title": "Una historia, todos sus formatos",
-      "body": "Una saga reúne el manga, el anime, la película y el libro de una misma historia. Ves de un vistazo qué llevas, qué te falta y en qué orden va.",
-      "example": "Ejemplo de una saga",
-      "manga": "Death Note",
-      "anime": "Death Note",
-      "movie": "Death Note (2006)",
-      "book": "Another Note",
-      "shelf": "Una saga, cuatro formatos",
-      "explore": "Explorar sagas"
+      "body": "Una saga reúne todos los formatos de una misma historia: el manga, el anime, la película o el libro que tenga. Ves de un vistazo qué llevas, qué te falta y en qué orden va.",
+      "explore": "Explorar sagas",
+      "examples": "Ejemplos de sagas",
+      "shelf_one": "{{name}} · {{count}} formato",
+      "shelf_other": "{{name}} · {{count}} formatos",
+      "naruto": {
+        "name": "Naruto",
+        "manga": "Naruto",
+        "anime": "Shippuden",
+        "movie": "The Last"
+      },
+      "dune": {
+        "name": "Dune",
+        "book": "Dune",
+        "movie": "Dune: Parte dos"
+      },
+      "onePunchMan": {
+        "name": "One-Punch Man",
+        "manga": "One-Punch Man",
+        "anime": "One-Punch Man"
+      }
     },
     "steps": {
       "title": "Cómo funciona",

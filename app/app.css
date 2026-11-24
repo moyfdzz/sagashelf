@@ -334,48 +334,42 @@ header[data-chrome] {
   }
 }
 
-/* Where each cover starts: stacked on the middle of the grid, each turned a little. That is half a
-   card and half a gap (1rem) from its place toward the middle, on two columns and then on four. */
-.home-fan:nth-child(1) {
-  --fan-x: calc(50% + 0.5rem);
-  --fan-y: calc(50% + 0.5rem);
-  --fan-r: -8deg;
-}
-.home-fan:nth-child(2) {
-  --fan-x: calc(-50% - 0.5rem);
-  --fan-y: calc(50% + 0.5rem);
-  --fan-r: 4deg;
-}
-.home-fan:nth-child(3) {
-  --fan-x: calc(50% + 0.5rem);
-  --fan-y: calc(-50% - 0.5rem);
-  --fan-r: -3deg;
-}
-.home-fan:nth-child(4) {
-  --fan-x: calc(-50% - 0.5rem);
-  --fan-y: calc(-50% - 0.5rem);
-  --fan-r: 7deg;
+/* Where each cover starts: dealt from one pile on the place of the first cover of its shelf, each
+   turned a little. That is one card and one gap per place to its left; the shelf's list uses the
+   same gap. Side by side (a wide screen) the shelves play one after the other. */
+.home-shelf-row {
+  --fan-gap: 0.375rem;
 }
 @media (width >= 40rem) {
-  .home-fan:nth-child(n) {
-    --fan-y: 0;
+  .home-shelf-row {
+    --fan-gap: 0.75rem;
   }
-  .home-fan:nth-child(1) {
-    --fan-x: calc(150% + 1.5rem);
+}
+.home-fan {
+  --fan-x: 0px;
+  --fan-r: -6deg;
+}
+.home-fan:nth-child(2) {
+  --fan-x: calc(-100% - var(--fan-gap));
+  --fan-r: 5deg;
+  --card-delay: 120ms;
+}
+.home-fan:nth-child(3) {
+  --fan-x: calc(-200% - 2 * var(--fan-gap));
+  --fan-r: -2deg;
+  --card-delay: 240ms;
+}
+@media (width >= 64rem) {
+  .home-shelf-row:nth-child(2) {
+    --row-delay: 350ms;
   }
-  .home-fan:nth-child(2) {
-    --fan-x: calc(50% + 0.5rem);
-  }
-  .home-fan:nth-child(3) {
-    --fan-x: calc(-50% - 0.5rem);
-  }
-  .home-fan:nth-child(4) {
-    --fan-x: calc(-150% - 1.5rem);
+  .home-shelf-row:nth-child(3) {
+    --row-delay: 700ms;
   }
 }
 
 [data-reveal="armed"] .home-fan {
-  transform: translate(var(--fan-x), var(--fan-y)) rotate(var(--fan-r));
+  transform: translateX(var(--fan-x)) rotate(var(--fan-r));
 }
 [data-reveal="armed"] :is(.home-shelf, .home-progress) {
   scale: 0 1;
@@ -400,22 +394,15 @@ header[data-chrome] {
   }
 }
 
-/* The deck holds for a moment, spreads with a soft stop, one cover after the other; then the shelf
-   grows and the caption rises. The cards of a list come up one after the other. */
+/* Each pile holds for a moment and is dealt with a soft stop, one cover after the other; then its
+   shelf grows and its caption rises. The cards of a list come up one after the other. */
 [data-reveal="play"] .home-fan {
-  transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1) 100ms;
-}
-[data-reveal="play"] .home-fan:nth-child(2) {
-  transition-delay: 160ms;
-}
-[data-reveal="play"] .home-fan:nth-child(3) {
-  transition-delay: 220ms;
-}
-[data-reveal="play"] .home-fan:nth-child(4) {
-  transition-delay: 280ms;
+  transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1)
+    calc(var(--row-delay, 0ms) + var(--card-delay, 0ms) + 100ms);
 }
 [data-reveal="play"] .home-shelf {
-  transition: scale 700ms cubic-bezier(0.22, 1, 0.36, 1) 700ms;
+  transition: scale 600ms cubic-bezier(0.22, 1, 0.36, 1)
+    calc(var(--row-delay, 0ms) + 450ms);
 }
 /* The bar of the progress drawing fills once its step is up. */
 [data-reveal="play"] .home-progress {
@@ -427,7 +414,7 @@ header[data-chrome] {
     clip-path 700ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 [data-reveal="play"] .home-caption {
-  transition-delay: 900ms;
+  transition-delay: calc(var(--row-delay, 0ms) + 650ms);
 }
 [data-reveal="play"] .home-reveal:nth-child(2) {
   transition-delay: 120ms;
