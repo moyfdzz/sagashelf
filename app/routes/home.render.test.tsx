@@ -90,20 +90,31 @@ describe("the home page", () => {
         (match) => match[1],
       );
     expect(kinds("Naruto")).toEqual(["manga", "anime", "movie"]);
-    expect(kinds("Dune")).toEqual(["book", "movie"]);
+    expect(kinds("Dune")).toEqual(["book", "movie", "series"]);
     expect(kinds("One-Punch Man")).toEqual(["manga", "anime"]);
-    for (const title of ["Shippuden", "The Last", "Dune: Parte dos"]) {
+    for (const title of [
+      "Shippuden",
+      "The Last",
+      "Dune: Parte dos",
+      "Dune: La profecía",
+    ]) {
       expect(shelves).toContain(title);
     }
     for (const caption of [
       "Naruto · 3 formatos",
-      "Dune · 2 formatos",
+      "Dune · 3 formatos",
       "One-Punch Man · 2 formatos",
     ]) {
       expect(shelves).toContain(`>${caption}</p>`);
     }
     // None of the titles of the hero (SAG-278).
-    for (const title of ["One Piece", "Death Note", "Titanic", "La Odisea"]) {
+    for (const title of [
+      "One Piece",
+      "Death Note",
+      "Titanic",
+      "Breaking Bad",
+      "La Odisea",
+    ]) {
       expect(shelves).not.toContain(title);
     }
   });
@@ -115,9 +126,13 @@ describe("the home page", () => {
       /<div aria-hidden="true"[^>]*home-bobbing[^>]*>([\s\S]*?)<\/div><button/.exec(
         html,
       )?.[1] ?? "";
-    const at = ["One Piece", "Death Note", "Titanic", "La Odisea"].map(
-      (title) => covers.indexOf(title),
-    );
+    const at = [
+      "One Piece",
+      "Death Note",
+      "Titanic",
+      "Breaking Bad",
+      "La Odisea",
+    ].map((title) => covers.indexOf(title));
     expect(at.every((index) => index >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   });

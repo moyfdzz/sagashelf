@@ -42,12 +42,13 @@
         "manga": "One Piece",
         "anime": "Death Note",
         "movie": "Titanic",
+        "series": "Breaking Bad",
         "book": "La Odisea"
       }
     },
     "saga": {
       "title": "Una historia, todos sus formatos",
-      "body": "Una saga reúne todos los formatos de una misma historia: el manga, el anime, la película o el libro que tenga. Ves de un vistazo qué llevas, qué te falta y en qué orden va.",
+      "body": "Una saga reúne todos los formatos de una misma historia: el manga, el anime, la película, la serie o el libro que tenga. Ves de un vistazo qué llevas, qué te falta y en qué orden va.",
       "explore": "Explorar sagas",
       "examples": "Ejemplos de sagas",
       "shelf_one": "{{name}} · {{count}} formato",
@@ -61,7 +62,8 @@
       "dune": {
         "name": "Dune",
         "book": "Dune",
-        "movie": "Dune: Parte dos"
+        "movie": "Dune: Parte dos",
+        "series": "Dune: La profecía"
       },
       "onePunchMan": {
         "name": "One-Punch Man",
