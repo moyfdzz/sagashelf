@@ -11,7 +11,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, useLocation } from "react-router";
 
@@ -23,13 +23,14 @@ import { LanguageSwitcher } from "~/components/LanguageSwitcher";
 import { LogoMark } from "~/components/LogoMark";
 import { ThemeSwitch } from "~/components/ThemeSwitch";
 import { cappedCount } from "~/lib/badge";
+import { panelOffset } from "~/lib/panel-offset";
 import type { Theme } from "~/lib/theme";
 
 const focusClass =
   "focus-visible:outline-accent focus-visible:outline-2 focus-visible:-outline-offset-2";
 
 const linkClass = (active: boolean) =>
-  `flex items-center gap-2 rounded-md px-3 py-2 text-lg font-semibold transition-colors xl:px-2 xl:text-base 2xl:gap-1.5 2xl:text-lg ${focusClass} ${
+  `flex items-center gap-2 rounded-md px-3 py-2 text-lg font-semibold transition-colors max-xl:flex-wrap max-xl:hyphens-auto max-xl:[overflow-wrap:anywhere] xl:px-2 xl:text-base 2xl:gap-1.5 2xl:text-lg ${focusClass} ${
     active ? "text-accent" : "text-fg-muted hover:text-accent"
   }`;
 
@@ -37,7 +38,7 @@ const authLinkClass = `text-fg-muted hover:text-accent rounded-md px-3 py-2 font
 
 const signUpClass = `bg-accent text-accent-fg rounded-md px-3 py-2 font-semibold transition hover:brightness-95 ${focusClass}`;
 
-const accountItemClass = `text-fg hover:bg-fg/10 block rounded-md px-3 py-2 font-semibold ${focusClass}`;
+const accountItemClass = `text-fg hover:bg-fg/10 block rounded-md px-3 py-2 font-semibold hyphens-auto [overflow-wrap:anywhere] ${focusClass}`;
 
 /**
  * The icon in front of a link of the row (SAG-157): drawn in the panel of a phone and from 1536 px,
@@ -48,8 +49,61 @@ function NavIcon({ icon: Icon }: { icon: LucideIcon }) {
   return (
     <Icon
       aria-hidden="true"
-      className="size-5 shrink-0 xl:hidden 2xl:block 2xl:size-4"
+      className="size-5 shrink-0 @max-[12rem]:hidden xl:hidden 2xl:block 2xl:size-4"
     />
+  );
+}
+
+/** One link of the header. Only what differs from a plain page link of the router is written. */
+type NavItem = {
+  icon: LucideIcon;
+  label: string;
+  to: string;
+  /** A session page: a plain anchor (ADR-018), whose highlight is read from the route. */
+  session?: boolean;
+  /** A count drawn as a pill after the word; zero or none draws nothing. */
+  badge?: number;
+  /** On the wide row it is a bell next to the account (SAG-263): the link is only in the panel. */
+  phoneOnly?: boolean;
+};
+
+/**
+ * Puts the open panel under the button, its right edge on the button's as always, then slides it so
+ * it stays inside the gutter of the page (SAG-280): with large text the button can sit at the left or
+ * in the middle of a row, and a panel tied to its right edge ran off the page. On a phone with normal
+ * text the button is at the end of the row, so nothing slides. The position is set on the element, not
+ * in the markup, which the strict policy of the page forbids (as in `NotesPreview`).
+ */
+function placePanel(element: HTMLElement, anchor: HTMLElement) {
+  const box = anchor.getBoundingClientRect();
+  const width = element.offsetWidth;
+  const wanted = box.right - width;
+  const slide = panelOffset({
+    iconLeft: wanted,
+    panelWidth: width,
+    viewportWidth: document.documentElement.clientWidth,
+    // The gutter of the header (`px-4`), which grows with the text.
+    margin: parseFloat(getComputedStyle(document.documentElement).fontSize),
+  });
+  element.style.setProperty("left", `${wanted + slide - box.left}px`);
+}
+
+/**
+ * The name of the app, which may break where a capital starts ("Saga" and "Shelf") when, and only
+ * when, it has no room: on a 320 px page with the text at 220% (SAG-280). `<wbr>` adds no text, so the
+ * name of the link stays whole.
+ */
+function AppName({ name }: { name: string }) {
+  // No lookbehind: Safari reads one only from 16.4.
+  const lowerThenUpper = name.search(/\p{Ll}\p{Lu}/u);
+  const cut = lowerThenUpper < 0 ? -1 : lowerThenUpper + 1;
+  if (cut <= 0) return <span>{name}</span>;
+  return (
+    <span>
+      {name.slice(0, cut)}
+      <wbr />
+      {name.slice(cut)}
+    </span>
   );
 }
 
@@ -57,59 +111,23 @@ function NavIcon({ icon: Icon }: { icon: LucideIcon }) {
  * The header. From 1280 px up it is one row: the logo, the navigation links, the language and theme
  * switches and the account (a menu for a signed-in person, sign-in and sign-up for a visitor). On a
  * phone (SAG-96, SAG-104) it is one row too: the logo and the name on the left, and on the right the
- * language (`ES` and `EN`), the theme switch and the "Menu" button. The links, and the account ones
- * under a divider, are in a panel that button shows, which opens right under it. The links are
- * written once: the panel is a wrapper that wide screens draw as if it were not there
- * (`xl:contents`), which is why the order of the wide row is spelled out (`xl:order-*`).
+ * language (`ES` and `EN`), the theme switch and the "Menu" button, whose word shows from 420 px; below
+ * 360 px the switches go to a second row. The links, and the account ones under a divider, are in a
+ * panel that button shows, which opens right under it. The links are written once: the panel is a
+ * wrapper that wide screens draw as if it were not there (`xl:contents`), which is why the order of
+ * the wide row is spelled out (`xl:order-*`).
  *
- * What fits was measured on 2026-11-03 (the Windows font of the development machine, so a phone
- * can differ by a few pixels): the logo and the name are 151 px, the language switch 69, the theme
- * switch 36, and the "Menu" button 96 with its word or 38 with only the icon, plus 16 px of gutter
- * on each side and 8 px between the pieces. With the word it needs 408 px, so the word is shown
- * from 420 px (a little room to spare). With only the icon it needs 350 px, so the row stays whole
- * from 360 px. Below that the switches go to a second row, as they did before SAG-104. The name of
- * the app keeps its size, and never shrinks or breaks, at any width.
+ * The widths behind those breakpoints, and the room left in the wide row, were measured: see
+ * `docs/header.md`. A new link, a larger icon or a wider word needs those measures again.
  *
- * On the wide row (measured on 2026-11-04) the Spanish word "Notificaciones" with a count of three digits
- * needs 1274 px inside the 1248 px that 1280 gives, so the links have 8 px of padding on each side from
- * 1280 px up (12 px on a phone, where the panel needs the room to be tapped). "Social" (SAG-115) did
- * not fit in the 22 px that were left, so from 1280 px up the links are 16 px instead of 18. Measured
- * on 2026-11-05 with all of that, at 1280 px: one row, with about 16 px to spare in Spanish and 49 in
- * English. The row has the same width up to 1535 px. From 1536 px the row is 256 px wider, so the
- * links are 18 px again (SAG-139), with about 206 px to spare in Spanish and 243 in English, measured
- * on 2026-11-05. A picture in place of the word "Cuenta" (SAG-109) makes the account button 31 px
- * narrower in Spanish and 40 in English. A new link needs those measures again.
+ * On the wide row the notifications are a bell next to the account (`NotificationBell`, SAG-263); on a
+ * phone they are a link of the panel with a pill, so the "Menu" button carries the count too (a bubble
+ * over its corner, which adds no width, SAG-106) and its name says how many are pending.
  *
- * "Trending" (SAG-261) took the place of "Statistics", which moved to the account links, because the
- * wide row has no room for one more link. Measured on 2026-11-12 by drawing the header and finding the
- * narrowest window where it stays on one row: the same width before and after the change, in Spanish
- * and in English, with 0, 5 and 150 notifications. The same measure found that on that machine the
- * Spanish row of a signed-in person with at least one unread notification already wraps to two rows
- * between 1280 and 1535 px (before this change too), which the numbers above do not say.
- *
- * Icons (SAG-157): each link has one in front of the word in the panel of a phone, and in the wide row
- * only from 1536 px; from 1280 to 1535 px the links are words only.
- *
- * The bell (SAG-263): on the wide row the link to the notifications is not a word but a bell, with the
- * count in a small circle over its corner (`NotificationBell`), at the end of the row next to the account.
- * The word stays in the panel of a phone. Measured on 2026-11-13 with the real scrollbar strip (15 px,
- * Chromium without `--hide-scrollbars`) and a signed-in person, free room in the row (the same with no
- * unread and with "99+", since the circle hangs over the corner): at 1280 px 96 px in Spanish and 124 in
- * English; at 1535 px 111 and 139; at 1536 px, with the icons, 139 and 169. Before the bell the room was
- * 13, 28 and 69 in Spanish with no unread, and the Spanish row with "99+" wrapped to two rows from 1280 to
- * 1535 px (from 1536 px it had room). The row has no more
- * room above 1536 px (the container stops there). A new link, or a larger icon, needs those measures
- * again. The icons of the account links are in `AccountLinks`; they are in a menu, so their width does
- * not matter.
- *
- * A signed-in person also has the link to their notifications (SAG-102) with the number of things
- * that wait for them: the unread notifications and the follow requests to answer (SAG-108). On the
- * wide row it is the bell (SAG-263, above); on a phone it is inside the panel with its word and a
- * pill with the number, so the "Menu" button carries that number too (a bubble over its corner, which
- * adds no width to the row, SAG-106) and its name says how many are pending.
- *
- * The panel closes with Escape (which gives the focus back to the button), with a click outside and
- * when the route changes, since the links to the router's pages do not load a new document.
+ * With large text the button can leave the end of the row, so the panel slides to stay on the page
+ * (`placePanel`, SAG-280). It closes with Escape (which gives the focus back to the
+ * button), with a click outside and when the route changes, since the links to the router's pages do
+ * not load a new document.
  */
 export function Navbar({
   savedTheme,
@@ -163,43 +181,27 @@ export function Navbar({
     };
   }, [open]);
 
+  // Places the open panel, and again when the window changes (a turned phone moves the button).
+  useLayoutEffect(() => {
+    const element = panel.current;
+    const anchor = button.current;
+    // Each opening places it again, so a closed panel keeps its last place.
+    if (!open || !element || !anchor) return;
+    const place = () => placePanel(element, anchor);
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open]);
+
   // A visitor has none, whatever the page was given.
   const unread = signedIn ? unreadCount : 0;
   // 99 is the most the header counts to; one more says "99+".
   const shown = cappedCount(unread);
-  // The library and the notifications are session pages, so they are plain anchors (ADR-018) and
-  // their highlight is read from the route. The other pages are the router's.
-  const navItems: {
-    icon: LucideIcon;
-    label: string;
-    to: string;
-    session: boolean;
-    badge: number;
-    /** On the wide row it is a bell next to the account (SAG-263): the link is only in the panel. */
-    phoneOnly?: boolean;
-  }[] = [
-    { icon: House, label: t("nav.home"), to: "/", session: false, badge: 0 },
-    {
-      icon: Search,
-      label: t("nav.search"),
-      to: "/search",
-      session: false,
-      badge: 0,
-    },
-    {
-      icon: Layers,
-      label: t("nav.sagas"),
-      to: "/sagas",
-      session: false,
-      badge: 0,
-    },
-    {
-      icon: TrendingUp,
-      label: t("nav.trending"),
-      to: "/trending",
-      session: false,
-      badge: 0,
-    },
+  const navItems: NavItem[] = [
+    { icon: House, label: t("nav.home"), to: "/" },
+    { icon: Search, label: t("nav.search"), to: "/search" },
+    { icon: Layers, label: t("nav.sagas"), to: "/sagas" },
+    { icon: TrendingUp, label: t("nav.trending"), to: "/trending" },
     ...(signedIn
       ? [
           {
@@ -207,15 +209,8 @@ export function Navbar({
             label: t("nav.library"),
             to: "/library",
             session: true,
-            badge: 0,
           },
-          {
-            icon: Users,
-            label: t("nav.social"),
-            to: "/social",
-            session: false,
-            badge: 0,
-          },
+          { icon: Users, label: t("nav.social"), to: "/social" },
           {
             icon: Bell,
             label: t("nav.notifications"),
@@ -228,8 +223,6 @@ export function Navbar({
             icon: Sparkles,
             label: t("nav.recommendations"),
             to: "/recommendations",
-            session: false,
-            badge: 0,
           },
         ]
       : []),
@@ -240,10 +233,10 @@ export function Navbar({
       <div className="container mx-auto flex flex-wrap items-center gap-x-2 gap-y-2 px-4 py-3 xl:gap-x-4">
         <Link
           to="/"
-          className="text-accent mr-auto flex min-h-10 shrink-0 items-center gap-2 text-xl font-bold sm:text-2xl whitespace-nowrap xl:order-1 xl:mr-0"
+          className="text-accent mr-auto flex min-h-10 items-center gap-2 text-xl font-bold sm:text-2xl xl:order-1 xl:mr-0"
         >
           <LogoMark className="h-8 w-8 shrink-0" />
-          {t("app.name")}
+          <AppName name={t("app.name")} />
         </Link>
         <div className="flex items-center gap-2 max-[360px]:order-3 max-[360px]:basis-full xl:order-3 xl:gap-4">
           <LanguageSwitcher />
@@ -282,7 +275,7 @@ export function Navbar({
           <div
             ref={panel}
             id={panelId}
-            className={`border-border bg-surface-raised absolute top-full right-0 z-50 mt-2 w-[min(20rem,calc(100vw-2rem))] flex-col gap-2 rounded-md border p-2 shadow-lg xl:contents ${
+            className={`border-border bg-surface-raised absolute top-full left-0 z-50 mt-2 w-[min(20rem,calc(100vw-2rem))] flex-col max-xl:@container gap-2 rounded-md border p-2 shadow-lg xl:contents ${
               open ? "flex" : "hidden"
             }`}
           >
@@ -305,11 +298,11 @@ export function Navbar({
                         >
                           <NavIcon icon={item.icon} />
                           {item.label}
-                          {item.badge > 0 ? (
+                          {item.badge ? (
                             <>
                               <span
                                 aria-hidden="true"
-                                className="bg-accent text-accent-fg inline-block min-w-6 rounded-full px-1.5 text-center text-sm font-bold"
+                                className="bg-accent text-accent-fg inline-block min-w-6 shrink-0 rounded-full px-1.5 text-center text-sm font-bold"
                               >
                                 {shown}
                               </span>

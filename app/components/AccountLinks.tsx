@@ -14,20 +14,26 @@ import { AccountAvatar } from "~/components/AccountAvatar";
 
 /**
  * The icon and the word of a link of the account (SAG-157). The icon sits in a box as wide as the
- * picture of the profile link (28 px), so the words of every row start at the same place, and it is
- * hidden from a screen reader because the word names the link.
+ * picture of the person (28 px), so the words of every row start at the same place, and it is hidden
+ * from a screen reader because the word names the link. `mark` draws something else in that box: the
+ * picture of the profile link (SAG-280: one layout, with a picture or with the icon).
  */
 export function AccountItemLabel({
   icon: Icon,
+  mark,
   children,
 }: {
   icon: LucideIcon;
+  mark?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <span className="flex items-center gap-2">
-      <span aria-hidden="true" className="flex w-7 shrink-0 justify-center">
-        <Icon className="size-5" />
+      <span
+        aria-hidden="true"
+        className="flex w-7 shrink-0 justify-center @max-[12rem]:hidden"
+      >
+        {mark ?? <Icon className="size-5" />}
       </span>
       {children}
     </span>
@@ -65,22 +71,21 @@ export function AccountLinks({
       {username ? (
         <li>
           <a href={`/u/${encodeURIComponent(username)}`} className={itemClass}>
-            {withAvatar || avatarUrl ? (
-              <span className="flex items-center gap-2">
-                {/* The link says what it is, so a screen reader skips the picture. */}
-                <AccountAvatar
-                  avatarUrl={avatarUrl}
-                  username={username}
-                  alt={t("nav.profile")}
-                  lazy
-                />
-                {t("nav.profile")}
-              </span>
-            ) : (
-              <AccountItemLabel icon={User}>
-                {t("nav.profile")}
-              </AccountItemLabel>
-            )}
+            <AccountItemLabel
+              icon={User}
+              mark={
+                withAvatar || avatarUrl ? (
+                  <AccountAvatar
+                    avatarUrl={avatarUrl}
+                    username={username}
+                    alt={t("nav.profile")}
+                    lazy
+                  />
+                ) : undefined
+              }
+            >
+              {t("nav.profile")}
+            </AccountItemLabel>
           </a>
         </li>
       ) : null}

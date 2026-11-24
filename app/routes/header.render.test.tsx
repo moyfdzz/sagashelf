@@ -261,8 +261,8 @@ describe("the header on a phone (SAG-104)", () => {
     const html = await render(<Navbar savedTheme={null} signedIn />);
     const at = (text: string) => html.indexOf(text);
 
-    expect(at("SagaShelf")).toBeGreaterThan(-1);
-    expect(at("SagaShelf")).toBeLessThan(at('action="/api/locale"'));
+    expect(at("Saga<wbr/>Shelf")).toBeGreaterThan(-1);
+    expect(at("Saga<wbr/>Shelf")).toBeLessThan(at('action="/api/locale"'));
     expect(at('action="/api/locale"')).toBeLessThan(at('role="switch"'));
     expect(at('role="switch"')).toBeLessThan(at("aria-expanded"));
   });
@@ -273,12 +273,14 @@ describe("the header on a phone (SAG-104)", () => {
 
     expect(logo.filter((name) => /^order-/.test(name))).toEqual([]);
     expect(logo).toContain("xl:order-1");
-    // The name of the app never shrinks or breaks, at any width. It is one step smaller below 640 px
-    // so it still fits a 320 px phone with the text at 200% (SAG-257).
-    expect(logo).toContain("shrink-0");
-    expect(logo).toContain("whitespace-nowrap");
+    // The name of the app is one step smaller below 640 px (SAG-257). It may break between "Saga"
+    // and "Shelf", and only there, when it has no room: on a 320 px page with the text at 220%
+    // (SAG-280), so the logo may shrink and must not keep the name on one line.
+    expect(logo).not.toContain("shrink-0");
+    expect(logo).not.toContain("whitespace-nowrap");
     expect(logo).toContain("text-xl");
     expect(logo).toContain("sm:text-2xl");
+    expect(html).toContain("<span>Saga<wbr/>Shelf</span>");
   });
 
   it("gives the switches of the header a height of 40 px (SAG-252)", async () => {
@@ -290,7 +292,7 @@ describe("the header on a phone (SAG-104)", () => {
     expect(language).toContain("min-h-10");
   });
 
-  it("opens the panel under the button: both are in one box, and the panel hangs from its bottom, right-aligned", async () => {
+  it("opens the panel under the button: both are in one box, and the panel hangs from its bottom (placed sideways when it opens)", async () => {
     const html = await render(<Navbar savedTheme={null} signedIn />);
     const button = tag(html, /<button [^>]*aria-expanded[^>]*>/);
     const id = button.match(/aria-controls="([^"]+)"/)?.[1] ?? "";
@@ -303,7 +305,7 @@ describe("the header on a phone (SAG-104)", () => {
 
     expect(id).not.toBe("");
     expect(box?.[2]).toBe(id);
-    for (const name of ["absolute", "top-full", "right-0", "z-50", "shadow-lg"])
+    for (const name of ["absolute", "top-full", "left-0", "z-50", "shadow-lg"])
       expect(panel).toContain(name);
     expect(panel).toContain("border");
     expect(panel).toContain("rounded-md");
