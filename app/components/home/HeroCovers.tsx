@@ -6,12 +6,25 @@ import { FormatCard, sagaFormats } from "~/components/home/FormatCard";
 import { iconButtonClass } from "~/lib/ui";
 
 /**
- * The four covers of the hero, each a famous title of its format (SAG-278), tilted, each floating
+ * The five covers of the hero, each a famous title of its format (SAG-278), three above and two
+ * below between them (SAG-279), tilted, each floating
  * up and down at its own pace for as long as the page is open (`home-bob` in app/app.css). Motion
  * that starts by itself and lasts more than 5 s needs a way to stop it (WCAG 2.2.2), so a button
  * pauses and resumes it. A person who asked for less motion gets still covers and no button. The
  * covers are only a picture: hidden from a screen reader.
  */
+// Each cover spans two of six columns, so the two of the second row start between those above. The
+// second of the top row and the last of the bottom row sit lower; the row gap is larger than that
+// offset plus the float, so a cover never floats into the one above it. Whole class names: Tailwind
+// only generates what it can read.
+const coverPlaces = [
+  "col-span-2 h-44",
+  "col-span-2 h-44 translate-y-6",
+  "col-span-2 h-44",
+  "col-span-2 col-start-2 h-44",
+  "col-span-2 h-44 translate-y-6",
+];
+
 export function HeroCovers() {
   const { t } = useTranslation();
   const [paused, setPaused] = useState(false);
@@ -22,13 +35,10 @@ export function HeroCovers() {
       <div
         aria-hidden="true"
         data-paused={paused ? "" : undefined}
-        className="home-bobbing grid w-80 -rotate-6 grid-cols-2 gap-4"
+        className="home-bobbing grid w-104 -rotate-6 grid-cols-6 gap-x-3 gap-y-12"
       >
         {sagaFormats.map((format, index) => (
-          <div
-            key={format}
-            className={index % 2 === 1 ? "h-52 translate-y-8" : "h-52"}
-          >
+          <div key={format} className={coverPlaces[index]}>
             <div className="home-bob h-full">
               <FormatCard
                 format={format}

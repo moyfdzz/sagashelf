@@ -2,17 +2,25 @@ import {
   BookMarked,
   BookOpen,
   Clapperboard,
+  MonitorPlay,
   Tv,
   type LucideIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-/** The four formats of the drawn covers of the home (SAG-277). */
-export const sagaFormats = ["manga", "anime", "movie", "book"] as const;
+/** The five formats of the drawn covers of the home (SAG-277, series since SAG-279). */
+export const sagaFormats = [
+  "manga",
+  "anime",
+  "movie",
+  "series",
+  "book",
+] as const;
 export type SagaFormat = (typeof sagaFormats)[number];
 
 // Each format is drawn as its object on a shelf (SAG-278): a slim manga volume with a narrow spine, a
-// hardcover book with a wide one, a TV for an anime and a strip of film for a movie. The outer box
+// hardcover book with a wide one, a TV for an anime, a strip of film for a movie and a tablet with the
+// progress bar of a streaming player for a series (SAG-279). The outer box
 // (`shell`) is the object; the inner one (`face`) is the cover or the screen, in the colors of its
 // content type (app/app.css). The dark of the TV and the film is the header's, whose text colors are
 // already checked against it. Whole class names: Tailwind only generates what it can read.
@@ -40,6 +48,13 @@ const looks: Record<
       "ring-border rounded-md bg-(--header-bg) px-3 py-1.5 ring-1 before:absolute before:inset-y-1.5 before:left-1 before:w-1 before:bg-[repeating-linear-gradient(to_bottom,var(--header-muted)_0_4px,transparent_4px_9px)] before:content-[''] after:absolute after:inset-y-1.5 after:right-1 after:w-1 after:bg-[repeating-linear-gradient(to_bottom,var(--header-muted)_0_4px,transparent_4px_9px)] after:content-['']",
     face: "from-type-movie-bg text-type-movie-fg rounded-sm",
     dot: "bg-type-movie-dot",
+  },
+  series: {
+    icon: MonitorPlay,
+    // A thinner frame than the TV's and no stand; the progress bar is drawn below the screen.
+    shell: "ring-border rounded-lg bg-(--header-bg) p-1 ring-1",
+    face: "from-type-series-bg text-type-series-fg rounded-sm",
+    dot: "bg-type-series-dot",
   },
   book: {
     icon: BookMarked,
@@ -111,6 +126,15 @@ export function FormatCard({
           aria-hidden="true"
           className="mx-auto mt-1 h-1 w-1/3 shrink-0 rounded-full bg-(--header-muted)"
         />
+      ) : null}
+      {/* The progress bar of the player of the tablet, partly watched. */}
+      {format === "series" ? (
+        <span
+          aria-hidden="true"
+          className="mx-1 mt-1 h-1 shrink-0 rounded-full bg-(--header-muted)"
+        >
+          <span className="bg-type-series-dot block h-full w-2/5 rounded-full" />
+        </span>
       ) : null}
     </div>
   );

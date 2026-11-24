@@ -13,7 +13,7 @@ type Shelf = {
 /**
  * What a saga is, as a small bookcase that plays by itself when it comes into view (SAG-277,
  * SAG-278). Three famous sagas, each with only the formats it really has: a saga groups whatever a
- * story has, two formats or four. On each shelf the covers start as one stacked pile and are dealt
+ * story has, two formats or more. On each shelf the covers start as one stacked pile and are dealt
  * into their places; then the shelf grows and its caption appears (`home-fan`, `home-shelf` and
  * `home-caption` in app/app.css). Each shelf plays when it comes into view, so on a phone, where
  * they are one under the other, each is seen playing; side by side they play one after the other.
@@ -34,6 +34,7 @@ export function SagaStory() {
       covers: [
         { format: "book", title: t("home.saga.dune.book") },
         { format: "movie", title: t("home.saga.dune.movie") },
+        { format: "series", title: t("home.saga.dune.series") },
       ],
     },
     {

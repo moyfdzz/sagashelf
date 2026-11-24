@@ -42,12 +42,13 @@
         "manga": "One Piece",
         "anime": "Death Note",
         "movie": "Titanic",
+        "series": "Breaking Bad",
         "book": "The Odyssey"
       }
     },
     "saga": {
       "title": "One story, every format",
-      "body": "A saga brings together every format of one story: whatever manga, anime, movie or book it has. See at a glance what you have done, what is left and in which order it goes.",
+      "body": "A saga brings together every format of one story: whatever manga, anime, movie, series or book it has. See at a glance what you have done, what is left and in which order it goes.",
       "explore": "Explore sagas",
       "examples": "Examples of sagas",
       "shelf_one": "{{name}} · {{count}} format",
@@ -61,7 +62,8 @@
       "dune": {
         "name": "Dune",
         "book": "Dune",
-        "movie": "Dune: Part Two"
+        "movie": "Dune: Part Two",
+        "series": "Dune: Prophecy"
       },
       "onePunchMan": {
         "name": "One-Punch Man",

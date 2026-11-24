@@ -324,6 +324,10 @@ header[data-chrome] {
   animation-duration: 6.5s;
   animation-delay: -1s;
 }
+.home-bobbing > :nth-child(5) .home-bob {
+  animation-duration: 7.5s;
+  animation-delay: -3s;
+}
 .home-bobbing[data-paused] .home-bob {
   animation-play-state: paused;
 }

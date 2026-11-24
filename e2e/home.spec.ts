@@ -116,3 +116,25 @@ test.describe("the floating covers of the hero", () => {
     await expect.poll(state).toBe("running");
   });
 });
+
+// Three covers of a shelf fit a 320 px phone exactly; the Dune shelf has three since its series
+// (SAG-279), the widest drawn object.
+test.describe("on a 320 px phone", () => {
+  test.use({ viewport: { width: 320, height: 800 } });
+
+  test("the Dune shelf shows its series and the page does not scroll sideways", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    const dune = page.getByRole("list", { name: "Dune", exact: true });
+    await expect(dune.getByText("Dune: La profecía")).toBeVisible();
+    await expect(dune.getByText("Serie", { exact: true })).toBeVisible();
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+});
