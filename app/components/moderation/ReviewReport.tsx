@@ -37,7 +37,7 @@ export function ReviewReport({
   isProtected: boolean;
 }) {
   const { t } = useTranslation();
-  const { formatPanelTime } = useFormatters();
+  const { formatMoment } = useFormatters();
 
   if (!review) {
     return (
@@ -70,7 +70,7 @@ export function ReviewReport({
             review.spoiler
               ? "admin.moderation.reviews.askedDone"
               : "admin.moderation.reviews.askedWaiting",
-            { time: formatPanelTime(review.spoilerRequestedAt ?? 0) },
+            { time: formatMoment(review.spoilerRequestedAt ?? 0) },
           )}
         </p>
       ) : null}

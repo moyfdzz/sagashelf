@@ -19,9 +19,11 @@ import { Footer } from "~/components/Footer";
 import { SkipLink } from "~/components/SkipLink";
 import { Navbar } from "~/components/Navbar";
 import { authMiddleware } from "~/middleware/clerk";
+import { fallbackTimeZone, ViewerTimeZone } from "~/lib/format";
 import { contentId } from "~/lib/skip";
 import { readTheme } from "~/lib/theme";
 import { getLocale, i18nextMiddleware } from "~/middleware/i18next";
+import { zoneOrFallback } from "~server/account/time-zone";
 import { getHeaderState } from "~server/auth/header-facts";
 import { isSignedIn } from "~server/auth/signed-in";
 import { getAnalyticsEnabled } from "~server/runtime-env";
@@ -39,10 +41,8 @@ export const links: Route.LinksFunction = () => [
 export async function loader(args: Route.LoaderArgs) {
   const { context, request } = args;
   const signedIn = await isSignedIn(args);
-  // One read for the three facts of the header, and none for a visitor.
-  const header = signedIn
-    ? await getHeaderState(args)
-    : { isAdmin: false, username: null, avatarUrl: null, unread: 0 };
+  // One read for what the pages need to know about the person, and none for a visitor.
+  const header = signedIn ? await getHeaderState(args) : null;
   return data({
     locale: getLocale(context),
     // The mode the person chose with the switch. With none, the page follows the system.
@@ -52,16 +52,19 @@ export async function loader(args: Route.LoaderArgs) {
     signedIn,
     // Also a yes or no: the link to the administration is for an administrator (SAG-95). It is read
     // only for a person with a session, and the pages of the administration check the role again.
-    isAdmin: header.isAdmin,
+    isAdmin: header?.isAdmin ?? false,
     // The username, for the link "Perfil" of the account menu (SAG-114).
-    username: header.username,
+    username: header?.username ?? null,
     // The picture of the person, in place of the word "Cuenta" in the header (SAG-109).
-    avatarUrl: header.avatarUrl,
+    avatarUrl: header?.avatarUrl ?? null,
     // How many notifications are unread, for the link in the header (SAG-102). 99 is the most shown.
-    unread: header.unread,
+    unread: header?.unread ?? 0,
+    // The zone every page shows times in (SAG-281, ADR-068): decided here, so the server and the
+    // browser write the same text.
+    timeZone: zoneOrFallback(header?.timeZone),
     // Whether the pages load the tracker of the analytics (SAG-24, ADR-050): only where the
     // deployment switched it on, and never for an administrator, so the owner's visits are not counted.
-    analytics: getAnalyticsEnabled() && !header.isAdmin,
+    analytics: getAnalyticsEnabled() && !header?.isAdmin,
   });
 }
 
@@ -75,6 +78,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const username = rootData?.username ?? null;
   const avatarUrl = rootData?.avatarUrl ?? null;
   const analytics = rootData?.analytics ?? false;
+  const timeZone = rootData?.timeZone ?? fallbackTimeZone;
 
   return (
     <html
@@ -102,7 +106,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {/* The target of the skip link: it takes the focus by script or by the link, never by Tab,
             and it is not a control, so it shows no ring. */}
         <div id={contentId} tabIndex={-1} className="grow focus:outline-none">
-          {children}
+          <ViewerTimeZone value={timeZone}>{children}</ViewerTimeZone>
         </div>
         <Footer />
         {analytics && <Analytics />}

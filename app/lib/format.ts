@@ -1,26 +1,58 @@
+import { createContext, useContext } from "react";
 import { useTranslation } from "react-i18next";
 
-// Server and browser must print the same text while hydrating, so dates use a
-// fixed time zone instead of each machine's own. Pass the user's zone once it is known.
-export const defaultTimeZone = "UTC";
+// Server and browser must print the same text while hydrating, so no date is written in the
+// zone of the machine that draws it (ADR-068). There are two kinds of dates:
+// - a calendar day (a viewing, an air date), which reads the same everywhere: `formatDate`;
+// - a moment (when something happened), read in the zone of the person: `formatMoment`.
+
+/** A calendar day is stored and passed around as midnight UTC, so it is written in UTC. */
+const calendarDayZone = "UTC";
 
 /**
- * The moderation panel is read by the owner in Monterrey, so its times are shown there (SAG-154,
- * ADR-042). A fixed zone keeps server and browser printing the same text. Mexico has no daylight
- * saving time since 2022, and the zone database would handle it if that changed. Every other page
- * stays in `defaultTimeZone`.
+ * The zone for a visitor and for a person who has not chosen one. The same as the one of
+ * `server/account/time-zone.ts`, which this code cannot import (a test keeps both equal).
  */
-export const adminTimeZone = "America/Monterrey";
+export const fallbackTimeZone = "America/Mexico_City";
 
+/**
+ * The zone of the person who is looking, as the server decided it. `app/root.tsx` provides it, so
+ * the browser uses the value the server drew the page with.
+ */
+export const ViewerTimeZone = createContext(fallbackTimeZone);
+
+/** A calendar day. Never for a moment: in most zones its day is not the day of UTC. */
 export function formatDate(
   value: Date | number,
   locale: string,
   options: Intl.DateTimeFormatOptions = { dateStyle: "long" },
-  timeZone: string = defaultTimeZone,
 ): string {
-  return new Intl.DateTimeFormat(locale, { timeZone, ...options }).format(
-    value,
-  );
+  return new Intl.DateTimeFormat(locale, {
+    ...options,
+    timeZone: calendarDayZone,
+  }).format(value);
+}
+
+/**
+ * A moment in `timeZone`. An older browser may not know a zone the server does: it gets the
+ * fallback instead of an error that would take the whole page down.
+ */
+export function formatMoment(
+  value: Date | number,
+  locale: string,
+  timeZone: string,
+  options: Intl.DateTimeFormatOptions = {
+    dateStyle: "medium",
+    timeStyle: "short",
+  },
+): string {
+  const formatter = (zone: string) =>
+    new Intl.DateTimeFormat(locale, { ...options, timeZone: zone });
+  try {
+    return formatter(timeZone).format(value);
+  } catch {
+    return formatter(fallbackTimeZone).format(value);
+  }
 }
 
 export function formatNumber(
@@ -70,18 +102,15 @@ export function formatRelativeTime(
 export function useFormatters() {
   const { i18n } = useTranslation();
   const locale = i18n.language;
+  const timeZone = useContext(ViewerTimeZone);
 
   return {
     formatDate: (value: Date | number, options?: Intl.DateTimeFormatOptions) =>
       formatDate(value, locale, options),
-    /** A date and a time in the zone of the moderation panel: the one rule for its three lists. */
-    formatPanelTime: (value: Date | number) =>
-      formatDate(
-        value,
-        locale,
-        { dateStyle: "medium", timeStyle: "short" },
-        adminTimeZone,
-      ),
+    formatMoment: (
+      value: Date | number,
+      options?: Intl.DateTimeFormatOptions,
+    ) => formatMoment(value, locale, timeZone, options),
     formatNumber: (value: number, options?: Intl.NumberFormatOptions) =>
       formatNumber(value, locale, options),
     formatRelativeTime: (value: Date | number) =>

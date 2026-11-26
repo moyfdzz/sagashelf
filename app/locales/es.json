@@ -259,7 +259,7 @@
       "viewProfile": "Ver mi perfil público",
       "timeZone": "Zona horaria",
       "timeZoneNone": "Sin elegir (hora de Ciudad de México)",
-      "timeZoneHint": "Decide qué día se guarda cuando empiezas o terminas un título. Si no eliges una, se usa la hora de Ciudad de México.",
+      "timeZoneHint": "Decide las horas que ves y qué día se guarda cuando empiezas o terminas un título. Si no eliges una, se usa la hora de Ciudad de México.",
       "timeZoneUseBrowser": "Usar la de mi navegador: {{zone}}"
     },
     "data": {
@@ -356,7 +356,6 @@
       },
       "log": {
         "title": "Últimos envíos",
-        "times": "Las horas están en UTC.",
         "empty": "Todavía no hay envíos.",
         "delivered": "Entregado",
         "failed": "No entregado",

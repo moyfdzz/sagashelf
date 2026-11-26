@@ -16,7 +16,7 @@ export function TitlePanels({
   type: StatsPageData["type"];
 }) {
   const { t } = useTranslation();
-  const { formatNumber, formatDate } = useFormatters();
+  const { formatNumber, formatMoment } = useFormatters();
   const { monthName, withYear, hours } = useStatsHelpers(type);
   const rewatchLine = (entry: (typeof stats.mostRewatched)[number]) => {
     const times = t("stats.rewatched.times", { count: entry.rewatches });
@@ -134,9 +134,7 @@ export function TitlePanels({
                   </span>
                 </span>
                 <span className="text-fg-muted text-sm tabular-nums">
-                  {formatDate(new Date(`${entry.addedOn}T00:00:00Z`), {
-                    dateStyle: "medium",
-                  })}
+                  {formatMoment(entry.addedAt, { dateStyle: "medium" })}
                 </span>
               </li>
             ))}

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  adminTimeZone,
+  fallbackTimeZone,
   formatDate,
   formatList,
+  formatMoment,
   formatNumber,
   formatRelativeTime,
 } from "./format";
@@ -16,30 +17,58 @@ describe("formatDate", () => {
     expect(formatDate(date, "en")).toBe("October 20, 2026");
   });
 
-  it("uses a fixed time zone so server and browser agree", () => {
-    expect(formatDate(date, "en", { dateStyle: "short" }, "Asia/Tokyo")).toBe(
-      "10/21/26",
-    );
-    expect(formatDate(date, "en", { dateStyle: "short" })).toBe("10/20/26");
+  it("writes a calendar day as that day, whatever the zone of anybody", () => {
+    // How a viewing or an air date arrives: midnight UTC of that day. In Mexico City that moment
+    // is still the 4th, and the page must say the 5th.
+    const day = Date.parse("2026-11-05T00:00:00Z");
+
+    expect(formatDate(day, "en", { dateStyle: "short" })).toBe("11/5/26");
+    // A zone slipped into the options changes nothing.
+    expect(
+      formatDate(day, "en", {
+        dateStyle: "short",
+        timeZone: "America/Mexico_City",
+      }),
+    ).toBe("11/5/26");
   });
 });
 
-describe("adminTimeZone (SAG-154)", () => {
-  it("is Monterrey: 22:35 UTC is 16:35, in both languages, and the day can change", () => {
-    const at = new Date("2026-11-06T22:35:00Z");
-    const options = { timeStyle: "short" } as const;
+describe("formatMoment (SAG-281)", () => {
+  const at = new Date("2026-11-07T03:00:00Z");
+  const time = { timeStyle: "short" } as const;
 
-    expect(formatDate(at, "en", options, adminTimeZone)).toBe("4:35 PM");
-    expect(formatDate(at, "es", options, adminTimeZone)).toBe("16:35");
-    // 03:00 UTC is still the day before in Monterrey.
-    expect(
-      formatDate(
-        new Date("2026-11-07T03:00:00Z"),
-        "en",
-        { dateStyle: "short" },
-        adminTimeZone,
-      ),
-    ).toBe("11/6/26");
+  it("writes a date and a time in the zone it is given, in both languages", () => {
+    // 9 pm on the 6th in Mexico City, which the app used to show as 3:00 on the 7th.
+    expect(formatMoment(at, "es", "America/Mexico_City")).toBe(
+      "6 nov 2026, 21:00",
+    );
+    expect(formatMoment(at, "en", "America/Mexico_City")).toMatch(
+      /^Nov 6, 2026, 9:00\sPM$/,
+    );
+    expect(formatMoment(at, "es", "Asia/Tokyo")).toBe("7 nov 2026, 12:00");
+    expect(formatMoment(at, "es", "UTC", time)).toBe("3:00");
+  });
+
+  it("changes the day with the zone when only the date is asked for", () => {
+    const date = { dateStyle: "medium" } as const;
+
+    expect(formatMoment(at, "es", "America/Mexico_City", date)).toBe(
+      "6 nov 2026",
+    );
+    expect(formatMoment(at, "es", "Europe/Madrid", date)).toBe("7 nov 2026");
+  });
+
+  it("follows the daylight saving time of a zone that has it", () => {
+    const madrid = (iso: string) =>
+      formatMoment(new Date(iso), "es", "Europe/Madrid", time);
+
+    expect(madrid("2026-07-01T12:00:00Z")).toBe("14:00");
+    expect(madrid("2026-12-01T12:00:00Z")).toBe("13:00");
+  });
+
+  it("uses the fallback zone, not an error, for a zone this runtime does not know", () => {
+    expect(formatMoment(at, "es", "Mars/Olympus")).toBe("6 nov 2026, 21:00");
+    expect(fallbackTimeZone).toBe("America/Mexico_City");
   });
 });
 

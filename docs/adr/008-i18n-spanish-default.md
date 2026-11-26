@@ -1,6 +1,6 @@
 # ADR-008: Spanish by default, English selectable
 
-- **Status:** Accepted
+- **Status:** Accepted. The fixed UTC time zone of the formats is superseded by [ADR-068](068-viewer-time-zone.md); the rest stands.
 - **Date:** 2026-10-20
 - **Implementation:** Done (SAG-8). The profile language is set in the settings page (SAG-12); titles and synopses are kept per language (SAG-47, ADR-016).
 - **Tickets:** SAG-8, SAG-12, SAG-31
@@ -18,7 +18,7 @@ Adding a language later is expensive, and adding it at the start is cheap. The a
 - **Messages:** `app/locales/es.json` is the source of truth and `en.json` must have exactly the same keys. Keys are typed, so an unknown key fails `npm run typecheck`. A test fails if a key, a `{{placeholder}}` or a language is missing or empty.
 - **No hard-coded UI text.** An ESLint rule rejects literal text in components, including `aria-label`, `placeholder`, `alt` and `title`.
 - **Selector:** a plain form in the header (no JavaScript needed) that posts to `/api/locale`. The route validates the language with Zod, accepts redirects only to paths inside the site, rejects requests from another origin, saves the cookie (one year, `SameSite=Lax`, `HttpOnly`, a preference cookie and not analytics), and returns to the same page. Changing the language reloads the page on purpose, so the server and the browser always agree.
-- **Formats:** dates, numbers and relative times go through `Intl` helpers in `app/lib/format.ts`, with a fixed UTC time zone so the server and the browser print the same text while hydrating.
+- **Formats:** dates, numbers and relative times go through `Intl` helpers in `app/lib/format.ts`, with a fixed UTC time zone so the server and the browser print the same text while hydrating. **Superseded by ADR-068 (SAG-281):** calendar days stay in UTC; moments are written in the zone of the person.
 - **Caching:** HTML responses send `Vary: Cookie, Accept-Language`, so a shared cache keeps one copy per language.
 
 ## Alternatives considered

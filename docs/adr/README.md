@@ -13,7 +13,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [005](005-providers-and-licensing.md)            | Data providers, their terms, and the ones we do not use                                      | Accepted | Partial (SAG-13, 17, 31; 14, 16 next) |
 | [006](006-security-model.md)                     | Threat model, controls and where they live                                                   | Accepted | Partial (see the ADR)                 |
 | [007](007-background-work-cron-and-outbox.md)    | One Cron Trigger handler plus a transactional outbox                                         | Accepted | Partly done (SAG-54); outbox planned  |
-| [008](008-i18n-spanish-default.md)               | Spanish by default, English selectable                                                       | Accepted | Done (SAG-8)                          |
+| [008](008-i18n-spanish-default.md)               | Spanish by default, English selectable (UTC dates superseded by ADR-068)                     | Accepted | Done (SAG-8)                          |
 | [009](009-analytics-cookieless.md)               | Cookieless first-party analytics with daily rollups                                          | Accepted | Done (SAG-24)                         |
 | [010](010-ci-cd-and-repository-rules.md)         | CI, security scans, previews and the `main` ruleset                                          | Accepted | Done (SAG-5)                          |
 | [011](011-edge-security-and-domain.md)           | Domain, security headers, CSP with nonces, rate limiting and crawler policy                  | Accepted | Partial (SAG-7, plus dashboard steps) |
@@ -45,7 +45,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [039](039-moderation-panel.md)                   | The moderation panel, and a hidden picture that stays hidden                                 | Accepted | Done (SAG-143)                        |
 | [040](040-warn-suspend-ban.md)                   | Warning, suspending and banning an account                                                   | Accepted | Done (SAG-143)                        |
 | [041](041-ban-when-clerk-plan-has-no-ban.md)     | A ban carries on when Clerk's plan has no ban                                                | Accepted | Done (SAG-153)                        |
-| [042](042-moderation-panel-time-zone.md)         | The moderation panel shows times in Monterrey                                                | Accepted | Done (SAG-154)                        |
+| [042](042-moderation-panel-time-zone.md)         | The moderation panel shows times in Monterrey (superseded by ADR-068)                        | Accepted | Done (SAG-154)                        |
 | [043](043-report-again-after-an-answer.md)       | A person can report the same thing again after an answer                                     | Accepted | Done (SAG-147)                        |
 | [044](044-contact-page.md)                       | A contact page, with the messages kept in the database                                       | Accepted | Done (SAG-110)                        |
 | [045](045-lists.md)                              | Lists of titles, with a soft limit and the strictest level                                   | Accepted | Complete (SAG-113)                    |
@@ -71,6 +71,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [065](065-staging.md)                            | A fixed staging Worker with its own Neon branch and the Clerk development instance           | Accepted | Partial (SAG-268)                     |
 | [066](066-migration-workflow.md)                 | Migrations through a GitHub workflow: staging first, production after the owner's approval   | Accepted | Partial (SAG-267)                     |
 | [067](067-saved-day-zone.md)                     | A saved day (start, finish) uses the person's time zone, Mexico City when none is chosen     | Accepted | Done (SAG-214)                        |
+| [068](068-viewer-time-zone.md)                   | Times are shown in the zone of the person who is looking; calendar days stay                 | Accepted | Done (SAG-281)                        |
 | [021](021-books-open-library.md)                 | Books through Open Library: authors column, covers by redirect, switched on by a variable    | Accepted | Done (SAG-14)                         |
 | [020](020-library-import.md)                     | Restoring the library from the data export (the CSV import is SAG-52)                        | Accepted | Partial (SAG-41)                      |
 

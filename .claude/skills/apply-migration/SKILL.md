@@ -17,7 +17,7 @@ Migrations reach staging and then production through the GitHub workflow **Datab
 
 ## The workflow (the normal way)
 
-Tell the owner, one step at a time: GitHub, **Actions**, **Database migrations**, **Run workflow**, **Use workflow from: `main`**, **pr_branch** = the PR branch (empty after the merge), **snapshot_taken** only after a snapshot. Then: read the SQL in the summary of **Plan** and of **Apply to staging**, and in **Apply to production** press **Review deployments**, tick `production-db`, **Approve and deploy**. Ask them to paste the last line of the production summary (`Newest applied migration now: <tag>`). If a step fails, the table "When a step fails" of `docs/migrations.md` says why; nothing was changed in a database whose check failed.
+Tell the owner, one step at a time: GitHub, **Actions**, **Database migrations**, **Run workflow**, **Use workflow from: `main`**, **pr_branch** = the PR branch (empty after the merge), **snapshot_taken** only after a snapshot. Then: read the SQL in the summary of **Plan** and of **Apply to staging**, and in **Apply to production** press **Review deployments**, tick `production-db`, **Approve and deploy**. When they say the run finished, confirm it yourself instead of asking them to paste the summary: `gh run view <id> --json jobs` (all jobs `success`) and `gh run view <id> --log | grep "Newest applied"` (one line for staging and one for production, both with the expected tag). If a step fails, the table "When a step fails" of `docs/migrations.md` says why; nothing was changed in a database whose check failed.
 
 ## The fallback command (one line, the owner asked for it on 2026-11-06)
 
@@ -31,7 +31,7 @@ git fetch origin; git checkout <branch>; git pull --ff-only; $s = Read-Host "DAT
 
 ## After
 
-Ask the owner to run, in the Neon SQL Editor with the production branch selected, `SELECT column_name, data_type FROM information_schema.columns WHERE table_name = '<table>'` and to paste only that result. Never ask for emails. With the workflow, the summary already shows the SQL and the newest tag: this check is only for the fallback. Update the last applied migration in `CLAUDE.local.md`. The migrations applied in production are the ones in `drizzle/meta/_journal.json` up to that one.
+Ask the owner to run, in the Neon SQL Editor with the production branch selected, `SELECT column_name, data_type FROM information_schema.columns WHERE table_name = '<table>'` and to paste only that result. Never ask for emails. With the workflow, the run already shows the SQL and the newest tag (checked with `gh`, above): this check is only for the fallback. Update the last applied migration in `CLAUDE.local.md`. The migrations applied in production are the ones in `drizzle/meta/_journal.json` up to that one.
 
 ## Other work on production data
 

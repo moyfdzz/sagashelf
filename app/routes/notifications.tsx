@@ -360,7 +360,7 @@ export default function Notifications({
   actionData,
 }: Route.ComponentProps) {
   const { t } = useTranslation();
-  const { formatDate } = useFormatters();
+  const { formatMoment } = useFormatters();
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
   const { items, unread, requests } = loaderData;
@@ -433,10 +433,7 @@ export default function Notifications({
                     </span>
                   </p>
                   <p className="text-fg-muted mt-1 text-sm">
-                    {formatDate(new Date(request.createdAt), {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })}
+                    {formatMoment(new Date(request.createdAt))}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <a
@@ -522,10 +519,7 @@ export default function Notifications({
                         {t("notifications.new")}
                       </span>
                     )}
-                    {formatDate(new Date(item.createdAt), {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })}
+                    {formatMoment(new Date(item.createdAt))}
                   </p>
                 </div>
                 {item.read ? null : (

@@ -102,8 +102,11 @@ export type Stats = {
    * viewing. `skipped` are the finished viewings that lack one of the two dates.
    */
   finishTime: { medianDays: number | null; counted: number; skipped: number };
-  /** The planned titles that were added longest ago, the oldest first; `addedOn` is `YYYY-MM-DD`. */
-  oldestPlanned: (TitleRef & { addedOn: string })[];
+  /**
+   * The planned titles that were added longest ago, the oldest first. `addedAt` is the moment, in
+   * milliseconds: the page writes its day in the zone of the person (SAG-281).
+   */
+  oldestPlanned: (TitleRef & { addedAt: number })[];
   /** Every genre of the entries that are not planned, the one with the most titles first. */
   byGenre: GenreStat[];
   /** Entries that are not planned and have no genre (not filled yet, or none of ours fits). */
@@ -274,7 +277,7 @@ export async function getStats(
 
   const { rows: oldest } = (await db.execute(sql`
     SELECT le.media_id, ${localizedTitleSql("mi", locale)} AS title, mi.type::text AS type,
-           mi.year, le.created_at::date::text AS added_on
+           mi.year, (extract(epoch FROM le.created_at) * 1000)::float8 AS added_at
     FROM library_entries le
     JOIN media_items mi ON mi.id = le.media_id
     WHERE le.user_id = ${userId}::uuid AND le.status = 'planned' ${ofType("mi", userId, type)}
@@ -385,7 +388,7 @@ export async function getStats(
     },
     oldestPlanned: oldest.map((entry) => ({
       ...titleOf(entry),
-      addedOn: String(entry.added_on),
+      addedAt: num(entry.added_at),
     })),
     byGenre: genreRows
       .filter((entry) => isGenre(entry.genre))

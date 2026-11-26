@@ -8,6 +8,8 @@ export type HeaderState = {
   isAdmin: boolean;
   username: string | null;
   avatarUrl: string | null;
+  /** The zone saved in the profile, as stored: `zoneOrFallback` decides what is used. */
+  timeZone: string | null;
   unread: number;
 };
 
@@ -15,13 +17,14 @@ const nobody: HeaderState = {
   isAdmin: false,
   username: null,
   avatarUrl: null,
+  timeZone: null,
   unread: 0,
 };
 
 /**
  * What the header shows about the person of the session (SAG-114): the link to the administration
  * for an administrator (SAG-95), the link to their profile and the count of unread notifications
- * (SAG-102). One small read for a person with a session, and nothing for a visitor. It is a
+ * (SAG-102), and the zone every page shows times in (SAG-281). One small read for a person with a session, and nothing for a visitor. It is a
  * convenience and not a check: the server still refuses every page of the administration to anyone
  * who is not an administrator with a verified Google login (`requireRole('admin')`).
  *

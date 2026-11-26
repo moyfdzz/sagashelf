@@ -149,7 +149,8 @@ const full: StatsData = {
       title: "Akira",
       type: "movie",
       year: 1988,
-      addedOn: "2025-01-15",
+      // 8 pm on the 15th in Mexico City, already the 16th in UTC (SAG-281).
+      addedAt: Date.parse("2025-01-16T02:00:00Z"),
     },
   ],
   byGenre: [

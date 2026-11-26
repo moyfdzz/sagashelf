@@ -252,7 +252,7 @@ describe("the notifications page (SAG-27)", () => {
 
     expect(html).toContain("Desactivado");
     expect(html).toContain("Falló varias veces seguidas");
-    expect(html).toContain("Se desactivó el 2 nov 2026, 12:30");
+    expect(html).toContain("Se desactivó el 2 nov 2026, 6:30");
     expect(html).toContain("Reactivar");
     expect(html).toContain('name="intent" value="enable"');
     expect(html).not.toContain("Enviar mensaje de prueba");
@@ -264,7 +264,7 @@ describe("the notifications page (SAG-27)", () => {
     expect(html).toContain("Desactivado");
     expect(html).toContain("Ese webhook ya no existe en Discord");
     expect(html).toContain("Crea uno nuevo y pégalo aquí");
-    expect(html).toContain("Se desactivó el 2 nov 2026, 12:30");
+    expect(html).toContain("Se desactivó el 2 nov 2026, 6:30");
     expect(html).toContain('name="intent" value="remove"');
     expect(html).not.toContain("Reactivar");
     expect(html).not.toContain('name="intent" value="enable"');
@@ -346,7 +346,9 @@ describe("the notifications page (SAG-27)", () => {
     expect(html).toContain("Intento 1 · respuesta 204 · 80 ms");
     expect(html).toContain("Intento 2 · respuesta 502 · 30 ms");
     expect(html).toContain("Intento 3 · respuesta timeout · 0 ms");
-    expect(html).toContain("Las horas están en UTC");
+    // 11:00 UTC is 5:00 in the zone of a person who has not chosen one (SAG-281).
+    expect(html).toContain("2 nov 2026, 5:00");
+    expect(html).not.toContain("11:00");
   });
 
   it("lets a long address break in the list of endpoints and in the log, so it never widens the page on a phone", async () => {

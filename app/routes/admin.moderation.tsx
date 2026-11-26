@@ -203,7 +203,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 export default function AdminModeration({ loaderData }: Route.ComponentProps) {
   const { t } = useTranslation();
-  const { formatPanelTime, formatNumber } = useFormatters();
+  const { formatMoment, formatNumber } = useFormatters();
 
   const cards: PanelReport[] = loaderData.reports.map((report) => ({
     id: report.id,
@@ -357,7 +357,7 @@ export default function AdminModeration({ loaderData }: Route.ComponentProps) {
                       })}
                     </span>
                     <span className="ml-2">
-                      {formatPanelTime(upload.createdAt)}
+                      {formatMoment(upload.createdAt)}
                     </span>
                   </p>
                 </li>

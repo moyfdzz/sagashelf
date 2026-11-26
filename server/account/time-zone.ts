@@ -1,7 +1,8 @@
 /**
  * The time zone of a person (SAG-214, ADR-067). It decides which day "today" is when a date is
- * saved for them (the start or the end of a title); dates are still shown in UTC (ADR-008) until
- * SAG-281. A person who has not chosen one gets the zone of Mexico City, where the app is made for.
+ * saved for them (the start or the end of a title), and the zone their times are shown in
+ * (SAG-281, ADR-068). A person who has not chosen one gets the zone of Mexico City, where the app
+ * is made for.
  */
 export const fallbackTimeZone = "America/Mexico_City";
 
@@ -39,11 +40,16 @@ export function timeZoneNames(): string[] {
 }
 
 /**
- * The day it is at `now` in `zone`, as `YYYY-MM-DD`. A null or unknown zone uses the fallback, so a
- * bad value in a row can never stop a save.
+ * The zone to use for a person whose row says `zone`: that one, or the fallback when it is null or
+ * the runtime does not know it, so a bad value in a row can never break a save or a page.
  */
+export function zoneOrFallback(zone: string | null | undefined): string {
+  return zone && isTimeZone(zone) ? zone : fallbackTimeZone;
+}
+
+/** The day it is at `now` in `zone`, as `YYYY-MM-DD`. */
 export function todayIn(zone: string | null | undefined, now = new Date()) {
-  const timeZone = zone && isTimeZone(zone) ? zone : fallbackTimeZone;
+  const timeZone = zoneOrFallback(zone);
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
     year: "numeric",

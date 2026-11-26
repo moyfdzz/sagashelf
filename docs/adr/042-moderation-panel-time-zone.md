@@ -1,6 +1,6 @@
 # ADR-042: The moderation panel shows times in Monterrey
 
-- **Status:** Accepted
+- **Status:** Accepted. The fixed zone of the panel is superseded by [ADR-068](068-viewer-time-zone.md); the internal note in the list of restricted accounts stands.
 - **Date:** 2026-11-06
 - **Implementation:** Done (SAG-154), not tried in production yet
 - **Tickets:** SAG-154

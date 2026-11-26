@@ -53,7 +53,7 @@ export function MessageCard({
   confirming: boolean;
 }) {
   const { t } = useTranslation();
-  const { formatPanelTime } = useFormatters();
+  const { formatMoment } = useFormatters();
 
   return (
     <li className="border-border bg-surface-raised rounded-md border p-4">
@@ -75,7 +75,7 @@ export function MessageCard({
           <span>{t("admin.messages.fromVisitor")}</span>
         )}
         <span className="ml-2">
-          {t("admin.messages.sentAt")} {formatPanelTime(message.createdAt)}
+          {t("admin.messages.sentAt")} {formatMoment(message.createdAt)}
         </span>
       </p>
       {message.replyEmail ? (

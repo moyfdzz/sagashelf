@@ -15,7 +15,7 @@
     "routes/community": 210,
     "routes/contact": 232,
     "routes/credits": 210,
-    "routes/home": 208,
+    "routes/home": 209,
     "routes/library": 239,
     "routes/library.$mediaId": 277,
     "routes/library.$mediaId.review": 259,
