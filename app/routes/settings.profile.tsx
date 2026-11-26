@@ -5,16 +5,16 @@ import type { ZodError } from "zod";
 import { rootAuthLoader } from "@clerk/react-router/server";
 
 import type { Route } from "./+types/settings.profile";
-import type { action as deleteAction } from "./settings.delete";
 import type { action as usernameAction } from "./settings.username";
 import { AvatarField } from "~/components/AvatarField";
 import { ClerkSession } from "~/components/ClerkSession";
+import { DeleteAccountSection } from "~/components/DeleteAccountSection";
 import { SettingsNav } from "~/components/SettingsNav";
 import { StatusRegion } from "~/components/StatusRegion";
+import { TimeZoneField } from "~/components/TimeZoneField";
 import { formatDate } from "~/lib/format";
 import { localeNames, supportedLanguages } from "~/locales";
 import {
-  dangerButtonClass,
   inputClass,
   secondaryButtonClass,
   wrappingSecondaryLinkClass,
@@ -26,6 +26,7 @@ import {
   displayNameMaxLength,
   profileUpdateSchema,
 } from "~server/account/profile-schema";
+import { timeZoneNames } from "~server/account/time-zone";
 import { usernameAvailableAt } from "~server/account/username-schema";
 import { requireUser } from "~server/auth/require";
 import { getProfile, updateProfile } from "~server/db/profile";
@@ -41,7 +42,7 @@ import { readForm } from "~server/http/body";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 
-// The form has four short fields. Anything bigger is not from this page.
+// The form has five short fields. Anything bigger is not from this page.
 const maxFormBytes = 16 * 1024;
 
 const privacyLevels = ["public", "friends", "private"] as const;
@@ -52,10 +53,14 @@ type ErrorCode =
   | "bio_too_long"
   | "invalid_locale"
   | "invalid_privacy"
+  | "invalid_time_zone"
   | "generic";
 
 type FieldErrors = Partial<
-  Record<"displayName" | "bio" | "locale" | "privacy" | "form", ErrorCode>
+  Record<
+    "displayName" | "bio" | "locale" | "privacy" | "timeZone" | "form",
+    ErrorCode
+  >
 >;
 
 // What a request that is not from the form gets back: one general message.
@@ -79,6 +84,8 @@ function fieldErrors(error: ZodError): FieldErrors {
       errors.locale = "invalid_locale";
     } else if (field === "privacy") {
       errors.privacy = "invalid_privacy";
+    } else if (field === "timeZone") {
+      errors.timeZone = "invalid_time_zone";
     } else {
       // A field the form does not have: someone is not using the form.
       errors.form = "generic";
@@ -105,6 +112,8 @@ export async function loader(args: Route.LoaderArgs) {
   // Adds Clerk's state for this page, so Clerk's script can renew the session (ClerkSession).
   return rootAuthLoader(args, () => ({
     profile,
+    // From the server, so the list the browser hydrates is the one the server drew.
+    timeZones: timeZoneNames(),
     nextUsernameChange: nextUsernameChange?.toISOString() ?? null,
     // A yes or no, never the keys.
     canUploadPicture: getModerationKeys() !== null,
@@ -146,9 +155,11 @@ export async function action(args: Route.ActionArgs) {
   );
   if (limited) return limited;
 
-  const parsed = profileUpdateSchema.safeParse(
-    await readForm(request, maxFormBytes),
-  );
+  const form = await readForm(request, maxFormBytes);
+  // The zone the person already has is not checked or written again: a name the runtime stopped
+  // knowing must not block a change of the bio (SAG-214).
+  if (form.timeZone === (user.timeZone ?? "")) delete form.timeZone;
+  const parsed = profileUpdateSchema.safeParse(form);
   if (!parsed.success) {
     return data(
       { ok: false as const, errors: fieldErrors(parsed.error) },
@@ -177,19 +188,6 @@ export default function ProfileSettings({
   const { t, i18n } = useTranslation();
   const navigation = useNavigation();
   const saving = navigation.state === "submitting";
-  const deleter = useFetcher<typeof deleteAction>();
-  const deleting = deleter.state !== "idle";
-  // The last answer is not shown while a new request is in flight: it would still mark a field
-  // the person has just corrected (SAG-172).
-  const deleteError =
-    !deleting && deleter.data && "error" in deleter.data
-      ? deleter.data.error
-      : null;
-  // The two errors of the fields show next to their field; the others show above the form.
-  const deleteFormError =
-    deleteError === "confirm_mismatch" || deleteError === "understood_required"
-      ? null
-      : deleteError;
   const renamer = useFetcher<typeof usernameAction>();
   const renaming = renamer.state !== "idle";
   const renameError =
@@ -433,6 +431,12 @@ export default function ProfileSettings({
             </p>
           </div>
 
+          <TimeZoneField
+            value={profile.timeZone}
+            zones={loaderData.timeZones}
+            error={errors.timeZone ? errorText(errors.timeZone) : null}
+          />
+
           <button
             type="submit"
             disabled={saving}
@@ -500,99 +504,7 @@ export default function ProfileSettings({
           </p>
         </section>
 
-        <section
-          id="delete"
-          aria-labelledby="delete-title"
-          className="border-danger-edge mt-12 scroll-mt-4 rounded-md border p-6"
-        >
-          <h2 id="delete-title" className="text-2xl font-bold">
-            {t("settings.delete.title")}
-          </h2>
-          <p className="mt-2">{t("settings.delete.description")}</p>
-          <p className="mt-2">{t("settings.delete.usernameFreed")}</p>
-          {deleteFormError ? (
-            <p
-              role="alert"
-              className="border-danger-edge bg-danger-bg text-danger-fg mt-4 rounded-md border px-4 py-3 font-semibold"
-            >
-              {t(`settings.delete.errors.${deleteFormError}`)}
-            </p>
-          ) : null}
-          <deleter.Form
-            method="post"
-            action="/settings/delete"
-            className="mt-4 space-y-4"
-          >
-            <div>
-              <label htmlFor="confirm" className="font-semibold">
-                {t("settings.delete.confirmLabel", {
-                  username: profile.username,
-                })}
-              </label>
-              <input
-                id="confirm"
-                name="confirm"
-                autoComplete="off"
-                required
-                aria-invalid={
-                  deleteError === "confirm_mismatch" ? true : undefined
-                }
-                aria-describedby={
-                  deleteError === "confirm_mismatch"
-                    ? "delete-confirm-error"
-                    : undefined
-                }
-                className={inputClass}
-              />
-              {deleteError === "confirm_mismatch" ? (
-                <p
-                  id="delete-confirm-error"
-                  role="alert"
-                  className="text-danger-fg mt-1 text-sm font-semibold"
-                >
-                  {t("settings.delete.errors.confirm_mismatch")}
-                </p>
-              ) : null}
-            </div>
-            <div>
-              <label className="flex min-h-10 items-center gap-2">
-                <input
-                  type="checkbox"
-                  name="understood"
-                  required
-                  aria-invalid={
-                    deleteError === "understood_required" ? true : undefined
-                  }
-                  aria-describedby={
-                    deleteError === "understood_required"
-                      ? "delete-understood-error"
-                      : undefined
-                  }
-                  className="shrink-0"
-                />
-                {t("settings.delete.understood")}
-              </label>
-              {deleteError === "understood_required" ? (
-                <p
-                  id="delete-understood-error"
-                  role="alert"
-                  className="text-danger-fg mt-1 text-sm font-semibold"
-                >
-                  {t("settings.delete.errors.understood_required")}
-                </p>
-              ) : null}
-            </div>
-            <button
-              type="submit"
-              disabled={deleting}
-              className={dangerButtonClass}
-            >
-              {deleting
-                ? t("settings.delete.submitting")
-                : t("settings.delete.submit")}
-            </button>
-          </deleter.Form>
-        </section>
+        <DeleteAccountSection username={profile.username} />
       </main>
     </ClerkSession>
   );

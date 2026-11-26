@@ -252,10 +252,15 @@
         "bio_too_long": "The text is too long.",
         "invalid_locale": "Choose a language from the list.",
         "invalid_privacy": "Choose an option from the list.",
+        "invalid_time_zone": "Choose a time zone from the list.",
         "generic": "We could not save the changes. Please try again."
       },
       "privacyHint": "Public: anyone sees your profile. Private: other people see your username, name and picture, can find you by your username and ask to follow you; the rest is only seen by your friends, the people who follow each other with you. Total privacy: nobody but you sees your profile, not even that it exists.",
-      "viewProfile": "View my public profile"
+      "viewProfile": "View my public profile",
+      "timeZone": "Time zone",
+      "timeZoneNone": "Not chosen (Mexico City time)",
+      "timeZoneHint": "It decides which day is saved when you start or finish a title. If you do not choose one, Mexico City time is used.",
+      "timeZoneUseBrowser": "Use the one of my browser: {{zone}}"
     },
     "data": {
       "title": "Your data",
@@ -698,7 +703,7 @@
       "intro": "We store only what is needed for your account and your library to work:",
       "account": "Account: your email, your username and, if you use a password, a protected version of it. Clerk manages the password and SagaShelf never stores it.",
       "google": "Google sign-in: if you choose it, Google shares your email, name and profile photo with Clerk. We do not access anything else in your Google account.",
-      "profile": "Profile: your display name, bio, language, privacy level and the photo you choose. Before a photo is sent, your browser crops and shrinks it, which also removes data the file may carry, such as the place where it was taken.",
+      "profile": "Profile: your display name, bio, language, privacy level, time zone if you choose one and the photo you choose. Before a photo is sent, your browser crops and shrinks it, which also removes data the file may carry, such as the place where it was taken.",
       "adultContent": "Adult content: if you confirm in Settings that you are 18 or older and turn erotic manga on, we keep the date you did it; if you turn it off, we delete it. While it is off, your erotic titles are hidden, not deleted. It is in your data export.",
       "library": "Library: for each title you save, its status, your progress, your score, the dates you started and finished it, how many times you watched it again, your notes, whether you marked it as a favorite and when, and a visibility level (private by default). If you change the level of an entry, the people that level allows will see it (see \"Who sees your profile\"). Nobody else sees your notes.",
       "favorites": "Site favorites: entries with public visibility from people with a public profile count, without a name, in the Trending lists, and a title only appears when at least 3 people share it. If you change an entry's visibility, your profile level or delete your account, you stop counting within an hour.",

@@ -27,7 +27,16 @@ describe("findSessionUser", () => {
       clerkId: "user_ana",
       role: "moderator",
       adultContent: false,
+      timeZone: null,
     });
+  });
+
+  it("carries the time zone of the profile, so a save knows which day it is (SAG-214)", async () => {
+    await newUser({ clerkId: "user_ana", timeZone: "Europe/Madrid" });
+
+    expect((await findSessionUser(db, "user_ana"))?.timeZone).toBe(
+      "Europe/Madrid",
+    );
   });
 
   it("marks a suspended or banned account as restricted", async () => {

@@ -1,0 +1,2 @@
+ALTER TABLE "users" ADD COLUMN "time_zone" text;--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_time_zone_check" CHECK (char_length("users"."time_zone") <= 64 and "users"."time_zone" ~ '^[A-Za-z][A-Za-z0-9_+/-]*$');

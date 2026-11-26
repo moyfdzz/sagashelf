@@ -440,6 +440,31 @@ describe("watching a title again", () => {
     expect(result).toMatchObject({ data: { ok: true, saved: "rewatch" } });
   });
 
+  it("starts the new run on the day of the person's own zone, not of UTC (SAG-214)", async () => {
+    // 8 pm in Mexico City is 02:00 UTC of the next day.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-26T02:00:00Z"));
+    try {
+      const startedOn = async (timeZone: string | null) => {
+        mocks.rewatchEntry.mockClear();
+        mocks.requireUser.mockResolvedValue({ id: "user-1", timeZone });
+        mocks.getEntry.mockResolvedValue({
+          ...stored,
+          status: "completed",
+          progress: 4,
+          finishedAt: "2026-02-01",
+        });
+        await send({ intent: "rewatch" });
+        return mocks.rewatchEntry.mock.calls[0]?.[3]?.startedAt;
+      };
+      expect(await startedOn("America/Mexico_City")).toBe("2026-11-25");
+      expect(await startedOn("UTC")).toBe("2026-11-26");
+      expect(await startedOn(null)).toBe("2026-11-25");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says the history is full when the run cannot be saved", async () => {
     mocks.getEntry.mockResolvedValue({ ...stored, status: "completed" });
     mocks.rewatchEntry.mockResolvedValue("refused");

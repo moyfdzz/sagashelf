@@ -2,6 +2,7 @@ import { data, redirect } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/library.$mediaId.step";
+import { todayIn } from "~server/account/time-zone";
 import { requireUser } from "~server/auth/require";
 import { returnPath } from "~server/library/back";
 import { applyStep } from "~server/library/rules";
@@ -74,7 +75,8 @@ export async function action(args: Route.ActionArgs) {
 
   const db = await getDb();
   const episodes = lazyTotalEpisodes(db, mediaId.data);
-  const today = new Date().toISOString().slice(0, 10);
+  // The day in the person's own zone, not in UTC (SAG-214, ADR-067).
+  const today = todayIn(user.timeZone);
   // The step is worked out on what the entry is when it is written, not on an older read.
   const result = await updateEntry(db, user.id, mediaId.data, async (current) =>
     applyStep(current, {

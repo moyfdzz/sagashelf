@@ -42,5 +42,6 @@
   "0040_follow_notifications.sql": "db8dff23791704410076c164d20f2201e2877da8ffe1f3527e8bfcb5d9c660c0",
   "0041_like_notifications.sql": "076686b1b3ac1e8c817ff3f1d42939fab197b38847c6add2b5edd0403efc5797",
   "0042_reviews_imported_at.sql": "a479503f737f7d8f5a6e50fb8f3a16800bc493832eec2a60600ecf75c005ac11",
-  "0043_library_favorited_at.sql": "5c3ef0cf836b84a4e4f80f04d2797c403c310c4b3ee838868ff31ae799802d5a"
+  "0043_library_favorited_at.sql": "5c3ef0cf836b84a4e4f80f04d2797c403c310c4b3ee838868ff31ae799802d5a",
+  "0044_users_time_zone.sql": "ad349886d9f74934503b7fa82f1097c47569e38474cfdbbf64bff0284f76288c"
 }

@@ -56,6 +56,7 @@ export function profileCsv(data: AccountExport): string {
     ["bio", data.profile.bio],
     ["language", data.profile.locale],
     ["privacy", data.profile.privacy],
+    ["time_zone", data.profile.timeZone],
     ["created_at", data.profile.createdAt],
     ["adult_content_since", data.profile.adultContentSince],
   ];

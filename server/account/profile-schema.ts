@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { reservedUsernames } from "../auth/clerk-user";
+import { canonicalTimeZone, isTimeZone } from "./time-zone";
 
 // The limits match the `users` table (bio <= 500 characters, username 3 to 30, two languages).
 export const displayNameMaxLength = 50;
@@ -69,6 +70,18 @@ export const localeSchema = z.enum(["es", "en"]);
 export const privacySchema = z.enum(["public", "friends", "private"]);
 
 /**
+ * A zone name the runtime knows (SAG-214), stored as the runtime spells it. Empty means "none",
+ * which uses the fallback zone.
+ */
+export const timeZoneSchema = z
+  .string()
+  .trim()
+  .refine((value) => value === "" || isTimeZone(value), {
+    message: "invalid_time_zone",
+  })
+  .transform((value) => (value === "" ? null : canonicalTimeZone(value)));
+
+/**
  * The username a person asks for. Clerk is the source of truth and enforces its own rules; this
  * check runs first so that a reserved or malformed name is refused before any request to Clerk.
  */
@@ -100,6 +113,7 @@ export const profileUpdateSchema = z
     bio: bio.optional(),
     locale: localeSchema.optional(),
     privacy: privacySchema.optional(),
+    timeZone: timeZoneSchema.optional(),
   })
   .strict();
 

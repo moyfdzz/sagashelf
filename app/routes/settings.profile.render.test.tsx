@@ -20,7 +20,11 @@ vi.mock("~/components/ClerkSession", () => ({
   ClerkSession: ({ children }: { children: ReactNode }) => children,
 }));
 
-async function render(locale: "es" | "en"): Promise<string> {
+async function render(
+  locale: "es" | "en",
+  timeZone: string | null = null,
+  actionData?: unknown,
+): Promise<string> {
   const i18n = createInstance();
   await i18n.use(initReactI18next).init({
     resources,
@@ -38,12 +42,15 @@ async function render(locale: "es" | "en"): Promise<string> {
         bio: null,
         locale,
         privacy: "public",
+        timeZone,
       },
+      timeZones: ["America/Mexico_City", "Europe/Madrid", "UTC"],
       nextUsernameChange: null,
       canUploadPicture: false,
       title: "Perfil",
       publishableKey: "publishable-key-for-tests",
     },
+    actionData,
   } as unknown as Parameters<typeof ProfileSettings>[0];
   const router = createMemoryRouter(
     [{ path: "/", element: <ProfileSettings {...props} /> }],
@@ -72,4 +79,46 @@ describe("the import link of the profile settings (SAG-228)", () => {
       expect(html).toContain(label);
     },
   );
+});
+
+describe("the time zone of the profile settings (SAG-214)", () => {
+  const selectOf = (html: string) =>
+    /<select[^>]*id="timeZone"[\s\S]*?<\/select>/.exec(html)?.[0] ?? "";
+
+  it("offers no zone and the zones of the server, with no zone chosen yet", async () => {
+    const select = selectOf(await render("es"));
+
+    expect(select).toContain('name="timeZone"');
+    expect(select).toMatch(
+      /<option value="" selected="">Sin elegir \(hora de Ciudad de México\)<\/option>/,
+    );
+    expect(select).toContain(
+      '<option value="America/Mexico_City">America/Mexico City</option>',
+    );
+    expect(select).toContain('<option value="UTC">UTC</option>');
+  });
+
+  it("shows the saved zone, even one the server no longer lists", async () => {
+    expect(selectOf(await render("en", "Europe/Madrid"))).toContain(
+      '<option value="Europe/Madrid" selected="">Europe/Madrid</option>',
+    );
+    expect(selectOf(await render("en", "Asia/Calcutta"))).toContain(
+      '<option value="Asia/Calcutta" selected="">Asia/Calcutta</option>',
+    );
+  });
+
+  it("says what the zone is for, and the error next to the field", async () => {
+    const html = await render("en", null, {
+      ok: false,
+      errors: { timeZone: "invalid_time_zone" },
+    });
+
+    expect(html).toContain(
+      "which day is saved when you start or finish a title",
+    );
+    expect(html).toMatch(/aria-describedby="timeZone-hint timeZone-error"/);
+    expect(html).toMatch(
+      /<p id="timeZone-error"[^>]*>Choose a time zone from the list\.<\/p>/,
+    );
+  });
 });

@@ -119,6 +119,7 @@ export function erasureCtes(clerkUpdatedAt: SQL): SQL {
         privacy_before_ban = NULL,
         has_own_picture = FALSE,
         bio = NULL,
+        time_zone = NULL,
         privacy = 'private',
         clerk_updated_at = ${clerkUpdatedAt},
         updated_at = now()

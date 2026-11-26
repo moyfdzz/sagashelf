@@ -21,6 +21,7 @@ import {
 import { ViewingsSection } from "~/components/library-entry/ViewingsSection";
 import { StatusRegion } from "~/components/StatusRegion";
 import { getInstance, getLocale } from "~/middleware/i18next";
+import { todayIn } from "~server/account/time-zone";
 import { requireUser } from "~server/auth/require";
 import {
   getEntry,
@@ -105,8 +106,6 @@ function fieldErrors(error: ZodError): FieldErrors {
 }
 
 const notTheForm: FieldErrors = { form: "generic" };
-
-const todayUtc = () => new Date().toISOString().slice(0, 10);
 
 export async function loader(args: Route.LoaderArgs) {
   const user = await requireUser(args);
@@ -307,13 +306,15 @@ export async function action(args: Route.ActionArgs) {
   );
   if (!current) throw data(null, { status: 404 });
 
+  // The day in the person's own zone, not in UTC (SAG-214, ADR-067).
+  const today = todayIn(user.timeZone);
   const result =
     parsed.data.intent === "rewatch"
-      ? applyRewatch(current, { today: todayUtc() })
+      ? applyRewatch(current, { today })
       : applySave(current, parsed.data, {
           totalEpisodes: totalEpisodes(await getSeasonCounts(db, mediaId.data)),
           type: current.type,
-          today: todayUtc(),
+          today,
         });
   if (!result.ok) {
     const errors: FieldErrors =

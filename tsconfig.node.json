@@ -17,6 +17,7 @@
     "server/account/export.ts",
     "server/account/profile-schema.ts",
     "server/account/report-schema.ts",
+    "server/account/time-zone.ts",
     "server/account/username-schema.ts",
     "server/analytics/vitals.ts",
     "server/auth/authorize.ts",
