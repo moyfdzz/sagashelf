@@ -80,7 +80,7 @@ export function ReportCard({
   confirm: ConfirmAction | null;
 }) {
   const { t } = useTranslation();
-  const { formatPanelTime } = useFormatters();
+  const { formatMoment } = useFormatters();
   const isPicture = report.kind === "picture";
   // Only a picture that is still the person's can be judged, and a hidden one cannot be dismissed.
   const actionable = isPicture && report.current;
@@ -109,7 +109,7 @@ export function ReportCard({
         <span className="font-semibold">
           {report.reasonText ?? t("admin.moderation.reports.unknownReason")}
         </span>
-        <span className="ml-2">{formatPanelTime(report.createdAt)}</span>
+        <span className="ml-2">{formatMoment(report.createdAt)}</span>
       </p>
       {report.details ? (
         <p className="mt-2 break-words whitespace-pre-line">{report.details}</p>

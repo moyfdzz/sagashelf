@@ -83,7 +83,8 @@ export const users = pgTable(
     // ADR-058). Null: off, the default. Turning it off sets it back to null.
     adultContentAt: timestamp("adult_content_at", { withTimezone: true }),
     // The IANA time zone the person chose in the settings (SAG-214, ADR-067). It decides which day
-    // "today" is when a date is saved for them; null uses Mexico City (`fallbackTimeZone`).
+    // "today" is when a date is saved for them, and the zone their times are shown in (ADR-068);
+    // null uses Mexico City (`fallbackTimeZone`).
     timeZone: text("time_zone"),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,

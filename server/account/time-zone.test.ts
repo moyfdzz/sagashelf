@@ -6,6 +6,7 @@ import {
   isTimeZone,
   timeZoneNames,
   todayIn,
+  zoneOrFallback,
 } from "./time-zone";
 
 describe("todayIn", () => {
@@ -32,6 +33,19 @@ describe("todayIn", () => {
     expect(fallbackTimeZone).toBe("America/Mexico_City");
     for (const zone of [null, undefined, "", "Mars/Olympus", "UTC; drop"]) {
       expect(todayIn(zone, eightPm)).toBe("2026-11-25");
+    }
+  });
+});
+
+describe("zoneOrFallback (SAG-281)", () => {
+  it("keeps a zone the runtime knows", () => {
+    expect(zoneOrFallback("Europe/Madrid")).toBe("Europe/Madrid");
+    expect(zoneOrFallback("UTC")).toBe("UTC");
+  });
+
+  it("answers the fallback for no zone or one the runtime does not know", () => {
+    for (const zone of [null, undefined, "", "Mars/Olympus", "UTC; drop"]) {
+      expect(zoneOrFallback(zone)).toBe("America/Mexico_City");
     }
   });
 });

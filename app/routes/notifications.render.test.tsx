@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
 import Notifications from "./notifications";
+import { ViewerTimeZone } from "~/lib/format";
 import { resources } from "~/locales";
 
 // The loader and the action are tested in their own file; here only the page is drawn.
@@ -109,6 +110,18 @@ describe("the inbox of notifications page (SAG-102)", () => {
     // A session page is reached by a plain anchor (ADR-018): the router must not take it over.
     expect(link).not.toContain("data-discover");
     expect(html).toContain("2026");
+  });
+
+  it("writes the time in the zone of the person who is looking (SAG-281)", async () => {
+    const list = page({ unread: 1, items: [unreadItem] });
+    const inTokyo = await render(
+      <ViewerTimeZone value="Asia/Tokyo">{list}</ViewerTimeZone>,
+    );
+    const unchosen = await render(list);
+
+    // 12:00 UTC on 3 November.
+    expect(inTokyo).toContain("3 nov 2026, 21:00");
+    expect(unchosen).toContain("3 nov 2026, 6:00");
   });
 
   it("marks an unread one with a word and gives it a button, and a read one neither", async () => {

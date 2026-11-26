@@ -1,6 +1,6 @@
 # ADR-067: A saved day uses the time zone of the person
 
-- **Status:** Accepted
+- **Status:** Accepted. Showing times in UTC is superseded by [ADR-068](068-viewer-time-zone.md); the rest stands.
 - **Date:** 2026-11-25
 - **Implementation:** Done (SAG-214), not tried in production yet
 - **Tickets:** SAG-214, SAG-281 (showing times in the person's zone)

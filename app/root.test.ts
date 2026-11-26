@@ -20,6 +20,8 @@ vi.mock("~/middleware/i18next", () => ({
 }));
 
 import type { Route } from "./+types/root";
+import { fallbackTimeZone } from "~/lib/format";
+import { fallbackTimeZone as serverFallbackTimeZone } from "~server/account/time-zone";
 import { loader } from "./root";
 
 beforeEach(() => {
@@ -60,6 +62,7 @@ describe("the loader of the root: what the header needs (SAG-95, SAG-102, SAG-11
       "locale",
       "signedIn",
       "theme",
+      "timeZone",
       "unread",
       "username",
     ]);
@@ -109,6 +112,41 @@ describe("the loader of the root: what the header needs (SAG-95, SAG-102, SAG-11
       unread: 0,
     });
     expect(mocks.getHeaderState).not.toHaveBeenCalled();
+  });
+});
+
+describe("the loader of the root: the zone the times are shown in (SAG-281)", () => {
+  const header = (timeZone: string | null) => ({
+    isAdmin: false,
+    username: "ana_reads",
+    avatarUrl: null,
+    timeZone,
+    unread: 0,
+  });
+
+  it("carries the zone saved by a person with a session", async () => {
+    mocks.getHeaderState.mockResolvedValue(header("Europe/Madrid"));
+
+    expect(await load()).toMatchObject({ timeZone: "Europe/Madrid" });
+  });
+
+  it.each([null, "Mars/Olympus"])(
+    "carries the fallback when the row says %s",
+    async (saved) => {
+      mocks.getHeaderState.mockResolvedValue(header(saved));
+
+      expect(await load()).toMatchObject({ timeZone: "America/Mexico_City" });
+    },
+  );
+
+  it("carries the fallback for a visitor", async () => {
+    mocks.isSignedIn.mockResolvedValue(false);
+
+    expect(await load()).toMatchObject({ timeZone: "America/Mexico_City" });
+  });
+
+  it("is the same zone the browser falls back to", () => {
+    expect(fallbackTimeZone).toBe(serverFallbackTimeZone);
   });
 });
 

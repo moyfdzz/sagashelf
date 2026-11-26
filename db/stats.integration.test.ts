@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { saveMedia, saveParts } from "../server/db/media-store";
@@ -340,8 +340,16 @@ describe("the statistics of a person (SAG-61, SAG-85)", () => {
         2021,
         null,
       ]);
-      expect(stats.oldestPlanned[0]?.addedOn).toMatch(
-        /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
+      // The moment it was added, to the millisecond (SAG-281).
+      const [first] = await db
+        .select({ createdAt: libraryEntries.createdAt })
+        .from(libraryEntries)
+        .where(
+          eq(libraryEntries.mediaId, stats.oldestPlanned[0]?.mediaId ?? ""),
+        );
+      expect(stats.oldestPlanned[0]?.addedAt).toBeCloseTo(
+        first?.createdAt.getTime() ?? 0,
+        -1,
       );
     });
 

@@ -422,10 +422,10 @@ describe("the restricted accounts (ADR-040)", () => {
     expect(html).not.toContain("<b>enlaces");
   });
 
-  it("shows the time in Monterrey, not in UTC (SAG-154)", async () => {
+  it("shows the time in the zone of the person, not in UTC (SAG-281)", async () => {
     const html = await render(<AdminModeration {...props({ accounts })} />);
 
-    // 10:00 UTC is 4:00 in Monterrey.
+    // 10:00 UTC is 4:00 for a person who has not chosen a zone.
     expect(html).toMatch(/6 nov 2026,\s4:00/);
     expect(html).not.toContain("10:00");
   });
@@ -602,10 +602,10 @@ describe("the rest of the page", () => {
     expect(html).toContain(`name="id" value="${id}"`);
   });
 
-  it("shows the time of a report in Monterrey (SAG-154)", async () => {
+  it("shows the time of a report in the zone of the person (SAG-281)", async () => {
     const html = await render(<AdminModeration {...props()} />);
 
-    // 12:00 UTC is 6:00 in Monterrey.
+    // 12:00 UTC is 6:00 for a person who has not chosen a zone.
     expect(html).toMatch(/6 nov 2026,\s6:00/);
     expect(html).not.toContain("12:00");
   });

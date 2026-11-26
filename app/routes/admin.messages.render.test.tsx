@@ -72,7 +72,7 @@ const intents = (html: string) =>
   [...html.matchAll(/name="intent" value="(\w+)"/g)].map((m) => m[1]);
 
 describe("the page of messages (SAG-110)", () => {
-  it("lists a message with its kind, its author, its time in Monterrey and its text", async () => {
+  it("lists a message with its kind, its author, its time and its text", async () => {
     const html = await render(<AdminMessages {...props()} />);
 
     expect(html).toContain("Mensajes");
@@ -80,7 +80,7 @@ describe("the page of messages (SAG-110)", () => {
     expect(html).toContain("Nuevo");
     expect(html).toMatch(/<a [^>]*href="\/u\/ana"/);
     expect(html).toContain("The search is slow");
-    // 22:35 UTC is 16:35 in Monterrey.
+    // 22:35 UTC is 16:35 in the zone of a person who has not chosen one (SAG-281).
     expect(html).toContain("6 nov 2026, 16:35");
     expect(html).not.toContain("22:35");
   });

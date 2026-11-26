@@ -259,7 +259,7 @@
       "viewProfile": "View my public profile",
       "timeZone": "Time zone",
       "timeZoneNone": "Not chosen (Mexico City time)",
-      "timeZoneHint": "It decides which day is saved when you start or finish a title. If you do not choose one, Mexico City time is used.",
+      "timeZoneHint": "It decides the times you see and which day is saved when you start or finish a title. If you do not choose one, Mexico City time is used.",
       "timeZoneUseBrowser": "Use the one of my browser: {{zone}}"
     },
     "data": {
@@ -356,7 +356,6 @@
       },
       "log": {
         "title": "Latest deliveries",
-        "times": "Times are in UTC.",
         "empty": "There are no deliveries yet.",
         "delivered": "Delivered",
         "failed": "Not delivered",

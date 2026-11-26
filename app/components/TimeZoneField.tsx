@@ -20,9 +20,10 @@ const zoneLabel = (zone: string) => zone.replaceAll("_", " ");
 
 /**
  * The time zone of the profile (SAG-214, ADR-067). It decides which day is saved when a title is
- * started or finished. While "not chosen" is selected, a button offers the browser's zone; the
- * field never changes by itself, so "not chosen" stays a choice and nothing the person picked
- * before the page loaded is replaced. Nothing is stored until they press Save.
+ * started or finished, and the zone times are shown in (ADR-068). While "not chosen" is selected,
+ * a button offers the browser's zone; the field never changes by itself, so "not chosen" stays a
+ * choice and nothing the person picked before the page loaded is replaced. Nothing is stored until
+ * they press Save.
  */
 export function TimeZoneField({ value, zones, error }: Props) {
   const { t } = useTranslation();

@@ -45,8 +45,21 @@ describe("findHeaderFacts (SAG-114): the three facts of the header in one read",
       isAdmin: true,
       username: "ana_reads",
       avatarUrl: null,
+      timeZone: null,
       unread: 2,
     });
+  });
+
+  it("gives the time zone of the profile, as stored (SAG-281)", async () => {
+    const ana = await newUser({ clerkId: "user_ana" });
+    await db
+      .update(users)
+      .set({ timeZone: "Europe/Madrid" })
+      .where(eq(users.id, ana.id));
+
+    expect((await findHeaderFacts(db, "user_ana"))?.timeZone).toBe(
+      "Europe/Madrid",
+    );
   });
 
   it.each(["user", "moderator"] as const)(

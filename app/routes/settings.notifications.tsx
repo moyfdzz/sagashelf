@@ -248,12 +248,11 @@ export default function NotificationSettings({
   actionData,
 }: Route.ComponentProps) {
   const { t } = useTranslation();
-  const { formatDate } = useFormatters();
+  const { formatMoment } = useFormatters();
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
   const { enabled, max, endpoints, deliveries } = loaderData;
-  const when = (iso: string) =>
-    formatDate(new Date(iso), { dateStyle: "medium", timeStyle: "short" });
+  const when = (iso: string) => formatMoment(new Date(iso));
 
   const error = actionData?.ok === false ? actionData.error : null;
   const outcome = actionData?.ok === true ? actionData : null;
@@ -537,9 +536,6 @@ export default function NotificationSettings({
               <h2 id="log-title" className="text-2xl font-bold">
                 {t("settings.notifications.log.title")}
               </h2>
-              <p className="text-fg-muted mt-2">
-                {t("settings.notifications.log.times")}
-              </p>
               {deliveries.length === 0 ? (
                 <p className="mt-4">{t("settings.notifications.log.empty")}</p>
               ) : (

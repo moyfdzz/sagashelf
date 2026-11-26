@@ -12,7 +12,7 @@ import { DeleteAccountSection } from "~/components/DeleteAccountSection";
 import { SettingsNav } from "~/components/SettingsNav";
 import { StatusRegion } from "~/components/StatusRegion";
 import { TimeZoneField } from "~/components/TimeZoneField";
-import { formatDate } from "~/lib/format";
+import { useFormatters } from "~/lib/format";
 import { localeNames, supportedLanguages } from "~/locales";
 import {
   inputClass,
@@ -185,7 +185,8 @@ export default function ProfileSettings({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { formatMoment } = useFormatters();
   const navigation = useNavigation();
   const saving = navigation.state === "submitting";
   const renamer = useFetcher<typeof usernameAction>();
@@ -274,7 +275,9 @@ export default function ProfileSettings({
           <p id="username-hint" className="text-fg-muted text-sm">
             {nextUsernameChange
               ? t("settings.username.cooldown", {
-                  date: formatDate(new Date(nextUsernameChange), i18n.language),
+                  // With the time: the change is refused until that moment, which may be
+                  // late in the day of the person.
+                  date: formatMoment(new Date(nextUsernameChange)),
                 })
               : t("settings.profile.usernameHint")}
           </p>

@@ -24,7 +24,7 @@ export function RestrictedAccounts({
   hasMore: boolean;
 }) {
   const { t } = useTranslation();
-  const { formatPanelTime } = useFormatters();
+  const { formatMoment } = useFormatters();
 
   return (
     <section aria-labelledby="moderation-accounts" className="mt-10">
@@ -56,7 +56,7 @@ export function RestrictedAccounts({
                 </span>
                 {account.changedAt === null ? null : (
                   <span className="ml-2">
-                    {formatPanelTime(account.changedAt)}
+                    {formatMoment(account.changedAt)}
                   </span>
                 )}
               </p>
