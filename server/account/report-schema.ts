@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { countCharacters, withNewLines } from "../http/form-text";
+import { cleanLongText, countCharacters } from "../http/form-text";
 
 /** What can be reported from a profile (ADR-038): the picture of a person, or the person. */
 export const profileReportKinds = ["picture", "user"] as const;
@@ -53,8 +53,7 @@ export const maxReportFormBytes = 12 * 1024;
 
 const details = z
   .string()
-  .trim()
-  .transform(withNewLines)
+  .transform(cleanLongText)
   .refine((text) => countCharacters(text) <= maxReportDetails)
   .optional();
 

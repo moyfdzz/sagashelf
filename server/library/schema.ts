@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { storableDay } from "../db/storable-dates";
-import { countCharacters, withNewLines } from "../http/form-text";
+import { cleanLongText, countCharacters } from "../http/form-text";
 import { genres } from "../providers/genres";
 
 export const libraryStatuses = [
@@ -68,7 +68,7 @@ const saveSchema = z.strictObject({
   // The database counts characters, not UTF-16 units: an emoji is one.
   notes: z
     .string()
-    .transform((value) => withNewLines(value).trim())
+    .transform(cleanLongText)
     .refine(
       (value) => countCharacters(value) <= notesMaxLength,
       "notes_too_long",
@@ -83,7 +83,7 @@ const viewingFields = {
   viewFinishedOn: optionalDate,
   viewNotes: z
     .string()
-    .transform((value) => withNewLines(value).trim())
+    .transform(cleanLongText)
     .refine(
       (value) => countCharacters(value) <= viewingNotesMaxLength,
       "notes_too_long",

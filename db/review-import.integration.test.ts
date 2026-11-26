@@ -352,6 +352,39 @@ describe("the reviews file", () => {
     ]);
   });
 
+  it("writes a file with characters Postgres refuses, without them (SAG-191)", async () => {
+    const ana = await person();
+    const id = await sourceOf(await titleOf(ana));
+    const { body } = await input("dirty");
+    // A null character and half of a surrogate pair, which only a file edited by hand can carry.
+    const dirty = "a\u0000b\uD800c";
+    const parsed = parseReviewFile(
+      JSON.stringify({
+        schemaVersion: 1,
+        reviews: [
+          {
+            title: dirty,
+            source: { provider: "tmdb", id },
+            body: `${body} ${dirty}`,
+            createdAt: "2024-03-01T10:00:00Z",
+          },
+          { title: dirty },
+        ],
+      }),
+    );
+    if (!parsed.ok) throw new Error(parsed.error);
+
+    const result = await runReviewImport(db, ana.id, parsed.value, true);
+
+    expect(result).toEqual({
+      status: "imported",
+      imported: 1,
+      skipped: [{ title: "abc", reason: "no_source" }],
+    });
+    const { rows } = await db.execute(sql`SELECT body FROM reviews`);
+    expect(rows).toEqual([{ body: `${body} abc` }]);
+  });
+
   it("goes back in whole: export, delete, import", async () => {
     const ana = await person();
     const media = await titleOf(ana);

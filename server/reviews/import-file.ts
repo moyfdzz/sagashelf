@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { storableInstant } from "../db/storable-dates";
+import { cleanLine } from "../http/form-text";
 import { bodyProblem, normalizeReviewBody, type BodyProblem } from "./rules";
 
 /**
@@ -68,7 +69,7 @@ const reviewSchema = z.object({
     .max(300)
     .nullable()
     .catch(null)
-    .transform((value) => value ?? ""),
+    .transform((value) => cleanLine(value ?? "")),
   // The same pattern as the library import: the catalog id of the title in its source.
   source: z.object({
     provider: z.string().regex(/^[a-z_]{1,20}$/),
@@ -87,7 +88,8 @@ const reviewSchema = z.object({
 
 const titleOf = (raw: unknown): string => {
   const title = (raw as { title?: unknown } | null)?.title;
-  return typeof title === "string" ? title.slice(0, 300) : "";
+  // Cleaned after the cut, which may leave half of an emoji.
+  return typeof title === "string" ? cleanLine(title.slice(0, 300)) : "";
 };
 
 const hasSource = (raw: unknown): boolean => {

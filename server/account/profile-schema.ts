@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { reservedUsernames } from "../auth/clerk-user";
-import { countCharacters, withNewLines } from "../http/form-text";
+import { cleanLine, cleanLongText, countCharacters } from "../http/form-text";
 import { canonicalTimeZone, isTimeZone } from "./time-zone";
 
 // The limits match the `users` table (bio <= 500 characters, username 3 to 30, two languages).
@@ -10,40 +10,12 @@ export const bioMaxLength = 500;
 export const usernameMinLength = 3;
 export const usernameMaxLength = 30;
 
-/** Right-to-left and left-to-right overrides and isolates: they can make text read backwards. */
-function isBidiControl(code: number): boolean {
-  return (
-    (code >= 0x202a && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069)
-  );
-}
-
-/**
- * Removes characters that are not text: control codes (a tab and a line break are kept when
- * `keepNewlines` is true), the bidirectional overrides and the zero width characters that make
- * two different names look the same. Everything else, accents and emoji included, stays.
- */
-export function cleanText(value: string, keepNewlines: boolean): string {
-  let result = "";
-  for (const char of value.normalize("NFC")) {
-    const code = char.codePointAt(0) ?? 0;
-    const isNewline = code === 0x0a || code === 0x0d || code === 0x09;
-    if (code < 0x20 || code === 0x7f || (code >= 0x80 && code <= 0x9f)) {
-      if (keepNewlines && isNewline) result += char;
-      else if (isNewline) result += " ";
-      continue;
-    }
-    if (isBidiControl(code)) continue;
-    if (code >= 0x200b && code <= 0x200d) continue;
-    if (code === 0xfeff || code === 0x2060) continue;
-    result += char;
-  }
-  return result;
-}
-
 /** A name to show: one line, spaces collapsed, no control characters. Empty means "none". */
 const displayName = z
   .string()
-  .transform((value) => cleanText(value, false).replace(/\s+/g, " ").trim())
+  .transform((value) =>
+    cleanLine(value).normalize("NFC").replace(/\s+/g, " ").trim(),
+  )
   .refine((value) => countCharacters(value) <= displayNameMaxLength, {
     message: "display_name_too_long",
   })
@@ -57,7 +29,8 @@ const displayName = z
 const bio = z
   .string()
   .transform((value) =>
-    cleanText(withNewLines(value), true)
+    cleanLongText(value)
+      .normalize("NFC")
       .replace(/[ \t]+\n/g, "\n")
       .replace(/\n{3,}/g, "\n\n")
       .trim(),

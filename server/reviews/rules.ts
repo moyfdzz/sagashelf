@@ -4,7 +4,7 @@
  * `app/lib/review-limits.ts` that another test compares.
  */
 
-import { countCharacters, withNewLines } from "../http/form-text";
+import { cleanLongText, countCharacters } from "../http/form-text";
 
 /** The shortest and the longest review, in characters (code points, like `char_length`). */
 export const reviewMinLength = 500;
@@ -23,12 +23,10 @@ export const reviewPageSize = 10;
 export const reviewExcerptLength = 300;
 
 /**
- * The text as it is stored: line breaks as `\n`, no spaces at the ends. Inner line breaks and
- * spaces stay, since a review is plain text with its paragraphs.
+ * The text as it is stored (`cleanLongText`): inner line breaks and spaces stay, since a review is
+ * plain text with its paragraphs.
  */
-export function normalizeReviewBody(raw: string): string {
-  return withNewLines(raw).trim();
-}
+export const normalizeReviewBody = cleanLongText;
 
 /** The length the way Postgres counts it: one per code point, so an emoji counts once. */
 export const reviewLength = countCharacters;
@@ -71,9 +69,19 @@ const domain = (list: readonly string[]) =>
   );
 const lowerDomain = domain(endings);
 const upperDomain = domain(endings.map((ending) => ending.toUpperCase()));
+// The characters a page does not draw. A long text keeps some (`cleanLongText`), so the rules
+// below read it without them: one inside an address would hide it, and one would make two equal
+// texts differ. A fingerprint stored before SAG-191 counted them: a text that has one no longer
+// matches it, since stored reviews are not rewritten.
+const unseen = /\p{Default_Ignorable_Code_Point}/gu;
+
 /** The text holds something that looks like a link. */
-export const hasLink = (body: string) =>
-  addressStart.test(body) || lowerDomain.test(body) || upperDomain.test(body);
+export const hasLink = (body: string) => {
+  const read = body.replace(unseen, "");
+  return (
+    addressStart.test(read) || lowerDomain.test(read) || upperDomain.test(read)
+  );
+};
 
 /**
  * The text a duplicate is compared on: lowercase, without accents, with every run of spaces,
@@ -83,6 +91,7 @@ export function duplicateKey(body: string): string {
   return body
     .normalize("NFKD")
     .replace(/\p{M}+/gu, "")
+    .replace(unseen, "")
     .toLowerCase()
     .replace(/[\s\p{P}\p{S}]+/gu, " ")
     .trim();

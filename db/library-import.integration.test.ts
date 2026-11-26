@@ -717,3 +717,55 @@ describe("the alerts switch of an entry in an import (SAG-101)", () => {
     expect(await notifyOf(again.id, quiet)).toBe(false);
   });
 });
+
+describe("a file with characters Postgres refuses (SAG-191)", () => {
+  // A null character and half of a surrogate pair, which only a file edited by hand can carry.
+  const dirty = "a\u0000b\uD800c";
+
+  it("writes the whole file, held titles and queued ones, without them", async () => {
+    const ana = await newUser();
+    const media = await saveMedia(db, movie(1));
+    const queued = {
+      ...entry("movie/2", { title: dirty, notes: dirty }),
+      viewings: [{ startedOn: null, finishedOn: null, notes: dirty }],
+    };
+    const { source, ...named } = entry("movie/3", { title: dirty });
+    void source;
+
+    const result = await run(
+      ana.id,
+      [
+        entry("movie/1", {
+          title: dirty,
+          notes: dirty,
+          viewings: [{ startedOn: null, finishedOn: null, notes: dirty }],
+        }),
+        queued,
+        { ...named, match: { kind: "tv", title: dirty, year: 2014 } },
+        // Left out for having no source: its title is listed.
+        { title: dirty },
+      ],
+      { providers: [provider([movie(2)])] },
+    );
+
+    expect(result).toMatchObject({
+      added: 1,
+      queued: 2,
+      skipped: [{ title: "abc", reason: "no_source" }],
+    });
+    expect(await getEntry(db, ana.id, media, "es")).toMatchObject({
+      notes: "abc",
+    });
+    expect(await listViewings(db, ana.id, media)).toEqual([
+      expect.objectContaining({ notes: "abc" }),
+    ]);
+    const { rows } = await db.execute(sql`
+      SELECT title, entry->>'notes' AS notes, entry->'match'->>'title' AS name
+      FROM import_rows ORDER BY position`);
+    expect(rows).toEqual([
+      { title: "abc", notes: "abc", name: null },
+      { title: "abc", notes: "Muy buena", name: "abc" },
+      { title: "abc", notes: null, name: null },
+    ]);
+  });
+});

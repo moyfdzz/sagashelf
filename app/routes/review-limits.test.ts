@@ -18,8 +18,16 @@ describe("the limits of a review (SAG-22)", () => {
     );
   });
 
-  it("count the text the same way", () => {
-    const body = " Una 🎬 reseña\r\ncon salto ";
+  it.each([
+    " Una 🎬 reseña\r\ncon salto ",
+    // Characters the server takes out, alone and between words (SAG-191).
+    "a\u200Bb \u202Ec\u0000d \uFEFF \u2060e\uD800",
+    "\u200B texto \u200B",
+    // Joiners stay in a long text, and count.
+    "a\u200Db\u200Cc",
+    // Nothing to see counts as empty.
+    "\u200D \u200C \u3164 \u2800",
+  ])("count %j the same way", (body) => {
     expect(client.reviewLength(body)).toBe(
       server.reviewLength(server.normalizeReviewBody(body)),
     );
