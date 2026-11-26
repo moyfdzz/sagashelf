@@ -3,15 +3,18 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 
 import * as schema from "../server/db/schema";
+import {
+  databaseTarget,
+  isLocalTarget,
+  localDatabaseUrl,
+} from "../server/migrations/database-target";
 
 import { insertSyntheticData } from "./seed-data";
 
 // Synthetic data for local development. Nothing here is a real person: the emails use the
 // reserved `.test` domain and the Clerk ids are made up.
-const url =
-  process.env.DATABASE_URL ?? "postgres://sagashelf@127.0.0.1:5432/sagashelf";
-const host = new URL(url).hostname;
-if (!["127.0.0.1", "localhost", "::1", "[::1]"].includes(host)) {
+const url = process.env.DATABASE_URL ?? localDatabaseUrl;
+if (!isLocalTarget(databaseTarget(url))) {
   // The seed empties the tables first, so it only ever runs on this computer.
   throw new Error("The seed only runs against a local database");
 }

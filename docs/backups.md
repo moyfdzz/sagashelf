@@ -19,7 +19,7 @@ The copy holds personal data (accounts, libraries, who follows whom), so it is *
 Migrations are applied by the workflow **Database migrations** ([migrations](migrations.md), ADR-066), which refuses one that changes or deletes data unless the run says a snapshot was taken. Adding a nullable column does not need this. Dropping or rewriting a column, a table or rows does.
 
 1. In the Neon console, open the project and look for **Backup & restore** (the menu names change), then **Snapshots**, and create a snapshot of the production branch. The Free plan includes 1, so Neon may ask you to delete the previous one first.
-2. Apply the migration: run the workflow with **snapshot_taken** ticked ([migrations](migrations.md)). The fallback is `npm.cmd run db:migrate` with the direct string in your terminal (the `apply-migration` skill).
+2. Apply the migration: run the workflow with **snapshot_taken** ticked ([migrations](migrations.md)). The fallback is `npm.cmd run db:migrate` with the direct string in your terminal (the `apply-migration` skill); it shows the pending migrations and asks you to type the name of the database.
 3. Check the site. If it is wrong, restore from the snapshot (Neon console) the same day.
 
 ## One-time setup (the owner, about 30 minutes)
