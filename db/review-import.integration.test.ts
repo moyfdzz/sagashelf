@@ -196,6 +196,48 @@ describe("importing reviews", () => {
     expect(await importAll(ana, rows)).toMatchObject({ imported: 1 });
   });
 
+  it("writes the rest of a file with a review from before the year 2000 (SAG-274)", async () => {
+    const ana = await person();
+    const oldest = await sourceOf(await titleOf(ana));
+    const tooOld = await sourceOf(await titleOf(ana));
+    const fileReview = async (id: string, createdAt: string) => ({
+      title: createdAt,
+      source: { provider: "tmdb", id },
+      body: (await input(id)).body,
+      createdAt,
+    });
+    const parsed = parseReviewFile(
+      JSON.stringify({
+        schemaVersion: 1,
+        reviews: [
+          await fileReview(oldest, "2000-01-01T00:00:00Z"),
+          // The year 1 in its own zone, the year 0 in UTC.
+          await fileReview(tooOld, "0001-01-01T00:00:00+05:00"),
+        ],
+      }),
+    );
+    if (!parsed.ok) throw new Error(parsed.error);
+
+    const result = await runReviewImport(db, ana.id, parsed.value, true);
+
+    expect(result).toEqual({
+      status: "imported",
+      imported: 1,
+      skipped: [{ title: "0001-01-01T00:00:00+05:00", reason: "invalid" }],
+    });
+    const { rows } = await db.execute(sql`
+      SELECT (created_at AT TIME ZONE 'UTC')::text AS created,
+             (updated_at AT TIME ZONE 'UTC')::text AS updated
+      FROM reviews`);
+    expect(rows).toEqual([
+      { created: "2000-01-01 00:00:00", updated: "2000-01-01 00:00:00" },
+    ]);
+    // The app reads the lowest time back as it was written, so the next export keeps it.
+    expect((await exportReviews(db, ana.id))?.reviews).toMatchObject([
+      { createdAt: "2000-01-01T00:00:00.000Z" },
+    ]);
+  });
+
   it("shows an adult title to a person who turned adult titles on", async () => {
     const ana = await person();
     await db.execute(

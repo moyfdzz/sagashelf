@@ -210,6 +210,75 @@ describe("importing titles we already hold", () => {
     ]);
   });
 
+  it("writes the whole file when it holds dates Postgres cannot store (SAG-274)", async () => {
+    const ana = await newUser();
+    const oldest = await saveMedia(db, movie(1));
+    const offset = await saveMedia(db, movie(2));
+    const fraction = await saveMedia(db, movie(3));
+    await saveMedia(db, movie(4));
+    const finished = { startedAt: null, finishedAt: null };
+
+    const result = await run(ana.id, [
+      // The lowest values taken are written.
+      entry("movie/1", {
+        startedAt: "0001-01-01",
+        finishedAt: "0001-01-01",
+        favoritedAt: "2000-01-01T00:00:00Z",
+        viewings: [
+          { startedOn: "0000-01-01", finishedOn: "0001-01-01", notes: null },
+        ],
+      }),
+      // Postgres refuses these two times as they are written.
+      entry("movie/2", {
+        ...finished,
+        favoritedAt: "2020-01-01T00:00:00+23:00",
+      }),
+      entry("movie/3", {
+        ...finished,
+        favoritedAt: `2020-01-01T00:00:00.${"1".repeat(200)}Z`,
+      }),
+      // This entry alone is left out.
+      entry("movie/4", { ...finished, startedAt: "0000-06-15" }),
+    ]);
+
+    expect(result).toMatchObject({
+      added: 3,
+      skipped: [{ title: "Title movie/4", reason: "invalid" }],
+    });
+    const { rows } = await db.execute(sql`
+      SELECT media_id, started_at::text AS started, finished_at::text AS finished,
+             (favorited_at AT TIME ZONE 'UTC')::text AS favorited
+      FROM library_entries WHERE user_id = ${ana.id}::uuid
+      ORDER BY media_id`);
+    expect(rows).toEqual([
+      {
+        media_id: oldest,
+        started: "0001-01-01",
+        finished: "0001-01-01",
+        favorited: "2000-01-01 00:00:00",
+      },
+      {
+        media_id: offset,
+        started: null,
+        finished: null,
+        favorited: "2019-12-31 01:00:00",
+      },
+      {
+        media_id: fraction,
+        started: null,
+        finished: null,
+        favorited: "2020-01-01 00:00:00.111",
+      },
+    ]);
+    expect(await listViewings(db, ana.id, oldest)).toEqual([
+      expect.objectContaining({ startedOn: null, finishedOn: "0001-01-01" }),
+    ]);
+    // The app reads the lowest time back as it was written, so the next export keeps it.
+    const exported = JSON.stringify(await exportAccount(db, ana.id));
+    expect(exported).toContain('"favoritedAt":"2000-01-01T00:00:00.000Z"');
+    expect(exported).toContain('"startedAt":"0001-01-01"');
+  });
+
   it("gives a new entry the visibility of the file only when the person keeps it", async () => {
     const ana = await newUser();
     const beto = await newUser();

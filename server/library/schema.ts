@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { storableDay } from "../db/storable-dates";
 import { countCharacters, withNewLines } from "../http/form-text";
 import { genres } from "../providers/genres";
 
@@ -31,22 +32,12 @@ export function progressUnitsFor(type: string): readonly ProgressUnit[] {
   return [];
 }
 
-const isoDate = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((value) => {
-    const date = new Date(`${value}T00:00:00Z`);
-    return (
-      !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value)
-    );
-  });
-
 /**
  * An empty field of the form means "no value". A field that is missing (the form leaves out the
  * finish date while the title is not completed) means the same.
  */
 const optionalDate = z
-  .union([z.literal(""), isoDate])
+  .union([z.literal(""), storableDay])
   .optional()
   .transform((value) => (value ? value : null));
 

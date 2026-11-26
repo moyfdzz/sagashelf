@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { storableInstant } from "../db/storable-dates";
 import { bodyProblem, normalizeReviewBody, type BodyProblem } from "./rules";
 
 /**
@@ -60,8 +61,6 @@ const fileSchema = z.object({
   reviews: z.array(z.unknown()),
 });
 
-const isoTime = z.iso.datetime({ offset: true });
-
 /** One review of the file. Only these fields are read: anything else is left alone. */
 const reviewSchema = z.object({
   title: z
@@ -82,8 +81,8 @@ const reviewSchema = z.object({
   // Missing or unknown reads as private, like the library import.
   visibility: z.enum(["public", "friends", "private"]).catch("private"),
   removed: z.boolean().catch(false),
-  createdAt: isoTime,
-  updatedAt: isoTime.nullable().catch(null),
+  createdAt: storableInstant,
+  updatedAt: storableInstant.nullable().catch(null),
 });
 
 const titleOf = (raw: unknown): string => {
