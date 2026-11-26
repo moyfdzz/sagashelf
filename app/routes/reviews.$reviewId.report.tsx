@@ -10,6 +10,7 @@ import { getInstance } from "~/middleware/i18next";
 import {
   canCancelReport,
   maxReportDetails,
+  maxReportFormBytes,
   reasonsOf,
   reviewReportFormSchema,
   type ReportReason,
@@ -26,9 +27,6 @@ import { checkWrite } from "~server/http/write-guard";
 import { isMediaKind, mediaPath } from "~server/media/slug";
 import { rateLimit } from "~server/rate-limit";
 import { getDb, getWriteLimiter } from "~server/runtime-env";
-
-// A short reason, and the rest of the form.
-const maxFormBytes = 8 * 1024;
 
 const reviewIdSchema = z.uuid();
 
@@ -99,7 +97,7 @@ export async function action(args: Route.ActionArgs) {
   const { request, params } = args;
 
   // A page on another site must not be able to report a review in someone's name.
-  const unsafe = checkWrite(request, maxFormBytes);
+  const unsafe = checkWrite(request, maxReportFormBytes);
   if (unsafe) {
     return data(
       { error: "invalid_request" as const },
@@ -121,7 +119,7 @@ export async function action(args: Route.ActionArgs) {
   if (limited) return limited;
 
   const parsed = reviewReportFormSchema.safeParse(
-    await readForm(request, maxFormBytes),
+    await readForm(request, maxReportFormBytes),
   );
   if (!parsed.success) {
     const needsDetails = parsed.error.issues.some(

@@ -71,6 +71,21 @@ describe("contactFormSchema (SAG-110)", () => {
     ).toBe(true);
   });
 
+  // A browser counts a new line as one and sends two; the table counts characters (SAG-175).
+  it("counts a new line and an emoji as one character, and saves a new line as one", () => {
+    const parse = (body: string) =>
+      contactFormSchema.safeParse({ ...ok, body });
+    // 999 lines of one letter and two letters more: 2000 characters as the page counts them.
+    const longest = `${"a\r\n".repeat(999)}ab`;
+
+    expect(parse(longest).data?.body).toBe(`${"a\n".repeat(999)}ab`);
+    expect(parse(`${longest}c`).success).toBe(false);
+    expect(parse("🎬".repeat(2000)).success).toBe(true);
+    expect(parse("🎬".repeat(2001)).success).toBe(false);
+    expect(parse("one\rtwo").data?.body).toBe("one\ntwo");
+    expect(parse(" \r\n ").success).toBe(false);
+  });
+
   it("refuses an address that is not one or is too long", () => {
     for (const replyEmail of [
       "not an email",

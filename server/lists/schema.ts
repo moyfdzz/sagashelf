@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { countCharacters, withNewLines } from "../http/form-text";
+
 /**
  * The lists of a person (SAG-113, ADR-045). What a form of the lists may carry, and the limits. The
  * lengths are the ones of the table (`lists_title_length_check`, `lists_description_length_check`),
@@ -18,27 +20,24 @@ export const maxItemNote = 500;
 export const listVisibilities = ["public", "friends", "private"] as const;
 export type ListVisibility = (typeof listVisibilities)[number];
 
-/** A title of 100 characters can take four bytes each; the form has a few more fields. */
-export const maxListsFormBytes = 4 * 1024;
-
-const characters = (text: string) => [...text].length;
-
-// A browser counts a new line in a textarea as one character for `maxlength` but sends it as `\r\n`,
-// which is two; the database counts what is saved. Saving `\n` makes the two counts agree, so a text
-// the page let the person write is never refused as too long. Used by every textarea of the lists.
-const newLines = (text: string) => text.replace(/\r\n?/g, "\n");
+// A browser sends a character as up to 12 bytes (an emoji), so the longest title and description
+// are 7,200 bytes, and the form has a few more fields.
+export const maxListsFormBytes = 8 * 1024;
 
 const title = z
   .string()
   .trim()
-  .refine((text) => characters(text) >= 1 && characters(text) <= maxListTitle);
+  .refine(
+    (text) =>
+      countCharacters(text) >= 1 && countCharacters(text) <= maxListTitle,
+  );
 
 // An empty description is no description: the column holds null, not an empty text.
 const description = z
   .string()
   .trim()
-  .transform(newLines)
-  .refine((text) => characters(text) <= maxListDescription)
+  .transform(withNewLines)
+  .refine((text) => countCharacters(text) <= maxListDescription)
   .transform((text) => (text === "" ? null : text));
 
 const visibility = z.enum(listVisibilities);
@@ -67,8 +66,8 @@ const mediaId = z.uuid();
 const itemNote = z
   .string()
   .trim()
-  .transform(newLines)
-  .refine((text) => characters(text) <= maxItemNote)
+  .transform(withNewLines)
+  .refine((text) => countCharacters(text) <= maxItemNote)
   .transform((text) => (text === "" ? null : text));
 
 /** The forms of the titles inside a list (SAG-113). The list is the one of the address. */

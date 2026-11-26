@@ -106,6 +106,17 @@ describe("POST /u/:username/report", () => {
     expect(whereTo(result)).toBe("/u/bob_reads?notice=report_reported");
   });
 
+  it("takes the longest details a browser can send, at 12 bytes for each character (SAG-175)", async () => {
+    const details = "🎬".repeat(1000);
+
+    await send({ intent: "report", kind: "user", reason: "other", details });
+
+    expect(mocks.createReport).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({ details }),
+    );
+  });
+
   it("keeps no picture on a report of the person", async () => {
     await send({ intent: "report", kind: "user", reason: "spam" });
 

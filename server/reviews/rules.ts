@@ -4,6 +4,8 @@
  * `app/lib/review-limits.ts` that another test compares.
  */
 
+import { countCharacters, withNewLines } from "../http/form-text";
+
 /** The shortest and the longest review, in characters (code points, like `char_length`). */
 export const reviewMinLength = 500;
 export const reviewMaxLength = 5000;
@@ -25,11 +27,11 @@ export const reviewExcerptLength = 300;
  * spaces stay, since a review is plain text with its paragraphs.
  */
 export function normalizeReviewBody(raw: string): string {
-  return raw.replace(/\r\n?/g, "\n").trim();
+  return withNewLines(raw).trim();
 }
 
 /** The length the way Postgres counts it: one per code point, so an emoji counts once. */
-export const reviewLength = (body: string) => [...body].length;
+export const reviewLength = countCharacters;
 
 // Something that looks like an address: a scheme, `www.`, or a name followed by a common ending.
 // A review needs no links (ADR-053), and most review spam is links. The ending must be all

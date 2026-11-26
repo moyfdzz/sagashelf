@@ -103,6 +103,7 @@
     "server/db/viewings.ts",
     "server/db/webhooks.ts",
     "server/db/wikidata-store.ts",
+    "server/http/form-text.ts",
     "server/jobs/deliver-outbox.ts",
     "server/jobs/process-imports.ts",
     "server/library/activity.ts",

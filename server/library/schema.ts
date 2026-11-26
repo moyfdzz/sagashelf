@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { countCharacters, withNewLines } from "../http/form-text";
 import { genres } from "../providers/genres";
 
 export const libraryStatuses = [
@@ -76,8 +77,11 @@ const saveSchema = z.strictObject({
   // The database counts characters, not UTF-16 units: an emoji is one.
   notes: z
     .string()
-    .transform((value) => value.replace(/\r\n/g, "\n").trim())
-    .refine((value) => [...value].length <= notesMaxLength, "notes_too_long")
+    .transform((value) => withNewLines(value).trim())
+    .refine(
+      (value) => countCharacters(value) <= notesMaxLength,
+      "notes_too_long",
+    )
     .transform((value) => (value === "" ? null : value)),
   visibility: z.enum(visibilityLevels),
 });
@@ -88,9 +92,9 @@ const viewingFields = {
   viewFinishedOn: optionalDate,
   viewNotes: z
     .string()
-    .transform((value) => value.replace(/\r\n/g, "\n").trim())
+    .transform((value) => withNewLines(value).trim())
     .refine(
-      (value) => [...value].length <= viewingNotesMaxLength,
+      (value) => countCharacters(value) <= viewingNotesMaxLength,
       "notes_too_long",
     )
     .transform((value) => (value === "" ? null : value)),

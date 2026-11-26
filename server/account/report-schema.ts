@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { countCharacters, withNewLines } from "../http/form-text";
+
 /** What can be reported from a profile (ADR-038): the picture of a person, or the person. */
 export const profileReportKinds = ["picture", "user"] as const;
 export type ProfileReportKind = (typeof profileReportKinds)[number];
@@ -44,6 +46,17 @@ export const hidingReason = "sexual_minors";
 
 /** The column of the table allows the same. */
 export const maxReportDetails = 1000;
+
+// A browser sends a character as up to 12 bytes (an emoji), so the longest details the table takes
+// are 12,000 bytes, and the form has a few more fields.
+export const maxReportFormBytes = 12 * 1024;
+
+const details = z
+  .string()
+  .trim()
+  .transform(withNewLines)
+  .refine((text) => countCharacters(text) <= maxReportDetails)
+  .optional();
 
 export const reasonsOf = (kind: ReportKind): readonly ReportReason[] => {
   switch (kind) {
@@ -91,7 +104,7 @@ const reportForm = <Kinds extends readonly [ReportKind, ...ReportKind[]]>(
         intent: z.literal("report"),
         kind: z.enum(kinds),
         reason: z.string(),
-        details: z.string().trim().max(maxReportDetails).optional(),
+        details,
       }),
       z.strictObject({ intent: z.literal("cancel"), id: z.uuid() }),
     ])

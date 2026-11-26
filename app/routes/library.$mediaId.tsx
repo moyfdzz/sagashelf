@@ -64,8 +64,9 @@ import { z } from "zod";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 
-// The form has a few short fields and the notes (2000 characters, up to 4 bytes each).
-const maxFormBytes = 16 * 1024;
+// The form has a few short fields and the notes. A browser sends a character as up to 12 bytes
+// (an emoji), so 2000 of them are 24,000 bytes.
+const maxFormBytes = 24 * 1024;
 
 const mediaIdSchema = z.uuid();
 

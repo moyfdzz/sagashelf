@@ -165,7 +165,7 @@ describe("the page of one list (SAG-113)", () => {
   describe("POST: what stops a request before it does anything", () => {
     it("refuses a body that is too big, without reading who sent it", async () => {
       const result = answer(
-        await submit(save(), { "Content-Length": String(5 * 1024) }),
+        await submit(save(), { "Content-Length": String(9 * 1024) }),
       );
 
       expect(result.init?.status).toBe(413);
@@ -431,6 +431,20 @@ describe("the page of one list (SAG-113)", () => {
         id,
         media,
         null,
+      );
+    });
+
+    it("takes the longest note a browser can send, at 12 bytes for each character (SAG-175)", async () => {
+      const note = "🎬".repeat(500);
+
+      await submit({ intent: "note_item", mediaId: media, note });
+
+      expect(mocks.saveListItemNote).toHaveBeenCalledWith(
+        db,
+        "user-from-session",
+        id,
+        media,
+        note,
       );
     });
 

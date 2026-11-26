@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { countCharacters } from "../http/form-text";
 import {
   libraryStatuses,
   notesMaxLength,
@@ -42,7 +43,7 @@ const shortText = (max: number) =>
   z
     .string()
     .transform((value) => value.replace(/\r\n/g, "\n").trim())
-    .refine((value) => [...value].length <= max)
+    .refine((value) => countCharacters(value) <= max)
     .transform((value) => (value === "" ? null : value));
 
 const viewingSchema = z.object({

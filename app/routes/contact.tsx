@@ -11,18 +11,17 @@ import {
   contactKinds,
   contactTrapField,
   maxContactBody,
+  maxContactFormBytes,
   maxReplyEmail,
 } from "~server/account/contact-schema";
 import { getOptionalUser } from "~server/auth/require";
 import { createContactMessage } from "~server/db/contact-messages";
 import { readForm } from "~server/http/body";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
+import { typedText } from "~server/http/form-text";
 import { checkWrite } from "~server/http/write-guard";
 import { rateLimit } from "~server/rate-limit";
 import { getDb, getWriteLimiter } from "~server/runtime-env";
-
-// A text of 2000 characters can take four bytes each, and the form has a few more fields.
-const maxFormBytes = 12 * 1024;
 
 const back = "/contact";
 
@@ -48,7 +47,7 @@ export async function action(args: Route.ActionArgs) {
   const { request } = args;
 
   // A page on another site must not be able to send a message in somebody's name.
-  const unsafe = checkWrite(request, maxFormBytes);
+  const unsafe = checkWrite(request, maxContactFormBytes);
   if (unsafe) {
     return data(
       { error: "invalid_request" as const },
@@ -64,7 +63,7 @@ export async function action(args: Route.ActionArgs) {
   );
   if (limited) return limited;
 
-  const raw = await readForm(request, maxFormBytes);
+  const raw = await readForm(request, maxContactFormBytes);
   if (String(raw[contactTrapField] ?? "") !== "") {
     return redirect(`${back}?sent=1`, 303);
   }
@@ -77,7 +76,7 @@ export async function action(args: Route.ActionArgs) {
         error: contactFormError(parsed.error),
         values: {
           kind: String(raw.kind ?? ""),
-          body: String(raw.body ?? "").slice(0, maxContactBody),
+          body: typedText(String(raw.body ?? ""), maxContactBody),
           replyEmail: String(raw.replyEmail ?? "").slice(0, maxReplyEmail),
         },
       },

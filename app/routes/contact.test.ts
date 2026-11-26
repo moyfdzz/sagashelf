@@ -199,6 +199,46 @@ describe("sending a message", () => {
     expect(values.replyEmail).toHaveLength(254);
   });
 
+  it("takes the longest text a browser can send, at 12 bytes for each character (SAG-175)", async () => {
+    const body = "🎬".repeat(2000);
+
+    await submit({ kind: "help", body });
+
+    expect(mocks.createContactMessage).toHaveBeenCalledWith(
+      { fake: "database" },
+      expect.objectContaining({ body }),
+    );
+  });
+
+  // The browser sends each new line as two characters, and the text it sends back is cut.
+  it("gives back the whole of a long text with new lines (SAG-175)", async () => {
+    const typed = `${"a\n".repeat(999)}ab`;
+
+    const result = asData(
+      await submit({
+        kind: "help",
+        body: typed.replaceAll("\n", "\r\n"),
+        replyEmail: "nope",
+      }),
+    );
+
+    expect(result.data).toMatchObject({
+      error: "email_invalid",
+      values: { body: typed },
+    });
+  });
+
+  // 1001 characters, and 2001 units as JavaScript counts them: a cut there halves the last emoji.
+  it("never gives back half of an emoji (SAG-175)", async () => {
+    const body = `a${"🎬".repeat(1000)}`;
+
+    const result = asData(
+      await submit({ kind: "help", body, replyEmail: "nope" }),
+    );
+
+    expect(result.data).toMatchObject({ values: { body } });
+  });
+
   it("answers 429 with what was typed when the daily limit is over", async () => {
     mocks.createContactMessage.mockResolvedValue("limit");
 

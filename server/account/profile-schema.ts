@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { reservedUsernames } from "../auth/clerk-user";
+import { countCharacters, withNewLines } from "../http/form-text";
 import { canonicalTimeZone, isTimeZone } from "./time-zone";
 
 // The limits match the `users` table (bio <= 500 characters, username 3 to 30, two languages).
@@ -39,13 +40,11 @@ export function cleanText(value: string, keepNewlines: boolean): string {
   return result;
 }
 
-const length = (text: string) => [...text].length;
-
 /** A name to show: one line, spaces collapsed, no control characters. Empty means "none". */
 const displayName = z
   .string()
   .transform((value) => cleanText(value, false).replace(/\s+/g, " ").trim())
-  .refine((value) => length(value) <= displayNameMaxLength, {
+  .refine((value) => countCharacters(value) <= displayNameMaxLength, {
     message: "display_name_too_long",
   })
   .transform((value) => (value === "" ? null : value));
@@ -58,12 +57,14 @@ const displayName = z
 const bio = z
   .string()
   .transform((value) =>
-    cleanText(value.replace(/\r\n?/g, "\n"), true)
+    cleanText(withNewLines(value), true)
       .replace(/[ \t]+\n/g, "\n")
       .replace(/\n{3,}/g, "\n\n")
       .trim(),
   )
-  .refine((value) => length(value) <= bioMaxLength, { message: "bio_too_long" })
+  .refine((value) => countCharacters(value) <= bioMaxLength, {
+    message: "bio_too_long",
+  })
   .transform((value) => (value === "" ? null : value));
 
 export const localeSchema = z.enum(["es", "en"]);
