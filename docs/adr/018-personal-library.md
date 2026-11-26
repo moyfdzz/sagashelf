@@ -118,6 +118,10 @@ The library links to the entry page and never to the title page, so "back to my 
 - **The title page** opened from an entry (its "View the title page" link) shows "Back to my entry", from `entryBackPath`: the path must be `/library/<id>` with a UUID, and the address is built again from the id. It is a whole-page link because the entry page has its own security policy.
 - **Not kept:** library, entry, title and entry again: the `Referer` of the second visit to the entry is the title page, so the link goes to `/library`.
 
+## Amendment (2026-11-26, SAG-175): the size of a save
+
+A save of the entry now takes a body of at most 24 KB, not 16 KB. A browser sends the form URL-encoded, where one character takes up to 12 bytes (an emoji; 9 in Japanese), so notes of 2000 characters can be 24,000 bytes and long ones were refused although the page and the table allow them. The other checks of a write are the same.
+
 ## References
 
 - Ticket SAG-18 (Linear)

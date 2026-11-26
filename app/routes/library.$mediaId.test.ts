@@ -272,6 +272,20 @@ describe("saving an entry", () => {
     });
   });
 
+  it("takes the longest notes a browser can send, at 12 bytes for each character (SAG-175)", async () => {
+    const notes = "🎬".repeat(2000);
+
+    await send({ ...form, notes });
+
+    expect(mocks.saveEntry).toHaveBeenCalledWith(
+      { fake: "database" },
+      "user-1",
+      mediaId,
+      expect.objectContaining({ notes }),
+      expect.anything(),
+    );
+  });
+
   it("answers with an error on the field when the progress passes the last episode", async () => {
     const result = await send({ ...form, progress: "5" });
 
@@ -847,7 +861,7 @@ describe("every write", () => {
   });
 
   it("refuses a body that is too big", async () => {
-    expect(await statusOf(send(form, { "Content-Length": "20000" }))).toBe(413);
+    expect(await statusOf(send(form, { "Content-Length": "30000" }))).toBe(413);
     expect(mocks.saveEntry).not.toHaveBeenCalled();
   });
 

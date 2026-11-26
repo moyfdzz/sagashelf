@@ -141,9 +141,32 @@ describe("the page that makes a list (SAG-113)", () => {
   });
 
   describe("POST: what stops a request before it does anything", () => {
+    it("takes the longest texts a browser can send, at 12 bytes for each character (SAG-175)", async () => {
+      const texts = {
+        title: "🎬".repeat(100),
+        description: "🎬".repeat(500),
+      };
+
+      await submit(form(texts));
+
+      expect(mocks.createList).toHaveBeenCalledWith(
+        db,
+        "user-from-session",
+        expect.objectContaining(texts),
+      );
+    });
+
+    it("gives a refused description back with each new line as one character (SAG-175)", async () => {
+      const result = answer(
+        await submit(form({ title: "", description: "one\r\ntwo" })),
+      );
+
+      expect(result.data.values?.description).toBe("one\ntwo");
+    });
+
     it("refuses a body that is too big, without reading who sent it", async () => {
       const result = answer(
-        await submit(form(), { "Content-Length": String(5 * 1024) }),
+        await submit(form(), { "Content-Length": String(9 * 1024) }),
       );
 
       expect(result.init?.status).toBe(413);

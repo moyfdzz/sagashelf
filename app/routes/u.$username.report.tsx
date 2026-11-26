@@ -9,6 +9,7 @@ import {
   canCancelReport,
   isProfileReportKind,
   maxReportDetails,
+  maxReportFormBytes,
   reasonsOf,
   reportFormSchema,
   type ReportReason,
@@ -22,9 +23,6 @@ import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 import { rateLimit } from "~server/rate-limit";
 import { getDb, getWriteLimiter } from "~server/runtime-env";
-
-// A short reason, and the rest of the form.
-const maxFormBytes = 8 * 1024;
 
 // The same answer as the profile itself: this says nothing about who exists (ADR-031).
 const notFound = () => data(null, { status: 404, headers: privateHeaders });
@@ -103,7 +101,7 @@ export async function action(args: Route.ActionArgs) {
   const back = `/u/${encodeURIComponent(params.username)}`;
 
   // A page on another site must not be able to report somebody in someone's name.
-  const unsafe = checkWrite(request, maxFormBytes);
+  const unsafe = checkWrite(request, maxReportFormBytes);
   if (unsafe) {
     return data(
       { error: "invalid_request" as const },
@@ -123,7 +121,7 @@ export async function action(args: Route.ActionArgs) {
   if (limited) return limited;
 
   const parsed = reportFormSchema.safeParse(
-    await readForm(request, maxFormBytes),
+    await readForm(request, maxReportFormBytes),
   );
   if (!parsed.success) {
     const needsDetails = parsed.error.issues.some(

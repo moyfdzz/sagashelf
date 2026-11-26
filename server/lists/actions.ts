@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { SqlExecutor } from "../db/clerk-sync";
 import { createList, deleteList, updateList } from "../db/lists";
+import { withNewLines } from "../http/form-text";
 import {
   createListSchema,
   deleteListSchema,
@@ -27,7 +28,8 @@ const text = (value: FormDataEntryValue | undefined) =>
 
 const valuesOf = (form: Form): ListFormValues => ({
   title: text(form.title),
-  description: text(form.description),
+  // The count under the field starts from this text, so a new line must be one character in it.
+  description: withNewLines(text(form.description)),
   visibility: text(form.visibility),
 });
 

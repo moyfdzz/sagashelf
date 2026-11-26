@@ -160,6 +160,17 @@ describe("sending a report of a review", () => {
     });
   });
 
+  it("takes the longest details a browser can send, at 12 bytes for each character (SAG-175)", async () => {
+    const details = "🎬".repeat(1000);
+
+    await send({ intent: "report", kind: "review", reason: "other", details });
+
+    expect(mocks.createReport).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({ details }),
+    );
+  });
+
   it.each(["spoiler", "other"])(
     "asks for the details of the reason %s",
     async (reason) => {

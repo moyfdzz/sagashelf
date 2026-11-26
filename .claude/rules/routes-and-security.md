@@ -22,6 +22,7 @@ paths:
 - A route reads, calls and answers (ADR-033): parse with Zod (`strictObject` for forms), check, call one function of `server/`, answer.
 - **Write endpoints** ask the size and the `Origin` with `checkWrite`, rate limit with `rateLimit(getWriteLimiter(), ...)` keyed by the person, and read bodies with `server/http/body.ts`. The administration uses `readAdminWrite`. Saving a title by opening it (`/media/open`) needs a session and has its own limiter (ADR-035).
 - A form that sends a file's text back (a confirm step) uses `encType="multipart/form-data"`: URL-encoded, the text can grow two or three times and pass the size limit the file passed (SAG-270's review).
+- **A long text of a form** (SAG-175) is limited twice. Its schema turns `\r\n` into `\n` and counts code points (`server/http/form-text.ts`), as `char_length` and `CountedTextarea` do (a native `maxlength` counts an emoji as 2, so it is only stricter). A text given back after a refusal has its new lines normalized too (`typedText` when it is also cut). The byte limit counts the URL-encoded body: allow 12 bytes for each character (an emoji) plus the other fields, and test the action with an emoji repeated up to the limit.
 - Answers with a person's data are `private, no-store` through `server/http/cache.ts`.
 - **`app/routes/write-actions.test.ts` and `read-loaders.test.ts` list every route by who may call it**: a new route goes in the right table.
 - Env variables are read only through `server/env.ts` and `server/runtime-env.ts`.

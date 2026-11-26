@@ -71,6 +71,32 @@ describe("the form of a report", () => {
     ).toBe(false);
   });
 
+  // A browser counts a new line as one and sends two; the table counts characters (SAG-175).
+  it.each([
+    ["a profile", reportFormSchema, "user"],
+    ["a review", reviewReportFormSchema, "review"],
+  ])(
+    "counts a new line and an emoji as one character in the report of %s",
+    (_, schema, kind) => {
+      const parse = (details: string) =>
+        schema.safeParse({
+          intent: "report",
+          kind,
+          reason: "spam",
+          details,
+        });
+      // 499 lines of one letter and two letters more: 1000 characters as the page counts them.
+      const longest = `${"a\r\n".repeat(499)}ab`;
+
+      expect(parse(longest).data).toMatchObject({
+        details: `${"a\n".repeat(499)}ab`,
+      });
+      expect(parse(`${longest}c`).success).toBe(false);
+      expect(parse("🎬".repeat(1000)).success).toBe(true);
+      expect(parse("🎬".repeat(1001)).success).toBe(false);
+    },
+  );
+
   it("asks a real id to cancel", () => {
     expect(
       reportFormSchema.safeParse({ intent: "cancel", id: "not-an-id" }).success,
