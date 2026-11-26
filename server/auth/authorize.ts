@@ -15,6 +15,11 @@ export type SessionUser = {
    * ADR-058). Read with the row, so a search knows it without another query.
    */
   adultContent?: boolean;
+  /**
+   * The time zone the person chose (SAG-214, ADR-067), or null. Read with the row, so a save of
+   * the library knows which day "today" is without another query.
+   */
+  timeZone?: string | null;
 };
 
 export type Denial = "signed_out" | "no_account" | "restricted" | "forbidden";

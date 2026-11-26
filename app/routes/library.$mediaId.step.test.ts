@@ -103,6 +103,26 @@ describe("the quick step of a library entry", () => {
     });
   });
 
+  it("finishes on the day of the person's own zone, not of UTC (SAG-214)", async () => {
+    // 8 pm in Mexico City is 02:00 UTC of the next day.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-26T02:00:00Z"));
+    try {
+      const finishedOn = async (timeZone: string | null) => {
+        mocks.saveEntry.mockClear();
+        mocks.requireUser.mockResolvedValue({ id: "user-1", timeZone });
+        mocks.getEntry.mockResolvedValue({ ...stored, progress: 3 });
+        await send();
+        return mocks.saveEntry.mock.calls[0]?.[3]?.finishedAt;
+      };
+      expect(await finishedOn("America/Mexico_City")).toBe("2026-11-25");
+      expect(await finishedOn("UTC")).toBe("2026-11-26");
+      expect(await finishedOn(null)).toBe("2026-11-25");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("answers with data, not an error, when the title is already at its end", async () => {
     mocks.getEntry.mockResolvedValue({ ...stored, progress: 4 });
 

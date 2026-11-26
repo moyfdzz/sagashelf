@@ -82,6 +82,9 @@ export const users = pgTable(
     // When the person confirmed they are 18 or older and turned on adult material (SAG-70,
     // ADR-058). Null: off, the default. Turning it off sets it back to null.
     adultContentAt: timestamp("adult_content_at", { withTimezone: true }),
+    // The IANA time zone the person chose in the settings (SAG-214, ADR-067). It decides which day
+    // "today" is when a date is saved for them; null uses Mexico City (`fallbackTimeZone`).
+    timeZone: text("time_zone"),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
@@ -96,5 +99,10 @@ export const users = pgTable(
       sql`${t.moderationStatus} in ('active', 'suspended', 'banned')`,
     ),
     check("users_bio_length_check", sql`char_length(${t.bio}) <= 500`),
+    // The shape of a zone name; the server checks that the runtime knows it.
+    check(
+      "users_time_zone_check",
+      sql`char_length(${t.timeZone}) <= 64 and ${t.timeZone} ~ '^[A-Za-z][A-Za-z0-9_+/-]*$'`,
+    ),
   ],
 );

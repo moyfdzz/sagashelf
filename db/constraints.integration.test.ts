@@ -155,6 +155,34 @@ describe("users", () => {
     expect(row.privacy).toBe("public");
     expect(row.role).toBe("user");
     expect(row.deletedAt).toBeNull();
+    // No time zone until the person chooses one (SAG-214): the fallback zone is used.
+    expect(row.timeZone).toBeNull();
+  });
+
+  it("keep a time zone to the shape of a zone name", async () => {
+    for (const timeZone of [
+      "America/Mexico_City",
+      "Etc/GMT+6",
+      "UTC",
+      "America/Argentina/Buenos_Aires",
+      "x".repeat(64),
+    ]) {
+      expect((await newUser({ timeZone })).timeZone).toBe(timeZone);
+    }
+    for (const timeZone of [
+      "",
+      "America/Mexico City",
+      "../etc",
+      "/UTC",
+      "UTC;",
+      "x".repeat(65),
+    ]) {
+      const error = await failsWith(newUser({ timeZone }));
+      expect(error).toMatchObject({
+        code: "23514",
+        constraint: "users_time_zone_check",
+      });
+    }
   });
 });
 

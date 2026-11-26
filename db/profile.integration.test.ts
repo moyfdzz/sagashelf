@@ -36,6 +36,7 @@ describe("getProfile", () => {
       bio: "Hola",
       locale: "es",
       privacy: "public",
+      timeZone: null,
     });
     expect(Object.keys(profile ?? {})).not.toContain("role");
     expect(Object.keys(profile ?? {})).not.toContain("clerkId");
@@ -92,6 +93,21 @@ describe("updateProfile", () => {
     expect(
       await updateProfile(db, ana.id, form({ locale: "en" })),
     ).toMatchObject({ locale: "en" });
+  });
+
+  it("saves a time zone and clears it when none is chosen (SAG-214)", async () => {
+    const ana = await newUser();
+
+    expect(
+      await updateProfile(
+        db,
+        ana.id,
+        form({ timeZone: "America/Mexico_City" }),
+      ),
+    ).toMatchObject({ timeZone: "America/Mexico_City" });
+    expect(
+      await updateProfile(db, ana.id, form({ timeZone: "" })),
+    ).toMatchObject({ timeZone: null });
   });
 
   it("writes nothing and returns the profile when nothing was sent", async () => {

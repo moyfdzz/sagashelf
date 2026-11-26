@@ -229,6 +229,73 @@ describe("POST /settings/profile: language", () => {
   });
 });
 
+describe("POST /settings/profile: time zone (SAG-214)", () => {
+  it("saves a zone the runtime knows, as the runtime spells it, and an empty choice as none", async () => {
+    mocks.requireUser.mockResolvedValue({
+      ...session,
+      timeZone: "Europe/Madrid",
+    });
+    await submit({ timeZone: "america/mexico_city" });
+    await submit({ timeZone: "" });
+
+    expect(mocks.updateProfile).toHaveBeenNthCalledWith(
+      1,
+      db,
+      "user-from-session",
+      {
+        timeZone: "America/Mexico_City",
+      },
+    );
+    expect(mocks.updateProfile).toHaveBeenNthCalledWith(
+      2,
+      db,
+      "user-from-session",
+      {
+        timeZone: null,
+      },
+    );
+  });
+
+  it("refuses a zone that does not exist or has the wrong shape", async () => {
+    for (const timeZone of ["Mars/Olympus", "../etc", "x".repeat(65)]) {
+      const result = await submit({ timeZone });
+
+      expect(answer(result).data).toEqual({
+        ok: false,
+        errors: { timeZone: "invalid_time_zone" },
+      });
+    }
+    expect(mocks.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("does not check or write again the zone the person already has", async () => {
+    // A name the runtime stopped knowing must not block a change of the bio.
+    mocks.requireUser.mockResolvedValue({
+      ...session,
+      timeZone: "Mars/Olympus",
+    });
+    await submit({ bio: "Hola", timeZone: "Mars/Olympus" });
+    mocks.requireUser.mockResolvedValue({ ...session, timeZone: null });
+    await submit({ bio: "Hola", timeZone: "" });
+
+    expect(mocks.updateProfile).toHaveBeenCalledTimes(2);
+    for (const call of mocks.updateProfile.mock.calls) {
+      expect(call[2]).toEqual({ bio: "Hola" });
+    }
+  });
+
+  it("hands the page the zones of the server, so it draws the same list as the browser", async () => {
+    const result = await loader({
+      request: new Request("http://localhost/settings/profile"),
+      context: {},
+    } as unknown as Route.LoaderArgs);
+
+    const zones = (result as { timeZones: string[] }).timeZones;
+    expect(zones).toEqual(Intl.supportedValuesOf("timeZone"));
+    expect(zones).toContain("America/Mexico_City");
+  });
+});
+
 describe("POST /settings/profile: values that are refused", () => {
   it("answers 400 with one code per field and writes nothing", async () => {
     const result = await submit({
@@ -236,6 +303,7 @@ describe("POST /settings/profile: values that are refused", () => {
       displayName: "a".repeat(51),
       locale: "fr",
       privacy: "everyone",
+      timeZone: "Mars/Olympus",
     });
 
     expect(answer(result).init?.status).toBe(400);
@@ -246,6 +314,7 @@ describe("POST /settings/profile: values that are refused", () => {
         displayName: "display_name_too_long",
         locale: "invalid_locale",
         privacy: "invalid_privacy",
+        timeZone: "invalid_time_zone",
       },
     });
     expect(mocks.updateProfile).not.toHaveBeenCalled();

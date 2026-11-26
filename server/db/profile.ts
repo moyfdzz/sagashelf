@@ -18,6 +18,7 @@ export type Profile = {
   bio: string | null;
   locale: "es" | "en";
   privacy: "public" | "friends" | "private";
+  timeZone: string | null;
 };
 
 const profileColumns = {
@@ -28,6 +29,7 @@ const profileColumns = {
   bio: users.bio,
   locale: users.locale,
   privacy: users.privacy,
+  timeZone: users.timeZone,
 };
 
 // A deleted account has no profile to show or change.
@@ -42,6 +44,7 @@ function asProfile(row: {
   bio: string | null;
   locale: string;
   privacy: Profile["privacy"];
+  timeZone: string | null;
 }): Profile {
   // The table's check constraint allows only these two languages.
   return { ...row, locale: row.locale === "en" ? "en" : "es" };
@@ -77,6 +80,7 @@ export async function updateProfile(
   if (update.bio !== undefined) changes.bio = update.bio;
   if (update.locale !== undefined) changes.locale = update.locale;
   if (update.privacy !== undefined) changes.privacy = update.privacy;
+  if (update.timeZone !== undefined) changes.timeZone = update.timeZone;
 
   if (Object.keys(changes).length === 0) return getProfile(db, userId);
 

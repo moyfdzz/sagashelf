@@ -21,6 +21,7 @@ export async function findSessionUser(
       role: users.role,
       status: users.moderationStatus,
       adultContentAt: users.adultContentAt,
+      timeZone: users.timeZone,
     })
     .from(users)
     .where(and(eq(users.clerkId, clerkId), isNull(users.deletedAt)))

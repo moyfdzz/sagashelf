@@ -252,10 +252,15 @@
         "bio_too_long": "El texto es demasiado largo.",
         "invalid_locale": "Elige un idioma de la lista.",
         "invalid_privacy": "Elige una opción de la lista.",
+        "invalid_time_zone": "Elige una zona horaria de la lista.",
         "generic": "No pudimos guardar los cambios. Inténtalo de nuevo."
       },
       "privacyHint": "Público: cualquier persona ve tu perfil. Privado: otras personas ven tu nombre de usuario, tu nombre y tu foto, pueden encontrarte por tu nombre de usuario y pedirte seguirte; el resto solo lo ven tus amistades, que son las personas que se siguen entre sí contigo. Privacidad total: nadie más que tú ve tu perfil, ni siquiera que existe.",
-      "viewProfile": "Ver mi perfil público"
+      "viewProfile": "Ver mi perfil público",
+      "timeZone": "Zona horaria",
+      "timeZoneNone": "Sin elegir (hora de Ciudad de México)",
+      "timeZoneHint": "Decide qué día se guarda cuando empiezas o terminas un título. Si no eliges una, se usa la hora de Ciudad de México.",
+      "timeZoneUseBrowser": "Usar la de mi navegador: {{zone}}"
     },
     "data": {
       "title": "Tus datos",
@@ -698,7 +703,7 @@
       "intro": "Guardamos solo lo necesario para que tu cuenta y tu biblioteca funcionen:",
       "account": "Cuenta: tu correo, tu nombre de usuario y, si usas contraseña, una versión protegida de ella. La contraseña la gestiona Clerk y SagaShelf nunca la guarda.",
       "google": "Inicio con Google: si eliges esta opción, Google comparte con Clerk tu correo, tu nombre y tu foto de perfil. No accedemos a nada más de tu cuenta de Google.",
-      "profile": "Perfil: el nombre para mostrar, la biografía, el idioma, tu nivel de privacidad y la foto que elijas. Antes de enviar una foto, tu navegador la recorta y la reduce, lo que también quita datos que el archivo puede llevar, como el lugar donde se tomó.",
+      "profile": "Perfil: el nombre para mostrar, la biografía, el idioma, tu nivel de privacidad, tu zona horaria si la eliges y la foto que elijas. Antes de enviar una foto, tu navegador la recorta y la reduce, lo que también quita datos que el archivo puede llevar, como el lugar donde se tomó.",
       "adultContent": "Contenido para adultos: si en Ajustes confirmas que tienes 18 años o más y enciendes el manga erótico, guardamos la fecha en que lo hiciste; si lo apagas, la borramos. Mientras está apagado, tus títulos eróticos se ocultan pero no se borran. Va en tu exportación de datos.",
       "library": "Biblioteca: por cada título que guardas, su estado, tu progreso, tu puntuación, las fechas en que lo empezaste y lo terminaste, cuántas veces lo has vuelto a ver, tus notas, si lo marcaste como favorito y cuándo, y un nivel de visibilidad (privado de forma predeterminada). Si cambias el nivel de una entrada, la verán las personas que ese nivel permita (consulta «Quién ve tu perfil»). Tus notas no las ve nadie más.",
       "favorites": "Favoritos del sitio: las entradas con visibilidad pública de personas con perfil público cuentan, sin nombre, en las listas de Tendencias, y un título solo aparece cuando al menos 3 personas coinciden. Si cambias la visibilidad de una entrada, el nivel de tu perfil o borras tu cuenta, dejas de contar en un máximo de una hora.",

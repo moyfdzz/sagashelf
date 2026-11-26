@@ -96,6 +96,7 @@ async function personWithEverything() {
     avatarUrl: "https://img.clerk.com/ana",
     bio: "private thoughts",
     adultContentAt: new Date("2026-10-01T00:00:00Z"),
+    timeZone: "America/Mexico_City",
   });
   const bob = await newUser({ clerkId: "user_bob", username: "bob_reads" });
   const movie = await newMedia({ title: "A shared movie" });
@@ -268,6 +269,7 @@ describe("eraseAccount", () => {
       bio: null,
       privacy: "private",
       adultContentAt: null,
+      timeZone: null,
     });
     expect(row?.deletedAt).toBeInstanceOf(Date);
     expect(row?.username).toMatch(/^deleted-[0-9a-f]{12}$/);
@@ -383,6 +385,7 @@ describe("exportAccount", () => {
       username: "ana_reads",
       displayName: "Ana",
       bio: "private thoughts",
+      timeZone: "America/Mexico_City",
       adultContentSince: "2026-10-01T00:00:00.000Z",
     });
     expect(data?.libraryEntries).toMatchObject([

@@ -101,6 +101,28 @@ describe("changing the status of a library entry from the title page", () => {
     });
   });
 
+  it("finishes on the day of the person's own zone, not of UTC (SAG-214)", async () => {
+    // 8 pm in Mexico City is 02:00 UTC of the next day.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-26T02:00:00Z"));
+    try {
+      const finishedOn = async (timeZone?: string | null) => {
+        mocks.saveEntry.mockClear();
+        mocks.requireUser.mockResolvedValue({ id: "user-1", timeZone });
+        await send({ status: "completed" });
+        return mocks.saveEntry.mock.calls[0]?.[3]?.finishedAt;
+      };
+      expect(await finishedOn("America/Mexico_City")).toBe("2026-11-25");
+      expect(await finishedOn("UTC")).toBe("2026-11-26");
+      // No zone chosen, or one this runtime does not know: Mexico City.
+      expect(await finishedOn(null)).toBe("2026-11-25");
+      expect(await finishedOn(undefined)).toBe("2026-11-25");
+      expect(await finishedOn("Mars/Olympus")).toBe("2026-11-25");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("answers in progress when planned is asked for a title with progress", async () => {
     const result = await send({ status: "planned" });
 

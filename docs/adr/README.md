@@ -70,6 +70,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [064](064-favorites.md)                          | Favorites are a time on the library entry, shown first in the library and on the profile     | Accepted | Done (SAG-112)                        |
 | [065](065-staging.md)                            | A fixed staging Worker with its own Neon branch and the Clerk development instance           | Accepted | Partial (SAG-268)                     |
 | [066](066-migration-workflow.md)                 | Migrations through a GitHub workflow: staging first, production after the owner's approval   | Accepted | Partial (SAG-267)                     |
+| [067](067-saved-day-zone.md)                     | A saved day (start, finish) uses the person's time zone, Mexico City when none is chosen     | Accepted | Done (SAG-214)                        |
 | [021](021-books-open-library.md)                 | Books through Open Library: authors column, covers by redirect, switched on by a variable    | Accepted | Done (SAG-14)                         |
 | [020](020-library-import.md)                     | Restoring the library from the data export (the CSV import is SAG-52)                        | Accepted | Partial (SAG-41)                      |
 

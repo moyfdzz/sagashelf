@@ -41,6 +41,8 @@ export type AccountExport = {
     bio: string | null;
     locale: string;
     privacy: string;
+    /** The time zone the person chose (SAG-214), or null. Added without changing `schemaVersion`. */
+    timeZone: string | null;
     createdAt: string;
     /**
      * When the person confirmed they are 18 or older and turned adult material on (SAG-70), or
@@ -182,6 +184,7 @@ export async function exportAccount(
       bio: users.bio,
       locale: users.locale,
       privacy: users.privacy,
+      timeZone: users.timeZone,
       createdAt: users.createdAt,
       adultContentAt: users.adultContentAt,
       deletedAt: users.deletedAt,
@@ -489,6 +492,7 @@ export async function exportAccount(
       bio: user.bio,
       locale: user.locale,
       privacy: user.privacy,
+      timeZone: user.timeZone,
       createdAt: user.createdAt.toISOString(),
       adultContentSince: user.adultContentAt?.toISOString() ?? null,
     },
