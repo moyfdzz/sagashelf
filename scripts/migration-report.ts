@@ -10,8 +10,7 @@
 //     drizzle-kit will run, and fails on a destructive one unless SNAPSHOT_TAKEN is "true".
 //   tsx scripts/migration-report.ts applied
 //     Reads DATABASE_URL. Prints the newest applied migration.
-import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, existsSync } from "node:fs";
 
 import pg from "pg";
 
@@ -23,23 +22,10 @@ import {
   migrationsMarkdown,
   newEntries,
   pendingEntries,
-  type AppliedRow,
-  type JournalEntry,
-  type MigrationSet,
 } from "../server/migrations/migration-files";
 
-function readSet(folder: string): MigrationSet {
-  const journal = JSON.parse(
-    readFileSync(join(folder, "meta", "_journal.json"), "utf8"),
-  ) as { entries: JournalEntry[] };
-  const sql: Record<string, string> = {};
-  for (const name of readdirSync(folder)) {
-    if (name.endsWith(".sql")) {
-      sql[name.slice(0, -4)] = readFileSync(join(folder, name), "utf8");
-    }
-  }
-  return { entries: journal.entries, sql };
-}
+import { appliedRows, newestApplied } from "./applied-migrations";
+import { readSet } from "./read-migration-set";
 
 function summary(markdown: string) {
   const file = process.env.GITHUB_STEP_SUMMARY;
@@ -72,27 +58,6 @@ async function connect(): Promise<pg.Client> {
     );
   }
   return client;
-}
-
-// Every migration drizzle-kit recorded (none when the table does not exist yet).
-async function appliedRows(client: pg.Client): Promise<AppliedRow[]> {
-  const table = await client.query<{ name: string | null }>(
-    "select to_regclass('drizzle.__drizzle_migrations')::text as name",
-  );
-  if (table.rows[0]?.name == null) return [];
-  const rows = await client.query<{ hash: string; created_at: string }>(
-    "select hash, created_at::text from drizzle.__drizzle_migrations",
-  );
-  return rows.rows.map((row) => ({
-    hash: row.hash,
-    createdAt: Number(row.created_at),
-  }));
-}
-
-function newest(rows: AppliedRow[]): number | null {
-  return rows.length === 0
-    ? null
-    : Math.max(...rows.map((row) => row.createdAt));
 }
 
 function plan(baseFolder: string) {
@@ -154,7 +119,7 @@ async function pending() {
         "The migrations this database already has do not match drizzle/: stopping before any change (docs/migrations.md)",
       );
     }
-    const last = newest(rows);
+    const last = newestApplied(rows);
     const waiting = pendingEntries(set.entries, last);
     summary(
       `Database \`${facts.database}\`, role \`${facts.role}\`, newest applied migration \`${lastAppliedTag(set.entries, last)}\`.\n`,
@@ -181,7 +146,7 @@ async function applied() {
   const set = readSet("drizzle");
   const client = await connect();
   try {
-    const last = newest(await appliedRows(client));
+    const last = newestApplied(await appliedRows(client));
     summary(
       `Newest applied migration now: \`${lastAppliedTag(set.entries, last)}\`.\n`,
     );

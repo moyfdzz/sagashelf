@@ -79,6 +79,8 @@ Run the workflow from `main` with nothing in `pr_branch`. Both summaries must sa
 
 If GitHub Actions is down or the workflow cannot be used, the `apply-migration` skill has the one-line PowerShell command. Use the direct address of the main role (or `migrator`) in your own terminal only.
 
+Because the address is not a local one, `npm run db:migrate` stops first (SAG-204): it shows the host, the database and the migrations it is about to apply, and asks you to **type the name of that database** (for staging, `sagashelf_staging`). Any other answer, or a terminal that cannot ask, changes nothing. It also stops, changing nothing, when the migrations the database already has do not match `drizzle/` (see that message under [When a step fails](#when-a-step-fails)). Read the host and the list before you type: the name says which database, not which Neon branch.
+
 ## Rotating
 
 Reset the password of the role in Neon (on that branch), make the new direct address, and replace `MIGRATION_DATABASE_URL` in that environment. With option B, also replace the Worker's `DATABASE_URL` right after ([secrets](secrets.md)).

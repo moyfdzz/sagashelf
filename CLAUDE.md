@@ -24,7 +24,7 @@ TypeScript (strict), React Router v8 (framework mode, SSR) on Cloudflare Workers
 | `npm run test:e2e:local`             | The e2e suite like CI (production build, 2 workers, `.dev.vars` moved aside); `-- --a11y` adds `test:a11y`                |
 | `npm run build`                      | Builds the Worker                                                                                                         |
 | `npm run db:up`                      | Starts the local Postgres 18 (Docker); `db:down` stops it                                                                 |
-| `npm run db:generate` / `db:migrate` | Creates a migration from the schema / applies migrations (local unless `DATABASE_URL` is set in your terminal)            |
+| `npm run db:generate` / `db:migrate` | Creates a migration from the schema / applies migrations (local unless `DATABASE_URL` is set; asks before a remote one)   |
 | `npm run db:seed`                    | Loads synthetic data into the local database only                                                                         |
 | `npm run db:seed:staging`            | Resets the staging database to synthetic data, keeping signed-up people; owner only, needs the typed name (ADR-065)       |
 | `npm run test:integration`           | Constraint tests on a real Postgres (starts Docker and `db:up` when needed); refuses any database not local and `*_test`  |

@@ -29,6 +29,8 @@ const rootFiles = [
   "scripts/check-staging-build.ts",
   // The steps of the migration workflow (SAG-267).
   "scripts/migration-report.ts",
+  // `npm run db:migrate` (SAG-204).
+  "scripts/db-migrate.ts",
 ];
 const rootFolders = ["e2e", "db"];
 

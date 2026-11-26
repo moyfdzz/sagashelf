@@ -29,6 +29,8 @@ git fetch origin; git checkout <branch>; git pull --ff-only; $s = Read-Host "DAT
 
 `npm.cmd`, because PowerShell blocks `npm.ps1`.
 
+The command then shows the host, the database and the pending migrations and asks for the name of the database (SAG-204). Tell the owner to check that the host is the branch they copied and that the list is the one the PR expects, then to type the name shown; anything else changes nothing.
+
 ## After
 
 Ask the owner to run, in the Neon SQL Editor with the production branch selected, `SELECT column_name, data_type FROM information_schema.columns WHERE table_name = '<table>'` and to paste only that result. Never ask for emails. With the workflow, the run already shows the SQL and the newest tag (checked with `gh`, above): this check is only for the fallback. Update the last applied migration in `CLAUDE.local.md`. The migrations applied in production are the ones in `drizzle/meta/_journal.json` up to that one.
