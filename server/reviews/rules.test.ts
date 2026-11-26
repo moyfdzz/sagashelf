@@ -66,6 +66,18 @@ describe("links in a review", () => {
   it("says why the text is refused", () => {
     expect(bodyProblem(`${of(600)} www.spam.test`)).toBe("link");
   });
+
+  // A zero width space, both joiners and a soft hyphen: the page draws none of them.
+  it.each([
+    "example\u200B.com",
+    "example\u200D.com",
+    "example.c\u200Com",
+    "exam\u00ADple.com",
+    "ww\u200Dw.example",
+    "http:\u200D//spam.test",
+  ])("is not fooled by a character nobody sees, as in %j", (text) => {
+    expect(hasLink(normalizeReviewBody(text))).toBe(true);
+  });
 });
 
 describe("duplicate texts", () => {
@@ -78,6 +90,12 @@ describe("duplicate texts", () => {
     );
     expect(await reviewFingerprint("Gran serie")).not.toBe(
       await reviewFingerprint("Gran película"),
+    );
+  });
+
+  it("compares without the characters nobody sees", () => {
+    expect(duplicateKey("Gran\u200D se\u200Crie, muy\u00AD buena")).toBe(
+      "gran serie muy buena",
     );
   });
 

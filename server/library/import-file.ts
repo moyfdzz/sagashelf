@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { storableDay, storableInstant } from "../db/storable-dates";
-import { countCharacters } from "../http/form-text";
+import { cleanLine, cleanLongText, countCharacters } from "../http/form-text";
 import {
   libraryStatuses,
   notesMaxLength,
@@ -30,7 +30,7 @@ export const maxImportEntries = 5000;
 const shortText = (max: number) =>
   z
     .string()
-    .transform((value) => value.replace(/\r\n/g, "\n").trim())
+    .transform(cleanLongText)
     .refine((value) => countCharacters(value) <= max)
     .transform((value) => (value === "" ? null : value));
 
@@ -47,7 +47,7 @@ export const importEntrySchema = z.object({
     .max(300)
     .nullable()
     .catch(null)
-    .transform((value) => value ?? ""),
+    .transform((value) => cleanLine(value ?? "")),
   // The catalog id of the title in its source. Without it the entry cannot be matched exactly.
   source: z.object({
     provider: z.string().regex(/^[a-z_]{1,20}$/),
@@ -91,7 +91,7 @@ export const matchEntrySchema = importEntrySchema
   .extend({
     match: z.object({
       kind: z.enum(["movie", "tv"]),
-      title: z.string().trim().min(1).max(300),
+      title: z.string().transform(cleanLine).pipe(z.string().min(1).max(300)),
       year: z.number().int().min(1800).max(2200),
     }),
   });
@@ -212,7 +212,8 @@ export function parseImportFile(
 
 function titleOf(raw: unknown): string {
   const title = (raw as { title?: unknown } | null)?.title;
-  return typeof title === "string" ? title.slice(0, 300) : "";
+  // Cleaned after the cut, which may leave half of an emoji.
+  return typeof title === "string" ? cleanLine(title.slice(0, 300)) : "";
 }
 
 function hasMatch(raw: unknown): boolean {

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { countCharacters, withNewLines } from "../http/form-text";
+import { cleanLine, cleanLongText, countCharacters } from "../http/form-text";
 
 /**
  * The lists of a person (SAG-113, ADR-045). What a form of the lists may carry, and the limits. The
@@ -26,7 +26,7 @@ export const maxListsFormBytes = 8 * 1024;
 
 const title = z
   .string()
-  .trim()
+  .transform(cleanLine)
   .refine(
     (text) =>
       countCharacters(text) >= 1 && countCharacters(text) <= maxListTitle,
@@ -35,8 +35,7 @@ const title = z
 // An empty description is no description: the column holds null, not an empty text.
 const description = z
   .string()
-  .trim()
-  .transform(withNewLines)
+  .transform(cleanLongText)
   .refine((text) => countCharacters(text) <= maxListDescription)
   .transform((text) => (text === "" ? null : text));
 
@@ -65,8 +64,7 @@ const mediaId = z.uuid();
 // An empty note is no note: the column holds null, not an empty text.
 const itemNote = z
   .string()
-  .trim()
-  .transform(withNewLines)
+  .transform(cleanLongText)
   .refine((text) => countCharacters(text) <= maxItemNote)
   .transform((text) => (text === "" ? null : text));
 

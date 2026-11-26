@@ -1,3 +1,4 @@
+import { cleanLine } from "../http/form-text";
 import { canonicalEmail } from "./canonical-email";
 
 /**
@@ -141,7 +142,8 @@ function displayNameOf(data: ClerkUserData): string | null {
   const parts = [asString(data.first_name), asString(data.last_name)].filter(
     (part): part is string => part !== null,
   );
-  return parts.length > 0 ? parts.join(" ").slice(0, 100) : null;
+  // Cleaned after the cut, which may leave half of an emoji (SAG-191).
+  return cleanLine(parts.join(" ").slice(0, 100)) || null;
 }
 
 /**

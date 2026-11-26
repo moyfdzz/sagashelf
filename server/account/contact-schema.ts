@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { countCharacters, withNewLines } from "../http/form-text";
+import { cleanLongText, countCharacters } from "../http/form-text";
 
 // What the contact page and its administration agree on (SAG-110). Pure: no database, so the page,
 // the loaders and the tests can all import it.
@@ -56,8 +56,7 @@ export const contactFormSchema = z.strictObject({
   kind: z.enum(contactKinds),
   body: z
     .string()
-    .trim()
-    .transform(withNewLines)
+    .transform(cleanLongText)
     .refine((text) => text !== "" && countCharacters(text) <= maxContactBody),
   replyEmail: z
     .string()

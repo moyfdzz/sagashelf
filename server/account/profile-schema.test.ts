@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   bioMaxLength,
-  cleanText,
   displayNameMaxLength,
   profileUpdateSchema,
   usernameMaxLength,
@@ -12,30 +11,6 @@ import {
 } from "./profile-schema";
 
 const parse = (input: unknown) => profileUpdateSchema.safeParse(input);
-
-describe("cleanText", () => {
-  it("keeps accents, emoji and letters from other scripts", () => {
-    expect(cleanText("Ana María 🌸 田中", false)).toBe("Ana María 🌸 田中");
-  });
-
-  it("turns accented letters written in two parts into one", () => {
-    // "e" followed by a combining acute accent becomes the single letter "é".
-    expect(cleanText("café", false)).toBe("café");
-  });
-
-  it("removes control codes", () => {
-    expect(cleanText("a\u0000b\u0007c\u007fd\u0085e", false)).toBe("abcde");
-  });
-
-  it("removes characters that reverse text or hide in it", () => {
-    expect(cleanText("a‮b⁦c​d‌e﻿", false)).toBe("abcde");
-  });
-
-  it("keeps line breaks and tabs only when asked, and otherwise makes them spaces", () => {
-    expect(cleanText("a\nb\tc", true)).toBe("a\nb\tc");
-    expect(cleanText("a\nb\tc", false)).toBe("a b c");
-  });
-});
 
 describe("profileUpdateSchema: display name", () => {
   const name = (value: unknown) => {
@@ -47,9 +22,14 @@ describe("profileUpdateSchema: display name", () => {
     expect(name("  Ana   María \n López ")).toBe("Ana María López");
   });
 
+  it("turns accented letters written in two parts into one", () => {
+    // "e" followed by a combining acute accent becomes the single letter.
+    expect(name("cafe\u0301")).toBe("caf\u00E9");
+  });
+
   it("turns an empty name into none", () => {
     expect(name("")).toBeNull();
-    expect(name("   ​ ")).toBeNull();
+    expect(name("   \u200B ")).toBeNull();
   });
 
   it("allows the limit and refuses one more, counting characters and not bytes", () => {
@@ -94,7 +74,7 @@ describe("profileUpdateSchema: bio", () => {
   });
 
   it("counts the limit after cleaning, not before", () => {
-    const padded = `${"​".repeat(100)}${"x".repeat(bioMaxLength)}`;
+    const padded = `${"\u200B".repeat(100)}${"x".repeat(bioMaxLength)}`;
     expect(bio(padded)).toBe("x".repeat(bioMaxLength));
   });
 
