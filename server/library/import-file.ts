@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { storableDay, storableInstant } from "../db/storable-dates";
 import { countCharacters } from "../http/form-text";
 import {
   libraryStatuses,
@@ -25,19 +26,6 @@ export const maxImportBytes = 5 * 1024 * 1024;
  */
 export const maxImportEntries = 5000;
 
-const isoDate = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((value) => {
-    const date = new Date(`${value}T00:00:00Z`);
-    return (
-      !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value)
-    );
-  });
-
-/** The first instant Postgres can store: it has no year 0. */
-const firstInstant = Date.parse("0001-01-01T00:00:00Z");
-
 // The text counts characters, as the database does: an emoji is one.
 const shortText = (max: number) =>
   z
@@ -47,8 +35,8 @@ const shortText = (max: number) =>
     .transform((value) => (value === "" ? null : value));
 
 const viewingSchema = z.object({
-  startedOn: isoDate.nullable().catch(null),
-  finishedOn: isoDate.nullable().catch(null),
+  startedOn: storableDay.nullable().catch(null),
+  finishedOn: storableDay.nullable().catch(null),
   notes: shortText(viewingNotesMaxLength).nullable().catch(null),
 });
 
@@ -77,23 +65,17 @@ export const importEntrySchema = z.object({
     .nullable()
     .catch(null),
   score: z.number().int().min(1).max(10).nullable(),
-  startedAt: isoDate.nullable(),
-  finishedAt: isoDate.nullable(),
+  startedAt: storableDay.nullable(),
+  finishedAt: storableDay.nullable(),
   notes: shortText(notesMaxLength).nullable(),
   // Missing or unknown (a file from an older export, or edited by hand) reads as private.
   visibility: z.enum(["public", "friends", "private"]).catch("private"),
   // Missing (a file from before the switch existed) or anything but false reads as on, which is what
   // an entry did before there was a switch (SAG-101).
   notifyNewEpisodes: z.boolean().catch(true),
-  // When the title was marked as a favorite (SAG-112). Missing (a file from before favorites) or not
-  // a time with its offset reads as "not a favorite".
-  // Postgres has no year 0, so a time before the year 1 (in UTC, after its offset) would make the
-  // statement that writes the whole file fail: it reads as "not a favorite" too.
-  favoritedAt: z.iso
-    .datetime({ offset: true })
-    .refine((value) => Date.parse(value) >= firstInstant)
-    .nullable()
-    .catch(null),
+  // When the title was marked as a favorite (SAG-112). Missing (a file from before favorites), not
+  // a time with its offset, or one that cannot be stored reads as "not a favorite".
+  favoritedAt: storableInstant.nullable().catch(null),
   viewings: z.array(viewingSchema).max(maxViewings).catch([]),
 });
 

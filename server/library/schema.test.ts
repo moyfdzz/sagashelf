@@ -111,6 +111,9 @@ describe("libraryActionSchema", () => {
     ["a score with half points", { score: "7.5" }],
     ["a date that does not exist", { startedAt: "2026-02-30" }],
     ["a date in another format", { startedAt: "02/01/2026" }],
+    // Postgres has no year 0 (SAG-274).
+    ["a start in the year 0", { startedAt: "0000-01-01" }],
+    ["a finish in the year 0", { finishedAt: "0000-01-01" }],
     ["an unknown visibility", { visibility: "everyone" }],
   ])("refuses %s", (_name, change) => {
     expect(libraryActionSchema.safeParse({ ...valid, ...change }).success).toBe(
@@ -148,6 +151,34 @@ describe("libraryActionSchema", () => {
     ).toBe(false);
     expect(libraryActionSchema.safeParse({}).success).toBe(false);
   });
+});
+
+describe("the form of an earlier viewing", () => {
+  const viewing = {
+    intent: "viewing_add",
+    viewStartedOn: "2025-05-01",
+    viewFinishedOn: "",
+    viewNotes: "",
+  };
+
+  it("takes a day from the year 1", () => {
+    expect(
+      libraryActionSchema.parse({ ...viewing, viewStartedOn: "0001-01-01" }),
+    ).toMatchObject({ viewStartedOn: "0001-01-01" });
+  });
+
+  it.each(["viewStartedOn", "viewFinishedOn"])(
+    "refuses the year 0 in %s, which Postgres cannot store (SAG-274)",
+    (field) => {
+      expect(
+        libraryActionSchema.safeParse({
+          ...viewing,
+          viewStartedOn: "",
+          [field]: "0000-01-01",
+        }).success,
+      ).toBe(false);
+    },
+  );
 });
 
 describe("addEntrySchema", () => {

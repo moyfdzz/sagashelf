@@ -423,18 +423,24 @@ describe("the favorite mark of an entry (SAG-112)", () => {
     return first.entry;
   };
 
-  it("reads the time the file says, with its offset", () => {
+  it("reads the time the file says, with its offset, and answers it in UTC", () => {
     expect(read({ favoritedAt: "2026-11-20T18:30:00.000Z" }).favoritedAt).toBe(
       "2026-11-20T18:30:00.000Z",
     );
     expect(read({ favoritedAt: "2026-11-20T12:30:00-06:00" }).favoritedAt).toBe(
-      "2026-11-20T12:30:00-06:00",
+      "2026-11-20T18:30:00.000Z",
     );
   });
 
-  it("reads the first instant Postgres can store", () => {
-    expect(read({ favoritedAt: "0001-01-01T00:00:00Z" }).favoritedAt).toBe(
-      "0001-01-01T00:00:00Z",
+  it("reads the first instant taken", () => {
+    expect(read({ favoritedAt: "2000-01-01T00:00:00Z" }).favoritedAt).toBe(
+      "2000-01-01T00:00:00.000Z",
+    );
+  });
+
+  it("hands on no offset that Postgres would refuse (SAG-274)", () => {
+    expect(read({ favoritedAt: "2026-11-20T00:00:00+23:00" }).favoritedAt).toBe(
+      "2026-11-19T01:00:00.000Z",
     );
   });
 
@@ -453,6 +459,10 @@ describe("the favorite mark of an entry (SAG-112)", () => {
     ["0000-06-01T00:00:00Z"],
     // The year 1 in its own zone, but the year 0 in UTC.
     ["0001-01-01T00:00:00+05:00"],
+    // Nothing was marked in the app before the year 2000.
+    ["1999-12-31T23:59:59Z"],
+    // The year 10000 in UTC, which Postgres cannot read in the standard form.
+    ["9999-12-31T23:59:59-05:00"],
   ])(
     "reads %j as not a favorite: only a time with its offset is one",
     (value) => {
@@ -464,7 +474,53 @@ describe("the favorite mark of an entry (SAG-112)", () => {
     expect(
       normalizeImported(read({ favoritedAt: "2026-11-20T18:30:00Z" }), series)
         .favoritedAt,
-    ).toBe("2026-11-20T18:30:00Z");
+    ).toBe("2026-11-20T18:30:00.000Z");
     expect(normalizeImported(read(), series).favoritedAt).toBeNull();
+  });
+});
+
+describe("a day before the year 1 (SAG-274)", () => {
+  it.each(["startedAt", "finishedAt"])(
+    "leaves out an entry with it in %s, as any date that does not exist",
+    (field) => {
+      const result = parsed(
+        file([
+          entry({ startedAt: null, finishedAt: null, [field]: "0000-06-15" }),
+          entry({
+            title: "Dune",
+            source: { provider: "tmdb", id: "movie/438631" },
+            startedAt: "0001-01-01",
+          }),
+        ]),
+      );
+
+      expect(result.skipped).toEqual([
+        { title: "Interestelar", reason: "invalid" },
+      ]);
+      expect(result.entries.map(({ entry }) => entry.startedAt)).toEqual([
+        "0001-01-01",
+      ]);
+    },
+  );
+
+  it("reads it in a viewing as no date, and keeps the rest of the viewing", () => {
+    const { entries, skipped } = parsed(
+      file([
+        entry({
+          viewings: [
+            {
+              startedOn: "0000-01-01",
+              finishedOn: "0000-01-02",
+              notes: "Cine",
+            },
+          ],
+        }),
+      ]),
+    );
+
+    expect(skipped).toEqual([]);
+    expect(entries[0]?.entry.viewings).toEqual([
+      { startedOn: null, finishedOn: null, notes: "Cine" },
+    ]);
   });
 });

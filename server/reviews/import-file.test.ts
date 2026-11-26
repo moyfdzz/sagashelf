@@ -150,6 +150,38 @@ describe("parseReviewFile", () => {
     );
   });
 
+  it.each([
+    "0000-06-01T00:00:00Z",
+    // The year 1 in its own zone, but the year 0 in UTC.
+    "0001-01-01T00:00:00+05:00",
+    // No review was written in the app before the year 2000.
+    "1999-12-31T23:59:59Z",
+  ])(
+    "leaves out a review written before the year 2000, %s (SAG-274)",
+    (createdAt) => {
+      const parsed = parse(
+        fileOf([
+          review({ title: "Too old", createdAt }),
+          review({
+            source: { provider: "tmdb", id: "2" },
+            createdAt: "2000-01-01T00:00:00Z",
+            updatedAt: "0000-06-01T00:00:00Z",
+          }),
+        ]),
+      );
+
+      expect(parsed.ok && parsed.value.skipped).toEqual([
+        { title: "Too old", reason: "invalid" },
+      ]);
+      expect(parsed.ok && parsed.value.reviews).toMatchObject([
+        {
+          createdAt: "2000-01-01T00:00:00.000Z",
+          updatedAt: "2000-01-01T00:00:00.000Z",
+        },
+      ]);
+    },
+  );
+
   it("takes a title that is not text as untitled", () => {
     const parsed = parse(fileOf([review({ title: 5, removed: true })]));
     expect(parsed.ok && parsed.value.skipped).toEqual([

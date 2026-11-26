@@ -100,6 +100,7 @@
     "server/db/site-favorites.ts",
     "server/db/stats-window.ts",
     "server/db/stats.ts",
+    "server/db/storable-dates.ts",
     "server/db/title-budget.ts",
     "server/db/titles.ts",
     "server/db/username.ts",
