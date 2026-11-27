@@ -16,6 +16,8 @@ import {
   mediaParts,
 } from "../server/db/schema";
 import { pickTitle } from "../server/db/titles";
+import { mapWork } from "../server/providers/open-library/map";
+import { mapParts } from "../server/providers/tmdb/map";
 import type { NormalizedMedia } from "../server/providers/types";
 import { createTestDb } from "./test-database";
 import { factories, failsWith } from "./test-helpers";
@@ -705,6 +707,60 @@ describe("saveParts", () => {
 
     expect(await db.select().from(mediaParts)).toHaveLength(0);
     expect(await db.select().from(mediaExternalIds)).toHaveLength(0);
+  });
+});
+
+describe("a value of a provider that Postgres refuses (SAG-282)", () => {
+  it.each([
+    ["the year 0", { air_date: "0000-01-01" }],
+    ["an impossible day", { air_date: "2026-13-45" }],
+    ["a text that is not a date", { air_date: "soon" }],
+    ["half an emoji in a name", { name: "Half \ud83d" }],
+    ["a null character in a name", { name: "A\u0000B" }],
+  ])("does not stop the parts of a title: %s", async (_, bad) => {
+    const id = await saveMedia(db, titan);
+
+    await saveParts(
+      db,
+      id,
+      mapParts([
+        {
+          season_number: 1,
+          name: "Temporada 1",
+          air_date: "2013-04-07",
+          episodes: [
+            { episode_number: 1, name: "Uno", air_date: "2013-04-07", ...bad },
+            { episode_number: 2, name: "Dos", air_date: "1950-10-15" },
+          ],
+        },
+      ]),
+    );
+
+    const rows = await db
+      .select()
+      .from(mediaParts)
+      .where(eq(mediaParts.mediaId, id));
+    expect(rows).toHaveLength(3);
+    expect(
+      rows.find((row) => row.kind === "episode" && row.number === 2),
+    ).toMatchObject({ title: "Dos", airDate: "1950-10-15" });
+  });
+
+  it("saves a book older than the years the table takes, with no year", async () => {
+    const book = mapWork({
+      key: "/works/OL5W",
+      title: "An old book",
+      first_publish_year: 960,
+    });
+    if (!book) throw new Error("the work was not mapped");
+
+    const id = await saveMedia(db, book);
+
+    const [item] = await db
+      .select()
+      .from(mediaItems)
+      .where(eq(mediaItems.id, id));
+    expect(item).toMatchObject({ title: "An old book", year: null });
   });
 });
 

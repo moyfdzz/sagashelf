@@ -73,6 +73,69 @@ describe("parseShow", () => {
     expect(show.status).toHaveLength(40);
     expect(show.next?.name).toHaveLength(200);
   });
+
+  it("cuts by whole characters and drops what Postgres refuses (SAG-282)", () => {
+    const show = parseShow({
+      status: "Run\u0000ning",
+      _embedded: {
+        nextepisode: {
+          airdate: "2026-11-01",
+          name: `${"y".repeat(199)}😀 and more`,
+        },
+      },
+    });
+
+    expect(show.status).toBe("Running");
+    expect(show.next?.name).toBe(`${"y".repeat(199)}😀`);
+  });
+
+  it("leaves no loose joiner where it cuts an emoji of several parts (SAG-282)", () => {
+    const show = parseShow({
+      _embedded: {
+        nextepisode: {
+          airdate: "2026-11-01",
+          name: `${"y".repeat(198)}👨\u200D👩`,
+        },
+      },
+    });
+
+    expect(show.next?.name).toBe(`${"y".repeat(198)}👨`);
+  });
+
+  it("has no next episode for a day that cannot be stored (SAG-282)", () => {
+    for (const airdate of [
+      "0000-01-01",
+      "2026-02-30",
+      "2026-13-45",
+      "1899-12-31",
+      "2026-11-011",
+    ]) {
+      const show = parseShow({
+        status: "Running",
+        _embedded: { nextepisode: { airdate } },
+      });
+
+      expect(show, airdate).toEqual({ status: "Running", next: null });
+    }
+  });
+
+  it("keeps the day when only the moment cannot be stored (SAG-282)", () => {
+    for (const airstamp of [
+      "0000-01-01T00:00:00Z",
+      "+275000-01-01T00:00:00Z",
+      "2026-02-30T01:00:00Z",
+      "March 5",
+    ]) {
+      const show = parseShow({
+        _embedded: { nextepisode: { airdate: "2026-11-01", airstamp } },
+      });
+
+      expect(show.next, airstamp).toMatchObject({
+        airDate: "2026-11-01",
+        airStamp: null,
+      });
+    }
+  });
 });
 
 describe("nextCheckAt (SAG-90)", () => {

@@ -1,5 +1,5 @@
-// The free texts of the forms and of the imported files: how they are cleaned, and counted as the
-// database counts them. Pure.
+// The free texts of the forms, of the imported files and some of the providers: how they are
+// cleaned, cut, and counted as the database counts them. Pure.
 
 /**
  * A browser counts a new line in a textarea as one character for `maxlength` but sends it as
@@ -51,9 +51,13 @@ export const cleanLongText = (value: string) =>
 /** How many characters a text has, as `char_length` of the database counts them: an emoji is one. */
 export const countCharacters = (text: string) => [...text].length;
 
+/** At most `max` characters of a text: unlike `slice`, a character is never cut in half. */
+export const firstCharacters = (text: string, max: number) =>
+  [...text].slice(0, max).join("");
+
 /**
  * What a form gives back of a text that was typed, at most `max` characters of it: the end of an
- * allowed text is not lost, and a character is never cut in half.
+ * allowed text is not lost.
  */
 export const typedText = (raw: string, max: number) =>
-  [...withNewLines(raw)].slice(0, max).join("");
+  firstCharacters(withNewLines(raw), max);

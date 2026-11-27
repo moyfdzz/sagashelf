@@ -16,7 +16,9 @@ import {
   mediaWikidata,
 } from "../server/db/schema";
 import { findTitlesToLookUp, saveWikidata } from "../server/db/wikidata-store";
+import { parseShow } from "../server/providers/tvmaze/map";
 import type { NormalizedMedia } from "../server/providers/types";
+import { refreshNextEpisodes } from "../server/jobs/refresh-next-episodes";
 import { createTestDb } from "./test-database";
 import { factories, failsWith } from "./test-helpers";
 
@@ -330,6 +332,46 @@ describe("the id of the show in TVmaze, in the Wikidata job (SAG-90)", () => {
     await db.insert(mediaWikidata).values({ mediaId: book, qid: "Q12" });
 
     expect(await findTitlesToLookUp(db, 10)).toEqual([]);
+  });
+});
+
+describe("a value of TVmaze that Postgres refuses (SAG-282)", () => {
+  it.each([
+    ["the year 0", { airdate: "0000-01-01" }],
+    ["an impossible month", { airdate: "2099-13-45" }],
+    ["a moment in the year 0", { airstamp: "0000-01-01T00:00:00Z" }],
+    ["a name cut inside an emoji", { name: `${"y".repeat(199)}😀 and more` }],
+    ["a null character in a name", { name: "A\u0000B" }],
+  ])("does not stop the other shows of a run: %s", async (_, bad) => {
+    const first = await addSeries();
+    await resolved(first, 1);
+    const second = await addSeries();
+    await resolved(second, 2);
+
+    const summary = await refreshNextEpisodes({
+      db,
+      tvmaze: {
+        getShow: async (id) =>
+          parseShow({
+            status: "Running",
+            _embedded: {
+              nextepisode: {
+                airdate: "2099-11-14",
+                name: "Fine",
+                ...(id === 1 ? bad : {}),
+              },
+            },
+          }),
+      },
+    });
+
+    expect(summary).toMatchObject({ found: 2, saved: 2, failed: 0 });
+    expect(await getNextEpisode(db, second)).toMatchObject({
+      airDate: "2099-11-14",
+      name: "Fine",
+    });
+    // Both have a time to be asked again, so neither is asked on every run.
+    expect(await findShowsToCheck(db, 10)).toEqual([]);
   });
 });
 

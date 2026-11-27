@@ -130,6 +130,17 @@ describe("parseLookup", () => {
     expect(hit?.item.labels.en).toHaveLength(maxLabelLength);
   });
 
+  it("never cuts a character of a label in half (SAG-282)", () => {
+    const whole = `${"x".repeat(maxLabelLength - 1)}😀`;
+    const row = JSON.parse(JSON.stringify(lookupAnswer));
+    row.results.bindings[0].labelEs = { type: "literal", value: `${whole}y` };
+    row.results.bindings[0].labelEn = { type: "literal", value: `${whole}y` };
+
+    const [hit] = parseLookup(row);
+
+    expect(hit?.item.labels).toEqual({ es: whole, en: whole });
+  });
+
   it("skips rows that are not an item", () => {
     expect(
       parseLookup({

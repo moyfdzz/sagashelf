@@ -1,3 +1,4 @@
+import { titleYear } from "../../db/storable-dates";
 import { type Genre, uniqueGenres } from "../genres";
 import type { Locale, MediaStatus, NormalizedMedia } from "../types";
 
@@ -251,7 +252,7 @@ export function mapManga(
     type: "manga",
     title,
     originalTitle: original && original !== title ? original : null,
-    year: attributes.year ?? null,
+    year: titleYear(attributes.year),
     synopsis: { ...(es ? { es } : {}), ...(en ? { en } : {}) },
     ...(creators.length > 0 ? { creators } : {}),
     // MangaDex always sends the tags of a manga: a manga with none of ours is "asked, none".

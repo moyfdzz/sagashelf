@@ -163,6 +163,19 @@ describe("mapManga", () => {
     });
   });
 
+  it("reads a year the table refuses as none (SAG-282)", () => {
+    const yearOf = (year: number) =>
+      mapManga(
+        { ...berserk, attributes: { ...berserk.attributes, year } },
+        "en",
+      )?.year;
+
+    expect(yearOf(1812)).toBe(1812);
+    for (const year of [0, 999, 2201, 1999.5]) {
+      expect(yearOf(year), String(year)).toBeNull();
+    }
+  });
+
   it("keeps the title MangaDex lists as the original when it differs from the one shown", () => {
     expect(mapManga(berserk, "es")?.originalTitle).toBe("Berserk");
   });

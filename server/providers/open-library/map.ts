@@ -1,3 +1,4 @@
+import { titleYear } from "../../db/storable-dates";
 import { type Genre, uniqueGenres } from "../genres";
 import type { NormalizedMedia } from "../types";
 
@@ -128,7 +129,7 @@ export function mapWork(
     type: "book",
     title,
     originalTitle: null,
-    year: doc.first_publish_year ?? null,
+    year: titleYear(doc.first_publish_year),
     synopsis: description ? { en: description } : {},
     ...(creators.length > 0 ? { creators } : {}),
     // The search does not send subjects, only the work does: without them the genres are not said.
