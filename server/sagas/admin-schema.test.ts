@@ -4,6 +4,7 @@ import {
   adminErrors,
   asAdminError,
   createSagaSchema,
+  maxSagaName,
   sagaActionSchema,
 } from "./admin-schema";
 
@@ -37,6 +38,35 @@ describe("createSagaSchema", () => {
     expect(
       createSagaSchema.safeParse({ ...ok, intent: "publish" }).success,
     ).toBe(false);
+  });
+
+  it("counts an emoji of a name as one character", () => {
+    const ok = { intent: "create", titleEs: "a", titleEn: "b" };
+    const emoji = String.fromCodePoint(0x1f3ac);
+
+    expect(maxSagaName).toBe(80);
+    expect(
+      createSagaSchema.safeParse({ ...ok, titleEs: emoji.repeat(maxSagaName) })
+        .success,
+    ).toBe(true);
+    expect(
+      createSagaSchema.safeParse({
+        ...ok,
+        titleEs: emoji.repeat(maxSagaName + 1),
+      }).success,
+    ).toBe(false);
+  });
+
+  it("counts a name after it is cleaned", () => {
+    const name = "x".repeat(maxSagaName);
+
+    expect(
+      createSagaSchema.parse({
+        intent: "create",
+        titleEs: `  ${name}${String.fromCodePoint(0)}  `,
+        titleEn: "b",
+      }).titleEs,
+    ).toBe(name);
   });
 });
 

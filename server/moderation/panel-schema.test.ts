@@ -145,6 +145,27 @@ describe("the actions on a person with no report (SAG-146)", () => {
     ).toBe(false);
   });
 
+  it("counts a note after it is cleaned", () => {
+    const text = "x".repeat(maxNoteLength);
+
+    expect(
+      parse({
+        intent: "ban_person",
+        username: "bob_reads",
+        note: `  ${text}${String.fromCodePoint(0)}  `,
+      }).data,
+    ).toMatchObject({ note: text });
+  });
+
+  it("counts an emoji of a note as one character", () => {
+    const emoji = String.fromCodePoint(0x1f3ac);
+    const note = (text: string) =>
+      parse({ intent: "ban_person", username: "bob_reads", note: text });
+
+    expect(note(emoji.repeat(maxNoteLength)).success).toBe(true);
+    expect(note(emoji.repeat(maxNoteLength + 1)).success).toBe(false);
+  });
+
   it("takes a warning with a reason, and needs it", () => {
     expect(
       parse({ intent: "warn_person", username: "bob_reads", reason: "spam" })

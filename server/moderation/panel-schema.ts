@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { usernameShape } from "../account/profile-schema";
+import { cleanLongText, countCharacters } from "../http/form-text";
 
 /** The forms of the panel carry an action, an id or a username, a reason and a short note. */
 export const maxModerationFormBytes = 2048;
@@ -16,11 +17,14 @@ export const asPersonName = (value: string | null): string | null => {
 
 const personName = z.string().trim().regex(usernameShape);
 
-/** An internal note: only the audit log keeps it, and an empty one is none. */
+/**
+ * An internal note: only the audit log keeps it, and an empty one is none. Cleaned like the other
+ * notes before it is counted (SAG-191).
+ */
 const note = z
   .string()
-  .trim()
-  .max(maxNoteLength)
+  .transform(cleanLongText)
+  .refine((text) => countCharacters(text) <= maxNoteLength)
   .optional()
   .transform((value) => value || null);
 

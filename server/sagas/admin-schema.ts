@@ -1,9 +1,21 @@
 import { z } from "zod";
 
+import { cleanLine, countCharacters } from "../http/form-text";
+
 /** The forms of the curation screen are short; anything bigger is not from it. */
 export const maxAdminFormBytes = 2048;
 
-const name = z.string().trim().min(1).max(80);
+/** The longest name of a saga, in characters: an emoji is one. Only this form limits it. */
+export const maxSagaName = 80;
+
+// Everyone reads the name of a saga, so it is cleaned as one line before it is counted (SAG-191).
+const name = z
+  .string()
+  .transform(cleanLine)
+  .refine(
+    (text) =>
+      countCharacters(text) >= 1 && countCharacters(text) <= maxSagaName,
+  );
 
 /** A Wikidata item as a person pastes it: `Q42`, `q42` or its address. */
 const qid = z
