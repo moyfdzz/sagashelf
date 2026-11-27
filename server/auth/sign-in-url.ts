@@ -1,3 +1,5 @@
+import { safeRedirectPath } from "../http/redirect-path";
+
 /**
  * Where to send a visitor who has no session, and where to bring them back to afterwards.
  *
@@ -10,8 +12,8 @@ export function signInPath(requestUrl: string): string {
 
   let path = url.pathname.replace(/\.data$/, "");
   if (path === "/_root" || path === "") path = "/";
-  // Two slashes or a backslash at the start would read as another site.
-  if (!/^\/(?![/\\])/.test(path)) path = "/";
+  // The same rule as every way back: two slashes at the start would read as another site.
+  path = safeRedirectPath(path);
 
   const params = new URLSearchParams(url.search);
   params.delete("_routes");

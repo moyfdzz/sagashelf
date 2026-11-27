@@ -48,6 +48,8 @@ The three profile levels and their names (Público, Privado (solo amistades), Pr
 
 - **Measure a rule about provider text on real data before choosing it** (SAG-285: the numbers changed the rule). TMDB publishes the original title of every movie and series each day, with no key (`https://files.tmdb.org/p/exports/movie_ids_MM_DD_YYYY.json.gz` and `tv_series_ids_…`, read 2026-11-26): download it outside the repository, treat it as untrusted data, and compare what the old and the new code save and what `searchLocal` finds.
 - **A throwaway script that runs the real `server/` code** lives outside the repository: bundle it with the repository's `esbuild` (`--bundle --platform=node --format=cjs --external:pg-native`) and run it with `NODE_PATH` set to the repository's `node_modules`. The code of `main` to compare with comes from `git archive origin/main server`, unpacked next to the script. Write to a database of your own on the local Postgres (name it `..._test`, apply `drizzle/` with the migrator of `drizzle-orm`, drop it afterwards), or roll back on `sagashelf_test`. Loading 1.5 million titles and comparing took about 20 minutes (SAG-286).
+- **A throwaway script that needs the TMDB token** loads it with `node --env-file=.dev.vars <script>`, which prints nothing: never read the file or copy the value into the script.
+- **Zod 4 already counts a string by code points in `.max()`** (tried on 4.6.7: 200 emoji pass `max(200)`), so `countCharacters` of `app/lib/notes.ts` agrees with it.
 
 ## Reporting
 
