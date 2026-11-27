@@ -105,6 +105,33 @@ describe("the texts of a book (SAG-285)", () => {
   });
 });
 
+describe("the cover of a book (SAG-287)", () => {
+  const imageOf = (cover_i: unknown) =>
+    mapWork({
+      key: "/works/OL5W",
+      title: "A",
+      cover_i: cover_i as number,
+    })?.imageUrl;
+
+  it("keeps the address of an ordinary cover", () => {
+    expect(imageOf(11481354)).toBe(
+      "https://covers.openlibrary.org/b/id/11481354-L.jpg",
+    );
+  });
+
+  it.each([
+    ["the -1 of a removed cover", -1],
+    ["a decimal", 1.5],
+    ["a number too long", 1e13],
+    ["a null character", "1\u{0}"],
+    ["half a surrogate pair", "1\u{D800}"],
+    ["a path", "1/../2"],
+    ["a query", "1?x=1"],
+  ])("has no picture for %s", (_, id) => {
+    expect(imageOf(id)).toBeNull();
+  });
+});
+
 describe("mapWork genres", () => {
   const doc = { key: "/works/OL893414W", title: "Dune" };
 

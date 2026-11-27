@@ -88,6 +88,16 @@ export function isImageProvider(value: string): value is ImageProvider {
   return Object.hasOwn(imageSources, value);
 }
 
+/**
+ * Whether the proxy would serve a file of this name. A mapper asks before it builds the address it
+ * stores. Checking the finished address is not enough: reading it drops its new lines and a null
+ * character at its end, and leaves a query out of its path, so an address the database refuses
+ * would pass (SAG-287).
+ */
+export function isServedFile(provider: ImageProvider, file: string): boolean {
+  return imageSources[provider].file.test(file);
+}
+
 /** What the proxy needs to know about a provider besides its address, or null. */
 export function imageSourceOf(provider: string): ImageSource | null {
   return isImageProvider(provider) ? imageSources[provider] : null;

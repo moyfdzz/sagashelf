@@ -1,10 +1,10 @@
 import { airDay, titleYear } from "../../db/storable-dates";
 import {
-  cleanLine,
   providerLineOrNull,
   providerTextOrNull,
   repairProviderLine,
 } from "../../http/form-text";
+import { isServedFile } from "../../images/sources";
 import { type Genre, uniqueGenres } from "../genres";
 import type {
   Locale,
@@ -165,6 +165,12 @@ function episodeMinutes(list: number[] | undefined): number | undefined {
     : undefined;
 }
 
+/** The address of a poster path (`/name.jpg`), or null when the image proxy would not serve it. */
+function posterAddress(path: unknown): string | null {
+  if (typeof path !== "string" || !path.startsWith("/")) return null;
+  return isServedFile("tmdb", path.slice(1)) ? `${imageBase}${path}` : null;
+}
+
 /** One TMDB movie or series as a title of ours, in the language that was asked for. */
 export function mapTitle(
   kind: TmdbKind,
@@ -198,7 +204,7 @@ export function mapTitle(
     originalTitle: original && original !== title ? original : null,
     year: yearOf(kind === "movie" ? raw.release_date : raw.first_air_date),
     synopsis: overview ? { [locale]: overview } : {},
-    imageUrl: raw.poster_path ? `${imageBase}${raw.poster_path}` : null,
+    imageUrl: posterAddress(raw.poster_path),
     status: statusOf(raw.status),
     popularity: raw.popularity ?? 0,
     ...(runtimeMinutes ? { runtimeMinutes } : {}),
@@ -207,18 +213,17 @@ export function mapTitle(
   };
 }
 
-// All the parts of a title are written by one statement, so a name is cleaned of what Postgres
-// refuses, such as half an emoji (SAG-282).
-const partName = (value: string | null | undefined) =>
-  value ? cleanLine(value) || null : null;
-
-/** The seasons of a series, and the episodes of each one. */
+/**
+ * The seasons of a series, and the episodes of each one. All of them are written by one statement,
+ * so a name loses what Postgres refuses, such as half an emoji (SAG-282), and keeps what its
+ * script is written with, like the name of a title (SAG-287).
+ */
 export function mapParts(seasons: TmdbSeasonDetail[]): NormalizedPart[] {
   return seasons.flatMap((season) => [
     {
       kind: "season" as const,
       number: season.season_number,
-      title: partName(season.name),
+      title: providerLineOrNull(season.name),
       airDate: airDay(season.air_date),
     },
     ...(season.episodes ?? []).map((episode) => {
@@ -226,7 +231,7 @@ export function mapParts(seasons: TmdbSeasonDetail[]): NormalizedPart[] {
       return {
         kind: "episode" as const,
         number: episode.episode_number,
-        title: partName(episode.name),
+        title: providerLineOrNull(episode.name),
         airDate: airDay(episode.air_date),
         seasonNumber: season.season_number,
         ...(runtimeMinutes ? { runtimeMinutes } : {}),

@@ -372,11 +372,55 @@ describe("mapParts", () => {
     ]);
 
     expect(parts.map((part) => part.title)).toEqual([
-      "AB",
+      "A B",
       "Half",
       null,
       "Whole 😀",
     ]);
+  });
+
+  it("keeps the joiners of a name, which some scripts are written with (SAG-287)", () => {
+    const persian = "\u{645}\u{6CC}\u{200C}\u{62E}\u{648}\u{627}\u{647}\u{645}";
+    const malayalam = "\u{D15}\u{D4D}\u{200D}";
+    const parts = mapParts([
+      {
+        season_number: 1,
+        name: persian,
+        episodes: [{ episode_number: 1, name: malayalam }],
+      },
+    ]);
+
+    expect(parts.map((part) => part.title)).toEqual([persian, malayalam]);
+  });
+});
+
+describe("the poster of a title (SAG-287)", () => {
+  const imageOf = (poster_path: unknown) =>
+    mapTitle(
+      "movie",
+      { id: 1, title: "A", poster_path: poster_path as string },
+      "es",
+    ).imageUrl;
+
+  it.each(["/kqjL17yufvn9OVLyXYpvtyrFfak.jpg", "/a-b_C9.png"])(
+    "keeps the address of an ordinary poster: %s",
+    (path) => {
+      expect(imageOf(path)).toBe(`https://image.tmdb.org/t/p/w500${path}`);
+    },
+  );
+
+  it.each([
+    ["a null character", "/a\u{0}.jpg"],
+    ["a null character at the end", "/a.jpg\u{0}"],
+    ["half a surrogate pair", "/a\u{D800}.jpg"],
+    ["a new line", "/a\n.jpg"],
+    ["a path", "/x/../a.jpg"],
+    ["a query", "/a.jpg?x=1"],
+    ["no slash in front", "a.jpg"],
+    ["another kind of file", "/a.svg"],
+    ["a number", 7],
+  ])("has no picture for a path with %s", (_, path) => {
+    expect(imageOf(path)).toBeNull();
   });
 });
 

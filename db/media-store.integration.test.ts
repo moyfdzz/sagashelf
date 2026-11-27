@@ -840,6 +840,54 @@ describe("a text of a provider that Postgres refuses (SAG-285)", () => {
   );
 });
 
+describe("a picture name of a provider that Postgres refuses (SAG-287)", () => {
+  const stored = async (id: string) =>
+    (await db.select().from(mediaItems).where(eq(mediaItems.id, id)))[0];
+
+  const manga = (fileName: string) => {
+    const item = mapManga(
+      {
+        id: "00000000-0000-4000-8000-000000000287",
+        attributes: { title: { en: "Blue Garden" } },
+        relationships: [
+          { id: "1", type: "cover_art", attributes: { fileName } },
+        ],
+      },
+      "en",
+    );
+    if (!item) throw new Error("the manga was not mapped");
+    return item;
+  };
+
+  it.each([
+    [
+      "TMDB",
+      () =>
+        mapTitle(
+          "movie",
+          { id: 287, title: "Matrix", poster_path: "/a.jpg\u{0}" },
+          "es",
+        ),
+    ],
+    ["MangaDex", () => manga("a\u{0}.jpg")],
+  ])("saves the title of %s, with no picture", async (_, map) => {
+    const id = await saveMedia(db, map());
+
+    expect(await stored(id)).toMatchObject({ imageUrl: null });
+  });
+
+  it("keeps the picture it holds", async () => {
+    const file = "fac369b9-c8f3-4fa2-b9da-f2fab0a9ca35.jpg";
+    const id = await saveMedia(db, manga(file));
+    const held = (await stored(id))?.imageUrl;
+
+    await saveMedia(db, manga(`${file}\u{0}`));
+
+    expect(held).toContain(file);
+    expect((await stored(id))?.imageUrl).toBe(held);
+  });
+});
+
 describe("a title a source sends no name for (SAG-285)", () => {
   it("keeps the name it holds, in every language", async () => {
     const id = await saveMedia(db, titan, "es");
