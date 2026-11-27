@@ -15,10 +15,13 @@ import {
   mediaItems,
   mediaParts,
 } from "../server/db/schema";
+import { searchLocal } from "../server/db/search-local";
 import { pickTitle } from "../server/db/titles";
-import { mapWork } from "../server/providers/open-library/map";
-import { mapParts } from "../server/providers/tmdb/map";
+import { mapManga } from "../server/providers/mangadex/map";
+import { descriptionOf, mapWork } from "../server/providers/open-library/map";
+import { mapParts, mapTitle } from "../server/providers/tmdb/map";
 import type { NormalizedMedia } from "../server/providers/types";
+import { normalizeQuery } from "../server/search/normalize";
 import { createTestDb } from "./test-database";
 import { factories, failsWith } from "./test-helpers";
 
@@ -761,6 +764,111 @@ describe("a value of a provider that Postgres refuses (SAG-282)", () => {
       .from(mediaItems)
       .where(eq(mediaItems.id, id));
     expect(item).toMatchObject({ title: "An old book", year: null });
+  });
+});
+
+describe("a text of a provider that Postgres refuses (SAG-285)", () => {
+  // The null character is refused everywhere, and half of a surrogate pair inside jsonb.
+  const bad = "\u{0}\u{D800}";
+  const noMedia = () => {
+    throw new Error("the title was not mapped");
+  };
+
+  it.each([
+    [
+      "TMDB",
+      () =>
+        mapTitle(
+          "movie",
+          {
+            id: 285,
+            title: `The${bad}Matrix`,
+            original_title: `Matrix${bad} original`,
+            overview: `A programmer${bad} finds out.`,
+          },
+          "es",
+        ),
+      "The Matrix",
+    ],
+    [
+      "MangaDex",
+      () =>
+        mapManga(
+          {
+            id: "00000000-0000-4000-8000-000000000285",
+            attributes: {
+              title: { en: `Blue${bad}Garden` },
+              description: { es: `Una${bad} historia.` },
+            },
+            relationships: [
+              {
+                id: "1",
+                type: "author",
+                attributes: { name: `Au${bad}thor` },
+              },
+            ],
+          },
+          "es",
+        ) ?? noMedia(),
+      "Blue Garden",
+    ],
+    [
+      "Open Library",
+      () =>
+        mapWork(
+          {
+            key: "/works/OL285W",
+            title: `Dune${bad}Messiah`,
+            author_name: [`Frank${bad} Herbert`],
+          },
+          descriptionOf({ description: `A desert${bad} planet.` }),
+        ) ?? noMedia(),
+      "Dune Messiah",
+    ],
+  ])(
+    "saves a title of %s, which the search then finds",
+    async (_, map, title) => {
+      const id = await saveMedia(db, map());
+
+      const [item] = await db
+        .select()
+        .from(mediaItems)
+        .where(eq(mediaItems.id, id));
+      expect(item?.title).toBe(title);
+      const hits = await searchLocal(
+        db,
+        normalizeQuery(title),
+        undefined,
+        "es",
+      );
+      expect(hits).toEqual([expect.objectContaining({ id, exact: true })]);
+    },
+  );
+});
+
+describe("a title a source sends no name for (SAG-285)", () => {
+  it("keeps the name it holds, in every language", async () => {
+    const id = await saveMedia(db, titan, "es");
+
+    await saveMedia(db, { ...titan, title: "" }, "es");
+    await saveMedia(db, { ...titan, title: "" }, "en");
+
+    const [item] = await db
+      .select()
+      .from(mediaItems)
+      .where(eq(mediaItems.id, id));
+    expect(item?.title).toBe(titan.title);
+    expect(item?.titles).toEqual({ es: titan.title });
+  });
+
+  it("still saves a new title that has none", async () => {
+    const id = await saveMedia(db, { ...titan, title: "" }, "es");
+
+    const [item] = await db
+      .select()
+      .from(mediaItems)
+      .where(eq(mediaItems.id, id));
+    expect(item).toMatchObject({ title: "", titles: {} });
   });
 });
 

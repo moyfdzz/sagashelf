@@ -4,6 +4,9 @@ import {
   cleanLine,
   cleanLongText,
   countCharacters,
+  providerLineOrNull,
+  providerTextOrNull,
+  repairProviderLine,
   typedText,
   withNewLines,
 } from "./form-text";
@@ -81,6 +84,98 @@ describe.each(both)("cleaning %s (SAG-191)", (_name, clean) => {
   it("keeps what cannot be seen when something else can", () => {
     expect(clean("a\u200Eb")).toBe("a\u200Eb");
   });
+});
+
+describe("a title or a creator that a catalog sends (SAG-285)", () => {
+  it("makes a space of every control code, so two words stay two", () => {
+    expect(providerLineOrNull("a\u{0}b\tc\nd\u{96}e\u{1F}f")).toBe(
+      "a b c d e f",
+    );
+  });
+
+  it.each([
+    ["a new line of two codes", "Blue\r\nGarden"],
+    ["spaces beside them", "Blue \u{0} \t Garden"],
+  ])("makes one space of %s", (_what, text) => {
+    expect(providerLineOrNull(text)).toBe("Blue Garden");
+  });
+
+  it("keeps the spacing that has no control code beside it", () => {
+    expect(providerLineOrNull("Blue   Garden")).toBe("Blue   Garden");
+    expect(providerLineOrNull("Blue   Garden\u{0}Two")).toBe(
+      "Blue   Garden Two",
+    );
+  });
+
+  it.each([
+    ["half of a surrogate pair", "a\u{D800}b\u{DFFF}c"],
+    ["the two direction overrides", "a\u{202D}b\u{202E}c"],
+    ["the word joiner and the byte order mark", "a\u{2060}b\u{FEFF}c"],
+  ])("takes out %s", (_what, text) => {
+    expect(providerLineOrNull(text)).toBe("abc");
+  });
+
+  it.each([
+    ["at the start", "\u{200B}ab", "ab"],
+    ["at the end", "ab\u{200B}", "ab"],
+    ["before a space", "a\u{200B} b", "a b"],
+    ["after a space", "a \u{200B}b", "a b"],
+    ["beside a sign", "23\u{200B}/69", "23/69"],
+    ["twice between two words", "a\u{200B}\u{200B}b", "ab"],
+  ])("takes out a zero width space %s", (_where, text, cleaned) => {
+    expect(providerLineOrNull(text)).toBe(cleaned);
+  });
+
+  it.each([
+    ["a zero width space between two words", "ទីង\u{200B}តា"],
+    ["a zero width space between a mark and a letter", "ที่\u{200B}นี่"],
+    ["a Persian non-joiner", "بچه\u{200C}های آسمان"],
+    ["a joiner of Malayalam", "നാടോടികള്\u{200D}"],
+    ["a direction embedding", "\u{202B}عصبانی نیستم!\u{202C}"],
+    ["a direction isolate", "\u{2067}השמצה\u{2069}"],
+    ["accents, kanji and emoji", "Ñandú 進撃の巨人 \u{1F468}\u{200D}\u{1F469}"],
+  ])("keeps %s", (_what, text) => {
+    expect(providerLineOrNull(text)).toBe(text);
+  });
+
+  it.each([
+    undefined,
+    null,
+    "",
+    "  ",
+    "\u{0}",
+    "\u{200B}\u{FEFF}",
+    "\u{200C}\u{200D}",
+    "\u{3164}",
+  ])("is null for %j, which shows nothing", (text) => {
+    expect(providerLineOrNull(text)).toBeNull();
+  });
+
+  it("says the same when it is asked again", () => {
+    const once = providerLineOrNull(
+      "\u{D800}a\u{2060}\u{200B}b\u{0}\u{200B}c ",
+    );
+    expect(providerLineOrNull(once)).toBe(once);
+  });
+
+  it("keeps what is not drawn when the line is only repaired", () => {
+    expect(repairProviderLine(" \u{3164}\u{0} ")).toBe("\u{3164}");
+  });
+});
+
+describe("a synopsis that a catalog sends (SAG-285)", () => {
+  it("is cleaned as a long text, with its lines", () => {
+    expect(providerTextOrNull("a\u{0}\r\n\r\nb\u{D800}\u{202E} ")).toBe(
+      "a\n\nb",
+    );
+  });
+
+  it.each([undefined, null, "", "\u{200B}\n\u{0}"])(
+    "is null for %j",
+    (text) => {
+      expect(providerTextOrNull(text)).toBeNull();
+    },
+  );
 });
 
 describe("what a line and a long text do differently (SAG-191)", () => {

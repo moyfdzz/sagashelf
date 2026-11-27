@@ -1,4 +1,5 @@
 import { titleYear } from "../../db/storable-dates";
+import { providerLineOrNull, providerTextOrNull } from "../../http/form-text";
 import { type Genre, uniqueGenres } from "../genres";
 import type { NormalizedMedia } from "../types";
 
@@ -95,16 +96,13 @@ export function parseExternalId(value: string): string | null {
   return workKey.test(id) ? id : null;
 }
 
-const textOrNull = (value: string | null | undefined) =>
-  value && value.trim() !== "" ? value.trim() : null;
-
 /** The description of a work as plain text. Open Library keeps line breaks as `\r\n`. */
 export function descriptionOf(work: OpenLibraryWork): string | null {
   const raw =
     typeof work.description === "string"
       ? work.description
       : work.description?.value;
-  return textOrNull(raw?.replace(/\r\n?/g, "\n"));
+  return providerTextOrNull(raw);
 }
 
 /**
@@ -118,11 +116,11 @@ export function mapWork(
   subjects?: readonly string[],
 ): NormalizedMedia | null {
   const id = parseExternalId(doc.key ?? "");
-  const title = textOrNull(doc.title);
+  const title = providerLineOrNull(doc.title);
   if (!id || !title) return null;
 
   const creators = (doc.author_name ?? [])
-    .map((name) => textOrNull(name))
+    .map((name) => providerLineOrNull(name))
     .filter((name): name is string => name !== null);
 
   return {
@@ -164,9 +162,11 @@ export function pickSpanishTitle(
   original: string,
 ): string | null {
   const groups = new Map<string, string[]>();
+  // Compared as it is saved: a search hands the title on as Open Library sent it.
+  const originalKey = fold(providerLineOrNull(original) ?? "");
   for (const candidate of candidates) {
-    const title = textOrNull(candidate)?.replace(/\s+/g, " ");
-    if (!title || /[/()[\]]/.test(title) || fold(title) === fold(original)) {
+    const title = providerLineOrNull(candidate)?.replace(/\s+/g, " ");
+    if (!title || /[/()[\]]/.test(title) || fold(title) === originalKey) {
       continue;
     }
     const spellings = groups.get(fold(title)) ?? [];

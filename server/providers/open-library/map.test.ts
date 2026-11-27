@@ -67,6 +67,44 @@ describe("genresOfSubjects", () => {
   });
 });
 
+describe("the texts of a book (SAG-285)", () => {
+  const key = "/works/OL893414W";
+
+  it("cleans the title and the authors, and leaves out an author with nothing to see", () => {
+    expect(
+      mapWork({
+        key,
+        title: "Du\u{FEFF}ne\u{0}Two\u{D800}",
+        author_name: ["Frank\u{0}Herbert\u{202E}", "\u{200B}"],
+      }),
+    ).toMatchObject({ title: "Dune Two", creators: ["Frank Herbert"] });
+    expect(
+      mapWork({ key, title: "x", author_name: ["\u{200B}"] }),
+    ).not.toHaveProperty("creators");
+  });
+
+  it("is no book when its title has nothing to see", () => {
+    expect(mapWork({ key, title: "\u{200B}\u{0}" })).toBeNull();
+  });
+
+  it("cleans the description and keeps its lines", () => {
+    expect(descriptionOf({ description: "One\u{0}\r\nTwo\u{D800}" })).toBe(
+      "One\nTwo",
+    );
+    expect(descriptionOf({ description: { value: "\u{200B}" } })).toBeNull();
+  });
+
+  it("cleans the title of an edition, and compares it with the cleaned original", () => {
+    expect(pickSpanishTitle(["El ja\u{FEFF}rdín\u{0}azul"], "Other")).toBe(
+      "El jardín azul",
+    );
+    // A search hands the original title on as it came: the same title is not a Spanish one.
+    expect(
+      pickSpanishTitle(["Dune Messiah"], "Dune\u{0}Mess\u{FEFF}iah"),
+    ).toBeNull();
+  });
+});
+
 describe("mapWork genres", () => {
   const doc = { key: "/works/OL893414W", title: "Dune" };
 

@@ -46,6 +46,101 @@ describe("plainDescription", () => {
   });
 });
 
+describe("the texts of a manga (SAG-285)", () => {
+  const manga = (
+    attributes: Record<string, unknown>,
+    relationships: { type: string; name?: string; fileName?: string }[] = [],
+  ) =>
+    mapManga(
+      {
+        id: vrmmoId,
+        attributes,
+        relationships: relationships.map(({ type, ...rest }, index) => ({
+          id: String(index),
+          type,
+          attributes: rest,
+        })),
+      },
+      "en",
+    );
+
+  it("cleans the title, the original title, the descriptions and the creators", () => {
+    expect(
+      manga(
+        {
+          title: { "ja-ro": "Ro\u{0}maji\u{202E}" },
+          altTitles: [{ en: "Eng\u{FEFF}lish\u{D800}" }],
+          description: {
+            en: "A [li\u{0}nk](https://x.test)\u{D800}.",
+            es: "Una\u{2060} historia.",
+          },
+        },
+        [{ type: "author", name: "Au\u{0}thor\u{D800}" }],
+      ),
+    ).toMatchObject({
+      title: "English",
+      originalTitle: "Ro maji",
+      synopsis: { en: "A link.", es: "Una historia." },
+      creators: ["Au thor"],
+    });
+  });
+
+  it("passes over a title with nothing to see, in every place it is looked for", () => {
+    const hidden = "\u{200B}\u{FEFF}";
+    expect(
+      manga({
+        title: { ja: hidden },
+        altTitles: [{ en: hidden }, { en: "Seen" }],
+      })?.title,
+    ).toBe("Seen");
+    expect(
+      manga({ title: { ja: hidden }, altTitles: [{ ko: "Other" }] })?.title,
+    ).toBe("Other");
+    expect(manga({ title: { ja: hidden } })).toBeNull();
+  });
+
+  it("looks past a hidden title at every one after it", () => {
+    expect(
+      manga({
+        title: { ja: "\u{200B}" },
+        altTitles: [{ ja: "\u{200B}" }, { ko: "Other" }],
+      })?.title,
+    ).toBe("Other");
+    expect(
+      manga({
+        originalLanguage: "ko",
+        title: { en: "\u{200B}" },
+        altTitles: [{ ko: "\u{200B}" }, { en: "Seen" }, { ko: "Own" }],
+      }),
+    ).toMatchObject({ title: "Seen", originalTitle: "Own" });
+  });
+
+  it("leaves out an empty creator and counts one that cleans to the same name once", () => {
+    expect(
+      manga({ title: { en: "x" } }, [
+        { type: "author", name: "Name" },
+        { type: "artist", name: "Na\u{FEFF}me" },
+        { type: "artist", name: "\u{200B}" },
+      ])?.creators,
+    ).toEqual(["Name"]);
+  });
+
+  it("has no description that shows nothing", () => {
+    expect(plainDescription("\u{200B}\u{0}")).toBeNull();
+    expect(
+      manga({ title: { en: "x" }, description: { en: "\u{200B}" } })?.synopsis,
+    ).toEqual({});
+  });
+
+  it("does not change the file name of a cover, which is part of an address", () => {
+    expect(
+      manga({ title: { en: "x" } }, [
+        { type: "cover_art", fileName: " a\u{200B}.jpg " },
+      ])?.imageUrl,
+    ).toBe(`https://uploads.mangadex.org/covers/${vrmmoId}/a\u{200B}.jpg`);
+  });
+});
+
 describe("the ids in other catalogs (SAG-16)", () => {
   it("keeps the AniList and MyAnimeList ids, the bridge to Wikidata", () => {
     expect(mapManga(berserk, "en")?.crossIds).toEqual({

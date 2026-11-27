@@ -48,6 +48,45 @@ export const cleanLine = (value: string) =>
 export const cleanLongText = (value: string) =>
   trimmedOrEmpty(withNewLines(value).replace(notText, ""));
 
+// A name that a catalog sends is the spelling of the work, so it loses only what a save refuses or
+// what garbles it (SAG-285): half of a surrogate pair, the two direction overrides, the word
+// joiner, the byte order mark, and a zero width space that is not between two words. Both zero width
+// joiners, the other direction marks and a zero width space between words stay: some languages are
+// written with them.
+const garbled = /[\p{Cs}\u202D\u202E\u2060\uFEFF]/gu;
+const looseZeroWidthSpace =
+  /(?<![\p{L}\p{M}\p{N}])\u200B|\u200B(?![\p{L}\p{M}\p{N}])/gu;
+
+// A run of spaces and control codes. Only one that holds a control code is rewritten, so the
+// spacing of an ordinary name stays as it is.
+const spacesOrControls = /[ \p{Cc}]+/gu;
+const control = /\p{Cc}/u;
+
+// Most names have no control code, and looking first spares the work on every space of theirs.
+const controlsAsSpaces = (value: string) =>
+  control.test(value)
+    ? value.replace(spacesOrControls, (run) => (control.test(run) ? " " : run))
+    : value;
+
+/**
+ * A line from a catalog with those characters taken out and its control codes (the null character,
+ * a tab, a new line) as one space with the spaces beside them, so two words stay two. What is left
+ * may be nothing to see.
+ */
+export const repairProviderLine = (value: string) =>
+  controlsAsSpaces(value)
+    .replace(garbled, "")
+    .replace(looseZeroWidthSpace, "")
+    .trim();
+
+/** A title or a creator that a catalog sends, or null when nothing of it would be seen. */
+export const providerLineOrNull = (value: string | null | undefined) =>
+  value ? trimmedOrEmpty(repairProviderLine(value)) || null : null;
+
+/** A synopsis that a catalog sends, with the rule of a long text, or null when there is none. */
+export const providerTextOrNull = (value: string | null | undefined) =>
+  value ? cleanLongText(value) || null : null;
+
 /** How many characters a text has, as `char_length` of the database counts them: an emoji is one. */
 export const countCharacters = (text: string) => [...text].length;
 
