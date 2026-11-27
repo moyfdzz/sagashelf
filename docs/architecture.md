@@ -74,7 +74,7 @@ See [ADR-008](adr/008-i18n-spanish-default.md) for the language rules and [ADR-0
 
 ```mermaid
 flowchart TD
-  q["Query and selected type"] --> n["Normalize: trim, NFKC, lowercase, no accents"]
+  q["Query and selected type"] --> n["Normalize: one text to compare, one for the providers<br/>Latin and Greek accents ignored, other marks kept"]
   n --> l["Search Postgres: tsvector and pg_trgm"]
   l --> enough{"Enough good hits?"}
   enough -- yes --> ans["Answer, target p95 under 150 ms"]

@@ -1,7 +1,6 @@
 import { sql } from "drizzle-orm";
 
 import type { SqlExecutor } from "./clerk-sync";
-import { escapeLike } from "./escape-like";
 import { adultShownSql, sharedTitleSql } from "./titles";
 import type { LocalizedText } from "./schema/shared";
 import { mediaMatchesItem } from "./wikidata-store";
@@ -10,6 +9,7 @@ import {
   type WikidataFormat,
 } from "../providers/wikidata/map";
 import type { MediaKind } from "../providers/types";
+import { localQueryForms } from "../search/normalize";
 
 /** What the sync has to do for the curated sagas: the ones to save and the items to describe. */
 export type SagaSyncWork = { changedSlugs: string[]; missingQids: string[] };
@@ -198,17 +198,30 @@ export const sagaListLimit = 500;
 
 /**
  * The published sagas that have at least one described work (the rule of `getSagaBySlug`, so a card
- * never leads to a 404), by name. `search` is already normalized (`normalizeQuery`): it is looked
- * for in the English name and in the name of each language, without accents or capitals. A draft is
- * never in the answer. The list is ordered by the name in the language of the reader.
+ * never leads to a 404), by name. `search` is the text as typed: each form of `localQueryForms`
+ * (the rule of the search of titles) is looked for in the English name and in the name of each
+ * language, and the database folds both sides with the same function, without accents or capitals.
+ * It is read as plain text, never as a pattern, and a text with nothing to look for lists every
+ * saga. A draft is never in the answer. The list is ordered by the name in the language of the
+ * reader.
  */
 export async function listSagas(
   db: SqlExecutor,
   { search, locale }: { search: string; locale: "es" | "en" },
 ): Promise<SagaListItem[]> {
-  const needle = `%${escapeLike(search)}%`;
   const name = (value: ReturnType<typeof sql>) =>
     sql`immutable_unaccent(lower(${value}))`;
+  const forms = localQueryForms(search);
+  const found = forms.flatMap((form) =>
+    [
+      sql`s.title`,
+      sql`coalesce(s.titles->>'es', '')`,
+      sql`coalesce(s.titles->>'en', '')`,
+    ].map(
+      (value) => sql`strpos(${name(value)}, ${name(sql`${form}::text`)}) > 0`,
+    ),
+  );
+  const matches = found.length === 0 ? sql`true` : sql.join(found, sql` OR `);
   const { rows } = await db.execute(sql`
     SELECT s.slug, s.title, s.titles, count(*)::int AS works,
            string_agg(DISTINCT i.format, ',' ORDER BY i.format) AS formats
@@ -216,12 +229,7 @@ export async function listSagas(
     JOIN saga_wikidata_members m ON m.saga_id = s.id
     JOIN wikidata_items i ON i.qid = m.qid AND i.details_at IS NOT NULL
     WHERE s.status = 'published'
-      AND (
-        ${search} = ''
-        OR ${name(sql`s.title`)} LIKE ${needle}
-        OR ${name(sql`coalesce(s.titles->>'es', '')`)} LIKE ${needle}
-        OR ${name(sql`coalesce(s.titles->>'en', '')`)} LIKE ${needle}
-      )
+      AND (${matches})
     GROUP BY s.id
     ORDER BY ${name(sql`coalesce(nullif(s.titles->>${locale}::text, ''), s.title)`)}, s.slug
     LIMIT ${sagaListLimit}

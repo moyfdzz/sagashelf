@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import type { SqlExecutor } from "./clerk-sync";
 import type { Locale, MediaKind, ProviderId } from "../providers/types";
 import type { LocalizedText } from "./schema/shared";
+import { localQueryForms } from "../search/normalize";
 import { adultShownSql, localizedTitleSql, sharedTitleSql } from "./titles";
 
 /** A title from our own database, with how well it matched. */
@@ -24,15 +25,16 @@ export type LocalHit = {
 };
 
 /**
- * The query as a `tsquery` for the 'simple' configuration: every word must be there and the last
- * one may be unfinished ("one pie" finds "One Piece"), which is what a person typing needs.
- * Only letters and digits survive, so the text cannot add operators to the query.
+ * One form of the query as a `tsquery` for the 'simple' configuration: every word must be there
+ * and the last one may be unfinished ("one pie" finds "One Piece"), which is what a person typing
+ * needs. Only letters, their marks, digits and the joiners some scripts are written with survive,
+ * so the text cannot add operators to the query. A word with no letter or digit is left out.
  */
-export function toTsQuery(normalizedQuery: string): string {
-  const words = normalizedQuery
-    .split(" ")
-    .map((word) => word.replace(/[^\p{L}\p{N}]/gu, ""))
-    .filter(Boolean);
+export function toTsQuery(form: string): string {
+  const words = form
+    .split(/\s+/u)
+    .map((word) => word.replace(/[^\p{L}\p{M}\p{N}\p{Join_Control}]/gu, ""))
+    .filter((word) => /[\p{L}\p{N}]/u.test(word));
   return words
     .map((word, index) => (index === words.length - 1 ? `${word}:*` : word))
     .join(" & ");
@@ -40,17 +42,18 @@ export function toTsQuery(normalizedQuery: string): string {
 
 /**
  * Looks for the query in the titles we already hold: a full-text match (the last word may be
- * unfinished), or titles that are close by trigram similarity (so "pokemn" finds "Pokémon"),
- * both without accents. Exact titles first, then the closest, then the most popular. Titles that
- * people made themselves (`custom`) are private and never come out of here. The title that comes
- * back is the one in `locale`; what is matched is still `title` and `original_title`.
- * `normalizedQuery` comes from `normalizeQuery`. `viewerId` is who searches (null for a visitor):
- * an adult title comes out only for a person who turned adult material on (SAG-70). The answer is
- * never kept in the shared cache, which holds only what the providers send.
+ * unfinished), or titles that are close by trigram similarity (so "pokemn" finds "Pokémon").
+ * The database folds the query and the titles with the same function, without capitals or Latin
+ * accents, and looks for each form of `localQueryForms`. Exact titles first, then the closest,
+ * then the most popular. Titles that people made themselves (`custom`) are private and never come
+ * out of here. The title that comes back is the one in `locale`; what is matched is still `title`
+ * and `original_title`. `query` is the text as it was typed. `viewerId` is who searches (null for
+ * a visitor): an adult title comes out only for a person who turned adult material on (SAG-70).
+ * The answer is never kept in the shared cache, which holds only what the providers send.
  */
 export async function searchLocal(
   db: SqlExecutor,
-  normalizedQuery: string,
+  query: string,
   type: MediaKind | undefined,
   locale: Locale,
   {
@@ -58,21 +61,43 @@ export async function searchLocal(
     viewerId = null,
   }: { limit?: number; viewerId?: string | null } = {},
 ): Promise<LocalHit[]> {
-  const tsQuery = toTsQuery(normalizedQuery);
-  if (tsQuery === "") return [];
+  const forms = localQueryForms(query);
+  const tsQueries = [...new Set(forms.map(toTsQuery).filter(Boolean))];
+  if (tsQueries.length === 0) return [];
+
+  const words = sql.join(
+    tsQueries.map((text) => sql`to_tsquery('simple', ${text})`),
+    sql` || `,
+  );
+  // Written out in each condition, not named once: only then can the planner use the indexes.
+  const wanted = forms.map(
+    (form) => sql`immutable_unaccent(lower(${form}::text))`,
+  );
+  const title = sql`immutable_unaccent(lower(m.title))`;
+  const original = sql`immutable_unaccent(lower(coalesce(m.original_title, '')))`;
+  const anyWanted = sql.join(wanted, sql`, `);
+  const closeness = sql.join(
+    wanted.flatMap((form) => [
+      sql`similarity(${title}, ${form})`,
+      sql`similarity(${original}, ${form})`,
+    ]),
+    sql`, `,
+  );
+  // These repeat the expressions of the trigram indexes: no `coalesce` here (SAG-187).
+  const close = sql.join(
+    wanted.flatMap((form) => [
+      sql`immutable_unaccent(lower(m.title)) % ${form}`,
+      sql`immutable_unaccent(lower(m.original_title)) % ${form}`,
+    ]),
+    sql` OR `,
+  );
 
   const { rows } = await db.execute(sql`
     SELECT m.id, m.type::text AS type, ${localizedTitleSql("m", locale)} AS title,
            m.original_title, m.year, m.creators, m.synopsis,
            m.image_url, m.popularity, e.provider::text AS provider, e.external_id,
-           (
-             immutable_unaccent(lower(m.title)) = ${normalizedQuery}
-             OR immutable_unaccent(lower(coalesce(m.original_title, ''))) = ${normalizedQuery}
-           ) AS exact,
-           GREATEST(
-             similarity(immutable_unaccent(lower(m.title)), ${normalizedQuery}),
-             similarity(immutable_unaccent(lower(coalesce(m.original_title, ''))), ${normalizedQuery})
-           ) AS similarity
+           (${title} IN (${anyWanted}) OR ${original} IN (${anyWanted})) AS exact,
+           GREATEST(${closeness}) AS similarity
     FROM media_items m
     JOIN LATERAL (
       SELECT provider, external_id FROM media_external_ids
@@ -81,11 +106,7 @@ export async function searchLocal(
     WHERE ${sharedTitleSql("m")}
       AND ${adultShownSql("m", viewerId)}
       AND (${type ?? null}::media_type IS NULL OR m.type = ${type ?? null}::media_type)
-      AND (
-        m.search_vector @@ to_tsquery('simple', ${tsQuery})
-        OR immutable_unaccent(lower(m.title)) % ${normalizedQuery}
-        OR immutable_unaccent(lower(m.original_title)) % ${normalizedQuery}
-      )
+      AND (m.search_vector @@ (${words}) OR ${close})
     ORDER BY exact DESC, similarity DESC, m.popularity DESC
     LIMIT ${limit}
   `);

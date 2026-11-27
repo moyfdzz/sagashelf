@@ -5,7 +5,6 @@ import { saveMedia } from "../server/db/media-store";
 import { searchLocal } from "../server/db/search-local";
 import { mediaItems } from "../server/db/schema";
 import type { NormalizedMedia } from "../server/providers/types";
-import { normalizeQuery } from "../server/search/normalize";
 import { createTestDb } from "./test-database";
 
 const { db, pool } = createTestDb();
@@ -42,7 +41,7 @@ const find = (
   query: string,
   type?: "anime" | "movie" | "series",
   limit?: number,
-) => searchLocal(db, normalizeQuery(query), type, "es", { limit });
+) => searchLocal(db, query, type, "es", { limit });
 
 describe("searchLocal", () => {
   it("brings the authors of a book, and an empty list for a title with none", async () => {
@@ -77,6 +76,134 @@ describe("searchLocal", () => {
     expect(inEnglish.map((hit) => hit.title)).toEqual(["Interstellar"]);
     expect(inSpanish.map((hit) => hit.title)).toEqual(["Interestelar"]);
     expect(noTitles.map((hit) => hit.title)).toEqual(["Origen"]);
+  });
+
+  describe("titles in other writing systems (SAG-286)", () => {
+    it.each([
+      ["Japanese kana", "ガンダム"],
+      ["a long Japanese word", "ドラゴンボール"],
+      ["Korean", "원피스"],
+      ["Thai", "ผีเสื้อ"],
+      ["Hindi", "दंगल"],
+      ["Russian", "Война и мир"],
+      ["Russian with a short i", "Мой сосед Тоторо"],
+      ["Greek", "Κυνόδοντας"],
+      ["Arabic", "أحلام"],
+    ])("finds the exact title: %s", async (_, title) => {
+      await add(title);
+
+      expect(await find(title)).toEqual([
+        expect.objectContaining({ title, exact: true }),
+      ]);
+    });
+
+    it.each([
+      ["without accents", "Amelie"],
+      ["with an accent the title does not have", "Amèlie"],
+    ])("still ignores Latin accents: %s", async (_, query) => {
+      await add("Amélie");
+
+      expect(await find(query)).toEqual([
+        expect.objectContaining({ title: "Amélie", exact: true }),
+      ]);
+    });
+
+    it.each([
+      ["Łódź", "Łódź"],
+      ["Straße", "straße"],
+      ["Straße", "STRASSE"],
+      ["Æon", "æon"],
+      ["Κυνόδοντας", "ΚΥΝΟΔΟΝΤΑΣ"],
+      ["Ёлки", "Елки"],
+    ])("folds the query as the database folds %s: %s", async (title, query) => {
+      await add(title);
+
+      expect(await find(query)).toEqual([
+        expect.objectContaining({ title, exact: true }),
+      ]);
+    });
+
+    it.each([
+      ["Korean letters stored apart", "원피스".normalize("NFD")],
+      ["a Russian letter stored apart", "Мой".normalize("NFD")],
+      ["Japanese marks stored apart", "ガンダム".normalize("NFD")],
+    ])("finds a title written composed when it is %s", async (_, stored) => {
+      await add(stored);
+
+      expect(await find(stored.normalize("NFC"))).toEqual([
+        expect.objectContaining({ title: stored, exact: true }),
+      ]);
+    });
+
+    it.each([
+      ["a Thai vowel that NFKC splits", "น้ำตาลแดง"],
+      ["a Bengali letter that NFC splits", "হ\u{9df}রান"],
+      ["a Japanese space of full width", "沖縄　うりずんの雨"],
+      ["two spaces in a row", "Fyra  fack"],
+    ])("finds a title typed as it is stored: %s", async (_, title) => {
+      await add(title);
+
+      expect(await find(title)).toEqual([
+        expect.objectContaining({ title, exact: true }),
+      ]);
+    });
+
+    it.each([
+      ["a hamza", "احلام", "أحلام"],
+      ["vowel marks", "محمد", "مُحَمَّد"],
+      ["Hebrew points", "שלום", "שָׁלוֹם"],
+    ])(
+      "finds a title saved without %s that the query has",
+      async (_, title, query) => {
+        await add(title);
+
+        expect(await find(query)).toEqual([
+          expect.objectContaining({ title, exact: true }),
+        ]);
+      },
+    );
+
+    it("finds a Persian title by its unfinished last word, joiner and all", async () => {
+      await add("فیلم می\u{200c}خواهم زنده بمانم");
+
+      const hits = await find("فیلم می\u{200c}خوا");
+
+      expect(hits).toHaveLength(1);
+    });
+
+    it("finds a title saved without the joiner that the query has", async () => {
+      await add("فیلم میخواهم زنده بمانم و دوباره");
+
+      const hits = await find("می\u{200c}خوا");
+
+      expect(hits).toHaveLength(1);
+    });
+
+    it("finds a word typed against an emoji", async () => {
+      await add("A long story about love in the city");
+
+      expect(await find("love\u{2764}\u{fe0f}")).toHaveLength(1);
+    });
+
+    it("does not take a word without its mark for the same word", async () => {
+      await add("ガス");
+      await add("カス");
+
+      const hits = await find("ガス");
+
+      expect(hits.filter((hit) => hit.exact).map((hit) => hit.title)).toEqual([
+        "ガス",
+      ]);
+    });
+
+    it.each(["ʼ ŉ", "∖ ％ ＿", "a\u{200d}'b | !c", "\u{301} \u{200c}"])(
+      "reads unusual signs as text, never as a query of the database: %s",
+      async (query) => {
+        await add("Dune");
+
+        await expect(find(query)).resolves.toBeDefined();
+      },
+    );
   });
 
   it("brings the address of the poster, for the results page", async () => {
@@ -209,12 +336,17 @@ describe("searchLocal", () => {
         return { rows: [] };
       },
     };
-    await searchLocal(explainer, normalizeQuery("pokemn"), undefined, "es");
+    // A query of one form, and one with several of them (SAG-286).
+    for (const query of ["pokemn", "أحلام  Ｄｕｎｅ"]) {
+      plan.length = 0;
+      await searchLocal(explainer, query, undefined, "es");
 
-    const text = plan.join("\n");
-    expect(text).not.toContain("Seq Scan on media_items");
-    expect(text).toContain("BitmapOr");
-    expect(text).toContain("media_items_title_trgm_idx");
-    expect(text).toContain("media_items_original_title_trgm_idx");
+      const text = plan.join("\n");
+      expect(text).not.toContain("Seq Scan on media_items");
+      expect(text).toContain("BitmapOr");
+      expect(text).toContain("media_items_search_vector_idx");
+      expect(text).toContain("media_items_title_trgm_idx");
+      expect(text).toContain("media_items_original_title_trgm_idx");
+    }
   });
 });

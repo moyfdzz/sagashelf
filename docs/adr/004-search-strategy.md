@@ -92,3 +92,26 @@ Step 6 says a title is persisted only when a person opens or adds it. A result o
 - **Still not a search saving things.** The search itself saves nothing; the person presses a button for one title. `POST /library/add-external` does what `/media/open` does (`importMedia`) and then adds the title as planned, so it costs the same 2 to 6 calls to the provider as opening it, once per press, and counts against the same limits: the limiter of the search for the call to the provider (not for a title we already hold) and the one of the writes.
 - **The page that asks does not save anything else.** A visitor sees no button. The search page reads the session only for a real search, never for the suggestions of the search box (`suggest=1`), and asks the database one question for the titles of the page that we hold.
 - **The search is not run again after adding** (`shouldRevalidate`): the result already shows what changed, and running it again would ask the providers and the database for everything for nothing.
+
+## Amendment (SAG-286, 2026-11-26): marks of other writing systems
+
+Step 1 removed every combining mark. That is right for Latin accents, but in most writing systems the mark is part of the letter or of the word, and the text stayed decomposed. Typing a title exactly found it as exact in the database for 42 of 25,746 Korean originals of TMDB, 87 of 4,949 in Devanagari and 402 of 6,508 in Thai.
+
+- **Compared** (`normalizeQuery`): NFKC, lowercase, without the accents that the database also ignores (Latin and Greek letters, the dots of "ё", a stress mark on its own) and without emoji variation selectors, put together again (NFC). Merging repeats and ranking use it. Ranking also ignores the Arabic and Hebrew marks, which are often left out.
+- **Database** (`localQueryForms`, for titles and saga names): the query and the stored text are folded by the same function, `immutable_unaccent(lower(...))`. A title is stored as its source wrote it, so the query is looked for in several forms: the compared one; the typed text (a Thai vowel that NFKC splits, a space of full width); the decomposed one (titles stored that way); without Arabic and Hebrew marks; and without joiners. Full text keeps marks and joiners.
+- **Providers** (`providerQuery`): lowercase and without Latin accents. A query in Latin letters goes through NFKC as before, so its text is the same as before. In other writing systems only half and full width and the shapes of Arabic letters are made plain, separate letters are put together, and a character that NFC would rewrite stays as typed. The cache is keyed by this text.
+
+**Measured on 2026-11-26**, in a local Postgres 18 holding 1.5 million original titles of the TMDB daily export (movies and series, `https://files.tmdb.org/p/exports/`, read that day), before and after, with the real functions:
+
+- Typing the exact title, 3,579 titles of other writing systems: found 1,987 before and 3,578 after; exact 1,398 and 3,578. 600 Latin titles: found 600 and 600; exact 578 and 600.
+- With capitals, extra spaces, missing letters and no accents, no sampled search that found its title stopped finding it. The statement kept using the three indexes. A Latin query with doubled spaces is slower (median 82 ms before, 152 ms after, at that size), because it looks for two forms.
+- TMDB, Open Library and MangaDex were asked both ways, in Spanish, 89 searches. No exact title that was first stopped being first.
+
+**Left as it is:**
+
+- **No migration.** The database could apply NFKC to both sides, but that rebuilds a generated column and two indexes. What it would add are titles stored in an unusual form and typed in another one.
+- **The text exactly as typed is not sent to the providers.** TMDB answered fewer movies for a Latin word with its accent (2 instead of 7).
+- **TMDB compares characters as it holds them** (asked on 2026-11-26): 24 movies whose Bengali or Devanagari original uses a letter that NFC splits were found typed that way, and 1 of them when split; 24 written with two signs were found typed so, and none when joined. Half width kana found movies only after NFKC.
+- **The words of the full text match are not folded by the database**, so the start of a word with `ł` or `ß` does not find a longer title there (the exact and similarity matches are folded). This is older than the change.
+- **More answers can come from the database alone**, now that it matches more: with five good hits the providers are not asked (step 2).
+- Checked on the UTF-8 locales of Postgres (libc `en_US.utf8` and `C.UTF-8`, builtin, ICU), which agree; the plain `C` locale does not fold capitals outside Latin.

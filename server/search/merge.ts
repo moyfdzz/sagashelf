@@ -4,7 +4,7 @@ import type {
   NormalizedMedia,
   ProviderId,
 } from "../providers/types";
-import { normalizeQuery, similarity } from "./normalize";
+import { normalizeQuery, similarity, withoutOptionalMarks } from "./normalize";
 
 /** One line of the results: a title from our own database or from a provider. */
 export type SearchResult = {
@@ -84,6 +84,9 @@ export function mergeResults(
   return merged;
 }
 
+// Arabic and Hebrew marks are often left out of a title, so the order reads both spellings as one.
+const rankForm = (text: string) => withoutOptionalMarks(normalizeQuery(text));
+
 /**
  * Orders results: an exact title first, then the closest title, then the most popular, and
  * among equals the one that has text in the person's language. The sort is stable, so equal
@@ -93,20 +96,17 @@ export function rankResults(
   results: readonly SearchResult[],
   normalizedQuery: string,
 ): SearchResult[] {
+  const query = withoutOptionalMarks(normalizedQuery);
   const scored = results.map((result) => {
-    const title = normalizeQuery(result.title);
-    const original = normalizeQuery(result.originalTitle ?? "");
+    const title = rankForm(result.title);
+    const original = rankForm(result.originalTitle ?? "");
     return {
       result,
       exact:
-        title === normalizedQuery ||
-        original === normalizedQuery ||
-        result.match?.exact
-          ? 1
-          : 0,
+        title === query || original === query || result.match?.exact ? 1 : 0,
       close: Math.max(
-        similarity(title, normalizedQuery),
-        similarity(original, normalizedQuery),
+        similarity(title, query),
+        similarity(original, query),
         result.match?.similarity ?? 0,
       ),
       // The synopsis is already in the language that was asked for, or missing.

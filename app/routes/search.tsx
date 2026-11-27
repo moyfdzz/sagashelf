@@ -87,8 +87,8 @@ export async function loader(args: Route.LoaderArgs) {
 
   const response = await runSearch(
     {
-      searchLocal: async (normalized, kind, language) =>
-        searchLocal(await getDb(), normalized, kind, language, {
+      searchLocal: async (query, kind, language) =>
+        searchLocal(await getDb(), query, kind, language, {
           viewerId: user?.id ?? null,
         }),
       providers,
