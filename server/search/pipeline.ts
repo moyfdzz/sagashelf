@@ -8,7 +8,12 @@ import {
   toResult,
   type SearchResult,
 } from "./merge";
-import { normalizeQuery, queryMinLength, type SearchType } from "./normalize";
+import {
+  normalizeQuery,
+  providerQuery,
+  queryMinLength,
+  type SearchType,
+} from "./normalize";
 
 /** Titles that match this well count as "good hits" that need no provider. */
 const goodSimilarity = 0.6;
@@ -24,8 +29,9 @@ export type SearchResponse = {
 };
 
 export type SearchDeps = {
+  /** Gets the query as it was typed: it writes it in the forms the database needs. */
   searchLocal: (
-    normalizedQuery: string,
+    query: string,
     type: SearchType | undefined,
     locale: Locale,
   ) => Promise<LocalHit[]>;
@@ -82,7 +88,7 @@ export async function runSearch(
 
   let hits: LocalHit[] = [];
   try {
-    hits = await deps.searchLocal(normalized, type, locale);
+    hits = await deps.searchLocal(input.query, type, locale);
   } catch (error) {
     // Without the database the search still goes to the providers.
     log(
@@ -112,8 +118,11 @@ export async function runSearch(
       provider.capabilities.adultRatings === true &&
       (type === undefined || provider.capabilities.types.includes(type)),
   );
+  // The providers are not asked the text that is compared (SAG-286), and an answer is kept by what
+  // they were asked.
+  const asked = providerQuery(input.query);
   const key = {
-    query: normalized,
+    query: asked,
     type,
     locale,
     adult: includeAdult && rated,
@@ -129,7 +138,7 @@ export async function runSearch(
 
   const outcome = await searchAll(
     deps.providers,
-    normalized,
+    asked,
     { type, locale, includeAdult },
     { deadlineMs: deps.deadlineMs },
   );
@@ -140,7 +149,7 @@ export async function runSearch(
         provider: timing.provider,
         ms: timing.ms,
         ok: timing.ok,
-        queryLength: normalized.length,
+        queryLength: asked.length,
         type: type ?? "all",
       }),
     );

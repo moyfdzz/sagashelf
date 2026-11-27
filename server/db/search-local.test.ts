@@ -18,6 +18,16 @@ describe("toTsQuery", () => {
     expect(toTsQuery("進撃の巨人")).toBe("進撃の巨人:*");
   });
 
+  it("keeps the marks and joiners that words are written with (SAG-286)", () => {
+    expect(toTsQuery("दंगल ผีเสื้อ")).toBe("दंगल & ผีเสื้อ:*");
+    expect(toTsQuery("می\u{200c}خواهم")).toBe("می\u{200c}خواهم:*");
+  });
+
+  it("splits on any space, and leaves out a word with no letter or digit", () => {
+    expect(toTsQuery("one\u{3000}pie")).toBe("one & pie:*");
+    expect(toTsQuery("dune \u{301} \u{200d}")).toBe("dune:*");
+  });
+
   it("is empty when nothing is left", () => {
     expect(toTsQuery("")).toBe("");
     expect(toTsQuery("!!! ???")).toBe("");

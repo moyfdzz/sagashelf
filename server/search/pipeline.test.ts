@@ -156,18 +156,54 @@ describe("runSearch", () => {
     expect(search).toHaveBeenCalledTimes(1);
   });
 
-  it("normalizes the query before using it", async () => {
+  it("gives the database the typed query, and a provider its own form", async () => {
     const search = vi.fn<MediaProvider["search"]>(async () => []);
     const { deps } = setup({ providers: [provider("tmdb", search)] });
 
     await runSearch(deps, ask("  Pokémon   GO "));
 
     expect(deps.searchLocal).toHaveBeenCalledWith(
-      "pokemon go",
+      "  Pokémon   GO ",
       undefined,
       "es",
     );
     expect(search.mock.calls[0][0]).toBe("pokemon go");
+  });
+
+  it("keeps an answer by what the providers were asked (SAG-286)", async () => {
+    const search = vi.fn<MediaProvider["search"]>(async () => []);
+    const { deps } = setup({ providers: [provider("tmdb", search)] });
+
+    // The two compare as the same text, and the providers are asked two different ones.
+    await runSearch(deps, ask("Ёлки"));
+    await runSearch(deps, ask("Елки"));
+    // These two are asked the same.
+    await runSearch(deps, ask("Pokémon"));
+    await runSearch(deps, ask("pokemon"));
+
+    expect(search.mock.calls.map(([query]) => query)).toEqual([
+      "ёлки",
+      "елки",
+      "pokemon",
+    ]);
+  });
+
+  it("does not merge titles that differ only by a mark (SAG-286)", async () => {
+    const { deps } = setup({
+      providers: [
+        provider("tmdb", async () => [
+          media("ガス", "movie/1"),
+          media("カス", "movie/2"),
+        ]),
+      ],
+    });
+
+    const response = await runSearch(deps, ask("ガス"));
+
+    expect(response.results.map((result) => result.title)).toEqual([
+      "ガス",
+      "カス",
+    ]);
   });
 
   it("serves a repeated search from the cache without asking a provider", async () => {

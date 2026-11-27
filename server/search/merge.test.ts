@@ -151,6 +151,42 @@ describe("rankResults", () => {
     expect(ranked[0].externalId).toBe("1");
   });
 
+  it("reads a mark of another writing system as part of the title (SAG-286)", () => {
+    const wanted = result({ externalId: "1", title: "ガス" });
+    const popular = result({
+      externalId: "2",
+      title: "カス",
+      year: 2000,
+      popularity: 500,
+    });
+
+    const ranked = rankResults([popular, wanted], "ガス");
+
+    expect(ranked[0].externalId).toBe("1");
+  });
+
+  it.each([
+    ["the query has the marks", "أحلام", "احلام"],
+    ["the title has the marks", "احلام", "أحلام"],
+  ])(
+    "takes an Arabic title as exact when only %s (SAG-286)",
+    (_, query, title) => {
+      const wanted = result({ externalId: "1", title });
+      // Closer by similarity, so only counting as exact puts the other one first.
+      const popular = result({
+        externalId: "2",
+        title: "احلام عابرة",
+        year: 2000,
+        popularity: 500,
+        match: { exact: false, similarity: 0.99 },
+      });
+
+      const ranked = rankResults([popular, wanted], query);
+
+      expect(ranked[0].externalId).toBe("1");
+    },
+  );
+
   it("breaks a tie by popularity, then by having text in the language asked for", () => {
     const quiet = result({
       externalId: "1",

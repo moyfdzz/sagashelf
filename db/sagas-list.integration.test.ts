@@ -4,7 +4,6 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { listSagas, saveSagas } from "../server/db/sagas";
 import { saveWikidata } from "../server/db/wikidata-store";
 import type { WikidataItem } from "../server/providers/wikidata/map";
-import { normalizeQuery } from "../server/search/normalize";
 import { createTestDb } from "./test-database";
 
 const { db, pool } = createTestDb();
@@ -35,7 +34,7 @@ const item = (
 });
 
 const list = (search = "", locale: "es" | "en" = "es") =>
-  listSagas(db, { search: normalizeQuery(search), locale });
+  listSagas(db, { search, locale });
 
 /** Two published sagas whose names sort differently in each language, and their works. */
 async function seed() {
@@ -185,10 +184,54 @@ describe("listSagas (SAG-245)", () => {
     ]);
   });
 
+  it("folds the search as the database folds the names (SAG-286)", async () => {
+    await saveSagas(db, [
+      {
+        slug: "lodz",
+        titles: { es: "Łódź y la Straße", en: "ガンダム" },
+        hash: "h",
+        members: ["Q1"],
+      },
+    ]);
+    await saveWikidata(db, { titles: [], items: [item("Q1", "movie")] });
+
+    for (const search of ["łódź", "lodz", "straße", "ガンダム", "ガン"]) {
+      expect((await list(search)).map((saga) => saga.slug)).toEqual(["lodz"]);
+    }
+    // Without its mark it is another word.
+    expect(await list("カンタム")).toEqual([]);
+  });
+
+  it("searches a saga name with the forms of the search of titles (SAG-286)", async () => {
+    await saveSagas(db, [
+      {
+        slug: "bare",
+        titles: { es: "احلام", en: "น้ำตาล" },
+        hash: "h",
+        members: ["Q1"],
+      },
+    ]);
+    await saveWikidata(db, { titles: [], items: [item("Q1", "movie")] });
+
+    // A hamza the name was saved without, and a Thai vowel that NFKC splits.
+    for (const search of ["أحلام", "น้ำตาล"]) {
+      expect((await list(search)).map((saga) => saga.slug)).toEqual(["bare"]);
+    }
+  });
+
+  it("lists every saga for a search with nothing to look for", async () => {
+    await seed();
+
+    expect(await list("\u{301} ")).toHaveLength(2);
+  });
+
   it("reads a percent sign or an underscore in the search as itself, not as a pattern", async () => {
     await seed();
 
     expect(await list("%")).toEqual([]);
     expect(await list("w_tches")).toEqual([]);
+    // Signs that the database folds into the signs of a pattern.
+    expect(await list("w＿tches")).toEqual([]);
+    expect(await list("∖")).toEqual([]);
   });
 });

@@ -21,7 +21,6 @@ import { mapManga } from "../server/providers/mangadex/map";
 import { descriptionOf, mapWork } from "../server/providers/open-library/map";
 import { mapParts, mapTitle } from "../server/providers/tmdb/map";
 import type { NormalizedMedia } from "../server/providers/types";
-import { normalizeQuery } from "../server/search/normalize";
 import { createTestDb } from "./test-database";
 import { factories, failsWith } from "./test-helpers";
 
@@ -835,12 +834,7 @@ describe("a text of a provider that Postgres refuses (SAG-285)", () => {
         .from(mediaItems)
         .where(eq(mediaItems.id, id));
       expect(item?.title).toBe(title);
-      const hits = await searchLocal(
-        db,
-        normalizeQuery(title),
-        undefined,
-        "es",
-      );
+      const hits = await searchLocal(db, title, undefined, "es");
       expect(hits).toEqual([expect.objectContaining({ id, exact: true })]);
     },
   );

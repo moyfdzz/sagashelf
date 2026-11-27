@@ -75,12 +75,12 @@ describe("the loader of the list of sagas (SAG-245)", () => {
     });
   });
 
-  it("normalizes what was typed before it searches, and keeps it for the field", async () => {
+  it("searches what was typed, without the outer spaces, and keeps it for the field", async () => {
     const data = await call("/sagas?q=%20%20ÁTaque%20%20a%20");
 
     expect(data.q).toBe("ÁTaque  a");
     expect(mocks.listSagas.mock.calls[0]?.[1]).toEqual({
-      search: "ataque a",
+      search: "ÁTaque  a",
       locale: "es",
     });
   });
@@ -109,10 +109,10 @@ describe("the loader of the list of sagas (SAG-245)", () => {
   it("says it is a search only when the text has something to compare", async () => {
     expect((await call("/sagas")).searching).toBe(false);
     expect((await call("/sagas?q=naruto")).searching).toBe(true);
-    // Only a combining accent and a space: it normalizes to nothing, so it finds every saga.
+    // Only a combining accent and a space: there is nothing to compare, and the data function
+    // lists every saga for it.
     const blank = await call("/sagas?q=%CC%81%20");
     expect(blank.searching).toBe(false);
-    expect(mocks.listSagas.mock.calls.at(-1)?.[1].search).toBe("");
   });
 
   it("is never kept by a shared cache, because the header shows who is signed in", () => {

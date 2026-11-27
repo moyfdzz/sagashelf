@@ -17,15 +17,14 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     .slice(0, queryMaxLength)
     .join("");
 
-  // What the search compares: a text that is only an accent or a space is empty here, and finds
-  // every saga, so the page must not say it was a search.
-  const search = normalizeQuery(q);
-  const sagas = await listSagas(await getDb(), { search, locale });
+  const sagas = await listSagas(await getDb(), { search: q, locale });
 
   const title = t("sagas.title");
   return {
     q,
-    searching: search !== "",
+    // A text that is only an accent or a space has nothing to compare and finds every saga, so the
+    // page must not say it was a search.
+    searching: normalizeQuery(q) !== "",
     pageTitle: t("app.pageTitle", { title }),
     description: t("sagas.description"),
     canonicalUrl: `${new URL(request.url).origin}/sagas`,
