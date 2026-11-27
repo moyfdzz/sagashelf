@@ -394,6 +394,134 @@ describe("mapParts", () => {
   });
 });
 
+describe("the numbers of the parts (SAG-284)", () => {
+  /** What is kept, as `S1` for a season and `S1E2` for an episode. */
+  const kept = (seasons: unknown[]) =>
+    mapParts(seasons as Parameters<typeof mapParts>[0]).map((part) =>
+      part.kind === "season"
+        ? `S${part.number}`
+        : `S${part.seasonNumber}E${part.number}`,
+    );
+  const episodes = (...numbers: unknown[]) =>
+    numbers.map((episode_number) => ({ episode_number }));
+
+  it("keeps ordinary parts as they are, the specials of season 0 and an episode 0 included", () => {
+    expect(
+      kept([
+        { season_number: 0, episodes: episodes(1) },
+        { season_number: 1, episodes: episodes(0, 1, 2) },
+        { season_number: 2_147_483_647, episodes: episodes(2_147_483_647) },
+      ]),
+    ).toEqual([
+      "S0",
+      "S0E1",
+      "S1",
+      "S1E0",
+      "S1E1",
+      "S1E2",
+      "S2147483647",
+      "S2147483647E2147483647",
+    ]);
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["null", null],
+    ["negative", -1],
+    ["decimal", 1.5],
+    ["larger than the column takes", 2_147_483_648],
+    ["not a number at all", "3"],
+    ["not finite", Number.POSITIVE_INFINITY],
+  ])("leaves out an episode whose number is %s", (_, bad) => {
+    expect(kept([{ season_number: 1, episodes: episodes(1, bad, 2) }])).toEqual(
+      ["S1", "S1E1", "S1E2"],
+    );
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["null", null],
+    ["negative", -1],
+    ["decimal", 2.5],
+    ["larger than the column takes", 2_147_483_648],
+    ["not a number at all", "2"],
+  ])("leaves out a season whose number is %s, with its episodes", (_, bad) => {
+    expect(
+      kept([
+        { season_number: 1, episodes: episodes(1) },
+        { season_number: bad, episodes: episodes(1, 2) },
+        { season_number: 3, episodes: episodes(1) },
+      ]),
+    ).toEqual(["S1", "S1E1", "S3", "S3E1"]);
+  });
+
+  it("keeps the first episode of a number said twice in a season, and the same number in another season", () => {
+    const parts = mapParts([
+      {
+        season_number: 1,
+        episodes: [
+          { episode_number: 1, name: "First" },
+          { episode_number: 1, name: "Again" },
+          { episode_number: 2, name: "Two" },
+        ],
+      },
+      { season_number: 2, episodes: [{ episode_number: 1, name: "Other" }] },
+    ]);
+
+    expect(parts.map((part) => part.title)).toEqual([
+      null,
+      "First",
+      "Two",
+      null,
+      "Other",
+    ]);
+  });
+
+  it("keeps the first season of a number said twice, and not the episodes of the second", () => {
+    const parts = mapParts([
+      {
+        season_number: 1,
+        name: "First",
+        episodes: [{ episode_number: 1, name: "Kept" }],
+      },
+      {
+        season_number: 1,
+        name: "Again",
+        episodes: [
+          { episode_number: 1, name: "Dropped" },
+          { episode_number: 2, name: "Dropped too" },
+        ],
+      },
+    ]);
+
+    expect(parts.map((part) => part.title)).toEqual(["First", "Kept"]);
+  });
+
+  it("reads a list of episodes that is not a list as no episodes", () => {
+    expect(kept([{ season_number: 1, episodes: "many" }])).toEqual(["S1"]);
+  });
+
+  it("leaves out a season or an episode that is not an object", () => {
+    expect(
+      kept([
+        null,
+        "a season",
+        { season_number: 1, episodes: [null, ...episodes(1), 7] },
+      ]),
+    ).toEqual(["S1", "S1E1"]);
+  });
+
+  it("has no length for a series whose list of lengths is not a list", () => {
+    expect(
+      mapTitle(
+        "tv",
+        { id: 2, name: "B", episode_run_time: 45 as unknown as number[] },
+        "es",
+      ),
+    ).not.toHaveProperty("runtimeMinutes");
+  });
+});
+
 describe("the poster of a title (SAG-287)", () => {
   const imageOf = (poster_path: unknown) =>
     mapTitle(
@@ -463,5 +591,39 @@ describe("the length of a title (SAG-61)", () => {
     expect(episodes[0]).toMatchObject({ runtimeMinutes: 58 });
     expect(episodes[1]).not.toHaveProperty("runtimeMinutes");
     expect(episodes[2]).not.toHaveProperty("runtimeMinutes");
+  });
+
+  it("reads a length over the limit as not said, and keeps the rest (SAG-284)", () => {
+    const [, longest, tooLong, huge] = mapParts([
+      {
+        season_number: 1,
+        episodes: [
+          { episode_number: 1, name: "Longest", runtime: 100_000 },
+          { episode_number: 2, name: "Too long", runtime: 100_001 },
+          { episode_number: 3, name: "Huge", runtime: 10_000_000_000_000 },
+        ],
+      },
+    ]);
+
+    expect(longest).toMatchObject({ runtimeMinutes: 100_000 });
+    expect(tooLong).toMatchObject({ number: 2, title: "Too long" });
+    expect(tooLong).not.toHaveProperty("runtimeMinutes");
+    expect(huge).toMatchObject({ number: 3, title: "Huge" });
+    expect(huge).not.toHaveProperty("runtimeMinutes");
+
+    expect(
+      mapTitle("movie", { id: 1, title: "A", runtime: 100_000 }, "es"),
+    ).toMatchObject({ runtimeMinutes: 100_000 });
+    expect(
+      mapTitle("movie", { id: 1, title: "A", runtime: 100_001 }, "es"),
+    ).not.toHaveProperty("runtimeMinutes");
+    // A length over the limit does not count for the average of a series either.
+    expect(
+      mapTitle(
+        "tv",
+        { id: 2, name: "B", episode_run_time: [40, 50, 3_000_000_000] },
+        "es",
+      ),
+    ).toMatchObject({ runtimeMinutes: 45 });
   });
 });

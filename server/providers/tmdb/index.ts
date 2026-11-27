@@ -14,9 +14,11 @@ import type {
   TrendingWindow,
 } from "../types";
 import {
+  isItem,
   mapParts,
   mapTitle,
   parseExternalId,
+  partNumber,
   tmdbLanguage,
   type TmdbKind,
   type TmdbSeasonDetail,
@@ -148,9 +150,13 @@ export function createTmdbProvider(http: HttpClient): MediaProvider {
         url(`/tv/${parsed.id}`, { language: tmdbLanguage.en }),
         { signal, schema: showSeasonsAnswer },
       );
-      const numbers = (show.seasons ?? []).map(
-        (season) => season.season_number,
-      );
+      // Only the seasons whose number can be stored are asked about, each number once.
+      const listed = (show.seasons ?? []).filter(isItem);
+      const numbers = [
+        ...new Set(
+          listed.flatMap((season) => partNumber(season.season_number) ?? []),
+        ),
+      ];
 
       const detailed = new Map<number, TmdbSeasonDetail>();
       for (let start = 0; start < numbers.length; start += seasonsPerRequest) {
@@ -166,13 +172,16 @@ export function createTmdbProvider(http: HttpClient): MediaProvider {
         );
         for (const number of batch) {
           const season = data[`season/${number}`];
-          if (season) detailed.set(number, season);
+          // The number is the one that was asked for, whatever the detail says of itself.
+          if (isItem(season)) {
+            detailed.set(number, { ...season, season_number: number });
+          }
         }
       }
 
       // A season TMDB did not detail still counts, without its episodes.
-      const seasons = (show.seasons ?? []).map(
-        (season) => detailed.get(season.season_number) ?? season,
+      const seasons = listed.map(
+        (season) => detailed.get(season.season_number ?? -1) ?? season,
       );
       return mapParts(seasons);
     },
