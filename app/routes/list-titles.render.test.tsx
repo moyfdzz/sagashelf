@@ -196,6 +196,24 @@ describe("the button to add a title to a list (SAG-113)", () => {
     expect(html).not.toContain("<select");
   });
 
+  // `npm run test:a11y` opens this at 320 px and fails if it scrolls sideways (SAG-213).
+  it("draws list names that are one long word, to choose from and already used", async () => {
+    const free = "a".repeat(100);
+    const used = "b".repeat(100);
+    const html = await render(
+      <AddToList
+        mediaId={first}
+        lists={[
+          { id: "list-a", title: free, has: false },
+          { id: "list-b", title: used, has: true },
+        ]}
+      />,
+    );
+
+    expect(html).toContain(`>${free}</option>`);
+    expect(html).toContain(`>${used}</a>`);
+  });
+
   it("is written in English too", async () => {
     const html = await render(
       <AddToList mediaId={first} lists={lists} />,

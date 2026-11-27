@@ -1,8 +1,9 @@
-// Checks with axe the HTML that the render tests draw (SAG-249). The pages that read the database
-// cannot be opened by the E2E job (it has no database, and the app talks to Neon over HTTPS), so
-// the pages are checked as the render tests draw them, with their synthetic data and the CSS of
-// the production build. The page is not hydrated and none of its JavaScript runs, so menus and
-// dialogs are not open here, and the language of the page is always set to Spanish.
+// Checks with axe the HTML that the render tests draw (SAG-249), and that none of those pages
+// scrolls sideways on a phone (SAG-213). The pages that read the database cannot be opened by the
+// E2E job (it has no database, and the app talks to Neon over HTTPS), so the pages are checked as
+// the render tests draw them, with their synthetic data and the CSS of the production build. The
+// page is not hydrated and none of its JavaScript runs, so menus and dialogs are not open here,
+// and the language of the page is always set to Spanish.
 //
 // Usage: node scripts/a11y-pages.mjs   (after `npm run build` and the capture of the render tests)
 import AxeBuilder from "@axe-core/playwright";
@@ -58,7 +59,39 @@ const queue = [...pages.values()];
 const failures = [];
 let checked = 0;
 
-const browser = await chromium.launch();
+// Runs in the page. Says by how much it is wider than the window, with a hint of where: the text
+// that reaches the farthest to the right, which may not be the cause. Nothing when the page fits.
+function sidewaysScroll() {
+  const root = document.documentElement;
+  const extra = root.scrollWidth - root.clientWidth;
+  if (extra <= 0) return null;
+  // The box of an element stays inside the page when only its text runs out of it, so the text
+  // itself is measured, with a range.
+  let widest = null;
+  let right = 0;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    // Hidden text and a part that scrolls by itself do not widen the page.
+    if (node.parentElement?.closest(".sr-only, .overflow-x-auto")) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const edge = range.getBoundingClientRect().right;
+    if (edge > right) {
+      right = edge;
+      widest = node;
+    }
+  }
+  const where = widest
+    ? `<${widest.parentElement?.localName}> "${widest.textContent?.trim().slice(0, 40)}"`
+    : "unknown element";
+  return `${extra} px too wide, farthest text (a hint): ${where}`;
+}
+
+// Playwright hides the scrollbars unless asked not to, and the width measures then lie. A window of
+// 320 px with a classic scrollbar leaves 305 px: stricter than a phone, whose scrollbar takes none.
+const browser = await chromium.launch({
+  ignoreDefaultArgs: ["--hide-scrollbars"],
+});
 async function checkPage(page, next) {
   for (const config of configs) {
     await page.setViewportSize({ width: config.width, height: 900 });
@@ -66,6 +99,18 @@ async function checkPage(page, next) {
     await page.setContent(
       `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>a11y</title><style>${css}</style></head><body>${next.html}</body></html>`,
     );
+    // The theme changes no width, so one measure for each page is enough.
+    if (config.colorScheme === "light") {
+      const wide = await page.evaluate(sidewaysScroll);
+      if (wide) {
+        failures.push({
+          page: next.name,
+          config: config.name,
+          rule: "sideways-scroll",
+          target: wide,
+        });
+      }
+    }
     const result = await new AxeBuilder({ page }).withTags(tags).analyze();
     checked += 1;
     for (const violation of result.violations) {
@@ -108,10 +153,10 @@ try {
 
 console.log(`${pages.size} pages, ${checked} checks.`);
 if (failures.length > 0) {
-  console.error(`\n${failures.length} accessibility violation(s):`);
+  console.error(`\n${failures.length} failure(s):`);
   for (const f of failures) {
     console.error(`- [${f.rule}] ${f.page} (${f.config}): ${f.target}`);
   }
   process.exit(1);
 }
-console.log("No accessibility violations.");
+console.log("No accessibility violations and no sideways scroll.");
