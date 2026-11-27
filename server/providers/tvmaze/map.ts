@@ -4,6 +4,9 @@
  * it has one, the next episode embedded (read 2026-10-30 and 2026-10-31).
  */
 
+import { airDay, airMoment } from "../../db/storable-dates";
+import { cleanLine, firstCharacters } from "../../http/form-text";
+
 /** The next episode of a show, as it is kept. */
 export type TvmazeNextEpisode = {
   /** `YYYY-MM-DD`, in the time of the network that shows it. */
@@ -21,11 +24,11 @@ export type TvmazeShow = {
   next: TvmazeNextEpisode | null;
 };
 
-const dayShape = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
-
+// The answers of a run are written by one statement, so a text is cut by whole characters and
+// then cleaned of what Postgres refuses, and of what the cut leaves loose (SAG-282).
 const textOrNull = (value: unknown, max: number): string | null =>
-  typeof value === "string" && value.trim() !== ""
-    ? value.trim().slice(0, max)
+  typeof value === "string"
+    ? cleanLine(firstCharacters(value.trim(), max)) || null
     : null;
 
 const countOrNull = (value: unknown): number | null =>
@@ -41,18 +44,15 @@ export function parseShow(raw: unknown): TvmazeShow {
   };
   const status = textOrNull(show.status, 40);
   const episode = show._embedded?.nextepisode;
-  const airDate = textOrNull(episode?.airdate, 10);
-  if (!episode || !airDate || !dayShape.test(airDate)) {
+  const airDate = airDay(episode?.airdate);
+  if (!episode || !airDate) {
     return { status, next: null };
   }
-  const stamp = textOrNull(episode.airstamp, 40);
-  const moment = stamp ? new Date(stamp) : null;
   return {
     status,
     next: {
       airDate,
-      airStamp:
-        moment && !Number.isNaN(moment.getTime()) ? moment.toISOString() : null,
+      airStamp: airMoment(episode.airstamp),
       season: countOrNull(episode.season),
       number: countOrNull(episode.number),
       name: textOrNull(episode.name, 200),

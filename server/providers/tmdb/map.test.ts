@@ -237,6 +237,63 @@ describe("mapParts", () => {
       { kind: "season", number: 2, title: null, airDate: null },
     ]);
   });
+
+  it("reads a date that cannot be stored as no date, and keeps the rest (SAG-282)", () => {
+    const bad = ["0000-01-01", "2026-02-30", "soon", "1899-12-31"];
+    const parts = mapParts([
+      {
+        season_number: 1,
+        name: "One",
+        air_date: "0000-00-00",
+        episodes: [
+          { episode_number: 1, name: "Old", air_date: "1950-10-15" },
+          ...bad.map((air_date, index) => ({
+            episode_number: index + 2,
+            name: "Bad",
+            air_date,
+          })),
+        ],
+      },
+    ]);
+
+    expect(parts.map((part) => part.airDate)).toEqual([
+      null,
+      "1950-10-15",
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(parts.map((part) => part.title)).toEqual([
+      "One",
+      "Old",
+      "Bad",
+      "Bad",
+      "Bad",
+      "Bad",
+    ]);
+  });
+
+  it("cleans a name of what Postgres refuses (SAG-282)", () => {
+    const parts = mapParts([
+      {
+        season_number: 1,
+        name: "A\u0000B",
+        episodes: [
+          { episode_number: 1, name: "Half \ud83d" },
+          { episode_number: 2, name: "\u0000" },
+          { episode_number: 3, name: "Whole 😀" },
+        ],
+      },
+    ]);
+
+    expect(parts.map((part) => part.title)).toEqual([
+      "AB",
+      "Half",
+      null,
+      "Whole 😀",
+    ]);
+  });
 });
 
 describe("the length of a title (SAG-61)", () => {

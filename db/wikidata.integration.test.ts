@@ -17,7 +17,11 @@ import {
   saveWikidata,
 } from "../server/db/wikidata-store";
 import type { NormalizedMedia } from "../server/providers/types";
-import type { WikidataItem } from "../server/providers/wikidata/map";
+import {
+  maxLabelLength,
+  parseLookup,
+  type WikidataItem,
+} from "../server/providers/wikidata/map";
 import { createTestDb } from "./test-database";
 import { factories, failsWith } from "./test-helpers";
 
@@ -159,6 +163,29 @@ describe("findTitlesToLookUp", () => {
 });
 
 describe("saveWikidata", () => {
+  it("saves a label that is cut where an emoji sits (SAG-282)", async () => {
+    const label = `${"x".repeat(maxLabelLength - 1)}😀`;
+    const [hit] = parseLookup({
+      results: {
+        bindings: [
+          {
+            scheme: { value: "tmdb_tv" },
+            value: { value: "1429" },
+            item: { value: "http://www.wikidata.org/entity/Q1" },
+            labelEn: { value: `${label} and more` },
+          },
+        ],
+      },
+    });
+    if (!hit) throw new Error("the row was not read");
+
+    await saveWikidata(db, { titles: [], items: [hit.item] });
+
+    expect(await db.select().from(wikidataItems)).toMatchObject([
+      { qid: "Q1", labels: { en: label } },
+    ]);
+  });
+
   it("saves the items, their links and that each title was looked up", async () => {
     const anime = await saveMedia(db, base);
 

@@ -227,6 +227,16 @@ describe("mapWork", () => {
     expect(book).not.toHaveProperty("creators");
   });
 
+  it("keeps the year of an old book, and reads one the table refuses as none (SAG-282)", () => {
+    const yearOf = (first_publish_year: number) =>
+      mapWork({ key: "/works/OL5W", title: "Old", first_publish_year })?.year;
+
+    expect(yearOf(1488)).toBe(1488);
+    for (const year of [1, 960, 2201]) {
+      expect(yearOf(year), String(year)).toBeNull();
+    }
+  });
+
   it("is null for a record without a usable key or title", () => {
     expect(mapWork({ title: "No key" })).toBeNull();
     expect(mapWork({ key: "/works/OL5W", title: "  " })).toBeNull();

@@ -3,6 +3,9 @@
  * read from the Wikidata API on 2026-10-30, and the classes of the formats from the same API.
  */
 
+import { titleYear } from "../../db/storable-dates";
+import { firstCharacters } from "../../http/form-text";
+
 /** The ids a title has in a source we use, as Wikidata names them. */
 export type WikidataScheme =
   "tmdb_movie" | "tmdb_tv" | "mal_manga" | "anilist_manga" | "open_library";
@@ -253,8 +256,8 @@ function labelsOf(row: Record<string, { value?: string } | undefined>) {
   const es = bindingText(row, "labelEs");
   const en = bindingText(row, "labelEn");
   return {
-    ...(es ? { es: es.slice(0, maxLabelLength) } : {}),
-    ...(en ? { en: en.slice(0, maxLabelLength) } : {}),
+    ...(es ? { es: firstCharacters(es, maxLabelLength) } : {}),
+    ...(en ? { en: firstCharacters(en, maxLabelLength) } : {}),
   };
 }
 
@@ -343,8 +346,7 @@ export function parseMembers(answer: SparqlResult): WikidataItem[] {
       ids,
       franchises: qidsOf(bindingText(row, "franchises")),
       basedOn: [],
-      year:
-        Number.isInteger(year) && year >= 1000 && year <= 2200 ? year : null,
+      year: titleYear(year),
       detailed: true,
     });
   }

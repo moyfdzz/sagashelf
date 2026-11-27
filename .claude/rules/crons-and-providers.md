@@ -32,3 +32,5 @@ A new job that needs more goes in an invocation of its own (the Free plan allows
 ## Providers (sources and dates are in the ADRs)
 
 Open Library about 3 requests a second; MangaDex about 5 a second, credit required, never called from the browser; TMDB data kept at most 6 months; Wikidata is CC0, stop on a 429; TVmaze is CC BY-SA, at least 20 calls every 10 seconds, credited; **Discord** (ADR-029): content up to 2000 characters, a 429 has `retry_after`, and a webhook that answers 404 must not be used again. Outgoing calls go to fixed hosts and never follow a redirect blindly.
+
+- **Check in the mapper what a provider says before it is written** (SAG-282): many rows go in one statement, so one value Postgres refuses stops them all. A year is `titleYear` (1000 to 2200, as the tables take; books and early films are old), an air date is `airDay` or `airMoment` of `server/db/storable-dates.ts` (1900 to 2200, owner 2026-11-26), a name of a season or episode goes through `cleanLine`, and a text is cut with `firstCharacters`, never `slice`. JavaScript reads 30 February as 2 March: check a day against the calendar.

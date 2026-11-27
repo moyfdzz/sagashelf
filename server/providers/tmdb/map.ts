@@ -1,3 +1,5 @@
+import { airDay, titleYear } from "../../db/storable-dates";
+import { cleanLine } from "../../http/form-text";
 import { type Genre, uniqueGenres } from "../genres";
 import type {
   Locale,
@@ -122,10 +124,8 @@ export function parseExternalId(
   return match ? { kind: match[1] as TmdbKind, id: Number(match[2]) } : null;
 }
 
-function yearOf(date: string | undefined): number | null {
-  const year = Number(date?.slice(0, 4));
-  return Number.isInteger(year) && year >= 1000 && year <= 2200 ? year : null;
-}
+const yearOf = (date: string | undefined): number | null =>
+  titleYear(Number(date?.slice(0, 4)));
 
 function statusOf(status: string | undefined): MediaStatus {
   switch (status) {
@@ -200,22 +200,27 @@ export function mapTitle(
   };
 }
 
+// All the parts of a title are written by one statement, so a name is cleaned of what Postgres
+// refuses, such as half an emoji (SAG-282).
+const partName = (value: string | null | undefined) =>
+  value ? cleanLine(value) || null : null;
+
 /** The seasons of a series, and the episodes of each one. */
 export function mapParts(seasons: TmdbSeasonDetail[]): NormalizedPart[] {
   return seasons.flatMap((season) => [
     {
       kind: "season" as const,
       number: season.season_number,
-      title: textOrNull(season.name),
-      airDate: textOrNull(season.air_date),
+      title: partName(season.name),
+      airDate: airDay(season.air_date),
     },
     ...(season.episodes ?? []).map((episode) => {
       const runtimeMinutes = minutesOrUndefined(episode.runtime);
       return {
         kind: "episode" as const,
         number: episode.episode_number,
-        title: textOrNull(episode.name),
-        airDate: textOrNull(episode.air_date),
+        title: partName(episode.name),
+        airDate: airDay(episode.air_date),
         seasonNumber: season.season_number,
         ...(runtimeMinutes ? { runtimeMinutes } : {}),
       };
