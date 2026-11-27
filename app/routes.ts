@@ -45,6 +45,7 @@ export default [
   route("sitemap.xml", "routes/sitemap.xml.ts"),
   route("library/add", "routes/library.add.ts"),
   route("library/add-external", "routes/library.add-external.ts"),
+  route("library/favorites/order", "routes/library.favorites.order.tsx"),
   route("library/:mediaId", "routes/library.$mediaId.tsx"),
   route("library/:mediaId/review", "routes/library.$mediaId.review.tsx"),
   route("library/:mediaId/step", "routes/library.$mediaId.step.ts"),

@@ -64,6 +64,7 @@ const row = (
 const rows: Row[] = [
   row("library.tsx", "session", "/library"),
   row("library.$mediaId.tsx", "session", `/library/${uuid}`, { mediaId: uuid }),
+  row("library.favorites.order.tsx", "session", "/library/favorites/order"),
   row("library.$mediaId.review.tsx", "session", `/library/${uuid}/review`, {
     mediaId: uuid,
   }),

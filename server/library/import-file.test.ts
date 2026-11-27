@@ -149,6 +149,7 @@ describe("parseImportFile", () => {
     const read = entries[0]?.entry as ImportEntry;
     expect(Object.keys(read).sort()).toEqual(
       [
+        "favoriteRank",
         "favoritedAt",
         "finishedAt",
         "notes",
@@ -476,6 +477,47 @@ describe("the favorite mark of an entry (SAG-112)", () => {
         .favoritedAt,
     ).toBe("2026-11-20T18:30:00.000Z");
     expect(normalizeImported(read(), series).favoritedAt).toBeNull();
+  });
+});
+
+describe("the place of a pinned favorite (SAG-275)", () => {
+  const series = { episodes: 12, type: "series" };
+  const marked = "2026-11-20T18:30:00Z";
+  const read = (overrides: Record<string, unknown> = {}) => {
+    const [first] = parsed(file([entry(overrides)])).entries;
+    if (!first) throw new Error("Expected an entry");
+    return first.entry;
+  };
+
+  it("reads the place from 1 to 12, as the export writes it, and stores it from 0", () => {
+    expect(read({ favoritedAt: marked, favoriteRank: 1 }).favoriteRank).toBe(1);
+    expect(
+      normalizeImported(read({ favoritedAt: marked, favoriteRank: 1 }), series)
+        .favoriteRank,
+    ).toBe(0);
+    expect(
+      normalizeImported(read({ favoritedAt: marked, favoriteRank: 12 }), series)
+        .favoriteRank,
+    ).toBe(11);
+  });
+
+  it("reads it as not pinned when the file does not say, as in a file from before pinning", () => {
+    expect(read({ favoritedAt: marked }).favoriteRank).toBeNull();
+  });
+
+  it.each([[0], [13], [1.5], ["1"], [true], [-1]])(
+    "reads %j as not pinned",
+    (value) => {
+      expect(
+        read({ favoritedAt: marked, favoriteRank: value }).favoriteRank,
+      ).toBeNull();
+    },
+  );
+
+  it("gives no place to an entry that is not a favorite", () => {
+    expect(
+      normalizeImported(read({ favoriteRank: 2 }), series).favoriteRank,
+    ).toBeNull();
   });
 });
 

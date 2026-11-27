@@ -590,6 +590,7 @@ function FullProfile({
               key={section.status}
               section={section}
               profilePath={base}
+              owner={loaderData.you.kind === "owner"}
             />
           ))
       )}

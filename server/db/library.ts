@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 
 import { activityCtes } from "./activity";
 import { escapeLike } from "./escape-like";
-import { sectionsOfEntrySql } from "./favorites";
+import { sectionOrderSql, sectionsOfEntrySql } from "./favorites";
 import { activityOf, rewatchActivity } from "../library/activity";
 import type { ProfileDb } from "./profile";
 import { libraryEntries, mediaItems } from "./schema";
@@ -59,6 +59,8 @@ export type StoredEntry = EntryState & {
   notifyNewEpisodes: boolean;
   /** Whether the person marked this title as a favorite (SAG-112). */
   favorite: boolean;
+  /** Whether the person pinned this favorite to their profile (SAG-275). */
+  pinned: boolean;
   updatedAt: Date;
   /**
    * `updated_at` with its microseconds, as text. A JavaScript date keeps milliseconds only, so a
@@ -83,6 +85,7 @@ const entryColumns = (locale: Locale) => ({
   visibility: libraryEntries.visibility,
   notifyNewEpisodes: libraryEntries.notifyNewEpisodes,
   favorite: sql<boolean>`(${libraryEntries.favoritedAt} IS NOT NULL)`,
+  pinned: sql<boolean>`(${libraryEntries.favoriteRank} IS NOT NULL)`,
   updatedAt: libraryEntries.updatedAt,
   version: versionSql,
   title: localizedTitleSql("media_items", locale),
@@ -348,8 +351,11 @@ export type LibraryRow = {
   timesWatched: number;
 };
 
+// "Recent", the sort a library opens with, is the order of the profile (SAG-275): the pinned
+// favorites first, then by when they were marked; a status by when the entry last changed. The
+// other sorts order every section, the favorites too, by what they name.
 const orderBy = (locale: Locale): Record<LibraryQuery["sort"], SQL[]> => ({
-  recent: [desc(libraryEntries.updatedAt)],
+  recent: sectionOrderSql("library_entries"),
   title: [asc(sql`lower(${localizedTitleSql("media_items", locale)})`)],
   score: [
     sql`${libraryEntries.score} DESC NULLS LAST`,

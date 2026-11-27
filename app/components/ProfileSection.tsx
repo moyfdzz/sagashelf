@@ -17,9 +17,12 @@ export type ProfileSectionData = {
 export function ProfileSection({
   section,
   profilePath,
+  owner = false,
 }: {
   section: ProfileSectionData;
   profilePath: string;
+  /** The owner looks at their own profile: their favorites link to the page that orders the pinned ones (SAG-275). */
+  owner?: boolean;
 }) {
   const { t } = useTranslation();
   const status = section.status;
@@ -44,6 +47,14 @@ export function ProfileSection({
           >
             {t("profile.sections.seeAll")}
           </Link>
+        </p>
+      ) : null}
+      {owner && status === "favorites" ? (
+        <p>
+          {/* A page of the session: a plain anchor (ADR-018). */}
+          <a href="/library/favorites/order" className={linkClass}>
+            {t("library.editor.pin.order")}
+          </a>
         </p>
       ) : null}
       <PosterGrid entries={section.entries} />

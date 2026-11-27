@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import type { LibraryData, LibraryPathChange } from "~/routes/library";
-import { secondaryLinkClass } from "~/lib/ui";
+import { linkClass, secondaryLinkClass } from "~/lib/ui";
 import { Entries } from "./Entries";
 
 // The color of the stripe of a section. It reuses the colors of the design (light and dark); the
@@ -78,6 +78,15 @@ export function Sections({ sections, query, view, searching, pathTo }: Props) {
               </p>
             ) : (
               <>
+                {section.status === "favorites" ? (
+                  <p className="mt-3">
+                    {/* The pinned ones come first on the profile (SAG-275). A page of the
+                        session: a plain anchor (ADR-018). */}
+                    <a href="/library/favorites/order" className={linkClass}>
+                      {t("library.editor.pin.order")}
+                    </a>
+                  </p>
+                ) : null}
                 <Entries
                   rows={section.rows}
                   view={view}

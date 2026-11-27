@@ -258,6 +258,10 @@ describe("the favorites (SAG-112)", () => {
     expect(details[0]).toContain(" open");
     // The title is in the favorites and in its status, each time with its status written.
     expect(html.split("Matrix").length - 1).toBeGreaterThanOrEqual(2);
+    // The page that orders the pinned ones, a page of the session: a plain anchor (SAG-275).
+    expect(html).toMatch(
+      /<a href="\/library\/favorites\/order"[^>]*>Ordenar los fijados<\/a>/,
+    );
   });
 
   it("leave the +1 to the section of the status, so one title never has two", async () => {

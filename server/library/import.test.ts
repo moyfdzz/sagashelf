@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   lookupTitles: vi.fn(),
   writeEntries: vi.fn(),
   enqueueImport: vi.fn(),
+  hasPinnedFavorites: vi.fn(),
 }));
 
 vi.mock("../db/import", () => ({
@@ -15,6 +16,9 @@ vi.mock("../db/import", () => ({
 }));
 vi.mock("../db/import-queue", () => ({
   enqueueImport: mocks.enqueueImport,
+}));
+vi.mock("../db/favorite-places", () => ({
+  hasPinnedFavorites: mocks.hasPinnedFavorites,
 }));
 
 const entry = (n: number, provider = "tmdb") => ({
@@ -57,6 +61,45 @@ beforeEach(() => {
   mocks.lookupTitles.mockReset().mockResolvedValue(new Map());
   mocks.writeEntries.mockReset().mockResolvedValue({ added: 0, replaced: 0 });
   mocks.enqueueImport.mockReset().mockResolvedValue("job-1");
+  mocks.hasPinnedFavorites.mockReset().mockResolvedValue(false);
+});
+
+describe("the places of pinned favorites in a file (SAG-275, ADR-069)", () => {
+  const pinned = (n: number, place: number) => ({
+    ...entry(n),
+    favoritedAt: "2026-11-20T18:30:00Z",
+    favoriteRank: place,
+  });
+
+  it("keeps them, from 0, for a person who has pinned none", async () => {
+    mocks.lookupTitles.mockResolvedValue(
+      new Map([["tmdb:movie/1", held("m1")]]),
+    );
+
+    await run([pinned(1, 3), pinned(2, 1)]);
+
+    expect(mocks.hasPinnedFavorites).toHaveBeenCalledWith({}, "user-1");
+    expect(mocks.writeEntries.mock.calls[0]?.[2]?.[0]?.favoriteRank).toBe(2);
+    // The queue keeps the place of the file, from 1, for when it writes the title.
+    const job = mocks.enqueueImport.mock.calls[0]?.[2];
+    expect(job.pending[0]?.entry.favoriteRank).toBe(1);
+  });
+
+  it("drops them, written now or queued, for a person who has pinned some", async () => {
+    mocks.hasPinnedFavorites.mockResolvedValue(true);
+    mocks.lookupTitles.mockResolvedValue(
+      new Map([["tmdb:movie/1", held("m1")]]),
+    );
+
+    await run([pinned(1, 3), pinned(2, 1)]);
+
+    const written = mocks.writeEntries.mock.calls[0]?.[2]?.[0];
+    expect(written?.favoriteRank).toBeNull();
+    // Still a favorite, only not pinned.
+    expect(written?.favoritedAt).toBe("2026-11-20T18:30:00.000Z");
+    const job = mocks.enqueueImport.mock.calls[0]?.[2];
+    expect(job.pending[0]?.entry.favoriteRank).toBeNull();
+  });
 });
 
 describe("the upload of an import (SAG-241, ADR-047)", () => {

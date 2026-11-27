@@ -111,6 +111,13 @@ const rows: Row[] = [
     limitKey: "library:user-1",
   },
   {
+    file: "library.favorites.order.tsx",
+    path: "/library/favorites/order",
+    params: {},
+    who: "user",
+    limitKey: "library:user-1",
+  },
+  {
     file: "library.$mediaId.review.tsx",
     path: `/library/${uuid}/review`,
     params: { mediaId: uuid },

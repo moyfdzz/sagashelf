@@ -10,7 +10,7 @@ import {
   progressUnitsFor,
   viewingNotesMaxLength,
 } from "./schema";
-import type { LibraryStatus } from "./schema";
+import { pinnedFavoritesLimit, type LibraryStatus } from "./schema";
 import { maxViewings } from "../db/viewings";
 import {
   convertSimklBackup,
@@ -76,6 +76,15 @@ export const importEntrySchema = z.object({
   // When the title was marked as a favorite (SAG-112). Missing (a file from before favorites), not
   // a time with its offset, or one that cannot be stored reads as "not a favorite".
   favoritedAt: storableInstant.nullable().catch(null),
+  // The place of a pinned favorite on the profile, from 1 to 12 as the export writes it (SAG-275).
+  // Missing (a file from before pinning) or anything else reads as "not pinned".
+  favoriteRank: z
+    .number()
+    .int()
+    .min(1)
+    .max(pinnedFavoritesLimit)
+    .nullable()
+    .catch(null),
   viewings: z.array(viewingSchema).max(maxViewings).catch([]),
 });
 
@@ -264,6 +273,7 @@ export function normalizeImported(
   visibility: ImportEntry["visibility"];
   notifyNewEpisodes: boolean;
   favoritedAt: string | null;
+  favoriteRank: number | null;
 } {
   let { status, progress } = entry;
   const allowed = progressUnitsFor(title.type);
@@ -287,5 +297,10 @@ export function normalizeImported(
     visibility: keepVisibility ? entry.visibility : "private",
     notifyNewEpisodes: entry.notifyNewEpisodes,
     favoritedAt: entry.favoritedAt,
+    // Stored from 0. Only a favorite has a place.
+    favoriteRank:
+      entry.favoritedAt === null || entry.favoriteRank === null
+        ? null
+        : entry.favoriteRank - 1,
   };
 }

@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { SqlExecutor } from "./clerk-sync";
-import { sectionsOfEntrySql } from "./favorites";
+import { sectionOrderSql, sectionsOfEntrySql } from "./favorites";
 import { adultShownSql, localizedTitleSql, titleShownSql } from "./titles";
 import { libraryTypes, type LibraryType } from "../library/schema";
 import type { Locale } from "../providers/types";
@@ -21,8 +21,9 @@ import {
  */
 
 /**
- * The sections of the profile, in the order they are shown: the favorites (SAG-112, of any status,
- * the newest marked first), then three statuses (the newest changed first).
+ * The sections of the profile, in the order they are shown: the favorites (SAG-112, of any status:
+ * the pinned ones in their places, then the newest marked, SAG-275), then three statuses (the newest
+ * changed first).
  */
 export const profileSectionKeys = [
   "favorites",
@@ -39,8 +40,9 @@ const isProfileSectionKey = (value: string): value is ProfileSectionKey =>
 // An entry of a status with no section on the profile (paused, dropped) is only in the favorites.
 const sectionsOfEntry = sectionsOfEntrySql("le");
 
-// The favorites by when they were marked; the statuses by when the entry last changed.
-const sectionOrderKey = sql`(CASE WHEN s.section = 'favorites' THEN le.favorited_at ELSE le.updated_at END)`;
+// The pinned favorites first, then by when they were marked; the statuses by when the entry last
+// changed (`sectionOrderSql`, the same order as the library).
+const sectionOrder = sectionOrderSql("le");
 
 /** How many entries of each section the profile shows. */
 export const entriesPerSection = 12;
@@ -102,7 +104,7 @@ export async function getProfileSections(
       SELECT le.media_id, ${localizedTitleSql("m", locale)} AS title, m.type::text AS type,
              m.year, m.image_url, s.section, le.score,
              row_number() OVER (
-               PARTITION BY s.section ORDER BY ${sectionOrderKey} DESC, le.id
+               PARTITION BY s.section ORDER BY ${sql.join(sectionOrder, sql`, `)}, le.id
              ) AS rn,
              count(*) OVER (PARTITION BY s.section)::int AS total
       FROM library_entries le
@@ -189,7 +191,8 @@ export async function getProfileSectionPage(
   const offset = (page - 1) * entriesPerPage;
   const { rows } = await db.execute(sql`
     WITH visible AS (
-      SELECT le.id, le.media_id, le.score, ${sectionOrderKey} AS sort_at,
+      SELECT le.id, le.media_id, le.score,
+             row_number() OVER (ORDER BY ${sql.join(sectionOrder, sql`, `)}, le.id) AS place,
              ${localizedTitleSql("m", query.locale)} AS title, m.type::text AS type,
              m.year, m.image_url
       FROM library_entries le
@@ -207,7 +210,7 @@ export async function getProfileSectionPage(
     shown AS (
       SELECT * FROM visible
       ${query.type ? sql`WHERE type = ${query.type}` : sql``}
-      ORDER BY sort_at DESC, id
+      ORDER BY place
       LIMIT ${entriesPerPage + 1}::int OFFSET ${offset}::int
     )
     SELECT
@@ -217,7 +220,7 @@ export async function getProfileSectionPage(
          jsonb_build_object(
            'media_id', media_id, 'title', title, 'type', type,
            'year', year, 'image_url', image_url, 'score', score
-         ) ORDER BY sort_at DESC, id
+         ) ORDER BY place
        ) FROM shown) AS entries
   `);
 

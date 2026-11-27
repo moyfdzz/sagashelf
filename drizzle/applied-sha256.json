@@ -43,5 +43,7 @@
   "0041_like_notifications.sql": "076686b1b3ac1e8c817ff3f1d42939fab197b38847c6add2b5edd0403efc5797",
   "0042_reviews_imported_at.sql": "a479503f737f7d8f5a6e50fb8f3a16800bc493832eec2a60600ecf75c005ac11",
   "0043_library_favorited_at.sql": "5c3ef0cf836b84a4e4f80f04d2797c403c310c4b3ee838868ff31ae799802d5a",
-  "0044_users_time_zone.sql": "ad349886d9f74934503b7fa82f1097c47569e38474cfdbbf64bff0284f76288c"
+  "0044_users_time_zone.sql": "ad349886d9f74934503b7fa82f1097c47569e38474cfdbbf64bff0284f76288c",
+  "0045_library_favorite_rank.sql": "a01466a4ab133dba8fafa0bdd6dc0c34d787198ec627749bde0c1ec3f645bb18",
+  "0046_library_favorite_rank_unique.sql": "5e256214427c22b140a4906ab06d0737fa3e320ad90ea8ed67456d5b16eda4cc"
 }

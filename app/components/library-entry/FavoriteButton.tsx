@@ -16,7 +16,7 @@ type Props = {
 export function FavoriteButton({ favorite, saving }: Props) {
   const { t } = useTranslation();
   return (
-    <Form method="post" className="mt-4">
+    <Form method="post">
       <input type="hidden" name="intent" value="favorite" />
       <input type="hidden" name="favorite" value={favorite ? "off" : "on"} />
       <button

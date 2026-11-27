@@ -1,0 +1,2 @@
+ALTER TABLE "library_entries" ADD COLUMN "favorite_rank" smallint;--> statement-breakpoint
+ALTER TABLE "library_entries" ADD CONSTRAINT "library_entries_favorite_rank_check" CHECK ("library_entries"."favorite_rank" is null or ("library_entries"."favorite_rank" between 0 and 11 and "library_entries"."favorited_at" is not null));

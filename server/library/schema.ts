@@ -129,6 +129,11 @@ export const libraryActionSchema = z.discriminatedUnion("intent", [
     intent: z.literal("favorite"),
     favorite: z.enum(["on", "off"]),
   }),
+  // Pins this favorite to the profile, or takes it off (SAG-275). The button says which one it is.
+  z.strictObject({
+    intent: z.literal("pin"),
+    pin: z.enum(["on", "off"]),
+  }),
   z
     .strictObject({ intent: z.literal("viewing_add"), ...viewingFields })
     .superRefine(datesInOrder),
@@ -145,6 +150,31 @@ export const libraryActionSchema = z.discriminatedUnion("intent", [
 export type SaveInput = z.output<typeof saveSchema>;
 
 export const addEntrySchema = z.strictObject({ mediaId: z.uuid() });
+
+/**
+ * How many favorites a person can pin to their profile (SAG-275): the places of its section. Here
+ * and not next to the queries, so the import file can read it without the schema of the database.
+ */
+export const pinnedFavoritesLimit = 12;
+
+/** The forms of the page that orders the pinned favorites (SAG-275): move one, or unpin it. */
+export const favoriteOrderSchema = z.discriminatedUnion("intent", [
+  z.strictObject({
+    intent: z.literal("move"),
+    mediaId: z.uuid(),
+    direction: z.enum(["up", "down"]),
+  }),
+  z.strictObject({ intent: z.literal("unpin"), mediaId: z.uuid() }),
+]);
+
+/** The words `?notice=` may carry back to that page after a form. */
+export const favoriteOrderNotices = ["moved", "unpinned", "conflict"] as const;
+export type FavoriteOrderNotice = (typeof favoriteOrderNotices)[number];
+
+export const asFavoriteOrderNotice = (
+  value: string | null,
+): FavoriteOrderNotice | null =>
+  favoriteOrderNotices.find((notice) => notice === value) ?? null;
 
 /**
  * A title that only a provider knows, as the search gives it: where it comes from and its id

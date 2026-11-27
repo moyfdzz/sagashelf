@@ -12,6 +12,7 @@ import { AlertsSection } from "~/components/library-entry/AlertsSection";
 import { EntryForm } from "~/components/library-entry/EntryForm";
 import { EntryHeader } from "~/components/library-entry/EntryHeader";
 import { FavoriteButton } from "~/components/library-entry/FavoriteButton";
+import { PinButton } from "~/components/library-entry/PinButton";
 import { RemoveEntry } from "~/components/library-entry/RemoveEntry";
 import {
   useEntryErrors,
@@ -33,6 +34,7 @@ import {
   totalEpisodes,
 } from "~server/db/library";
 import { setEntryFavorite } from "~server/db/favorites";
+import { pinFavorite, unpinFavorite } from "~server/db/favorite-places";
 import { listsForTitle } from "~server/db/list-items";
 import {
   addViewing,
@@ -150,6 +152,7 @@ export async function loader(args: Route.LoaderArgs) {
       visibility: entry.visibility,
       notifyNewEpisodes: entry.notifyNewEpisodes,
       favorite: Boolean(entry.favorite),
+      pinned: Boolean(entry.pinned),
     },
     media: {
       title: entry.title,
@@ -252,6 +255,33 @@ export async function action(args: Route.ActionArgs) {
         savedAt: Date.now(),
       },
       { headers: privateHeaders },
+    );
+  }
+
+  if (parsed.data.intent === "pin") {
+    // Pins this favorite to the profile, or takes it off (SAG-275).
+    const pin = parsed.data.pin === "on";
+    const outcome = pin
+      ? await pinFavorite(db, user.id, mediaId.data)
+      : await unpinFavorite(db, user.id, mediaId.data);
+    // Unpinning one that is not pinned is what was asked for (a form sent twice). Pinning a title
+    // that stopped being a favorite in another tab, or two changes of the places at once, is a
+    // change made elsewhere: the page says so and shows what is saved now.
+    if (outcome === "saved" || (!pin && outcome === "missing")) {
+      return data(
+        {
+          ok: true as const,
+          saved: pin ? ("pin_on" as const) : ("pin_off" as const),
+          savedAt: Date.now(),
+        },
+        { headers: privateHeaders },
+      );
+    }
+    const errors: FieldErrors =
+      outcome === "full" ? { form: "pins_full" } : { form: "conflict" };
+    return data(
+      { ok: false as const, errors },
+      { status: 409, headers: privateHeaders },
     );
   }
 
@@ -402,7 +432,13 @@ export default function LibraryEntry({
     >
       <main className="container mx-auto max-w-2xl px-4 py-10">
         <EntryHeader media={media} libraryPathBack={libraryPathBack} />
-        <FavoriteButton favorite={entry.favorite} saving={saving} />
+        <div className="mt-4 flex flex-wrap gap-3">
+          <FavoriteButton favorite={entry.favorite} saving={saving} />
+          {/* Only a favorite can be pinned to the profile (SAG-275). */}
+          {entry.favorite ? (
+            <PinButton pinned={entry.pinned} saving={saving} />
+          ) : null}
+        </div>
 
         <StatusRegion
           message={
@@ -415,11 +451,14 @@ export default function LibraryEntry({
                   : actionData.saved === "favorite_on" ||
                       actionData.saved === "favorite_off"
                     ? t(`library.editor.favorite.${actionData.saved}`)
-                    : actionData.saved === "viewing_add" ||
-                        actionData.saved === "viewing_save" ||
-                        actionData.saved === "viewing_remove"
-                      ? t(`library.editor.viewings.toast.${actionData.saved}`)
-                      : t("library.editor.saved")
+                    : actionData.saved === "pin_on" ||
+                        actionData.saved === "pin_off"
+                      ? t(`library.editor.pin.${actionData.saved}`)
+                      : actionData.saved === "viewing_add" ||
+                          actionData.saved === "viewing_save" ||
+                          actionData.saved === "viewing_remove"
+                        ? t(`library.editor.viewings.toast.${actionData.saved}`)
+                        : t("library.editor.saved")
           }
           messageKey={actionData?.ok === true ? actionData.savedAt : undefined}
         />
