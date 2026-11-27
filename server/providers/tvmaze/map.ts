@@ -5,7 +5,11 @@
  */
 
 import { airDay, airMoment } from "../../db/storable-dates";
-import { cleanLine, firstCharacters } from "../../http/form-text";
+import {
+  cleanLine,
+  firstCharacters,
+  providerLineOrNull,
+} from "../../http/form-text";
 
 /** The next episode of a show, as it is kept. */
 export type TvmazeNextEpisode = {
@@ -24,12 +28,32 @@ export type TvmazeShow = {
   next: TvmazeNextEpisode | null;
 };
 
+// What a cut can leave loose. A cut may take the mark that closes an embedding or an isolate of
+// direction, and then the order of what the page writes after the name changes.
+const directionRanges = /[\u{202A}-\u{202C}\u{2066}-\u{2069}]/gu;
+// A cut inside an emoji of several parts leaves the joiner that led to the next one.
+const joinersAtEnd = /[\u200C\u200D]+$/u;
+
 // The answers of a run are written by one statement, so a text is cut by whole characters and
-// then cleaned of what Postgres refuses, and of what the cut leaves loose (SAG-282).
-const textOrNull = (value: unknown, max: number): string | null =>
+// loses what Postgres refuses (SAG-282).
+const statusOrNull = (value: unknown): string | null =>
   typeof value === "string"
-    ? cleanLine(firstCharacters(value.trim(), max)) || null
+    ? cleanLine(firstCharacters(value.trim(), 40)) || null
     : null;
+
+// The name of an episode keeps what its script is written with, like the name of a title
+// (SAG-287). Only a name that was cut loses its direction ranges and the joiners at its end: some
+// words end in one.
+const nameOrNull = (value: unknown): string | null => {
+  if (typeof value !== "string") return null;
+  const whole = value.trim();
+  const cut = firstCharacters(whole, 200);
+  return providerLineOrNull(
+    cut === whole
+      ? cut
+      : cut.replace(directionRanges, "").replace(joinersAtEnd, ""),
+  );
+};
 
 const countOrNull = (value: unknown): number | null =>
   typeof value === "number" && Number.isInteger(value) && value >= 0
@@ -42,7 +66,7 @@ export function parseShow(raw: unknown): TvmazeShow {
     status?: unknown;
     _embedded?: { nextepisode?: Record<string, unknown> | null };
   };
-  const status = textOrNull(show.status, 40);
+  const status = statusOrNull(show.status);
   const episode = show._embedded?.nextepisode;
   const airDate = airDay(episode?.airdate);
   if (!episode || !airDate) {
@@ -55,7 +79,7 @@ export function parseShow(raw: unknown): TvmazeShow {
       airStamp: airMoment(episode.airstamp),
       season: countOrNull(episode.season),
       number: countOrNull(episode.number),
-      name: textOrNull(episode.name, 200),
+      name: nameOrNull(episode.name),
     },
   };
 }

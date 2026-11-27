@@ -131,13 +131,41 @@ describe("the texts of a manga (SAG-285)", () => {
       manga({ title: { en: "x" }, description: { en: "\u{200B}" } })?.synopsis,
     ).toEqual({});
   });
+});
 
-  it("does not change the file name of a cover, which is part of an address", () => {
-    expect(
-      manga({ title: { en: "x" } }, [
-        { type: "cover_art", fileName: " a\u{200B}.jpg " },
-      ])?.imageUrl,
-    ).toBe(`https://uploads.mangadex.org/covers/${vrmmoId}/a\u{200B}.jpg`);
+describe("the cover of a manga (SAG-287)", () => {
+  const file = "fac369b9-c8f3-4fa2-b9da-f2fab0a9ca35";
+  const imageOf = (fileName: string) =>
+    mapManga(
+      {
+        id: vrmmoId,
+        attributes: { title: { en: "x" } },
+        relationships: [
+          { id: "1", type: "cover_art", attributes: { fileName } },
+        ],
+      },
+      "en",
+    )?.imageUrl;
+
+  it.each(["jpg", "jpeg", "png", "webp", "gif"])(
+    "keeps the address of an ordinary cover: %s",
+    (ending) => {
+      expect(imageOf(` ${file}.${ending} `)).toBe(
+        `https://uploads.mangadex.org/covers/${vrmmoId}/${file}.${ending}`,
+      );
+    },
+  );
+
+  it.each([
+    ["a null character", `${file}\u{0}.jpg`],
+    ["a null character at the end", `${file}.jpg\u{0}`],
+    ["half a surrogate pair", `${file}\u{D800}.jpg`],
+    ["a character nobody sees", `${file}\u{200B}.jpg`],
+    ["a path", `../${file}.jpg`],
+    ["a query", `${file}.jpg?x=1`],
+    ["another name", "cover.jpg"],
+  ])("has no picture for a file name with %s", (_, fileName) => {
+    expect(imageOf(fileName)).toBeNull();
   });
 });
 

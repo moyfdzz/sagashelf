@@ -1,5 +1,6 @@
 import { titleYear } from "../../db/storable-dates";
 import { providerLineOrNull, providerTextOrNull } from "../../http/form-text";
+import { isServedFile } from "../../images/sources";
 import { type Genre, uniqueGenres } from "../genres";
 import type { Locale, MediaStatus, NormalizedMedia } from "../types";
 
@@ -238,10 +239,14 @@ export function mapManga(
         .filter((name): name is string => name !== null),
     ),
   ];
-  // A file name is part of an address, not a text to clean.
+  // A file name is part of an address, not a text to clean: it is kept as it is, or not at all.
   const cover = raw.relationships
     ?.find((rel) => rel.type === "cover_art")
     ?.attributes?.fileName?.trim();
+  const imageUrl =
+    cover && isServedFile("mangadex", `${id}_${cover}`)
+      ? `${coverBase}/${id}/${cover}`
+      : null;
 
   return {
     type: "manga",
@@ -253,7 +258,7 @@ export function mapManga(
     // MangaDex always sends the tags of a manga: a manga with none of ours is "asked, none".
     genres: genresOfTags(attributes.tags ?? []),
     crossIds: crossIdsOfLinks(attributes.links),
-    imageUrl: cover ? `${coverBase}/${id}/${cover}` : null,
+    imageUrl,
     status: statusOf(attributes.status),
     // MangaDex sends no popularity with a search; the order is its relevance, which is kept.
     popularity: 0,

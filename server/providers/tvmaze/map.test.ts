@@ -102,6 +102,41 @@ describe("parseShow", () => {
     expect(show.next?.name).toBe(`${"y".repeat(198)}👨`);
   });
 
+  const nameOf = (name: string) =>
+    parseShow({
+      _embedded: { nextepisode: { airdate: "2026-11-01", name } },
+    }).next?.name;
+
+  it("keeps the joiners of a name, which some scripts are written with (SAG-287)", () => {
+    for (const name of [
+      "\u{645}\u{6CC}\u{200C}\u{62E}\u{648}\u{627}\u{647}\u{645}",
+      "\u{D15}\u{D4D}\u{200D}",
+    ]) {
+      expect(nameOf(name), name).toBe(name);
+    }
+  });
+
+  it("cleans a name with the rule of a name of a catalog (SAG-287)", () => {
+    expect(nameOf("Two\u{0}words")).toBe("Two words");
+    expect(nameOf("Half \u{D83D}")).toBe("Half");
+    expect(nameOf("\u{200C}\u{0}")).toBeNull();
+  });
+
+  it("takes the joiners off the end of a name only where it cuts it (SAG-287)", () => {
+    const start = "y".repeat(199);
+
+    expect(nameOf(`${start}\u{200C}z`)).toBe(start);
+    expect(nameOf(`${start}\u{200C}`)).toBe(`${start}\u{200C}`);
+  });
+
+  it("leaves no direction range open in a name it cuts (SAG-287)", () => {
+    const isolated = `\u{2067}${"y".repeat(10)}\u{2069}`;
+    const long = `\u{2067}${"y".repeat(300)}\u{2069}`;
+
+    expect(nameOf(long)).toBe("y".repeat(199));
+    expect(nameOf(isolated)).toBe(isolated);
+  });
+
   it("has no next episode for a day that cannot be stored (SAG-282)", () => {
     for (const airdate of [
       "0000-01-01",

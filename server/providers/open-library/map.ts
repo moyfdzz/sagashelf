@@ -1,5 +1,6 @@
 import { titleYear } from "../../db/storable-dates";
 import { providerLineOrNull, providerTextOrNull } from "../../http/form-text";
+import { isServedFile } from "../../images/sources";
 import { type Genre, uniqueGenres } from "../genres";
 import type { NormalizedMedia } from "../types";
 
@@ -106,6 +107,16 @@ export function descriptionOf(work: OpenLibraryWork): string | null {
 }
 
 /**
+ * The address of a cover id, or null when the image proxy would not serve it, such as the -1 of a
+ * removed cover.
+ */
+function coverAddress(id: number | undefined): string | null {
+  return id && isServedFile("open_library", `${id}.jpg`)
+    ? `${coverBase}/${id}-L.jpg`
+    : null;
+}
+
+/**
  * One work as a title of ours. Open Library writes its descriptions in one language, mostly
  * English, so a description fills `en` whatever language was asked: a Spanish page falls back to
  * it. The cover is the large size; the image proxy asks for the size a page needs.
@@ -132,7 +143,7 @@ export function mapWork(
     ...(creators.length > 0 ? { creators } : {}),
     // The search does not send subjects, only the work does: without them the genres are not said.
     ...(subjects ? { genres: genresOfSubjects(subjects) } : {}),
-    imageUrl: doc.cover_i ? `${coverBase}/${doc.cover_i}-L.jpg` : null,
+    imageUrl: coverAddress(doc.cover_i),
     status: "unknown",
     // More editions means a book people keep printing; capped so it stays near the other sources.
     popularity: Math.min(doc.edition_count ?? 0, 100),
