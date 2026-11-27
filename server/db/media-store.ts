@@ -35,8 +35,12 @@ export async function saveMedia(
   markFresh = true,
 ): Promise<string> {
   const { provider, id } = media.externalId;
-  // The title of the language asked for wins over one the source also sent for that language.
-  const titles = JSON.stringify({ ...media.titles, [locale]: media.title });
+  // The title of the language asked for wins over one the source also sent for that language. An
+  // empty one says the source sent no name, which never replaces a name we hold (SAG-285).
+  const titles = JSON.stringify({
+    ...media.titles,
+    ...(media.title ? { [locale]: media.title } : {}),
+  });
   const synopsis = JSON.stringify(media.synopsis);
   const noSynopsis = JSON.stringify({ [locale]: "" });
   // Null says "the source sent no authors", which never replaces the ones we hold.
@@ -79,7 +83,7 @@ export async function saveMedia(
       -- added.
       UPDATE media_items SET
         type = ${media.type}::media_type,
-        title = ${media.title},
+        title = coalesce(nullif(${media.title}::text, ''), title),
         titles = titles || ${titles}::jsonb,
         -- The source says null when the original title is the one of the language asked, so a
         -- null never erases the original title a visit in another language left.

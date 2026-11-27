@@ -1,5 +1,10 @@
 import { airDay, titleYear } from "../../db/storable-dates";
-import { cleanLine } from "../../http/form-text";
+import {
+  cleanLine,
+  providerLineOrNull,
+  providerTextOrNull,
+  repairProviderLine,
+} from "../../http/form-text";
 import { type Genre, uniqueGenres } from "../genres";
 import type {
   Locale,
@@ -160,23 +165,25 @@ function episodeMinutes(list: number[] | undefined): number | undefined {
     : undefined;
 }
 
-const textOrNull = (value: string | null | undefined) =>
-  value && value.trim() !== "" ? value.trim() : null;
-
 /** One TMDB movie or series as a title of ours, in the language that was asked for. */
 export function mapTitle(
   kind: TmdbKind,
   raw: TmdbTitle,
   locale: Locale,
 ): NormalizedMedia {
+  const ownName = kind === "movie" ? raw.title : raw.name;
+  const originalName =
+    kind === "movie" ? raw.original_title : raw.original_name;
+  const original = providerLineOrNull(originalName);
+  // A few films are named with a character that is not drawn: with nothing else to show, that name
+  // stays. A name made only of what a save refuses leaves the title empty, which `saveMedia` never
+  // writes over a name it holds (SAG-285).
   const title =
-    textOrNull(kind === "movie" ? raw.title : raw.name) ??
-    textOrNull(kind === "movie" ? raw.original_title : raw.original_name) ??
-    "";
-  const original = textOrNull(
-    kind === "movie" ? raw.original_title : raw.original_name,
-  );
-  const overview = textOrNull(raw.overview);
+    providerLineOrNull(ownName) ??
+    original ??
+    (repairProviderLine(ownName ?? "") ||
+      repairProviderLine(originalName ?? ""));
+  const overview = providerTextOrNull(raw.overview);
   const runtimeMinutes =
     kind === "movie"
       ? minutesOrUndefined(raw.runtime)

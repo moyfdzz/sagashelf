@@ -129,6 +129,7 @@
     "server/providers/call-log.ts",
     "server/providers/genres.ts",
     "server/providers/http.ts",
+    "server/providers/mangadex/map.ts",
     "server/providers/open-library/map.ts",
     "server/providers/tmdb/map.ts",
     "server/providers/tvmaze/index.ts",

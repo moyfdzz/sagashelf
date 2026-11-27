@@ -148,6 +148,90 @@ describe("mapTitle", () => {
   });
 });
 
+describe("the texts of a title (SAG-285)", () => {
+  it("cleans the title, the original title and the synopsis", () => {
+    expect(
+      mapTitle(
+        "movie",
+        {
+          id: 1,
+          title: "A\u{0}B\u{202E}",
+          original_title: "\u{FEFF}Ori\u{D800}ginal",
+          overview: "One\u{0}\r\nTwo\u{D800}",
+        },
+        "es",
+      ),
+    ).toMatchObject({
+      title: "A B",
+      originalTitle: "Original",
+      synopsis: { es: "One\nTwo" },
+    });
+  });
+
+  it("cleans the name and the original name of a series", () => {
+    expect(
+      mapTitle(
+        "tv",
+        { id: 1, name: "Na\u{2060}me", original_name: "Ot\u{0}ro" },
+        "es",
+      ),
+    ).toMatchObject({ title: "Name", originalTitle: "Ot ro" });
+  });
+
+  it("reads a text with nothing to see as none, and takes the original title", () => {
+    const item = mapTitle(
+      "movie",
+      {
+        id: 1,
+        title: "\u{200B}\u{FEFF}",
+        original_title: "Real",
+        overview: "\u{200B}",
+      },
+      "es",
+    );
+
+    expect(item).toMatchObject({
+      title: "Real",
+      originalTitle: null,
+      synopsis: {},
+    });
+    expect(
+      mapTitle(
+        "movie",
+        { id: 1, title: "Real", original_title: "\u{200B}" },
+        "es",
+      ).originalTitle,
+    ).toBeNull();
+  });
+
+  it("keeps a name that is not drawn when there is no other", () => {
+    // Two films of TMDB are named with this character alone.
+    for (const names of [
+      { title: "\u{3164}", original_title: "\u{3164}" },
+      { title: "", original_title: "\u{3164}" },
+      { title: "\u{3164}\u{0}" },
+    ]) {
+      expect(mapTitle("movie", { id: 1, ...names }, "es")).toMatchObject({
+        title: "\u{3164}",
+        originalTitle: null,
+      });
+    }
+    expect(
+      mapTitle("movie", { id: 1, title: "\u{0}", original_title: " " }, "es")
+        .title,
+    ).toBe("");
+  });
+
+  it("leaves an ordinary title as TMDB spells it", () => {
+    const title = "بچه\u{200C}های آسمان";
+    const overview = "Línea uno.\n\nLínea dos \u{1F3AC}";
+
+    expect(
+      mapTitle("movie", { id: 1, title: ` ${title} `, overview }, "es"),
+    ).toMatchObject({ title, synopsis: { es: overview } });
+  });
+});
+
 describe("genresOf", () => {
   it("turns the numbers of the movies into our genres", () => {
     expect(genresOf([28, 12, 35, 80, 99, 18, 10751, 14, 36, 27])).toEqual([

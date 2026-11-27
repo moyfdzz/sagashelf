@@ -1,4 +1,5 @@
 import { titleYear } from "../../db/storable-dates";
+import { providerLineOrNull, providerTextOrNull } from "../../http/form-text";
 import { type Genre, uniqueGenres } from "../genres";
 import type { Locale, MediaStatus, NormalizedMedia } from "../types";
 
@@ -136,14 +137,20 @@ export function parseExternalId(value: string): string | null {
   return uuid.test(id) ? id : null;
 }
 
-const textOrNull = (value: string | null | undefined) =>
-  value && value.trim() !== "" ? value.trim() : null;
-
 /** The language codes MangaDex uses for the two languages of the app. */
 const languages: Record<Locale, readonly string[]> = {
   es: ["es", "es-la"],
   en: ["en"],
 };
+
+/** The first of these texts that shows something, or null. */
+function firstLine(texts: readonly (string | undefined)[]): string | null {
+  for (const text of texts) {
+    const line = providerLineOrNull(text);
+    if (line) return line;
+  }
+  return null;
+}
 
 /**
  * The title in the language of the visitor when the title or one of the alternative titles has it,
@@ -155,22 +162,12 @@ function chooseTitle(
 ): string | null {
   const main = attributes.title ?? {};
   const alts = attributes.altTitles ?? [];
-  const inLanguage = (codes: readonly string[]) => {
-    for (const code of codes) {
-      const fromMain = textOrNull(main[code]);
-      if (fromMain) return fromMain;
-      for (const alt of alts) {
-        const found = textOrNull(alt[code]);
-        if (found) return found;
-      }
-    }
-    return null;
-  };
+  const inLanguage = (codes: readonly string[]) =>
+    firstLine(codes.flatMap((code) => [main, ...alts].map((map) => map[code])));
   return (
     inLanguage(languages[locale]) ??
     inLanguage(languages.en) ??
-    textOrNull(Object.values(main)[0]) ??
-    textOrNull(alts.flatMap((alt) => Object.values(alt))[0])
+    firstLine([main, ...alts].flatMap((map) => Object.values(map)))
   );
 }
 
@@ -182,7 +179,7 @@ export function plainDescription(raw: string | undefined): string | null {
   if (!raw) return null;
   const first =
     raw.split(/(?:^|\n)\s*(?:-{3,}|_{3,}|\*{3,})\s*(?:\n|$)/)[0] ?? "";
-  return textOrNull(
+  return providerTextOrNull(
     first
       .replace(/\r\n?/g, "\n")
       .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
@@ -222,14 +219,12 @@ export function mapManga(
   const title = chooseTitle(attributes, locale);
   if (!title) return null;
 
-  const original =
-    textOrNull(Object.values(attributes.title ?? {})[0]) ??
-    textOrNull(
-      (attributes.altTitles ?? []).find(
-        (alt) =>
-          attributes.originalLanguage && alt[attributes.originalLanguage],
-      )?.[attributes.originalLanguage ?? ""],
-    );
+  const original = firstLine([
+    ...Object.values(attributes.title ?? {}),
+    ...(attributes.altTitles ?? []).map(
+      (alt) => alt[attributes.originalLanguage ?? ""],
+    ),
+  ]);
 
   const description = attributes.description ?? {};
   const es = plainDescription(description.es ?? description["es-la"]);
@@ -239,14 +234,14 @@ export function mapManga(
     ...new Set(
       (raw.relationships ?? [])
         .filter((rel) => rel.type === "author" || rel.type === "artist")
-        .map((rel) => textOrNull(rel.attributes?.name))
+        .map((rel) => providerLineOrNull(rel.attributes?.name))
         .filter((name): name is string => name !== null),
     ),
   ];
-  const cover = textOrNull(
-    raw.relationships?.find((rel) => rel.type === "cover_art")?.attributes
-      ?.fileName,
-  );
+  // A file name is part of an address, not a text to clean.
+  const cover = raw.relationships
+    ?.find((rel) => rel.type === "cover_art")
+    ?.attributes?.fileName?.trim();
 
   return {
     type: "manga",
