@@ -14,8 +14,10 @@ import {
   noteItemSchema,
   saveListSchema,
 } from "../lists/schema";
+import { moderationActionSchema } from "../moderation/panel-schema";
 import { parseReviewFile } from "../reviews/import-file";
 import { normalizeReviewBody } from "../reviews/rules";
+import { createSagaSchema, sagaActionSchema } from "../sagas/admin-schema";
 
 // SAG-191: every free text that is stored goes through the same cleaner. The characters nobody
 // sees are written as escapes, so a reader of this file can see them.
@@ -213,6 +215,53 @@ const fields: [string, Read, unknown][] = [
     "the title of an imported review",
     (text) => reviewFile({ title: text }).reviews[0]?.title,
     "",
+  ],
+  [
+    "the Spanish name of a new saga",
+    field(createSagaSchema, { intent: "create", titleEn: "Saga" }, "titleEs"),
+    "refused",
+  ],
+  [
+    "the English name of a new saga",
+    field(createSagaSchema, { intent: "create", titleEs: "Saga" }, "titleEn"),
+    "refused",
+  ],
+  [
+    "the Spanish name of a renamed saga",
+    field(sagaActionSchema, { intent: "rename", titleEn: "Saga" }, "titleEs"),
+    "refused",
+  ],
+  [
+    "the English name of a renamed saga",
+    field(sagaActionSchema, { intent: "rename", titleEs: "Saga" }, "titleEn"),
+    "refused",
+  ],
+  [
+    "the internal note of a warning to a person",
+    field(
+      moderationActionSchema,
+      { intent: "warn_person", username: "someone", reason: "spam" },
+      "note",
+    ),
+    null,
+  ],
+  [
+    "the internal note of a suspension of a person",
+    field(
+      moderationActionSchema,
+      { intent: "suspend_person", username: "someone" },
+      "note",
+    ),
+    null,
+  ],
+  [
+    "the internal note of a ban of a person",
+    field(
+      moderationActionSchema,
+      { intent: "ban_person", username: "someone" },
+      "note",
+    ),
+    null,
   ],
 ];
 
