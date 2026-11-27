@@ -87,14 +87,18 @@ export const tabClass = (selected: boolean) =>
       : "border-border text-fg hover:border-accent"
   }`;
 
-/** One of the options of a group that sits inside a shared border (see `segmentedGroupClass`). */
+/**
+ * One of the options of a group that sits inside a shared border (see `segmentedGroupClass`). Less
+ * padding on a phone, so the three views of the library fit in one row at 320 px.
+ */
 export const segmentClass = (selected: boolean) =>
-  `${focus} flex min-h-10 items-center px-3 py-1.5 font-semibold whitespace-nowrap transition-colors ${
+  `${focus} flex min-h-10 items-center px-2 py-1.5 font-semibold whitespace-nowrap transition-colors sm:px-3 ${
     selected ? "bg-accent text-accent-fg" : "text-fg hover:bg-surface-raised"
   }`;
 
+/** The options wrap to a second row where one does not hold them: a wide font on a small phone. */
 export const segmentedGroupClass =
-  "border-border inline-flex overflow-hidden rounded-md border";
+  "border-border inline-flex flex-wrap overflow-hidden rounded-md border";
 
 /** A text field of a form: the same edge as the buttons, with the label above it. */
 export const inputClass =

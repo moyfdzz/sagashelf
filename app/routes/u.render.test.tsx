@@ -181,6 +181,14 @@ describe("the profile page: a profile seen in full (SAG-107)", () => {
     expect(html).toMatch(/aria-hidden="true"[^>]*>A<\/div>/);
   });
 
+  // `npm run test:a11y` opens this page at 320 px and fails if it scrolls sideways (SAG-213).
+  it("draws a bio that is one long word", async () => {
+    const word = "a".repeat(100);
+    const html = await render(profile(fullData({ bio: word })));
+
+    expect(html).toContain(`>${word}</p>`);
+  });
+
   it("never draws the bio as markup", async () => {
     const html = await render(
       profile(fullData({ bio: "<img src=x onerror=alert(1)>" })),

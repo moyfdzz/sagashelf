@@ -115,6 +115,29 @@ const threeEntries = () =>
     completed: [row("c", "Matrix", "completed", { type: "movie" })],
   });
 
+// `npm run test:a11y` opens these pages at 320 px and fails if one scrolls sideways (SAG-213).
+describe("a title that is one long word", () => {
+  it.each(["covers", "titles", "grid"] as const)(
+    "is drawn in the %s view",
+    async (view) => {
+      const word = "a".repeat(100);
+      const html = await render(
+        "es",
+        <Library
+          {...props({
+            view,
+            sections: sectionsOf({
+              in_progress: [row("a", word, "in_progress")],
+            }),
+          })}
+        />,
+      );
+
+      expect(html).toContain(`>${word}</a>`);
+    },
+  );
+});
+
 describe("the tabs", () => {
   it("shows every type with its count, and marks the one that is open", async () => {
     const html = await render(

@@ -11,6 +11,7 @@ import {
   secondaryButtonClass,
   secondaryLinkClass,
   segmentClass,
+  segmentedGroupClass,
   tabClass,
   textLinkClass,
   wrappingSecondaryLinkClass,
@@ -23,6 +24,11 @@ describe("the look of what is pressed", () => {
     expect(tabClass(false)).toContain("border-border");
     expect(segmentClass(true)).toContain("bg-accent text-accent-fg");
     expect(segmentClass(false)).not.toContain("bg-accent");
+  });
+
+  it("lets the options of a group wrap, so they never widen the page (SAG-213)", () => {
+    // That nothing scrolls sideways is tried in a browser (`npm run test:a11y`).
+    expect(segmentedGroupClass.split(" ")).toContain("flex-wrap");
   });
 
   it("keeps a link that acts as a button on one line, in a box that sits in the line", () => {

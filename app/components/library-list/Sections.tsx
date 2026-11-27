@@ -88,7 +88,7 @@ export function Sections({ sections, query, view, searching, pathTo }: Props) {
                     aria-label={t("library.pagination.label", {
                       section: name,
                     })}
-                    className="mt-4 flex items-center justify-between gap-4"
+                    className="mt-4 flex flex-wrap items-center justify-between gap-4"
                   >
                     {section.page > 1 ? (
                       <Link
@@ -106,7 +106,9 @@ export function Sections({ sections, query, view, searching, pathTo }: Props) {
                     ) : (
                       <span />
                     )}
-                    <p className="text-fg-muted">
+                    {/* It grows from nothing: its words take two lines before a button moves
+                        to a second row, which only a wide font on a small phone needs. */}
+                    <p className="text-fg-muted flex-1 text-center">
                       {t("library.pagination.page", {
                         page: section.page,
                         pages: section.pages,
@@ -121,13 +123,11 @@ export function Sections({ sections, query, view, searching, pathTo }: Props) {
                           },
                         })}
                         rel="next"
-                        className={secondaryLinkClass}
+                        className={`${secondaryLinkClass} ml-auto`}
                       >
                         {t("library.pagination.next")}
                       </Link>
-                    ) : (
-                      <span />
-                    )}
+                    ) : null}
                   </nav>
                 ) : null}
               </>

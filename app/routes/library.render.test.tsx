@@ -166,6 +166,36 @@ describe("the entry page", () => {
     expect(html).toContain("Quitar de mi biblioteca");
   });
 
+  // `npm run test:a11y` opens this page at 320 px and fails if it scrolls sideways (SAG-213).
+  it("draws a viewing note and list names that are one long word", async () => {
+    const note = "n".repeat(100);
+    const list = "l".repeat(100);
+    const free = "f".repeat(100);
+    const html = await render(
+      "es",
+      <LibraryEntry
+        {...entryProps({}, undefined, {
+          viewings: [
+            {
+              id: "0199a3c2-7d4e-7b1a-8c3f-bbbbbbbbbbbb",
+              startedOn: "2025-05-01",
+              finishedOn: "2025-05-03",
+              notes: note,
+            },
+          ],
+          lists: [
+            { id: "list-a", title: free, has: false },
+            { id: "list-b", title: list, has: true },
+          ],
+        })}
+      />,
+    );
+
+    expect(html).toContain(`>${note}</span>`);
+    expect(html).toContain(`>${free}</option>`);
+    expect(html).toContain(`>${list}</a>`);
+  });
+
   it("does not ask for episodes of a title that has none", async () => {
     const html = await render(
       "es",
