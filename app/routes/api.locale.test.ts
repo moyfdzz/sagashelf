@@ -84,10 +84,22 @@ describe("POST /api/locale", () => {
     ["https://evil.example"],
     ["/\\evil.example"],
     ["evil.example"],
+    ["/\t/evil.example"],
+    ["/\n/evil.example"],
+    ["/some/page\0"],
   ])("never redirects outside the site (%s)", async (redirectTo) => {
     const response = await post({ locale: "es", redirectTo });
 
     expect(response.headers.get("Location")).toBe("/");
+  });
+
+  it("answers with a redirect, not an error, for letters outside ASCII", async () => {
+    const response = await post({ locale: "es", redirectTo: "/buscar?q=進撃" });
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Location")).toBe(
+      "/buscar?q=%E9%80%B2%E6%92%83",
+    );
   });
 
   it("goes home when no page is given", async () => {

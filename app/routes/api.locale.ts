@@ -7,15 +7,13 @@ import { localeCookie } from "~/middleware/i18next";
 import { rateLimit } from "~server/rate-limit";
 import { getWriteLimiter } from "~server/runtime-env";
 import { readForm } from "~server/http/body";
+import { safeRedirectPath } from "~server/http/redirect-path";
 import { checkWrite } from "~server/http/write-guard";
 
 const formSchema = z.object({
   locale: z.enum(supportedLanguages),
-  // Only a path on this site. Anything else (//host, \host, a full URL) falls back to home.
-  redirectTo: z
-    .string()
-    .regex(/^\/(?![/\\])/)
-    .catch("/"),
+  // Only a path on this site. Anything else falls back to home.
+  redirectTo: z.string().catch("/").transform(safeRedirectPath),
 });
 
 // The form has two short fields; anything bigger is not from this site's form.

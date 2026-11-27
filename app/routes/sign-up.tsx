@@ -4,8 +4,8 @@ import { data } from "react-router";
 
 import type { Route } from "./+types/sign-up";
 import { ClerkAuthPage } from "~/components/ClerkAuthPage";
-import { safeRedirectPath } from "~/lib/redirect";
 import { getInstance } from "~/middleware/i18next";
+import { safeRedirectPath } from "~server/http/redirect-path";
 import { getClerkKeys } from "~server/runtime-env";
 
 export async function loader(args: Route.LoaderArgs) {
