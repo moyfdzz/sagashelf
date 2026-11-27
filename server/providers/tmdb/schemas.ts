@@ -19,12 +19,13 @@ export const resultsAnswer = typed<{ results?: TmdbTitle[] }>(
   z.looseObject({ results: z.array(z.looseObject({ id })).optional() }),
 );
 
+/**
+ * The seasons are not checked here: one without a number, or one that is not an object, would
+ * refuse the whole answer, and the series would keep none of its parts. `isItem` and `partNumber`
+ * leave that season out (SAG-284).
+ */
 export const showSeasonsAnswer = typed<{ seasons?: TmdbSeasonDetail[] }>(
-  z.looseObject({
-    seasons: z
-      .array(z.looseObject({ season_number: z.number().int() }))
-      .optional(),
-  }),
+  z.looseObject({ seasons: z.array(z.unknown()).optional() }),
 );
 
 export const seasonDetailsAnswer = typed<Record<string, TmdbSeasonDetail>>(

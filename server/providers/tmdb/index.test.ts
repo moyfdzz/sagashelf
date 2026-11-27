@@ -155,6 +155,64 @@ describe("the TMDB provider (contract)", () => {
     expect(await provider.getParts("movie/603")).toEqual([]);
   });
 
+  it("keeps the seasons of a series when the number of another one cannot be stored (SAG-284)", async () => {
+    const provider = setup();
+    const asked: (string | null)[] = [];
+    mswServer.use(
+      http.get(`${tmdbBase}/tv/284`, ({ request }) => {
+        const append = new URL(request.url).searchParams.get(
+          "append_to_response",
+        );
+        asked.push(append);
+        return HttpResponse.json({
+          id: 284,
+          seasons: [
+            { season_number: 1, name: "One" },
+            { name: "No number" },
+            { season_number: 1.5, name: "Decimal" },
+            { season_number: -1, name: "Negative" },
+            { season_number: 3_000_000_000, name: "Huge" },
+            { season_number: 1, name: "One again" },
+            null,
+            "a text",
+            { season_number: 2, name: "Two" },
+            { season_number: 3, name: "Three" },
+            { season_number: 4, name: "Four" },
+          ],
+          ...(append
+            ? {
+                "season/1": {
+                  season_number: 1,
+                  name: "One",
+                  episodes: [null, { episode_number: 1, name: "Pilot" }],
+                },
+                // The detail of a season that does not say its number, or says another one, is
+                // still the season that was asked for.
+                "season/3": {
+                  name: "Three",
+                  episodes: [{ episode_number: 1, name: "Third" }],
+                },
+                "season/4": "not a season",
+              }
+            : {}),
+        });
+      }),
+    );
+
+    const parts = await provider.getParts("tv/284");
+
+    // Seasons 2 and 4 were not detailed: they still count, without their episodes.
+    expect(parts.map((part) => [part.kind, part.number, part.title])).toEqual([
+      ["season", 1, "One"],
+      ["episode", 1, "Pilot"],
+      ["season", 2, "Two"],
+      ["season", 3, "Three"],
+      ["episode", 1, "Third"],
+      ["season", 4, "Four"],
+    ]);
+    expect(asked).toEqual([null, "season/1,season/2,season/3,season/4"]);
+  });
+
   it("reads trending titles and leaves people out", async () => {
     const provider = setup();
 

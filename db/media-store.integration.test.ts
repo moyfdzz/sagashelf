@@ -748,6 +748,86 @@ describe("a value of a provider that Postgres refuses (SAG-282)", () => {
     ).toMatchObject({ title: "Dos", airDate: "1950-10-15" });
   });
 
+  const episode = (episode_number: unknown, more: object = {}) => ({
+    episode_number,
+    name: `Episode ${String(episode_number)}`,
+    ...more,
+  });
+  const seasonOne = (...more: unknown[]) => ({
+    season_number: 1,
+    name: "Temporada 1",
+    episodes: [episode(1), episode(2), ...more],
+  });
+
+  it.each([
+    ["an episode with no number", [seasonOne(episode(undefined))]],
+    ["a negative episode number", [seasonOne(episode(-1))]],
+    ["a decimal episode number", [seasonOne(episode(1.5))]],
+    ["a huge episode number", [seasonOne(episode(3_000_000_000))]],
+    ["an episode number said twice", [seasonOne(episode(2))]],
+    ["a season with no number", [seasonOne(), { name: "?", episodes: [] }]],
+    ["a negative season number", [seasonOne(), { season_number: -1 }]],
+    ["a decimal season number", [seasonOne(), { season_number: 2.5 }]],
+    ["a huge season number", [seasonOne(), { season_number: 3_000_000_000 }]],
+    [
+      "a season number said twice",
+      [seasonOne(), { season_number: 1, episodes: [episode(1), episode(3)] }],
+    ],
+  ])(
+    "does not stop the other parts of a title: %s (SAG-284)",
+    async (_, seasons) => {
+      const id = await saveMedia(db, titan);
+
+      await saveParts(
+        db,
+        id,
+        mapParts(seasons as Parameters<typeof mapParts>[0]),
+      );
+
+      const rows = await db
+        .select()
+        .from(mediaParts)
+        .where(eq(mediaParts.mediaId, id));
+      expect(
+        rows.map((row) => `${row.kind} ${row.number}: ${row.title}`).sort(),
+      ).toEqual([
+        "episode 1: Episode 1",
+        "episode 2: Episode 2",
+        "season 1: Temporada 1",
+      ]);
+    },
+  );
+
+  it("saves the parts of a title when the length of an episode is huge, and keeps the average of the others (SAG-284)", async () => {
+    const id = await saveMedia(db, { ...titan, runtimeMinutes: 99 });
+
+    await saveParts(
+      db,
+      id,
+      mapParts([
+        {
+          season_number: 1,
+          episodes: [
+            { episode_number: 1, runtime: 40 },
+            { episode_number: 2, runtime: 50 },
+            { episode_number: 3, runtime: 10_000_000_000_000 },
+          ],
+        },
+      ]),
+    );
+
+    const rows = await db
+      .select()
+      .from(mediaParts)
+      .where(eq(mediaParts.mediaId, id));
+    expect(rows).toHaveLength(4);
+    const [item] = await db
+      .select()
+      .from(mediaItems)
+      .where(eq(mediaItems.id, id));
+    expect(item?.runtimeMinutes).toBe(45);
+  });
+
   it("saves a book older than the years the table takes, with no year", async () => {
     const book = mapWork({
       key: "/works/OL5W",

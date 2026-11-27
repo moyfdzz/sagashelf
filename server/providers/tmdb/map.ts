@@ -41,13 +41,14 @@ export type TmdbTitle = {
 };
 
 export type TmdbSeason = {
-  season_number: number;
+  /** Read with `partNumber`: nothing checks it before the mapper. */
+  season_number?: number | null;
   name?: string | null;
   air_date?: string | null;
 };
 
 export type TmdbEpisode = {
-  episode_number: number;
+  episode_number?: number | null;
   name?: string | null;
   air_date?: string | null;
   runtime?: number | null;
@@ -151,15 +152,49 @@ function statusOf(status: string | undefined): MediaStatus {
   }
 }
 
+/**
+ * The longest length that is believed, about 69 days: above the longest experimental films, and far
+ * under what the `int` of Postgres takes, which the average of the episodes is written as (SAG-284).
+ */
+const longestMinutes = 100_000;
+
 /** A length in minutes that makes sense; TMDB sends 0 or null for the ones it does not know. */
 const minutesOrUndefined = (value: number | null | undefined) =>
-  typeof value === "number" && Number.isInteger(value) && value > 0
+  typeof value === "number" &&
+  Number.isInteger(value) &&
+  value > 0 &&
+  value <= longestMinutes
     ? value
     : undefined;
 
+/**
+ * Whether an item of a list of the answer is an object. The schemas check the lists and not their
+ * items, so a null among the seasons or the episodes is left out and does not stop the others.
+ */
+export const isItem = (value: unknown): boolean =>
+  typeof value === "object" && value !== null;
+
+/** The largest number the `int` column of a part takes. */
+const largestPartNumber = 2_147_483_647;
+
+/**
+ * The number of a season or an episode as the table takes it, a whole number from 0 (the specials
+ * are season 0), or null. One number the table refuses would stop every part of the series, which
+ * are written by one statement (SAG-284).
+ */
+export const partNumber = (value: unknown): number | null =>
+  typeof value === "number" &&
+  Number.isInteger(value) &&
+  value >= 0 &&
+  value <= largestPartNumber
+    ? value
+    : null;
+
 /** The length of an episode of a series, from the list TMDB sends: their average. */
 function episodeMinutes(list: number[] | undefined): number | undefined {
-  const known = (list ?? []).filter((v) => minutesOrUndefined(v));
+  const known = (Array.isArray(list) ? list : []).filter((v) =>
+    minutesOrUndefined(v),
+  );
   return known.length
     ? Math.round(known.reduce((sum, v) => sum + v, 0) / known.length)
     : undefined;
@@ -216,26 +251,45 @@ export function mapTitle(
 /**
  * The seasons of a series, and the episodes of each one. All of them are written by one statement,
  * so a name loses what Postgres refuses, such as half an emoji (SAG-282), and keeps what its
- * script is written with, like the name of a title (SAG-287).
+ * script is written with, like the name of a title (SAG-287). For the same reason a part whose
+ * number the table refuses is left out, and a number said twice keeps its first part: the statement
+ * cannot write one row twice. A season that is left out takes its episodes with it, or they would
+ * land under the season that kept the number (SAG-284).
  */
 export function mapParts(seasons: TmdbSeasonDetail[]): NormalizedPart[] {
-  return seasons.flatMap((season) => [
-    {
-      kind: "season" as const,
-      number: season.season_number,
-      title: providerLineOrNull(season.name),
-      airDate: airDay(season.air_date),
-    },
-    ...(season.episodes ?? []).map((episode) => {
-      const runtimeMinutes = minutesOrUndefined(episode.runtime);
-      return {
-        kind: "episode" as const,
-        number: episode.episode_number,
-        title: providerLineOrNull(episode.name),
-        airDate: airDay(episode.air_date),
-        seasonNumber: season.season_number,
-        ...(runtimeMinutes ? { runtimeMinutes } : {}),
-      };
-    }),
-  ]);
+  const seasonsSeen = new Set<number>();
+  return seasons.filter(isItem).flatMap((season) => {
+    const seasonNumber = partNumber(season.season_number);
+    if (seasonNumber === null || seasonsSeen.has(seasonNumber)) return [];
+    seasonsSeen.add(seasonNumber);
+
+    const episodesSeen = new Set<number>();
+    const episodes = Array.isArray(season.episodes)
+      ? season.episodes.filter(isItem)
+      : [];
+    return [
+      {
+        kind: "season" as const,
+        number: seasonNumber,
+        title: providerLineOrNull(season.name),
+        airDate: airDay(season.air_date),
+      },
+      ...episodes.flatMap((episode) => {
+        const number = partNumber(episode.episode_number);
+        if (number === null || episodesSeen.has(number)) return [];
+        episodesSeen.add(number);
+        const runtimeMinutes = minutesOrUndefined(episode.runtime);
+        return [
+          {
+            kind: "episode" as const,
+            number,
+            title: providerLineOrNull(episode.name),
+            airDate: airDay(episode.air_date),
+            seasonNumber,
+            ...(runtimeMinutes ? { runtimeMinutes } : {}),
+          },
+        ];
+      }),
+    ];
+  });
 }
