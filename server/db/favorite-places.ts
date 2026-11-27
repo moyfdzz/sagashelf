@@ -23,11 +23,14 @@ export type PinOutcome =
   /** Another change of the same person's places ran at the same moment: try again. */
   | "conflict";
 
-// A unique violation of the places: two writes of the same person's places crossed, and each
-// renumbered from what it read (Drizzle keeps the driver error in `cause`).
+// Two writes of the same person's places crossed (Drizzle keeps the driver error in `cause`): each
+// renumbered from what it read and the later one broke the one place per person (23505), a pin met
+// an unmark of the same title and broke "only a favorite has a place" (23514), or two renumberings
+// locked the same rows in another order (40P01).
 const crossedAnotherWrite = (error: unknown): boolean => {
   const cause = (error as { cause?: unknown }).cause ?? error;
-  return (cause as { code?: string }).code === "23505";
+  const code = (cause as { code?: string }).code;
+  return code === "23505" || code === "23514" || code === "40P01";
 };
 
 async function firstRow(
@@ -181,38 +184,52 @@ export async function hasPinnedFavorites(
   return Boolean(rows[0]?.pinned);
 }
 
-export type PinnedFavorite = {
-  mediaId: string;
-  title: string;
-  type: string;
-  year: number | null;
-  imageUrl: string | null;
-};
+/**
+ * A pinned favorite on the page that orders them. An adult title is `hidden` while the person has
+ * adult titles off (SAG-70): it still takes its place, so it is listed, but nothing of the title
+ * leaves the database.
+ */
+export type PinnedFavorite =
+  | {
+      mediaId: string;
+      hidden: false;
+      title: string;
+      type: string;
+      year: number | null;
+    }
+  | { mediaId: string; hidden: true };
 
 /**
- * The favorites this person pinned, in their order, for the page where they order them. The owner
- * reads their own: a title they made for themselves is listed (it is theirs, like `addListItem`),
- * and an adult title only while they have adult titles on, like the rest of their library (SAG-70).
+ * Every favorite this person pinned, in their order, for the page where they order them: each one
+ * takes a place, so each one is listed, or a move would swap with a row the page does not show and a
+ * pin would be refused with fewer than 12 in sight. The owner reads their own: a title they made for
+ * themselves is listed (it is theirs, like `addListItem`).
  */
 export async function listPinnedFavorites(
   db: SqlExecutor,
   userId: string,
   locale: Locale,
 ): Promise<PinnedFavorite[]> {
+  const shown = adultShownSql("m", userId);
   const { rows } = await db.execute(sql`
-    SELECT le.media_id, ${localizedTitleSql("m", locale)} AS title, m.type::text AS type,
-           m.year, m.image_url
+    SELECT le.media_id, ${shown} AS shown,
+           CASE WHEN ${shown} THEN ${localizedTitleSql("m", locale)} END AS title,
+           CASE WHEN ${shown} THEN m.type::text END AS type,
+           CASE WHEN ${shown} THEN m.year END AS year
     FROM library_entries le
     JOIN media_items m ON m.id = le.media_id
     WHERE le.user_id = ${userId}::uuid AND le.favorite_rank IS NOT NULL
-      AND ${adultShownSql("m", userId)}
     ORDER BY le.favorite_rank, le.id
   `);
-  return rows.map((row) => ({
-    mediaId: String(row.media_id),
-    title: String(row.title),
-    type: String(row.type),
-    year: row.year === null ? null : Number(row.year),
-    imageUrl: row.image_url === null ? null : String(row.image_url),
-  }));
+  return rows.map((row): PinnedFavorite => {
+    const mediaId = String(row.media_id);
+    if (!row.shown) return { mediaId, hidden: true };
+    return {
+      mediaId,
+      hidden: false,
+      title: String(row.title),
+      type: String(row.type),
+      year: row.year === null ? null : Number(row.year),
+    };
+  });
 }

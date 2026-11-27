@@ -133,8 +133,15 @@ export async function writeEntries(
   const { rows } = (await db.execute(sql`
     WITH input AS (
       SELECT x.*,
-             -- A file edited by hand can give two entries one place: the first by id keeps it.
-             row_number() OVER (PARTITION BY x.favorite_rank ORDER BY x.media_id) AS rank_turn
+             -- A file edited by hand can give two entries one place: the first new one by id keeps
+             -- it. An entry the person already has keeps its own place, so it takes no turn.
+             row_number() OVER (
+               PARTITION BY x.favorite_rank, EXISTS (
+                 SELECT 1 FROM library_entries had
+                 WHERE had.user_id = ${userId}::uuid AND had.media_id = x.media_id
+               )
+               ORDER BY x.media_id
+             ) AS rank_turn
       FROM jsonb_to_recordset(${payload}::jsonb) AS x(
         media_id uuid, status text, progress int, progress_unit text, progress_total int,
         score int, started_at date, finished_at date, notes text, visibility text,

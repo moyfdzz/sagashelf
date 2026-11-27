@@ -1069,6 +1069,7 @@
       "intro_one": "Your profile shows {{count}} pinned favorite first, in the order you choose, and then the ones you marked most recently. Each one is shown only to whoever may see that entry.",
       "intro_other": "Your profile shows up to {{count}} pinned favorites first, in the order you choose, and then the ones you marked most recently. Each one is shown only to whoever may see that entry.",
       "empty": "You have not pinned any favorite yet: your profile shows the ones you marked most recently. To pin one, open the title in your library and choose “Pin to my profile”.",
+      "hidden": "Hidden adult title",
       "place": "{{place}}.",
       "up": "Move {{name}} up",
       "down": "Move {{name}} down",
@@ -1076,6 +1077,7 @@
       "notices": {
         "moved": "The new order was saved.",
         "unpinned": "No longer pinned to your profile. It is still a favorite.",
+        "gone": "That favorite is no longer pinned: it changed in another tab. This is the saved order.",
         "conflict": "Your pinned favorites changed at the same time in another tab, and nothing was saved. Check the order and try again."
       }
     }

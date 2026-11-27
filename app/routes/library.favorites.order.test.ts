@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Route } from "./+types/library.favorites.order";
 import { action, loader } from "./library.favorites.order";
+import { resources } from "~/locales";
+import { pinnedFavoritesLimit } from "~server/library/schema";
 
 /** The page that orders the pinned favorites (SAG-275): what it reads and what its forms do. */
 
@@ -98,14 +100,15 @@ async function answerOf(promise: Promise<unknown>) {
 describe("the loader", () => {
   it("reads the pinned favorites of the person of the session, each linked to its entry", async () => {
     mocks.listPinnedFavorites.mockResolvedValue([
-      { mediaId, title: "Uno", type: "movie", year: 2001, imageUrl: null },
+      { mediaId, hidden: false, title: "Uno", type: "movie", year: 2001 },
       {
         mediaId: "m-2",
+        hidden: false,
         title: "Mine",
         type: "custom",
         year: null,
-        imageUrl: null,
       },
+      { mediaId: "m-3", hidden: true },
     ]);
 
     const page = await load();
@@ -119,14 +122,24 @@ describe("the loader", () => {
     expect(page.pinned.map((item) => item.href)).toEqual([
       `/library/${mediaId}`,
       "/library/m-2",
+      null,
     ]);
     // A title the person made for themselves has no kind to show.
     expect(page.pinned[1]?.type).toBeNull();
+    // A hidden adult title keeps its row and its id for the buttons, and nothing else.
+    expect(page.pinned[2]).toEqual({
+      mediaId: "m-3",
+      title: null,
+      type: null,
+      year: null,
+      href: null,
+    });
   });
 
   it.each([
     ["?notice=moved", "moved"],
     ["?notice=conflict", "conflict"],
+    ["?notice=gone", "gone"],
     ["?notice=<script>", null],
     ["", null],
   ])("reads the notice %j as %j", async (search, notice) => {
@@ -185,13 +198,23 @@ describe("the action", () => {
     expect(answer.location).toBe("/library/favorites/order?notice=conflict");
   });
 
-  it("comes back to the page for a favorite that is no longer pinned (a form of an old page)", async () => {
-    mocks.unpinFavorite.mockResolvedValue("missing");
+  it.each([
+    ["unpin", { intent: "unpin", mediaId }],
+    ["move", { intent: "move", mediaId, direction: "down" }],
+  ])(
+    "says nothing was saved for a favorite that is no longer pinned (%s from an old page)",
+    async (_name, fields) => {
+      mocks.unpinFavorite.mockResolvedValue("missing");
+      mocks.moveFavorite.mockResolvedValue("missing");
 
-    const answer = await answerOf(send({ intent: "unpin", mediaId }));
+      const answer = await answerOf(send(fields));
 
-    expect(answer.status).toBe(303);
-  });
+      expect(answer).toEqual({
+        status: 303,
+        location: "/library/favorites/order?notice=gone",
+      });
+    },
+  );
 
   it.each([
     ["no intent", { mediaId }],
@@ -229,5 +252,13 @@ describe("the action", () => {
     );
     expect((await answerOf(send(fields))).status).toBe(302);
     expect(mocks.unpinFavorite).not.toHaveBeenCalled();
+  });
+});
+
+describe("the text that refuses a thirteenth pin", () => {
+  it.each(["es", "en"] as const)("names the limit of the code (%s)", (lang) => {
+    expect(resources[lang].translation.library.errors.pins_full).toContain(
+      ` ${pinnedFavoritesLimit} `,
+    );
   });
 });

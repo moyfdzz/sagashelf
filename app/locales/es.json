@@ -1069,6 +1069,7 @@
       "intro_one": "Tu perfil muestra primero {{count}} favorito fijado en el orden que elijas, y después los que marcaste más recientemente. Cada uno se ve solo para quien puede ver esa entrada.",
       "intro_other": "Tu perfil muestra primero hasta {{count}} favoritos fijados en el orden que elijas, y después los que marcaste más recientemente. Cada uno se ve solo para quien puede ver esa entrada.",
       "empty": "Aún no fijas ningún favorito: tu perfil muestra los que marcaste más recientemente. Para fijar uno, abre el título en tu biblioteca y elige «Fijar en mi perfil».",
+      "hidden": "Título para adultos oculto",
       "place": "{{place}}.",
       "up": "Subir {{name}}",
       "down": "Bajar {{name}}",
@@ -1076,6 +1077,7 @@
       "notices": {
         "moved": "Se guardó el nuevo orden.",
         "unpinned": "Ya no está fijado en tu perfil. Sigue en tus favoritos.",
+        "gone": "Ese favorito ya no está fijado: cambió en otra pestaña. Este es el orden guardado.",
         "conflict": "Tus fijados cambiaron al mismo tiempo en otra pestaña, y no guardamos nada. Revisa el orden e inténtalo de nuevo."
       }
     }

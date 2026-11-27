@@ -168,7 +168,12 @@ export const favoriteOrderSchema = z.discriminatedUnion("intent", [
 ]);
 
 /** The words `?notice=` may carry back to that page after a form. */
-export const favoriteOrderNotices = ["moved", "unpinned", "conflict"] as const;
+export const favoriteOrderNotices = [
+  "moved",
+  "unpinned",
+  "gone",
+  "conflict",
+] as const;
 export type FavoriteOrderNotice = (typeof favoriteOrderNotices)[number];
 
 export const asFavoriteOrderNotice = (

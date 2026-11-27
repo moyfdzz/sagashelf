@@ -21,5 +21,8 @@ export async function runFavoriteOrderAction(
       ? await moveFavorite(db, userId, data.mediaId, data.direction)
       : await unpinFavorite(db, userId, data.mediaId);
   if (outcome === "conflict") return "conflict";
+  // Not pinned any more (unpinned or unmarked in another tab): nothing was saved, and the page
+  // shows what is saved now.
+  if (outcome === "missing") return "gone";
   return data.intent === "move" ? "moved" : "unpinned";
 }

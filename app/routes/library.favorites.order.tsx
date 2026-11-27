@@ -49,11 +49,19 @@ export async function loader(args: Route.LoaderArgs) {
     publishableKey: keys.publishableKey,
     notice: asFavoriteOrderNotice(params.get("notice")),
     limit: pinnedFavoritesLimit,
-    // The entry page of each one, where it can also be unpinned or stop being a favorite.
-    pinned: pinned.map((item) => ({
-      ...listTitleView(item),
-      href: `/library/${item.mediaId}`,
-    })),
+    // The entry page of each one, where it can also be unpinned or stop being a favorite. A hidden
+    // adult title keeps its row and its buttons, with nothing of the title (SAG-70).
+    pinned: pinned.map((item) =>
+      item.hidden
+        ? {
+            mediaId: item.mediaId,
+            title: null,
+            type: null,
+            year: null,
+            href: null,
+          }
+        : { ...listTitleView(item), href: `/library/${item.mediaId}` },
+    ),
   }));
 }
 
@@ -128,77 +136,96 @@ export default function FavoriteOrder({ loaderData }: Route.ComponentProps) {
           <p className="mt-6">{t("library.pinned.empty")}</p>
         ) : (
           <ol className="mt-6 space-y-3">
-            {pinned.map((item, index) => (
-              <li
-                key={item.mediaId}
-                className="border-border bg-surface-raised flex items-start justify-between gap-3 rounded-md border p-4"
-              >
-                <div className="min-w-0">
-                  <p className="font-semibold">
-                    <span className="text-fg-muted mr-2">
-                      {t("library.pinned.place", { place: index + 1 })}
-                    </span>
-                    <a href={item.href} className={linkClass}>
-                      {item.title}
-                    </a>
-                  </p>
-                  <p className="text-fg-muted mt-1 text-sm">
-                    {item.type ? t(`media.kinds.${item.type}`) : null}
-                    {item.year ? (
-                      <span className={item.type ? "ml-2" : undefined}>
-                        {item.year}
+            {pinned.map((item, index) => {
+              const name = item.title ?? t("library.pinned.hidden");
+              return (
+                <li
+                  key={item.mediaId}
+                  className="border-border bg-surface-raised flex items-start justify-between gap-3 rounded-md border p-4"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold">
+                      <span className="text-fg-muted mr-2">
+                        {t("library.pinned.place", { place: index + 1 })}
                       </span>
-                    ) : null}
-                  </p>
-                </div>
-                <div className="flex shrink-0 gap-2">
-                  <Form method="post" reloadDocument>
-                    <input type="hidden" name="intent" value="move" />
-                    <input type="hidden" name="mediaId" value={item.mediaId} />
-                    <input type="hidden" name="direction" value="up" />
-                    <button
-                      type="submit"
-                      disabled={index === 0}
-                      aria-label={t("library.pinned.up", { name: item.title })}
-                      title={t("library.pinned.up", { name: item.title })}
-                      className={largeIconButtonClass}
-                    >
-                      <ArrowUp aria-hidden="true" className="size-4" />
-                    </button>
-                  </Form>
-                  <Form method="post" reloadDocument>
-                    <input type="hidden" name="intent" value="move" />
-                    <input type="hidden" name="mediaId" value={item.mediaId} />
-                    <input type="hidden" name="direction" value="down" />
-                    <button
-                      type="submit"
-                      disabled={index === pinned.length - 1}
-                      aria-label={t("library.pinned.down", {
-                        name: item.title,
-                      })}
-                      title={t("library.pinned.down", { name: item.title })}
-                      className={largeIconButtonClass}
-                    >
-                      <ArrowDown aria-hidden="true" className="size-4" />
-                    </button>
-                  </Form>
-                  <Form method="post" reloadDocument>
-                    <input type="hidden" name="intent" value="unpin" />
-                    <input type="hidden" name="mediaId" value={item.mediaId} />
-                    <button
-                      type="submit"
-                      aria-label={t("library.pinned.unpin", {
-                        name: item.title,
-                      })}
-                      title={t("library.pinned.unpin", { name: item.title })}
-                      className={largeIconButtonClass}
-                    >
-                      <PinOff aria-hidden="true" className="size-4" />
-                    </button>
-                  </Form>
-                </div>
-              </li>
-            ))}
+                      {item.href ? (
+                        <a href={item.href} className={linkClass}>
+                          {name}
+                        </a>
+                      ) : (
+                        name
+                      )}
+                    </p>
+                    <p className="text-fg-muted mt-1 text-sm">
+                      {item.type ? t(`media.kinds.${item.type}`) : null}
+                      {item.year ? (
+                        <span className={item.type ? "ml-2" : undefined}>
+                          {item.year}
+                        </span>
+                      ) : null}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <Form method="post" reloadDocument>
+                      <input type="hidden" name="intent" value="move" />
+                      <input
+                        type="hidden"
+                        name="mediaId"
+                        value={item.mediaId}
+                      />
+                      <input type="hidden" name="direction" value="up" />
+                      <button
+                        type="submit"
+                        disabled={index === 0}
+                        aria-label={t("library.pinned.up", { name })}
+                        title={t("library.pinned.up", { name })}
+                        className={largeIconButtonClass}
+                      >
+                        <ArrowUp aria-hidden="true" className="size-4" />
+                      </button>
+                    </Form>
+                    <Form method="post" reloadDocument>
+                      <input type="hidden" name="intent" value="move" />
+                      <input
+                        type="hidden"
+                        name="mediaId"
+                        value={item.mediaId}
+                      />
+                      <input type="hidden" name="direction" value="down" />
+                      <button
+                        type="submit"
+                        disabled={index === pinned.length - 1}
+                        aria-label={t("library.pinned.down", {
+                          name,
+                        })}
+                        title={t("library.pinned.down", { name })}
+                        className={largeIconButtonClass}
+                      >
+                        <ArrowDown aria-hidden="true" className="size-4" />
+                      </button>
+                    </Form>
+                    <Form method="post" reloadDocument>
+                      <input type="hidden" name="intent" value="unpin" />
+                      <input
+                        type="hidden"
+                        name="mediaId"
+                        value={item.mediaId}
+                      />
+                      <button
+                        type="submit"
+                        aria-label={t("library.pinned.unpin", {
+                          name,
+                        })}
+                        title={t("library.pinned.unpin", { name })}
+                        className={largeIconButtonClass}
+                      >
+                        <PinOff aria-hidden="true" className="size-4" />
+                      </button>
+                    </Form>
+                  </div>
+                </li>
+              );
+            })}
           </ol>
         )}
       </main>

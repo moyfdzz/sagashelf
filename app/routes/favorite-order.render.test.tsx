@@ -124,6 +124,32 @@ describe("the page that orders the pinned favorites", () => {
   });
 });
 
+describe("a pinned adult title while the person has them off", () => {
+  it("keeps its row and its buttons, with no name, link or kind of the title", async () => {
+    const html = await render(
+      <FavoriteOrder
+        {...page({
+          pinned: [
+            item(first, "Dune"),
+            {
+              mediaId: second,
+              title: null,
+              type: null,
+              year: null,
+              href: null,
+            },
+          ],
+        })}
+      />,
+    );
+
+    expect(html).toContain("Título para adultos oculto");
+    expect(html).toContain('aria-label="Subir Título para adultos oculto"');
+    expect(html).not.toContain(`href="/library/${second}"`);
+    expect(html).toContain(`name="mediaId" value="${second}"`);
+  });
+});
+
 describe("the button that pins a favorite", () => {
   it.each([
     [false, "on", "Fijar en mi perfil"],
