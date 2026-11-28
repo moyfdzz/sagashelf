@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Route } from "./+types/settings.avatar";
 import { maxPictureBytes, pictureType } from "~server/account/picture-file";
 import { requireUser } from "~server/auth/require";
+import { cameFrom } from "~server/http/came-from";
 import { applyAvatar, claimAvatarUpload } from "~server/db/avatar";
 import { recordPictureUpload, sha256Hex } from "~server/db/picture-uploads";
 import { readForm } from "~server/http/body";
@@ -60,7 +61,10 @@ export async function action(args: Route.ActionArgs) {
   }
 
   // The person is the one in the verified session, never a field of the form.
-  const user = await requireUser(args);
+  // A session that ran out comes back to the page of the form, never to this POST-only address.
+  const user = await requireUser(args, {
+    back: cameFrom(request, "/settings/profile"),
+  });
 
   const limited = await rateLimit(
     getWriteLimiter(),

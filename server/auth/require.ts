@@ -28,7 +28,19 @@ async function hasVerifiedGoogle(clerkId: string): Promise<boolean> {
   );
 }
 
-async function guard(args: LoaderFunctionArgs, role?: Role) {
+/**
+ * `back` is where a person with no session comes back to after signing in; without it, the address
+ * of the request. A page leaves it out: its own address is the right way back. An action that only
+ * takes a POST passes `cameFrom(request, fallback)`, because its own address answers a GET with a
+ * 405 (SAG-294).
+ */
+type GuardOptions = { back?: string };
+
+async function guard(
+  args: LoaderFunctionArgs,
+  role?: Role,
+  options: GuardOptions = {},
+) {
   if (!getClerkKeys()) {
     // A deployment without Clerk keys must never let anyone in.
     throw data({ error: "auth_not_configured" }, { status: 503 });
@@ -42,7 +54,7 @@ async function guard(args: LoaderFunctionArgs, role?: Role) {
     // A whole new page, not a move inside this one: the sign-in page has its own, wider CSP,
     // which only a new document gets. From a form sent in the background, a move inside the
     // page would leave a blank screen.
-    throw redirectDocument(signInPath(args.request.url));
+    throw redirectDocument(signInPath(options.back ?? args.request.url));
   }
   if (result.reason === "restricted") {
     // A page that says why, and lets the person sign out. A whole new document, like the sign-in.
@@ -85,8 +97,8 @@ export async function getOptionalUserQuietly(
 }
 
 /** The signed-in user from our own table, or a redirect to sign in, or 403. */
-export function requireUser(args: LoaderFunctionArgs) {
-  return guard(args);
+export function requireUser(args: LoaderFunctionArgs, options?: GuardOptions) {
+  return guard(args, undefined, options);
 }
 
 /** Like `requireUser`, and the user must have `role`. The admin also needs a verified Google login. */
