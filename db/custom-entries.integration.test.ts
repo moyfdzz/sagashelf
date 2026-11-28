@@ -7,6 +7,7 @@ import {
   deleteCustomEntry,
   getOwnCustomEntry,
   listOwnCustomEntries,
+  trackCustomEntry,
   updateCustomEntry,
 } from "../server/db/custom-entries";
 import {
@@ -86,6 +87,7 @@ const customRow = async (mediaId: string) => {
       kind: customEntries.kind,
       visibility: customEntries.visibility,
       moderationState: customEntries.moderationState,
+      parts: customEntries.parts,
     })
     .from(customEntries)
     .where(eq(customEntries.mediaId, mediaId));
@@ -111,6 +113,7 @@ describe("createCustomEntry", () => {
       kind: "book",
       visibility: "private",
       moderationState: "pending",
+      parts: 40,
     });
     expect(await entryOf(id)).toEqual({
       progress: 0,
@@ -334,12 +337,12 @@ describe("updateCustomEntry", () => {
     });
   });
 
-  it("keeps the volumes a manga reader picked, under a lower total", async () => {
+  it("leaves the volumes of a manga its reader counts by volume, since the form counts chapters", async () => {
     const ana = await newUser();
-    const id = await created(ana.id, { kind: "manga", parts: 30 });
+    const id = await created(ana.id, { kind: "manga", parts: 120 });
     await db
       .update(libraryEntries)
-      .set({ progressUnit: "volumes", progress: 20 })
+      .set({ progressUnit: "volumes", progressTotal: 12, progress: 11 })
       .where(eq(libraryEntries.mediaId, id));
 
     await updateCustomEntry(
@@ -351,9 +354,127 @@ describe("updateCustomEntry", () => {
 
     expect(await entryOf(id)).toMatchObject({
       progressUnit: "volumes",
-      progressTotal: 10,
-      progress: 10,
+      progressTotal: 12,
+      // 11 volumes, more than the 10 chapters the form now says: not capped by them.
+      progress: 11,
     });
+    expect((await getOwnCustomEntry(db, ana.id, id))?.parts).toBe(10);
+  });
+
+  it("keeps a completed title complete at a new end", async () => {
+    const ana = await newUser();
+    const id = await created(ana.id, { kind: "series", parts: 12 });
+    await db
+      .update(libraryEntries)
+      .set({ progress: 12, status: "completed" })
+      .where(eq(libraryEntries.mediaId, id));
+
+    await updateCustomEntry(
+      db,
+      ana.id,
+      id,
+      fields({ kind: "series", parts: 24 }),
+    );
+
+    expect(await entryOf(id)).toMatchObject({
+      progress: 24,
+      status: "completed",
+    });
+  });
+
+  it("starts the progress again when the kind now counts something else", async () => {
+    const ana = await newUser();
+    const id = await created(ana.id, { kind: "book", parts: 300 });
+    await db
+      .update(libraryEntries)
+      .set({ progress: 250, status: "in_progress" })
+      .where(eq(libraryEntries.mediaId, id));
+
+    await updateCustomEntry(
+      db,
+      ana.id,
+      id,
+      fields({ kind: "series", parts: null }),
+    );
+
+    expect(await entryOf(id)).toMatchObject({
+      progress: 0,
+      progressUnit: null,
+      progressTotal: null,
+    });
+  });
+
+  it("keeps the state and the version of a title saved with no change a moderator reads", async () => {
+    const ana = await newUser();
+    const id = await created(ana.id, { title: "No" });
+    await db
+      .update(customEntries)
+      .set({ moderationState: "rejected" })
+      .where(eq(customEntries.mediaId, id));
+    const versionOf = async () =>
+      String(
+        (
+          await db.execute(
+            sql`SELECT (updated_at AT TIME ZONE 'UTC')::text AS v FROM custom_entries`,
+          )
+        ).rows[0]?.v,
+      );
+    const before = await versionOf();
+
+    // Only the parts change: nothing a moderator reads.
+    await updateCustomEntry(db, ana.id, id, fields({ title: "No", parts: 41 }));
+
+    expect((await customRow(id))?.moderationState).toBe("rejected");
+    expect(await versionOf()).toBe(before);
+    expect((await listOwnCustomEntries(db, ana.id))[0]?.state).toBe("rejected");
+  });
+});
+
+describe("a custom title taken out of the library", () => {
+  it("keeps its parts, and goes back to the library with them", async () => {
+    const ana = await newUser();
+    const ben = await newUser();
+    const id = await created(ana.id, { kind: "book", parts: 40 });
+    await db.delete(libraryEntries).where(eq(libraryEntries.mediaId, id));
+
+    await updateCustomEntry(
+      db,
+      ana.id,
+      id,
+      fields({ kind: "book", parts: 350 }),
+    );
+    expect(await getOwnCustomEntry(db, ana.id, id)).toMatchObject({
+      parts: 350,
+      inLibrary: false,
+    });
+
+    expect(await trackCustomEntry(db, ben.id, id)).toBe(false);
+    expect(await db.$count(libraryEntries)).toBe(0);
+    expect(await trackCustomEntry(db, ana.id, id)).toBe(true);
+    expect(await entryOf(id)).toEqual({
+      progress: 0,
+      progressUnit: "pages",
+      progressTotal: 350,
+      status: "planned",
+    });
+    // Already there: nothing changes.
+    expect(await trackCustomEntry(db, ana.id, id)).toBe(true);
+    expect(await db.$count(libraryEntries)).toBe(1);
+  });
+
+  it("goes back with no total when it counts episodes, which are its parts", async () => {
+    const ana = await newUser();
+    const id = await created(ana.id, { kind: "anime", parts: 3 });
+    await db.delete(libraryEntries).where(eq(libraryEntries.mediaId, id));
+
+    await trackCustomEntry(db, ana.id, id);
+
+    expect(await entryOf(id)).toMatchObject({
+      progressUnit: null,
+      progressTotal: null,
+    });
+    const entry = await getEntry(db, ana.id, id, "es");
+    expect(entry).toMatchObject({ type: "anime", custom: true });
   });
 });
 

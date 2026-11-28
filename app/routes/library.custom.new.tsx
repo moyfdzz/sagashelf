@@ -15,7 +15,7 @@ import { requireUser } from "~server/auth/require";
 import { runCreateCustom } from "~server/custom/actions";
 import { customLimits } from "~server/custom/limits";
 import { maxCustomFormBytes } from "~server/custom/schema";
-import { listOwnCustomEntries } from "~server/db/custom-entries";
+import { countOwnCustomEntries } from "~server/db/custom-entries";
 import { readForm } from "~server/http/body";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
@@ -35,7 +35,7 @@ export async function loader(args: Route.LoaderArgs) {
   const keys = getClerkKeys();
   if (!keys) throw data({ error: "auth_not_configured" }, { status: 503 });
 
-  const made = (await listOwnCustomEntries(await getDb(), user.id)).length;
+  const made = await countOwnCustomEntries(await getDb(), user.id);
   const { t } = getInstance(args.context);
   return rootAuthLoader(args, () => ({
     title: t("app.pageTitle", { title: t("custom.new.title") }),

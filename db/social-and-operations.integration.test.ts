@@ -78,6 +78,25 @@ describe("custom entries", () => {
     expect(custom.constraint).toBe("custom_entries_kind_check");
   });
 
+  it("have a positive number of parts, or none (SAG-19)", async () => {
+    const ana = await newUser();
+    const title = await newMedia({ type: "custom" });
+
+    const zero = await failsWith(
+      db
+        .insert(customEntries)
+        .values({ mediaId: title.id, ownerId: ana.id, kind: "book", parts: 0 }),
+    );
+    expect(zero.code).toBe("23514");
+    expect(zero.constraint).toBe("custom_entries_parts_check");
+    await db.insert(customEntries).values({
+      mediaId: title.id,
+      ownerId: ana.id,
+      kind: "book",
+      parts: null,
+    });
+  });
+
   it("are private or public, never for friends only (SAG-19)", async () => {
     const ana = await newUser();
     const title = await newMedia({ type: "custom" });

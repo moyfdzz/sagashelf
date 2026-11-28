@@ -1,6 +1,7 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 
 import {
+  customKinds,
   maxCustomEntries,
   partsOf,
   type CustomFields,
@@ -15,10 +16,11 @@ import { asDate } from "./dates";
  * not theirs is the same as one that is not there. The title is a row of `media_items` (type
  * `custom`); its kind, visibility and moderation state are its row of `custom_entries`.
  *
- * The number of parts is kept where the library already reads it: episodes are rows of
- * `media_parts` (season 1 and its episodes), pages and chapters are the total of the owner's
- * library entry, and a movie has none. So the "+1", the end of a title and its progress bar work as
- * for a catalog title, with no new rule in the library.
+ * The number of parts the owner gave is `custom_entries.parts`, what the form shows. The library
+ * keeps its own copy where it already reads one: episodes are rows of `media_parts` (season 1 and
+ * its episodes), pages and chapters are the total of the owner's library entry, and a movie has
+ * none. So the "+1", the end of a title and its progress bar work as for a catalog title, with no
+ * new rule in the library, and a title taken out of the library keeps its parts.
  */
 
 /** How the moderation of a custom title stands, as the owner and the moderators see it. */
@@ -47,19 +49,25 @@ const stateSql = sql`CASE
   ELSE ce.moderation_state::text
 END`;
 
-// The parts as the form shows them: the episodes of season 1, or the total of the library entry.
-const partsSql = sql`CASE
-  WHEN ce.kind IN ('anime', 'series') THEN (
-    SELECT nullif(count(*), 0)::int FROM media_parts episode
-    WHERE episode.media_id = m.id AND episode.kind = 'episode'
-  )
-  WHEN ce.kind IN ('book', 'manga') THEN le.progress_total
-  ELSE NULL
-END`;
+/**
+ * What a kind counts (`partsOf`) as SQL: 'episodes', 'pages', 'chapters' or 'none'. Built from
+ * `partsOf`, so the rule is written once. `kind` is a SQL expression of the kind.
+ */
+const countsSql = (kind: SQL) =>
+  sql`(CASE ${sql.join(
+    customKinds.map(
+      (one) => sql`WHEN ${kind}::text = ${one} THEN ${partsOf(one) ?? "none"}`,
+    ),
+    sql` `,
+  )} END)`;
+
+/** The unit of a library entry for a kind: pages or chapters, or null when it counts episodes. */
+const unitSql = (kind: SQL) =>
+  sql`(CASE WHEN ${countsSql(kind)} IN ('pages', 'chapters') THEN ${countsSql(kind)} END)`;
 
 const ownColumns = sql`
   m.id AS media_id, m.title, ce.kind::text AS kind, m.year,
-  ${partsSql} AS parts, ${stateSql} AS state,
+  ce.parts, ${stateSql} AS state,
   (le.id IS NOT NULL) AS in_library,
   (
     SELECT count(*)::int FROM list_items li JOIN lists l ON l.id = li.list_id
@@ -112,10 +120,22 @@ export async function getOwnCustomEntry(
   return row ? toOwn(row) : null;
 }
 
+/** How many custom titles the person has, to know whether they may add one. */
+export async function countOwnCustomEntries(
+  db: SqlExecutor,
+  ownerId: string,
+): Promise<number> {
+  const { rows } = await db.execute(sql`
+    SELECT count(*)::int AS made FROM custom_entries WHERE owner_id = ${ownerId}::uuid
+  `);
+  return Number(rows[0]?.made ?? 0);
+}
+
 /** The library columns of the parts: pages or chapters count against a total, episodes do not. */
 function libraryParts(fields: CustomFields) {
   const counts = partsOf(fields.kind);
   return {
+    counts: counts ?? "none",
     episodes: counts === "episodes" ? (fields.parts ?? 0) : 0,
     unit: counts === "pages" || counts === "chapters" ? counts : null,
     total: counts === "pages" || counts === "chapters" ? fields.parts : null,
@@ -152,8 +172,9 @@ export async function createCustomEntry(
       RETURNING id
     ),
     entry AS (
-      INSERT INTO custom_entries (media_id, owner_id, kind, visibility)
-      SELECT id, ${ownerId}::uuid, ${fields.kind}::media_type, ${fields.visibility}::privacy_level
+      INSERT INTO custom_entries (media_id, owner_id, kind, parts, visibility)
+      SELECT id, ${ownerId}::uuid, ${fields.kind}::media_type, ${fields.parts}::int,
+             ${fields.visibility}::privacy_level
       FROM title
     ),
     season AS (
@@ -179,12 +200,14 @@ export async function createCustomEntry(
 }
 
 /**
- * Saves the fields of a custom title of the person. Anything a moderator would have to read again
- * sends it back to `pending`: a change of its text or kind, or suggesting it again after it was
- * private or rejected. A suggested title saved unchanged keeps its decision. Lowering the parts
- * drops the episodes past the new end and brings the progress of the library entry down to it, so
- * the entry never says more was seen than the title has (`library_entries_progress_total_check`). A
- * manga keeps the unit its owner picked in the editor (chapters or volumes).
+ * Saves the fields of a custom title of the person. A change a moderator would have to read again
+ * (its title, year, kind, or who may see it) sends it back to `pending` and moves its version
+ * (`updated_at`), so a decision taken on the old text is refused; a save that changes none of them
+ * keeps its state and its version, a rejected title included. The library entry follows the parts:
+ * episodes past a lower end go, a completed entry stays complete at the new end, progress never
+ * passes the end (`library_entries_progress_total_check`), and it starts again from 0 when the kind
+ * now counts something else (pages after episodes). A manga its owner reads by volumes in the editor
+ * keeps its volumes: the form counts chapters, so it does not touch that total.
  */
 export async function updateCustomEntry(
   db: SqlExecutor,
@@ -192,12 +215,18 @@ export async function updateCustomEntry(
   mediaId: string,
   fields: CustomFields,
 ): Promise<"saved" | "missing"> {
-  const { episodes, unit, total } = libraryParts(fields);
+  const { counts, episodes, unit, total } = libraryParts(fields);
   // The highest progress the entry may keep: the new number of parts, or no cap without one.
   const cap = fields.parts ?? 0;
   const { rows } = await db.execute(sql`
     WITH target AS (
-      SELECT ce.id, ce.media_id, ce.kind, ce.visibility, ce.moderation_state, m.title, m.year
+      SELECT ce.id, ce.media_id, ce.kind, ce.moderation_state, ce.updated_at,
+             NOT (
+               m.title = ${fields.title}
+               AND m.year IS NOT DISTINCT FROM ${fields.year}::smallint
+               AND ce.kind = ${fields.kind}::media_type
+               AND ce.visibility = ${fields.visibility}::privacy_level
+             ) AS changed
       FROM custom_entries ce JOIN media_items m ON m.id = ce.media_id
       WHERE ce.owner_id = ${ownerId}::uuid AND ce.media_id = ${mediaId}::uuid
     ),
@@ -209,17 +238,12 @@ export async function updateCustomEntry(
     entry AS (
       UPDATE custom_entries ce SET
         kind = ${fields.kind}::media_type,
+        parts = ${fields.parts}::int,
         visibility = ${fields.visibility}::privacy_level,
         moderation_state = CASE
-          WHEN ${fields.visibility}::privacy_level = 'public'
-            AND target.visibility = 'public'
-            AND target.title = ${fields.title}
-            AND target.year IS NOT DISTINCT FROM ${fields.year}::smallint
-            AND target.kind = ${fields.kind}::media_type
-          THEN target.moderation_state
-          ELSE 'pending'::moderation_state
+          WHEN target.changed THEN 'pending'::moderation_state ELSE target.moderation_state
         END,
-        updated_at = now()
+        updated_at = CASE WHEN target.changed THEN now() ELSE target.updated_at END
       FROM target WHERE ce.id = target.id
     ),
     dropped AS (
@@ -245,25 +269,59 @@ export async function updateCustomEntry(
       FROM season, generate_series(1, ${episodes}::int) AS n
       ON CONFLICT ON CONSTRAINT media_parts_media_kind_parent_number_unique DO NOTHING
     ),
+    entry_now AS (
+      SELECT le.id,
+             (target.kind = 'manga' AND ${fields.kind}::text = 'manga'
+               AND le.progress_unit = 'volumes') AS volumes,
+             ${countsSql(sql`target.kind`)} = ${counts} AS same_counts
+      FROM library_entries le JOIN target ON le.media_id = target.media_id
+      WHERE le.user_id = ${ownerId}::uuid
+    ),
     library AS (
       UPDATE library_entries le SET
-        progress_unit = CASE
-          WHEN ${fields.kind}::text = 'manga' AND le.progress_unit IN ('chapters', 'volumes')
-          THEN le.progress_unit
-          ELSE ${unit}::text
-        END,
-        progress_total = ${total}::int,
+        progress_unit = CASE WHEN e.volumes THEN 'volumes' ELSE ${unit}::text END,
+        progress_total = CASE WHEN e.volumes THEN le.progress_total ELSE ${total}::int END,
         progress = CASE
+          WHEN e.volumes THEN le.progress
+          WHEN le.status = 'completed' AND ${cap}::int > 0 THEN ${cap}::int
+          WHEN NOT e.same_counts THEN 0
           WHEN ${cap}::int > 0 AND le.progress > ${cap}::int THEN ${cap}::int
           ELSE le.progress
         END,
         updated_at = now()
-      FROM target
-      WHERE le.media_id = target.media_id AND le.user_id = ${ownerId}::uuid
+      FROM entry_now e
+      WHERE le.id = e.id
     )
     SELECT count(*)::int AS found FROM target
   `);
   return Number(rows[0]?.found) > 0 ? "saved" : "missing";
+}
+
+/**
+ * Puts a custom title of the person back in their library, as "planned", with the parts it says it
+ * has (`addEntry` takes only catalog titles). A title that is already there stays as it is. Returns
+ * false when the title is not theirs.
+ */
+export async function trackCustomEntry(
+  db: SqlExecutor,
+  ownerId: string,
+  mediaId: string,
+): Promise<boolean> {
+  const { rows } = await db.execute(sql`
+    WITH target AS (
+      SELECT ce.media_id, ${unitSql(sql`ce.kind`)} AS unit, ce.parts
+      FROM custom_entries ce
+      WHERE ce.owner_id = ${ownerId}::uuid AND ce.media_id = ${mediaId}::uuid
+    ),
+    added AS (
+      INSERT INTO library_entries (user_id, media_id, progress_unit, progress_total)
+      SELECT ${ownerId}::uuid, media_id, unit, CASE WHEN unit IS NULL THEN NULL ELSE parts END
+      FROM target
+      ON CONFLICT ON CONSTRAINT library_entries_user_media_unique DO NOTHING
+    )
+    SELECT count(*)::int AS found FROM target
+  `);
+  return Number(rows[0]?.found) > 0;
 }
 
 /**

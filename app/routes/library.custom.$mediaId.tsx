@@ -138,7 +138,15 @@ export default function EditCustomTitle({
               {t("custom.libraryLink")}
             </a>
           </p>
-        ) : null}
+        ) : (
+          // A title taken out of the library can be put back (SAG-19).
+          <Form method="post" reloadDocument className="mt-2">
+            <input type="hidden" name="intent" value="track" />
+            <button type="submit" className={linkClass}>
+              {t("custom.track")}
+            </button>
+          </Form>
+        )}
 
         <Form method="post" reloadDocument className="mt-6 space-y-6">
           <input type="hidden" name="intent" value="save" />

@@ -193,6 +193,10 @@ describe("the page of the owner's custom titles", () => {
     expect(html).toContain(longTitle);
     expect(html).toContain("Rechazado");
     expect(html).not.toContain(`href="/library/${id}"`);
+    // Taken out of the library: it can be put back.
+    expect(html).toContain(`action="/library/custom/${id}"`);
+    expect(html).toContain('name="intent" value="track"');
+    expect(html).toContain("Agregar a mi biblioteca");
   });
 });
 

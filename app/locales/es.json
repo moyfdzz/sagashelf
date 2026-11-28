@@ -1092,6 +1092,7 @@
     "used": "Llevas {{made}} de {{max}}.",
     "back": "Mis títulos propios",
     "libraryLink": "Ver en mi biblioteca",
+    "track": "Agregar a mi biblioteca",
     "editLink": "Editar",
     "notices": {
       "created": "Se agregó el título a tu biblioteca.",

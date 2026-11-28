@@ -96,9 +96,13 @@ export function toCustomFields(
   };
 }
 
-/** The form of the edit page: save the fields, or delete (asked to confirm first when it is used). */
+/**
+ * The forms of the edit page: save the fields, put the title back in the library, or delete it
+ * (asked to confirm first when it is used).
+ */
 export const customActionSchema = z.discriminatedUnion("intent", [
   customFieldsSchema.extend({ intent: z.literal("save") }),
+  z.strictObject({ intent: z.literal("track") }),
   z.strictObject({
     intent: z.literal("delete"),
     // The answer to "it is in your library or lists: delete it anyway?".

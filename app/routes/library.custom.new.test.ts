@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   getDb: vi.fn(),
   keys: vi.fn(),
   limit: vi.fn<(options: { key: string }) => Promise<{ success: boolean }>>(),
-  listOwnCustomEntries: vi.fn(),
+  countOwnCustomEntries: vi.fn(),
   createCustomEntry: vi.fn(),
 }));
 
@@ -25,7 +25,7 @@ vi.mock("@clerk/react-router/server", () => ({
   ) => ({ ...(handler(args) as object), __clerk_ssr_state: "state" }),
 }));
 vi.mock("~server/db/custom-entries", () => ({
-  listOwnCustomEntries: mocks.listOwnCustomEntries,
+  countOwnCustomEntries: mocks.countOwnCustomEntries,
   createCustomEntry: mocks.createCustomEntry,
 }));
 vi.mock("~/middleware/i18next", () => ({
@@ -43,7 +43,7 @@ beforeEach(() => {
     .mockReset()
     .mockReturnValue({ publishableKey: "pk_test_for_the_tests" });
   mocks.limit.mockReset().mockResolvedValue({ success: true });
-  mocks.listOwnCustomEntries.mockReset().mockResolvedValue([]);
+  mocks.countOwnCustomEntries.mockReset().mockResolvedValue(0);
   mocks.createCustomEntry
     .mockReset()
     .mockResolvedValue({ outcome: "created", mediaId });
@@ -87,14 +87,14 @@ describe("the page that adds a custom title (SAG-19)", () => {
     it("counts the titles of the person of the session, and nobody else's", async () => {
       await load();
 
-      expect(mocks.listOwnCustomEntries).toHaveBeenCalledWith(
+      expect(mocks.countOwnCustomEntries).toHaveBeenCalledWith(
         db,
         "user-from-session",
       );
     });
 
     it("gives the page the limits, and the form while there is room", async () => {
-      mocks.listOwnCustomEntries.mockResolvedValue(new Array(99).fill({}));
+      mocks.countOwnCustomEntries.mockResolvedValue(99);
 
       const result = await load();
 
@@ -110,7 +110,7 @@ describe("the page that adds a custom title (SAG-19)", () => {
     });
 
     it("says when the person is at the limit of 100", async () => {
-      mocks.listOwnCustomEntries.mockResolvedValue(new Array(100).fill({}));
+      mocks.countOwnCustomEntries.mockResolvedValue(100);
 
       expect((await load()).atLimit).toBe(true);
     });
@@ -120,7 +120,7 @@ describe("the page that adds a custom title (SAG-19)", () => {
       mocks.requireUser.mockRejectedValue(redirect);
 
       await expect(load()).rejects.toBe(redirect);
-      expect(mocks.listOwnCustomEntries).not.toHaveBeenCalled();
+      expect(mocks.countOwnCustomEntries).not.toHaveBeenCalled();
     });
 
     it("is private and not indexed", () => {

@@ -5,6 +5,7 @@ import {
   createCustomEntry,
   deleteCustomEntry,
   getOwnCustomEntry,
+  trackCustomEntry,
   updateCustomEntry,
 } from "../db/custom-entries";
 import {
@@ -83,7 +84,7 @@ export async function runCreateCustom(
 }
 
 /**
- * Saves or deletes one custom title of the person of the session. Deleting a title that is still in
+ * Saves, puts back in the library or deletes one custom title of the person of the session. Deleting a title that is still in
  * their library or in one of their lists asks first: the form comes back to the page with the
  * question, and only the answer to it (`confirmed`) deletes.
  */
@@ -95,6 +96,12 @@ export async function runCustomAction(
 ): Promise<CustomActionOutcome> {
   const parsed = customActionSchema.safeParse(form);
   if (!parsed.success) return refused(form, "invalid_request", 400);
+
+  if (parsed.data.intent === "track") {
+    return (await trackCustomEntry(db, ownerId, mediaId))
+      ? { ok: true, to: `/library/${mediaId}` }
+      : refused(form, "not_found", 404);
+  }
 
   if (parsed.data.intent === "delete") {
     if (!parsed.data.confirmed) {

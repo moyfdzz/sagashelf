@@ -1092,6 +1092,7 @@
     "used": "You have {{made}} of {{max}}.",
     "back": "My own titles",
     "libraryLink": "See it in my library",
+    "track": "Add to my library",
     "editLink": "Edit",
     "notices": {
       "created": "The title was added to your library.",

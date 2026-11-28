@@ -1,6 +1,6 @@
 import { rootAuthLoader } from "@clerk/react-router/server";
 import { useTranslation } from "react-i18next";
-import { data } from "react-router";
+import { data, Form } from "react-router";
 
 import type { Route } from "./+types/library.custom";
 import { BackLink } from "~/components/BackLink";
@@ -113,7 +113,7 @@ export default function CustomTitles({ loaderData }: Route.ComponentProps) {
                   </span>
                   <span>{t(`custom.state.${entry.state}`)}</span>
                 </p>
-                <p className="mt-2 flex flex-wrap gap-x-4">
+                <div className="mt-2 flex flex-wrap gap-x-4">
                   <a
                     href={`/library/custom/${entry.mediaId}`}
                     className={linkClass}
@@ -124,8 +124,20 @@ export default function CustomTitles({ loaderData }: Route.ComponentProps) {
                     <a href={`/library/${entry.mediaId}`} className={linkClass}>
                       {t("custom.libraryLink")}
                     </a>
-                  ) : null}
-                </p>
+                  ) : (
+                    // A title taken out of the library can be put back (SAG-19).
+                    <Form
+                      method="post"
+                      action={`/library/custom/${entry.mediaId}`}
+                      reloadDocument
+                    >
+                      <input type="hidden" name="intent" value="track" />
+                      <button type="submit" className={linkClass}>
+                        {t("custom.track")}
+                      </button>
+                    </Form>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

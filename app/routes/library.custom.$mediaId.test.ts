@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   updateCustomEntry: vi.fn(),
   deleteCustomEntry: vi.fn(),
   createCustomEntry: vi.fn(),
+  trackCustomEntry: vi.fn(),
 }));
 
 vi.mock("~server/auth/require", () => ({ requireUser: mocks.requireUser }));
@@ -31,6 +32,7 @@ vi.mock("~server/db/custom-entries", () => ({
   updateCustomEntry: mocks.updateCustomEntry,
   deleteCustomEntry: mocks.deleteCustomEntry,
   createCustomEntry: mocks.createCustomEntry,
+  trackCustomEntry: mocks.trackCustomEntry,
 }));
 vi.mock("~/middleware/i18next", () => ({
   getInstance: () => ({ t: (key: string) => key }),
@@ -63,6 +65,7 @@ beforeEach(() => {
   mocks.getOwnCustomEntry.mockReset().mockResolvedValue(stored);
   mocks.updateCustomEntry.mockReset().mockResolvedValue("saved");
   mocks.deleteCustomEntry.mockReset().mockResolvedValue(true);
+  mocks.trackCustomEntry.mockReset().mockResolvedValue(true);
 });
 
 const load = (search = "", id = mediaId) =>
@@ -254,6 +257,25 @@ describe("the page that changes a custom title (SAG-19)", () => {
         "user-from-session",
         mediaId,
       );
+    });
+
+    it("puts the title of the person of the session back in their library, and goes to its entry", async () => {
+      const result = await submit({ intent: "track" });
+
+      expect(mocks.trackCustomEntry).toHaveBeenCalledWith(
+        db,
+        "user-from-session",
+        mediaId,
+      );
+      expect(location(result)).toBe(`/library/${mediaId}`);
+    });
+
+    it("answers 404 when the title to put back is not theirs", async () => {
+      mocks.trackCustomEntry.mockResolvedValue(false);
+
+      expect(await submit({ intent: "track" })).toMatchObject({
+        init: { status: 404 },
+      });
     });
 
     it("refuses a delete with fields it does not have", async () => {

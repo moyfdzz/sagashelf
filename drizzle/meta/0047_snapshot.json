@@ -1,5 +1,5 @@
 {
-  "id": "021ab673-7cbd-4eab-b995-63a7aea7ee7c",
+  "id": "8fed4ea1-778d-48af-b221-ebd4b2d3171b",
   "prevId": "a82d021a-c886-4524-92ac-d6bafaaa3929",
   "version": "7",
   "dialect": "postgresql",
@@ -1219,6 +1219,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "parts": {
+          "name": "parts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "visibility": {
           "name": "visibility",
           "type": "privacy_level",
@@ -1326,6 +1332,10 @@
         "custom_entries_kind_check": {
           "name": "custom_entries_kind_check",
           "value": "\"custom_entries\".\"kind\" <> 'custom'"
+        },
+        "custom_entries_parts_check": {
+          "name": "custom_entries_parts_check",
+          "value": "\"custom_entries\".\"parts\" is null or \"custom_entries\".\"parts\" > 0"
         },
         "custom_entries_visibility_check": {
           "name": "custom_entries_visibility_check",
