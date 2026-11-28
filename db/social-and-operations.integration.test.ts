@@ -44,7 +44,7 @@ describe("custom entries", () => {
 
     const [entry] = await db
       .insert(customEntries)
-      .values({ mediaId: title.id, ownerId: ana.id })
+      .values({ mediaId: title.id, ownerId: ana.id, kind: "book" })
       .returning();
     expect(entry).toMatchObject({
       visibility: "private",
@@ -52,9 +52,52 @@ describe("custom entries", () => {
     });
 
     const error = await failsWith(
-      db.insert(customEntries).values({ mediaId: title.id, ownerId: ana.id }),
+      db
+        .insert(customEntries)
+        .values({ mediaId: title.id, ownerId: ana.id, kind: "book" }),
     );
     expect(error.code).toBe("23505");
+  });
+
+  it("need a kind of story, and never the kind custom itself (SAG-19)", async () => {
+    const ana = await newUser();
+    const title = await newMedia({ type: "custom" });
+
+    const missing = await failsWith(
+      db.execute(
+        sql`INSERT INTO custom_entries (media_id, owner_id) VALUES (${title.id}, ${ana.id})`,
+      ),
+    );
+    expect(missing.code).toBe("23502");
+    const custom = await failsWith(
+      db
+        .insert(customEntries)
+        .values({ mediaId: title.id, ownerId: ana.id, kind: "custom" }),
+    );
+    expect(custom.code).toBe("23514");
+    expect(custom.constraint).toBe("custom_entries_kind_check");
+  });
+
+  it("are private or public, never for friends only (SAG-19)", async () => {
+    const ana = await newUser();
+    const title = await newMedia({ type: "custom" });
+
+    const friends = await failsWith(
+      db.insert(customEntries).values({
+        mediaId: title.id,
+        ownerId: ana.id,
+        kind: "movie",
+        visibility: "friends",
+      }),
+    );
+    expect(friends.code).toBe("23514");
+    expect(friends.constraint).toBe("custom_entries_visibility_check");
+    await db.insert(customEntries).values({
+      mediaId: title.id,
+      ownerId: ana.id,
+      kind: "movie",
+      visibility: "public",
+    });
   });
 
   it("are removed with their owner, while the title itself stays", async () => {
@@ -62,7 +105,7 @@ describe("custom entries", () => {
     const title = await newMedia({ type: "custom" });
     await db
       .insert(customEntries)
-      .values({ mediaId: title.id, ownerId: ana.id });
+      .values({ mediaId: title.id, ownerId: ana.id, kind: "movie" });
 
     await db.delete(users).where(eq(users.id, ana.id));
 

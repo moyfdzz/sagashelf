@@ -2,7 +2,8 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 export type PosterGridEntry = {
-  href: string;
+  /** The page of the title, or null for a title with no page (a custom one, SAG-19): plain text. */
+  href: string | null;
   title: string;
   score: number | null;
   poster: string | null;
@@ -28,7 +29,7 @@ export function PosterGrid({
   const List = ordered ? "ol" : "ul";
   return (
     <List className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
-      {entries.map((entry) => {
+      {entries.map((entry, index) => {
         const link = (
           <>
             {entry.poster ? (
@@ -55,8 +56,10 @@ export function PosterGrid({
           </>
         );
         return (
-          <li key={entry.href}>
-            {entry.wholePage ? (
+          <li key={entry.href ?? `text-${index}`}>
+            {entry.href === null ? (
+              <div className="block">{link}</div>
+            ) : entry.wholePage ? (
               <a href={entry.href} className="block">
                 {link}
               </a>

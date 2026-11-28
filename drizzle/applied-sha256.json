@@ -45,5 +45,6 @@
   "0043_library_favorited_at.sql": "5c3ef0cf836b84a4e4f80f04d2797c403c310c4b3ee838868ff31ae799802d5a",
   "0044_users_time_zone.sql": "ad349886d9f74934503b7fa82f1097c47569e38474cfdbbf64bff0284f76288c",
   "0045_library_favorite_rank.sql": "a01466a4ab133dba8fafa0bdd6dc0c34d787198ec627749bde0c1ec3f645bb18",
-  "0046_library_favorite_rank_unique.sql": "5e256214427c22b140a4906ab06d0737fa3e320ad90ea8ed67456d5b16eda4cc"
+  "0046_library_favorite_rank_unique.sql": "5e256214427c22b140a4906ab06d0737fa3e320ad90ea8ed67456d5b16eda4cc",
+  "0047_custom_entry_kind.sql": "f2b8eb6c39e9ac58d91b90b13646c4d09f0e1e768628fc4c71a2d1e7860ebf9d"
 }

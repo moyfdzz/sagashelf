@@ -39,7 +39,9 @@ export function EntryHeader({ media, libraryPathBack }: Props) {
           </p>
           <p className="mt-2">
             <a href={media.detailPath} className={forwardLinkClass}>
-              {t("library.editor.viewTitle")}
+              {media.custom
+                ? t("library.editor.editCustom")
+                : t("library.editor.viewTitle")}
             </a>
           </p>
         </div>

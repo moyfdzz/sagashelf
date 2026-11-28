@@ -69,6 +69,7 @@ describe("the order of an account export", () => {
       backwards(own).map((item) => ({
         ownerId: ana.id,
         mediaId: item.id,
+        kind: "book" as const,
         createdAt: sameMoment,
       })),
     );

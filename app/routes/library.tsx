@@ -116,9 +116,14 @@ export default function Library({ loaderData }: Route.ComponentProps) {
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h1 className="text-3xl font-bold">{t("library.title")}</h1>
         {/* A page of the session: a plain anchor, which loads a whole new document (ADR-018). */}
-        <a href="/lists" className={forwardLinkClass}>
-          {t("library.listsLink")}
-        </a>
+        <span className="flex flex-wrap gap-x-4">
+          <a href="/lists" className={forwardLinkClass}>
+            {t("library.listsLink")}
+          </a>
+          <a href="/library/custom" className={forwardLinkClass}>
+            {t("library.customLink")}
+          </a>
+        </span>
       </div>
       <p className="text-fg-muted mt-2">{t("library.description")}</p>
 

@@ -7,6 +7,7 @@ import {
   reviewReportFormSchema,
 } from "../account/report-schema";
 import { planClerkEvent } from "../auth/clerk-user";
+import { customActionSchema, customFieldsSchema } from "../custom/schema";
 import { parseImportFile } from "../library/import-file";
 import { libraryActionSchema } from "../library/schema";
 import {
@@ -146,6 +147,20 @@ const fields: [string, Read, unknown][] = [
   [
     "the title of a saved list",
     field(saveListSchema, { ...list, intent: "save" }, "title"),
+    "refused",
+  ],
+  [
+    "the title of a new custom title (SAG-19)",
+    field(customFieldsSchema, { kind: "book", year: "", parts: "" }, "title"),
+    "refused",
+  ],
+  [
+    "the title of a saved custom title (SAG-19)",
+    field(
+      customActionSchema,
+      { intent: "save", kind: "book", year: "", parts: "" },
+      "title",
+    ),
     "refused",
   ],
   [

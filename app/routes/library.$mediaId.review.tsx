@@ -85,8 +85,9 @@ export async function loader(args: Route.LoaderArgs) {
   const db = await getDb();
   const locale = getLocale(args.context) === "en" ? "en" : "es";
   const entry = await getEntry(db, user.id, mediaId.data, locale);
-  // Somebody else's entry and no entry at all look the same.
-  if (!entry) throw data(null, { status: 404 });
+  // Somebody else's entry and no entry at all look the same. A title the person made for
+  // themselves cannot be reviewed (SAG-19): saving one is refused too (`startedEntrySql`).
+  if (!entry || entry.custom) throw data(null, { status: 404 });
   const [review, facts] = await Promise.all([
     getOwnReview(db, user.id, mediaId.data),
     getReviewerFacts(db, user.id),
@@ -162,7 +163,8 @@ export async function action(args: Route.ActionArgs) {
   const db = await getDb();
   const locale = getLocale(args.context) === "en" ? "en" : "es";
   const entry = await getEntry(db, user.id, mediaId.data, locale);
-  if (!entry) throw data(null, { status: 404 });
+  // A custom title has no review and no page to go back to (SAG-19).
+  if (!entry || entry.custom) throw data(null, { status: 404 });
   const back = `${mediaPath(
     entry.type as Parameters<typeof mediaPath>[0],
     entry.title,

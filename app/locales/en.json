@@ -834,6 +834,7 @@
   "library": {
     "title": "My library",
     "listsLink": "My lists",
+    "customLink": "My own titles",
     "description": "The titles you follow, with your status, progress and score.",
     "notes": {
       "button": "See the notes of {{title}}",
@@ -958,6 +959,7 @@
     "editor": {
       "back": "Back to my library",
       "viewTitle": "View the title page",
+      "editCustom": "Edit this title",
       "saved": "Your entry was saved.",
       "rewatched": "You started again from the first episode.",
       "status": "Status",
@@ -1080,6 +1082,58 @@
         "gone": "That favorite is no longer pinned: it changed in another tab. This is the saved order.",
         "conflict": "Your pinned favorites changed at the same time in another tab, and nothing was saved. Check the order and try again."
       }
+    }
+  },
+  "custom": {
+    "title": "My own titles",
+    "intro": "Add a title you cannot find in the catalog and track it like any other. It is private: nobody else sees it, unless you suggest it and a moderator approves it.",
+    "newLink": "Add a title",
+    "empty": "You have not added any title of your own yet.",
+    "used": "You have {{made}} of {{max}}.",
+    "back": "My own titles",
+    "libraryLink": "See it in my library",
+    "editLink": "Edit",
+    "notices": {
+      "created": "The title was added to your library.",
+      "saved": "Your changes were saved.",
+      "deleted": "The title was deleted."
+    },
+    "new": {
+      "title": "Add a title",
+      "submit": "Add to my library"
+    },
+    "edit": {
+      "title": "Edit title",
+      "submit": "Save changes",
+      "delete": "Delete title"
+    },
+    "confirm": {
+      "title": "Delete this title?",
+      "body": "This title is in your library or in one of your lists. Deleting it removes it everywhere, with your progress and your notes. This cannot be undone.",
+      "yes": "Yes, delete",
+      "no": "Cancel"
+    },
+    "fields": {
+      "title": "Title",
+      "titleHint": "Up to {{max}} characters.",
+      "kind": "Type",
+      "year": "Year",
+      "yearHint": "Optional, from {{min}} to {{max}}.",
+      "parts": "Number of parts",
+      "partsHint": "Optional, up to {{max}}. Episodes for anime and series, pages for books and chapters for manga. Movies do not use it.",
+      "suggest": "Suggest it to the catalog",
+      "suggestHint": "A moderator reviews it. If they approve it, other people can see its name in your lists and on your profile, never in the search. Until then it stays private."
+    },
+    "state": {
+      "private": "Private",
+      "pending": "Under review",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "errors": {
+      "invalid_request": "Check the details: the title cannot be empty, the year goes from {{minYear}} to {{maxYear}} and the parts from 1 to {{maxParts}}.",
+      "limit": "You reached the limit of {{max}} titles of your own. Delete one to add another.",
+      "not_found": "That title no longer exists."
     }
   },
   "report": {
@@ -1620,6 +1674,7 @@
       "stats": "Statistics",
       "sagas": "Sagas",
       "moderation": "Moderation",
+      "titles": "Suggested titles",
       "messages": "Messages"
     },
     "messages": {
@@ -1767,6 +1822,22 @@
         "askSpoiler": "Ask to mark it as a spoiler",
         "closeFixed": "Marked now: close",
         "alreadyRemoved": "This review was already removed for another report. Dismiss this one."
+      }
+    },
+    "customTitles": {
+      "title": "Suggested titles",
+      "description": "Titles people added and want to show on their profile. If you approve one, other people will see its name in the lists and on the profile of the person who added it, with no link and never in the search. If you reject it, it is private again.",
+      "empty": "No titles are waiting for review.",
+      "by": "Added by {{username}}",
+      "approve": "Approve",
+      "reject": "Reject",
+      "notices": {
+        "approved": "The title was approved.",
+        "rejected": "The title was rejected and is private again."
+      },
+      "errors": {
+        "changed": "That title changed or someone already reviewed it. Check the list again.",
+        "invalid_request": "We could not read the form. Reload the page and try again."
       }
     },
     "sagas": {

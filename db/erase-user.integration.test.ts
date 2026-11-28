@@ -130,7 +130,8 @@ async function personWithEverything() {
   await db.insert(customEntries).values({
     mediaId: mine.id,
     ownerId: ana.id,
-    visibility: "friends",
+    kind: "book",
+    visibility: "public",
   });
   await db
     .insert(contactMessages)
@@ -402,7 +403,8 @@ describe("exportAccount", () => {
         genres: ["drama"],
         imageUrl: "https://example.test/cover.png",
         status: "finished",
-        visibility: "friends",
+        kind: "book",
+        visibility: "public",
       },
     ]);
     expect(data?.lists).toMatchObject([

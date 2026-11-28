@@ -78,6 +78,8 @@ const readsWithoutTheRule: Record<string, number> = {
 // the test pass: it uses the rule, or somebody decides it reads only the viewer's own rows.
 const ownRowsOnly = [
   "account/export.ts",
+  // The custom titles of the person who asked: every query has their id in its WHERE (SAG-19).
+  "db/custom-entries.ts",
   "db/episode-alerts.ts",
   "db/erase-user.ts",
   // The favorites the person pinned, read only by themselves to order them (SAG-275).
@@ -200,6 +202,10 @@ const usesTheAdultRule = (code: string) =>
 const showsEveryTitle = [
   "account/export.ts",
   "db/admin-content.ts",
+  // The person's own custom titles, and the queue of the administration (SAG-19). No catalog
+  // writes them, so none is ever rated adult.
+  "db/custom-entries.ts",
+  "db/custom-moderation.ts",
   "db/erase-user.ts",
   // The import of the person's own file: an adult title we hold is matched, not asked again of the
   // provider, and its entry is written and stays hidden while the setting is off (ADR-058).

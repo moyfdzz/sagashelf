@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -51,7 +51,7 @@ async function ownerWithOneCustomTitle() {
   const custom = await newMedia({ title: "My private idea", type: "custom" });
   await db
     .insert(customEntries)
-    .values({ mediaId: custom.id, ownerId: owner.id });
+    .values({ mediaId: custom.id, ownerId: owner.id, kind: "movie" });
 
   const [list] = await db
     .insert(lists)
@@ -167,4 +167,62 @@ describe("a custom title and the people who may see a shared list or entry", () 
       ["Catalog title", "My private idea"],
     );
   });
+});
+
+// SAG-19: the owner may suggest a custom title, and a moderator may approve it. Only then may
+// others read its text, and only where a profile shows it (its sections and its lists).
+describe("a custom title its owner suggested, and what a moderator decided", () => {
+  const states = [
+    { visibility: "private", moderationState: "pending", shown: false },
+    { visibility: "private", moderationState: "approved", shown: false },
+    { visibility: "private", moderationState: "rejected", shown: false },
+    { visibility: "public", moderationState: "pending", shown: false },
+    { visibility: "public", moderationState: "rejected", shown: false },
+    { visibility: "public", moderationState: "approved", shown: true },
+  ] as const;
+
+  for (const { visibility, moderationState, shown } of states) {
+    it(`is ${shown ? "" : "not "}shown to another viewer when ${visibility} and ${moderationState}`, async () => {
+      const { owner, custom, list } = await ownerWithOneCustomTitle();
+      await db
+        .update(customEntries)
+        .set({ visibility, moderationState })
+        .where(eq(customEntries.mediaId, custom.id));
+
+      const items = await listViewableItems(
+        db,
+        owner.id,
+        list.id,
+        stranger,
+        "en",
+      );
+      const [listRow] = await listViewableLists(db, owner.id, stranger);
+      const sections = await getProfileSections(
+        db,
+        owner.id,
+        "public",
+        "stranger",
+        null,
+        "en",
+      );
+      const page = await getProfileSectionPage(
+        db,
+        owner.id,
+        "public",
+        "stranger",
+        null,
+        { status: "planned", type: null, page: 1, locale: "en" },
+      );
+
+      const expected = shown
+        ? ["Catalog title", "My private idea"]
+        : ["Catalog title"];
+      expect(items.map((item) => item.title)).toEqual(expected);
+      expect(listRow?.items).toBe(expected.length);
+      expect(
+        sections.planned.entries.map((entry) => entry.title).sort(),
+      ).toEqual(expected);
+      expect(page.counts.all).toBe(expected.length);
+    });
+  }
 });

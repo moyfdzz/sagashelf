@@ -6,7 +6,13 @@ import { sectionOrderSql, sectionsOfEntrySql } from "./favorites";
 import { activityOf, rewatchActivity } from "../library/activity";
 import type { ProfileDb } from "./profile";
 import { libraryEntries, mediaItems } from "./schema";
-import { adultShownSql, localizedTitleSql, sharedTitleSql } from "./titles";
+import {
+  adultShownSql,
+  isCustomSql,
+  kindSql,
+  localizedTitleSql,
+  sharedTitleSql,
+} from "./titles";
 import type { Locale } from "../providers/types";
 import type { EntryState, SeasonCount } from "../library/rules";
 import {
@@ -52,7 +58,10 @@ export const totalEpisodes = (seasons: readonly SeasonCount[]) =>
 export type StoredEntry = EntryState & {
   mediaId: string;
   title: string;
+  /** The kind of story: the type, or the kind the owner chose for a custom title (`kindSql`). */
   type: string;
+  /** A title the person made for themselves (SAG-19): it has no page and cannot be reviewed. */
+  custom: boolean;
   year: number | null;
   imageUrl: string | null;
   /** Whether the person is told about the new episodes of this title (SAG-101). */
@@ -89,7 +98,8 @@ const entryColumns = (locale: Locale) => ({
   updatedAt: libraryEntries.updatedAt,
   version: versionSql,
   title: localizedTitleSql("media_items", locale),
-  type: mediaItems.type,
+  type: kindSql("media_items"),
+  custom: isCustomSql("media_items"),
   year: mediaItems.year,
   imageUrl: mediaItems.imageUrl,
 });
@@ -395,7 +405,10 @@ function filtersOf(
     // An adult title is hidden, not deleted, while the person has it off (SAG-70).
     adultShownSql("media_items", userId),
   ];
-  if (withType && query.type) parts.push(eq(mediaItems.type, query.type));
+  // A custom title is filed under the kind its owner chose (SAG-19).
+  if (withType && query.type) {
+    parts.push(sql`${kindSql("media_items")} = ${query.type}`);
+  }
   if (query.year) parts.push(eq(mediaItems.year, query.year));
   // "Score" filters by a minimum: 8 shows everything rated 8 or higher. "none" is the opposite end:
   // what was never rated, which no minimum can show.
@@ -451,7 +464,7 @@ export async function listLibrary(
   locale: Locale,
 ): Promise<Library> {
   const { rows: counted } = (await db.execute(sql`
-    SELECT ${mediaItems.type}::text AS type, s.section, count(*)::int AS total
+    SELECT ${kindSql("media_items")} AS type, s.section, count(*)::int AS total
     FROM ${libraryEntries}
     JOIN ${mediaItems} ON ${libraryEntries.mediaId} = ${mediaItems.id}
     ${sectionsOfEntry}
@@ -499,7 +512,7 @@ export async function listLibrary(
       SELECT * FROM (
         SELECT ${libraryEntries.mediaId} AS media_id,
                ${localizedTitleSql("media_items", locale)} AS title,
-               ${mediaItems.type}::text AS type, ${mediaItems.year} AS year,
+               ${kindSql("media_items")} AS type, ${mediaItems.year} AS year,
                ${mediaItems.imageUrl} AS image_url, ${libraryEntries.status}::text AS status,
                s.section,
                ${libraryEntries.progress} AS progress, ${libraryEntries.score} AS score,
