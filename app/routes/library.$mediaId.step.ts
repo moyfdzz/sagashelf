@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Route } from "./+types/library.$mediaId.step";
 import { todayIn } from "~server/account/time-zone";
 import { requireUser } from "~server/auth/require";
-import { returnPath } from "~server/library/back";
+import { entryPage, returnPath } from "~server/library/back";
 import { applyStep } from "~server/library/rules";
 import {
   failureOf,
@@ -14,6 +14,7 @@ import {
 import { rateLimit } from "~server/rate-limit";
 import { getDb, getWriteLimiter } from "~server/runtime-env";
 import { privateHeaders } from "~server/http/cache";
+import { cameFrom } from "~server/http/came-from";
 import { checkWrite } from "~server/http/write-guard";
 
 // The form has no fields. Anything bigger is not from the library page.
@@ -57,7 +58,10 @@ export async function action(args: Route.ActionArgs) {
       : fail("invalid_request", 403);
   }
 
-  const user = await requireUser(args);
+  // A session that ran out comes back to the page of the form, never to this POST-only address.
+  const user = await requireUser(args, {
+    back: cameFrom(request, entryPage(args.params.mediaId)),
+  });
 
   const limited = await rateLimit(
     getWriteLimiter(),

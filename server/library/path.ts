@@ -109,6 +109,11 @@ export function entryBackPath(
   if (from.origin !== origin) return null;
 
   const match = /^\/library\/([^/]+)$/.exec(from.pathname);
-  const id = entryId.safeParse(match?.[1]);
-  return id.success ? `/library/${id.data.toLowerCase()}` : null;
+  return entryPath(match?.[1]);
+}
+
+/** The address of the entry of `id`, in lowercase, or null when `id` is not a UUID. */
+export function entryPath(id: unknown): `/library/${string}` | null {
+  const parsed = entryId.safeParse(id);
+  return parsed.success ? `/library/${parsed.data.toLowerCase()}` : null;
 }

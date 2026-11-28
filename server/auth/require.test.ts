@@ -104,6 +104,36 @@ describe("requireUser", () => {
     expect(call.request.bodyUsed).toBe(false);
   });
 
+  it("brings a visitor back to the address of a page when no way back is given", async () => {
+    const thrown = await refusal(requireUser(readArgs()));
+
+    expect(thrown.headers?.get("Location")).toBe(
+      "/sign-in?redirectTo=%2Flibrary",
+    );
+  });
+
+  it("brings a visitor back to the way back it is given, not to a POST-only address (SAG-294)", async () => {
+    const thrown = await refusal(
+      requireUser(args(), {
+        back: "https://sagashelf.app/settings/profile?tab=account",
+      }),
+    );
+
+    expect(thrown.headers?.get("Location")).toBe(
+      "/sign-in?redirectTo=%2Fsettings%2Fprofile%3Ftab%3Daccount",
+    );
+  });
+
+  it("still sends a restricted person to the page that says why, whatever the way back", async () => {
+    signedInAs("suspended");
+
+    const thrown = await refusal(
+      requireUser(args(), { back: "https://sagashelf.app/settings/profile" }),
+    );
+
+    expect(thrown.headers?.get("Location")).toBe("/account-restricted");
+  });
+
   it("refuses a person that has no account, without touching the body", async () => {
     mocks.getAuth.mockResolvedValue({ userId: "user_1" });
     mocks.getDb.mockResolvedValue({

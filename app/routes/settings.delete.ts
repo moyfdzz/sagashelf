@@ -9,6 +9,7 @@ import {
 } from "~server/account/delete-schema";
 import { clearSessionCookies } from "~server/auth/clear-session-cookies";
 import { requireUser } from "~server/auth/require";
+import { cameFrom } from "~server/http/came-from";
 import { eraseAccount } from "~server/db/erase-user";
 import { getProfile } from "~server/db/profile";
 import { rateLimit } from "~server/rate-limit";
@@ -48,7 +49,10 @@ export async function action(args: Route.ActionArgs) {
   }
 
   // The person is the one in the verified session, never a field of the form.
-  const user = await requireUser(args);
+  // A session that ran out comes back to the page of the form, never to this POST-only address.
+  const user = await requireUser(args, {
+    back: cameFrom(request, "/settings/profile"),
+  });
 
   // The person must have signed in recently (the first factor, within 10 minutes). A session
   // left open on a shared computer cannot erase an account. The person signs in again and tries

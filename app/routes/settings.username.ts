@@ -4,6 +4,7 @@ import { data } from "react-router";
 import type { Route } from "./+types/settings.username";
 import { usernameChangeSchema } from "~server/account/username-schema";
 import { requireUser } from "~server/auth/require";
+import { cameFrom } from "~server/http/came-from";
 import { getProfile } from "~server/db/profile";
 import {
   applyUsername,
@@ -45,7 +46,10 @@ export async function action(args: Route.ActionArgs) {
   }
 
   // The person is the one in the verified session, never a field of the form.
-  const user = await requireUser(args);
+  // A session that ran out comes back to the page of the form, never to this POST-only address.
+  const user = await requireUser(args, {
+    back: cameFrom(request, "/settings/profile"),
+  });
 
   const limited = await rateLimit(
     getWriteLimiter(),

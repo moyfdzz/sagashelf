@@ -1,4 +1,12 @@
-import { libraryBackPath } from "./path";
+import { entryPath, libraryBackPath } from "./path";
+
+/**
+ * The entry page of a title, or the library when the address does not hold an id. A real page, to
+ * be the fallback way back of a form of the entry that only takes a POST (SAG-294).
+ */
+export function entryPage(id: string | undefined): `/${string}` {
+  return entryPath(id) ?? "/library";
+}
 
 // A title page, as `mediaPath` writes it: `/media/<kind>/<words>-<id>`, in lowercase.
 const titlePage =

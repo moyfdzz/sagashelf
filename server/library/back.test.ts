@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { returnPath } from "./back";
+import { entryPage, returnPath } from "./back";
 
 const origin = "https://sagashelf.app";
 const fallback = "/library/0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e6f";
@@ -58,5 +58,20 @@ describe("returnPath", () => {
     ]) {
       expect(returnPath(referer, origin, fallback)).toBe(fallback);
     }
+  });
+});
+
+describe("entryPage (SAG-294)", () => {
+  it("is the entry of an id, and the library for anything that is not one", () => {
+    expect(entryPage("0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e6f")).toBe(
+      "/library/0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e6f",
+    );
+    // In lowercase, as `entryBackPath` writes the same page.
+    expect(entryPage("0199A3C2-7D4E-7B1A-8C3F-1A2B3C4D5E6F")).toBe(
+      "/library/0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e6f",
+    );
+    expect(entryPage(undefined)).toBe("/library");
+    expect(entryPage("nope")).toBe("/library");
+    expect(entryPage("//evil.example")).toBe("/library");
   });
 });
