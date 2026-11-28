@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { saveMedia } from "../server/db/media-store";
 import { searchLocal } from "../server/db/search-local";
 import { mediaItems } from "../server/db/schema";
-import type { NormalizedMedia } from "../server/providers/types";
+import type { Locale, NormalizedMedia } from "../server/providers/types";
 import { createTestDb } from "./test-database";
 
 const { db, pool } = createTestDb();
@@ -21,20 +21,25 @@ let counter = 0;
 async function add(
   title: string,
   overrides: Partial<NormalizedMedia> = {},
+  locale: Locale = "es",
 ): Promise<string> {
   counter += 1;
-  return saveMedia(db, {
-    type: "movie",
-    title,
-    originalTitle: null,
-    year: 2000,
-    synopsis: {},
-    imageUrl: null,
-    status: "unknown",
-    popularity: 1,
-    externalId: { provider: "tmdb", id: `movie/${counter}` },
-    ...overrides,
-  });
+  return saveMedia(
+    db,
+    {
+      type: "movie",
+      title,
+      originalTitle: null,
+      year: 2000,
+      synopsis: {},
+      imageUrl: null,
+      status: "unknown",
+      popularity: 1,
+      externalId: { provider: "tmdb", id: `movie/${counter}` },
+      ...overrides,
+    },
+    locale,
+  );
 }
 
 const find = (
@@ -252,6 +257,62 @@ describe("searchLocal", () => {
     expect(hits[0]).toMatchObject({ type: "anime", exact: true });
   });
 
+  describe("by its name in the other language (SAG-49)", () => {
+    // Each title is saved last in one language: "title" is that name, and the other one is only in
+    // "titles".
+    it("finds it by the words of that name, the last one unfinished", async () => {
+      await add("Inside Out", { titles: { es: "Intensa-Mente" } }, "en");
+      await add(
+        "Money Heist",
+        {
+          originalTitle: "La casa de papel",
+          titles: { es: "La casa de papel" },
+        },
+        "en",
+      );
+      await add("The Shining", { titles: { es: "El resplandor" } }, "en");
+
+      const hits = await searchLocal(db, "resplan", undefined, "en");
+
+      expect(hits.map((hit) => [hit.title, hit.titles])).toEqual([
+        ["The Shining", { es: "El resplandor", en: "The Shining" }],
+      ]);
+    });
+
+    it("takes that name, typed whole, as an exact match", async () => {
+      await add("Inside Out", { titles: { es: "Intensa-Mente" } }, "en");
+      await add("Intensa Mentira");
+
+      const hits = await searchLocal(db, "intensa-mente", undefined, "en");
+
+      expect(hits[0]).toMatchObject({ title: "Inside Out", exact: true });
+    });
+
+    it("finds it with a typo in that name, by similarity", async () => {
+      await add("The Shining", { titles: { es: "El resplandor" } }, "en");
+
+      const hits = await searchLocal(db, "el resplandro", undefined, "en");
+
+      expect(hits.map((hit) => hit.title)).toEqual(["The Shining"]);
+      expect(hits[0]?.similarity).toBeGreaterThan(0.3);
+    });
+
+    it("finds it by the English name of a title saved last in Spanish", async () => {
+      await add("Intensa-Mente", {
+        originalTitle: "Inside Out",
+        titles: { en: "Inside Out Again" },
+      });
+
+      const hits = await searchLocal(db, "inside out again", undefined, "es");
+
+      expect(hits[0]).toMatchObject({
+        title: "Intensa-Mente",
+        titles: { es: "Intensa-Mente", en: "Inside Out Again" },
+        exact: true,
+      });
+    });
+  });
+
   it("puts an exact title before a close one, then the most popular", async () => {
     await add("Dune Part Two", { popularity: 99 });
     await add("Dune", { popularity: 1 });
@@ -319,11 +380,13 @@ describe("searchLocal", () => {
     expect(await find("dune", undefined, 3)).toHaveLength(3);
   });
 
-  it("uses the three indexes instead of scanning the table (SAG-187)", async () => {
+  it("uses the five indexes instead of scanning the table (SAG-187, SAG-49)", async () => {
     await db.execute(sql`
-      INSERT INTO media_items (type, title, original_title, year, popularity)
-      SELECT 'movie', 'Title ' || md5(g::text), 'Original ' || md5((g + 1)::text), 2000, 1
-      FROM generate_series(1, 20000) AS g
+      INSERT INTO media_items (type, title, original_title, titles, year, popularity)
+      SELECT 'movie', 'Title ' || md5(g::text), 'Original ' || md5((g + 1)::text),
+             jsonb_build_object('es', 'Titulo ' || md5((g + 2)::text), 'en', 'Name ' || md5((g + 3)::text)),
+             2000, 1
+      FROM generate_series(1, 5000) AS g
     `);
     await db.execute(sql`ANALYZE media_items`);
 
@@ -347,6 +410,8 @@ describe("searchLocal", () => {
       expect(text).toContain("media_items_search_vector_idx");
       expect(text).toContain("media_items_title_trgm_idx");
       expect(text).toContain("media_items_original_title_trgm_idx");
+      expect(text).toContain("media_items_title_es_trgm_idx");
+      expect(text).toContain("media_items_title_en_trgm_idx");
     }
   });
 });

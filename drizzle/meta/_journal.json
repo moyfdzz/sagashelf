@@ -337,6 +337,13 @@
       "when": 1795845473819,
       "tag": "0047_custom_entry_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1795885221188,
+      "tag": "0048_search_titles_by_language",
+      "breakpoints": true
     }
   ]
 }

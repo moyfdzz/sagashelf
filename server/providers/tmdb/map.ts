@@ -38,6 +38,18 @@ export type TmdbTitle = {
   runtime?: number | null;
   /** Minutes of an episode of a series: TMDB sends a list, often empty. */
   episode_run_time?: number[];
+  /**
+   * Only on a title opened by its id (`append_to_response=translations`, SAG-49). Nothing checks it
+   * before the mapper, so every field is read as unknown.
+   */
+  translations?: { translations?: unknown };
+};
+
+/** One entry of `translations`: a language, a region and the texts in it. */
+type TmdbTranslation = {
+  iso_639_1?: unknown;
+  iso_3166_1?: unknown;
+  data?: { title?: unknown; name?: unknown } | null;
 };
 
 export type TmdbSeason = {
@@ -200,6 +212,38 @@ function episodeMinutes(list: number[] | undefined): number | undefined {
     : undefined;
 }
 
+const otherLocale: Record<Locale, Locale> = { es: "en", en: "es" };
+
+/**
+ * The title in the other language of the site, from the translations TMDB sends with a title
+ * opened by its id (SAG-49), so a title is found by its name in both languages as soon as it is
+ * saved. Only the language and region the site asks for count (`es-MX`, `en-US`): the Spanish of
+ * Spain names films otherwise ("Del revés (Inside Out)"). TMDB leaves the name empty when it is the
+ * original title, and so does its answer in that language, so the original title is used then.
+ * Nothing when TMDB sent no translations (a search) or has none in that language.
+ */
+function otherTitles(
+  kind: TmdbKind,
+  raw: TmdbTitle,
+  locale: Locale,
+  original: string | null,
+): Partial<Record<Locale, string>> | undefined {
+  const list = raw.translations?.translations;
+  if (!Array.isArray(list)) return undefined;
+  const other = otherLocale[locale];
+  const [language, region] = tmdbLanguage[other].split("-");
+  const entry = (list as TmdbTranslation[]).find(
+    (item) =>
+      isItem(item) && item.iso_639_1 === language && item.iso_3166_1 === region,
+  );
+  if (!entry) return undefined;
+  const data = isItem(entry.data) ? entry.data : undefined;
+  const name = kind === "movie" ? data?.title : data?.name;
+  const title =
+    (typeof name === "string" ? providerLineOrNull(name) : null) ?? original;
+  return title ? { [other]: title } : undefined;
+}
+
 /** The address of a poster path (`/name.jpg`), or null when the image proxy would not serve it. */
 function posterAddress(path: unknown): string | null {
   if (typeof path !== "string" || !path.startsWith("/")) return null;
@@ -232,10 +276,12 @@ export function mapTitle(
   // A search brings the numbers (`genre_ids`) and a title its list of genres; with neither, TMDB
   // did not say, which is not the same as "none".
   const genreIds = raw.genre_ids ?? raw.genres?.map((genre) => genre.id);
+  const titles = otherTitles(kind, raw, locale, original);
 
   return {
     type: classify(kind, raw),
     title,
+    ...(titles ? { titles } : {}),
     originalTitle: original && original !== title ? original : null,
     year: yearOf(kind === "movie" ? raw.release_date : raw.first_air_date),
     synopsis: overview ? { [locale]: overview } : {},

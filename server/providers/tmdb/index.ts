@@ -130,6 +130,8 @@ export function createTmdbProvider(http: HttpClient): MediaProvider {
         const raw = await http.getJson<TmdbTitle>(
           url(`/${parsed.kind}/${parsed.id}`, {
             language: tmdbLanguage[locale],
+            // The name in the other language comes in the same request (SAG-49).
+            append_to_response: "translations",
           }),
           { signal, schema: titleAnswer },
         );

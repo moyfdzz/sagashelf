@@ -269,6 +269,35 @@ describe("media search", () => {
     expect(found.rows).toHaveLength(1);
   });
 
+  it("finds the names in Spanish and English too, and follows a change of them (SAG-49)", async () => {
+    const media = await newMedia({
+      title: "Inside Out",
+      titles: { es: "Intensa-Mente", en: "Inside Out" },
+    });
+    const found = async (words: string) =>
+      (
+        await db.execute<{ title: string }>(
+          sql`select title from media_items
+              where search_vector @@ plainto_tsquery('simple', ${words})`,
+        )
+      ).rows.length;
+
+    expect(await found("intensa mente")).toBe(1);
+    await db.execute(
+      sql`update media_items set titles = '{"es":"Del revés"}' where id = ${media.id}`,
+    );
+    expect(await found("intensa")).toBe(0);
+    expect(await found("reves")).toBe(1);
+  });
+
+  it("tells the planner that removing accents is not cheap, so it uses the indexes (SAG-49)", async () => {
+    const { rows } = await db.execute<{ procost: number }>(
+      sql`select procost from pg_proc where proname = 'immutable_unaccent'`,
+    );
+
+    expect(rows.map((row) => Number(row.procost))).toEqual([1000]);
+  });
+
   it("finds a title despite a typo (trigram similarity)", async () => {
     await newMedia({ title: "Pokémon" });
     await newMedia({ title: "Cien años de soledad" });

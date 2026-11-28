@@ -206,7 +206,8 @@ function statusOf(status: string | undefined): MediaStatus {
 /**
  * One manga as a title of ours, or null when it is not a manga we may show. The text of a
  * description is in the languages MangaDex has it in, so both of ours are filled at once and a
- * second call for the other language is not needed.
+ * second call for the other language is not needed. The title of the other language is the one a
+ * visitor in that language would get, so a manga is found by both names once saved (SAG-49).
  */
 export function mapManga(
   raw: MangadexManga,
@@ -219,6 +220,8 @@ export function mapManga(
   if (!shownRatings.includes(rating)) return null;
   const title = chooseTitle(attributes, locale);
   if (!title) return null;
+  const otherLocale: Locale = locale === "es" ? "en" : "es";
+  const otherTitle = chooseTitle(attributes, otherLocale);
 
   const original = firstLine([
     ...Object.values(attributes.title ?? {}),
@@ -251,6 +254,7 @@ export function mapManga(
   return {
     type: "manga",
     title,
+    ...(otherTitle ? { titles: { [otherLocale]: otherTitle } } : {}),
     originalTitle: original && original !== title ? original : null,
     year: titleYear(attributes.year),
     synopsis: { ...(es ? { es } : {}), ...(en ? { en } : {}) },

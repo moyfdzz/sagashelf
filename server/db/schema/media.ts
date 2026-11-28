@@ -74,9 +74,10 @@ export const mediaItems = pgTable(
       .defaultNow(),
     // Titles without accents, in the 'simple' configuration so every language is treated
     // alike. `immutable_unaccent` is created in the first migration: the extension's own
-    // function is not allowed inside a generated column.
+    // function is not allowed inside a generated column. The Spanish and English names are in it
+    // too, so a title is found by its name in the other language (SAG-49).
     searchVector: tsvector("search_vector").generatedAlwaysAs(
-      sql`to_tsvector('simple', immutable_unaccent(coalesce(title, '') || ' ' || coalesce(original_title, '')))`,
+      sql`to_tsvector('simple', immutable_unaccent(coalesce(title, '') || ' ' || coalesce(original_title, '') || ' ' || coalesce(titles->>'es', '') || ' ' || coalesce(titles->>'en', '')))`,
     ),
     ...timestamps,
   },
@@ -99,7 +100,8 @@ export const mediaItems = pgTable(
       sql`${t.crossIds} jsonb_path_ops`,
     ),
     index("media_items_search_vector_idx").using("gin", t.searchVector),
-    // The fuzzy title indexes (pg_trgm) are in the `search_indexes` migration.
+    // The fuzzy title indexes (pg_trgm) are in the `search_indexes` migration, and those of the
+    // names in each language in the `search_titles_by_language` migration (SAG-49).
   ],
 );
 

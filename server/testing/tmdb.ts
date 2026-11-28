@@ -18,6 +18,18 @@ export const matrix = {
   original_language: "en",
 };
 
+/**
+ * What `append_to_response=translations` adds to a title, as TMDB sends it (read 2026-11-28): one
+ * entry per language and region, and an empty name where it is the original title.
+ */
+export const matrixTranslations = {
+  translations: [
+    { iso_3166_1: "US", iso_639_1: "en", data: { title: "", overview: "" } },
+    { iso_3166_1: "ES", iso_639_1: "es", data: { title: "Matrix (España)" } },
+    { iso_3166_1: "MX", iso_639_1: "es", data: { title: "Matrix" } },
+  ],
+};
+
 export const yourName = {
   id: 372058,
   title: "Your Name.",
@@ -135,11 +147,17 @@ export function tmdbHandlers(seen: SeenRequest[] = []) {
     }),
     http.get(`${tmdbBase}/movie/603`, ({ request }) => {
       record(request);
+      const append = new URL(request.url).searchParams.get(
+        "append_to_response",
+      );
       return HttpResponse.json({
         ...matrix,
         genre_ids: undefined,
         genres: [{ id: 28 }],
         status: "Released",
+        ...(append === "translations"
+          ? { translations: matrixTranslations }
+          : {}),
       });
     }),
     http.get(`${tmdbBase}/movie/999999`, ({ request }) => {

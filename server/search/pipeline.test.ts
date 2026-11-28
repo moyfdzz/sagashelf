@@ -31,6 +31,7 @@ function hit(overrides: Partial<LocalHit> = {}): LocalHit {
     type: "movie",
     title: "Dune",
     originalTitle: null,
+    titles: {},
     year: 2021,
     creators: [],
     synopsis: {},
@@ -141,6 +142,33 @@ describe("runSearch", () => {
     const response = await runSearch(deps, ask("the shining"));
 
     expect(response.results[0]).toMatchObject({ id: "l1" });
+  });
+
+  it("names the title of the other language that matched, on a title from the database only (SAG-49)", async () => {
+    const { deps } = setup({
+      searchLocal: vi.fn(async () => [
+        hit({
+          id: "l1",
+          title: "El resplandor",
+          titles: { es: "El resplandor", en: "The Shining" },
+          exact: true,
+          similarity: 1,
+        }),
+      ]),
+      providers: [
+        provider(
+          "tmdb",
+          vi.fn(async () => [media("The Shining Hour", "movie/2")]),
+        ),
+      ],
+    });
+
+    const response = await runSearch(deps, ask("the shining"));
+
+    expect(response.results.map((r) => [r.title, r.otherTitle])).toEqual([
+      ["El resplandor", { text: "The Shining", lang: "en" }],
+      ["The Shining Hour", undefined],
+    ]);
   });
 
   it("asks the providers when the database has too few good hits", async () => {

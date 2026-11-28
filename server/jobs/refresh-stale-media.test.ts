@@ -294,7 +294,10 @@ describe("refreshStaleMedia", () => {
   it("keeps a title whose seasons could not be fetched", async () => {
     mswServer.use(
       http.get(`${tmdbBase}/tv/1429`, ({ request }) =>
-        new URL(request.url).searchParams.has("append_to_response")
+        // Only the request of the seasons fails; the details ask for the translations (SAG-49).
+        (
+          new URL(request.url).searchParams.get("append_to_response") ?? ""
+        ).includes("season/")
           ? HttpResponse.json({}, { status: 500 })
           : HttpResponse.json({
               id: 1429,

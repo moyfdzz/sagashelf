@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-20
 - **Implementation:** Partial (SAG-15): movies, series and anime through TMDB. Books and manga wait for SAG-14, and the "search more sources" button for a second provider. See "How it was built" at the end.
-- **Tickets:** SAG-15, SAG-13, SAG-14, SAG-16, SAG-17
+- **Tickets:** SAG-15, SAG-13, SAG-14, SAG-16, SAG-17, SAG-49
 
 ## Context
 
@@ -115,3 +115,16 @@ Step 1 removed every combining mark. That is right for Latin accents, but in mos
 - **The words of the full text match are not folded by the database**, so the start of a word with `ł` or `ß` does not find a longer title there (the exact and similarity matches are folded). This is older than the change.
 - **More answers can come from the database alone**, now that it matches more: with five good hits the providers are not asked (step 2).
 - Checked on the UTF-8 locales of Postgres (libc `en_US.utf8` and `C.UTF-8`, builtin, ICU), which agree; the plain `C` locale does not fold capitals outside Latin.
+
+## Amendment (SAG-49, 2026-11-28): a title found by its name in the other language
+
+A person who remembers a title only in the other language of the site can type it and still find it, and the result says why it came out.
+
+- **What TMDB already did** (asked on 2026-11-28 from a local preview): its search matches translated names and answers in the language asked, so `Intensamente` with the site in English found _Inside Out_ and `Money Heist` in Spanish found _La casa de papel_. What was missing was our own database, which is asked first and answers alone with five good hits, and any sign of why a result came out.
+- **The names are saved in both languages.** A TMDB title opened by its id asks `append_to_response=translations` in the same request, and keeps the name of `es-MX` or `en-US` for the other language (an empty name is the original title, as TMDB's own answer in that language gives it; the Spanish of Spain is not used). A MangaDex manga keeps the name a visitor in the other language would get. Details in [ADR-017](017-media-pages-and-image-proxy.md).
+- **The database matches them** (migration `0048`): the generated `search_vector` also holds `titles->>'es'` and `titles->>'en'`, changed in place with `ALTER COLUMN ... SET EXPRESSION` (Postgres 17 and later), which rewrites the table and rebuilds its index. Drizzle wrote a `DROP` and an `ADD` instead, which would have lost the index. Two trigram indexes cover each name, and `searchLocal` repeats their expressions for the exact, similarity and fuzzy matches.
+- **The planner now uses the indexes.** It took `immutable_unaccent` for cheap and read the whole table: on Postgres 18 with 1,000 to 50,000 synthetic titles, 16 to 267 ms against 2 to 11 ms with the indexes forced. `main` did it too (5,000 titles: 40 ms against 3), and the two new names made it worse. The migration sets the function's `COST` to 1000; then the plan used the indexes at every size tried, up to 300,000, at the times of the forced plan. The `EXPLAIN` test uses 5,000 titles, a size where the old cost read the table. The cost is the function's, so it also reaches the other queries that call it (the saga search, the title filter of the library): they can only lean more toward an index, and their tests pass, but their plans were not measured.
+- **The parentheses.** A title from our database carries its name in the other language when that is the one the query matched (`matchedOtherTitle`): the same text, every word starting a word of the name, or a trigram similarity of 0.3 or more, and better than the title shown and the original title. It is not shown when it equals the original title, which is already under the title. The title shown stays the one of the visitor's language: _Inside Out (Intensa-Mente)_. A title that only a provider sent has no name in the other language, so it shows none.
+- **The empty name is the original title**, as TMDB's own answer gives it: for 41 titles (the trending ones and 18 first made in Korean, French, Japanese, Italian, German, Danish or Hindi), the name taken from the translations equalled the title TMDB answers in that language in 80 of 82 cases; the other 2 had no entry for `es-MX` and keep no name, so the first visit in Spanish fills it (read 2026-11-28).
+- **Checked on real data** (2026-11-28): 28 TMDB titles (fixed ones and the week's trending) and 12 MangaDex manga, opened half in each language into a local Postgres, then searched by the name of the other language. All 40 came first. The name differed from the title shown and the original title in 10, and those 10 showed it in parentheses.
+- Titles saved before keep one name until the refresh job fills the language they lack, which it already did (ADR-017).

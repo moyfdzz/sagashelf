@@ -256,10 +256,18 @@ describe("mapManga", () => {
     expect(mapManga(berserk, "en")?.title).toBe("Berserk");
   });
 
+  it("keeps the title of the other language, as a visitor in it would get it (SAG-49)", () => {
+    expect(mapManga(berserk, "es")?.titles).toEqual({ en: "Berserk" });
+    expect(mapManga(berserk, "en")?.titles).toEqual({
+      es: "Berserk (edición en español)",
+    });
+  });
+
   it("maps a manga: authors once, the cover, the status and both descriptions", () => {
     expect(mapManga(berserk, "en")).toEqual({
       type: "manga",
       title: "Berserk",
+      titles: { es: "Berserk (edición en español)" },
       originalTitle: null,
       year: 1989,
       synopsis: {

@@ -114,13 +114,21 @@ describe("the TMDB provider (contract)", () => {
     expect(seen[0].url.searchParams.get("api_key")).toBeNull();
   });
 
-  it("gets one title by its id, with its status", async () => {
-    const provider = setup();
+  it("gets one title by its id, with its status and its name in the other language", async () => {
+    const seen: SeenRequest[] = [];
+    const provider = setup(seen);
 
     const item = await provider.getById("movie/603", { locale: "es" });
 
+    // One request brings the translations too (SAG-49).
+    expect(seen).toHaveLength(1);
+    expect(seen[0].url.searchParams.get("append_to_response")).toBe(
+      "translations",
+    );
     expect(item).toMatchObject({
       title: "Matrix",
+      // TMDB leaves the English name empty: it is the original title.
+      titles: { en: "The Matrix" },
       type: "movie",
       status: "finished",
       externalId: { provider: "tmdb", id: "movie/603" },

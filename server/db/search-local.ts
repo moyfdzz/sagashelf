@@ -13,6 +13,8 @@ export type LocalHit = {
   /** In the language of the visitor when we hold it. */
   title: string;
   originalTitle: string | null;
+  /** The names in Spanish and English we hold, to tell which one the query matched (SAG-49). */
+  titles: LocalizedText;
   year: number | null;
   creators: string[];
   synopsis: LocalizedText;
@@ -46,8 +48,9 @@ export function toTsQuery(form: string): string {
  * The database folds the query and the titles with the same function, without capitals or Latin
  * accents, and looks for each form of `localQueryForms`. Exact titles first, then the closest,
  * then the most popular. Titles that people made themselves (`custom`) are private and never come
- * out of here. The title that comes back is the one in `locale`; what is matched is still `title`
- * and `original_title`. `query` is the text as it was typed. `viewerId` is who searches (null for
+ * out of here. The title that comes back is the one in `locale`; what is matched is `title`,
+ * `original_title` and the names in Spanish and English (SAG-49), so a title is found by its name in
+ * the other language. `query` is the text as it was typed. `viewerId` is who searches (null for
  * a visitor): an adult title comes out only for a person who turned adult material on (SAG-70).
  * The answer is never kept in the shared cache, which holds only what the providers send.
  */
@@ -75,11 +78,15 @@ export async function searchLocal(
   );
   const title = sql`immutable_unaccent(lower(m.title))`;
   const original = sql`immutable_unaccent(lower(coalesce(m.original_title, '')))`;
+  const spanish = sql`immutable_unaccent(lower(coalesce(m.titles->>'es', '')))`;
+  const english = sql`immutable_unaccent(lower(coalesce(m.titles->>'en', '')))`;
   const anyWanted = sql.join(wanted, sql`, `);
   const closeness = sql.join(
     wanted.flatMap((form) => [
       sql`similarity(${title}, ${form})`,
       sql`similarity(${original}, ${form})`,
+      sql`similarity(${spanish}, ${form})`,
+      sql`similarity(${english}, ${form})`,
     ]),
     sql`, `,
   );
@@ -88,15 +95,18 @@ export async function searchLocal(
     wanted.flatMap((form) => [
       sql`immutable_unaccent(lower(m.title)) % ${form}`,
       sql`immutable_unaccent(lower(m.original_title)) % ${form}`,
+      sql`immutable_unaccent(lower(m.titles->>'es')) % ${form}`,
+      sql`immutable_unaccent(lower(m.titles->>'en')) % ${form}`,
     ]),
     sql` OR `,
   );
 
   const { rows } = await db.execute(sql`
     SELECT m.id, m.type::text AS type, ${localizedTitleSql("m", locale)} AS title,
-           m.original_title, m.year, m.creators, m.synopsis,
+           m.original_title, m.titles, m.year, m.creators, m.synopsis,
            m.image_url, m.popularity, e.provider::text AS provider, e.external_id,
-           (${title} IN (${anyWanted}) OR ${original} IN (${anyWanted})) AS exact,
+           (${title} IN (${anyWanted}) OR ${original} IN (${anyWanted})
+             OR ${spanish} IN (${anyWanted}) OR ${english} IN (${anyWanted})) AS exact,
            GREATEST(${closeness}) AS similarity
     FROM media_items m
     JOIN LATERAL (
@@ -116,6 +126,7 @@ export async function searchLocal(
     type: row.type as MediaKind,
     title: String(row.title),
     originalTitle: (row.original_title as string | null) ?? null,
+    titles: (row.titles as LocalizedText | null) ?? {},
     year: (row.year as number | null) ?? null,
     creators: (row.creators as string[] | null) ?? [],
     synopsis: (row.synopsis as LocalizedText | null) ?? {},
