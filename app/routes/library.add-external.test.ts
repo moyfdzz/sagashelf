@@ -297,10 +297,32 @@ describe("adding a title that a search found", () => {
     })) as Response;
 
     expect(response.status).toBe(303);
-    expect(response.headers.get("Location")).toContain("/sign-in");
+    expect(response.headers.get("Location")).toBe(
+      `/sign-in?redirectTo=${encodeURIComponent("/search?q=pitt")}`,
+    );
     expect(mocks.importMedia).not.toHaveBeenCalled();
     expect(mocks.addEntry).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["is not a full address", "search?q=pitt"],
+    ["is a page of another site", "https://evil.example/search?q=pitt"],
+  ])(
+    "sends a visitor back to the search, never to this POST-only address, when the Referer %s (SAG-291)",
+    async (_case, referer) => {
+      mocks.getOptionalUser.mockResolvedValue(null);
+
+      const response = (await send(fields, {
+        ...fetchHeaders,
+        Referer: referer,
+      })) as Response;
+
+      expect(response.status).toBe(303);
+      expect(response.headers.get("Location")).toBe(
+        `/sign-in?redirectTo=${encodeURIComponent("/search")}`,
+      );
+    },
+  );
 
   it("refuses a form sent from another site, before looking at the session", async () => {
     expect(

@@ -208,7 +208,7 @@ describe("adding a title to the library", () => {
     )) as Response;
 
     expect(response.headers.get("Location")).toBe(
-      `/sign-in?redirectTo=${encodeURIComponent("/library/add")}`,
+      `/sign-in?redirectTo=${encodeURIComponent("/search")}`,
     );
   });
 

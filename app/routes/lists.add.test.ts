@@ -114,7 +114,13 @@ describe("adding a title to a list from its page (SAG-113)", () => {
       Referer: "https://evil.example/x",
     })) as Response;
 
-    expect(result.headers.get("Location")).toBe("http://localhost/lists/add");
+    expect(result.headers.get("Location")).toBe("http://localhost/lists");
+  });
+
+  it("sends a form without a Referer to the lists, never to this POST-only address (SAG-291)", async () => {
+    const result = (await submit()) as Response;
+
+    expect(result.headers.get("Location")).toBe("http://localhost/lists");
   });
 
   it("sends a session that ran out to sign in, before the limit and the database", async () => {
@@ -123,6 +129,9 @@ describe("adding a title to a list from its page (SAG-113)", () => {
     const result = (await submit()) as Response;
 
     expect(result.status).toBe(303);
+    expect(result.headers.get("Location")).toBe(
+      `/sign-in?redirectTo=${encodeURIComponent("/lists")}`,
+    );
     expect(mocks.limit).not.toHaveBeenCalled();
     expect(mocks.addListItem).not.toHaveBeenCalled();
   });

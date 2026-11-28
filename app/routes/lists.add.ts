@@ -37,7 +37,9 @@ export async function action(args: Route.ActionArgs) {
   }
 
   const user = await getOptionalUser(args);
-  if (!user) return redirectDocument(signInPath(cameFrom(request)), 303);
+  if (!user) {
+    return redirectDocument(signInPath(cameFrom(request, "/lists")), 303);
+  }
 
   const limited = await rateLimit(
     getWriteLimiter(),
@@ -65,5 +67,8 @@ export async function action(args: Route.ActionArgs) {
   }
   if (!result.ok)
     throw data({ error: result.error }, { status: result.status });
-  return redirect(cameFrom(request), { status: 303, headers: privateHeaders });
+  return redirect(cameFrom(request, "/lists"), {
+    status: 303,
+    headers: privateHeaders,
+  });
 }

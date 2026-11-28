@@ -18,6 +18,7 @@ import { readForm } from "~server/http/body";
 import { searchBackPath } from "~server/search/path";
 import { getDb, getMediaProviders, getWriteLimiter } from "~server/runtime-env";
 import { privateHeaders } from "~server/http/cache";
+import { asksForData, cameFrom } from "~server/http/came-from";
 import { checkWrite } from "~server/http/write-guard";
 
 // The form has a provider and an id. Anything bigger is not from the search.
@@ -28,14 +29,6 @@ type ErrorCode = "invalid_request" | "not_found" | "unavailable";
 
 const fail = (error: ErrorCode, status: number) =>
   data({ ok: false as const, error }, { status, headers: privateHeaders });
-
-/**
- * A form that the search sends with JavaScript is a `fetch`, and its answer is data: the result
- * changes in place. The same form without JavaScript is a document, and the person goes to their
- * entry. `Sec-Fetch-Dest` says which, and only the first is `empty`.
- */
-const asksForData = (request: Request) =>
-  request.headers.get("Sec-Fetch-Dest") === "empty";
 
 // Only the button of a search result adds a title this way, with a POST.
 export function loader() {
@@ -62,10 +55,7 @@ export async function action(args: Route.ActionArgs) {
 
   const user = await getOptionalUser(args);
   if (!user) {
-    return redirectDocument(
-      signInPath(request.headers.get("Referer") ?? request.url),
-      303,
-    );
+    return redirectDocument(signInPath(cameFrom(request, "/search")), 303);
   }
 
   const limited = await rateLimit(
