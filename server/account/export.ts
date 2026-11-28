@@ -251,6 +251,11 @@ export async function exportAccount(
         notifyNewEpisodes: libraryEntries.notifyNewEpisodes,
         // When the person marked the title as a favorite, or null (SAG-112).
         favoritedAt: libraryEntries.favoritedAt,
+        // The place of a favorite pinned to the profile, from 1 to 12, or null (SAG-275). Stored
+        // from 0, written from 1 so the file reads like the profile.
+        favoriteRank: sql<
+          number | null
+        >`(${libraryEntries.favoriteRank} + 1)::int`,
         createdAt: libraryEntries.createdAt,
       })
       .from(libraryEntries)

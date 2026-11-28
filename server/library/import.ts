@@ -6,6 +6,7 @@ import {
   type KnownTitle,
 } from "../db/import";
 import type { ProfileDb } from "../db/profile";
+import { hasPinnedFavorites } from "../db/favorite-places";
 import { enqueueImport } from "../db/import-queue";
 import { titleFetchesPerDay } from "../db/title-budget";
 import type { MediaProvider } from "../providers/types";
@@ -26,6 +27,19 @@ type Classified = {
   toFetch: { key: string; entry: ImportEntry }[];
   skipped: Skipped[];
 };
+
+/** The file without the places of its pinned favorites: they stay favorites, not pinned. */
+const withoutPlaces = (parsed: ParsedImport): ParsedImport => ({
+  ...parsed,
+  entries: parsed.entries.map((item) => ({
+    ...item,
+    entry: { ...item.entry, favoriteRank: null },
+  })),
+  toMatch: parsed.toMatch.map((item) => ({
+    ...item,
+    entry: { ...item.entry, favoriteRank: null },
+  })),
+});
 
 /** Sorts the entries of a file by what an import would do with each. One query. */
 async function classify(
@@ -158,7 +172,13 @@ export async function runImport(
   options: { replace: boolean; keepVisibility?: boolean; locale: "es" | "en" },
 ): Promise<ImportResult> {
   const { db, providers } = deps;
-  const sorted = await classify(db, userId, parsed, providers);
+  // The places of pinned favorites in the file count only for a person who has pinned none when the
+  // file is sent, such as a backup restored into a new account (SAG-275, ADR-069). Decided once
+  // here, because the titles of the queue are written later, in several statements.
+  const file = (await hasPinnedFavorites(db, userId))
+    ? withoutPlaces(parsed)
+    : parsed;
+  const sorted = await classify(db, userId, file, providers);
   const keepVisibility = options.keepVisibility ?? false;
   const skipped = [...sorted.skipped];
 
@@ -172,7 +192,7 @@ export async function runImport(
   // Every entry that is not in the library has a place, so the list keeps a stable order.
   let next = 0;
   const position = () => next++;
-  const pending = [...sorted.toFetch, ...parsed.toMatch].map(({ entry }) => ({
+  const pending = [...sorted.toFetch, ...file.toMatch].map(({ entry }) => ({
     position: position(),
     title: entry.title,
     entry,
@@ -186,8 +206,7 @@ export async function runImport(
     replace: options.replace,
     keepVisibility,
     locale: options.locale,
-    total:
-      parsed.entries.length + parsed.toMatch.length + parsed.skipped.length,
+    total: file.entries.length + file.toMatch.length + file.skipped.length,
     written: { added: written.added, replaced: written.replaced, kept },
     pending,
     skipped: left,

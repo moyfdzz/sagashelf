@@ -50,6 +50,11 @@ export const libraryEntries = pgTable(
     // When the person marked this title as one of their favorites (SAG-112, ADR-064), or null when
     // it is not one. A time rather than a yes or no, so the profile can show the newest first.
     favoritedAt: timestamp("favorited_at", { withTimezone: true }),
+    // Where a favorite the person pinned shows on their profile (SAG-275, ADR-069): 0 to 11, from
+    // the first. Null for a favorite that is not pinned, and always for an entry that is not one.
+    // Unique per person through `library_entries_user_favorite_rank_unique` (migration 0046), a
+    // constraint checked at the end of each statement so a move can swap two places.
+    favoriteRank: smallint("favorite_rank"),
     ...timestamps,
   },
   (t) => [
@@ -76,6 +81,11 @@ export const libraryEntries = pgTable(
     check(
       "library_entries_notes_length_check",
       sql`char_length(${t.notes}) <= 2000`,
+    ),
+    // Only a favorite has a place on the profile, and there are 12 places (SAG-275).
+    check(
+      "library_entries_favorite_rank_check",
+      sql`${t.favoriteRank} is null or (${t.favoriteRank} between 0 and 11 and ${t.favoritedAt} is not null)`,
     ),
     index("library_entries_user_status_idx").on(t.userId, t.status),
     // Partial index: the favorites of one person, newest first, without reading the rest.

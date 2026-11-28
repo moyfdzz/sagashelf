@@ -360,6 +360,7 @@ describe("favorites in the export and the import", () => {
     visibility: "private",
     notifyNewEpisodes: true,
     favoritedAt,
+    favoriteRank: null,
     viewings: [],
   });
 

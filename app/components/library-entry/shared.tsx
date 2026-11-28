@@ -19,6 +19,7 @@ export type ErrorCode =
   | "not_completed"
   | "viewings_limit"
   | "conflict"
+  | "pins_full"
   | "generic";
 
 export type Field =

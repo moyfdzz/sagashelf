@@ -704,7 +704,7 @@
       "google": "Inicio con Google: si eliges esta opción, Google comparte con Clerk tu correo, tu nombre y tu foto de perfil. No accedemos a nada más de tu cuenta de Google.",
       "profile": "Perfil: el nombre para mostrar, la biografía, el idioma, tu nivel de privacidad, tu zona horaria si la eliges y la foto que elijas. Antes de enviar una foto, tu navegador la recorta y la reduce, lo que también quita datos que el archivo puede llevar, como el lugar donde se tomó.",
       "adultContent": "Contenido para adultos: si en Ajustes confirmas que tienes 18 años o más y enciendes el manga erótico, guardamos la fecha en que lo hiciste; si lo apagas, la borramos. Mientras está apagado, tus títulos eróticos se ocultan pero no se borran. Va en tu exportación de datos.",
-      "library": "Biblioteca: por cada título que guardas, su estado, tu progreso, tu puntuación, las fechas en que lo empezaste y lo terminaste, cuántas veces lo has vuelto a ver, tus notas, si lo marcaste como favorito y cuándo, y un nivel de visibilidad (privado de forma predeterminada). Si cambias el nivel de una entrada, la verán las personas que ese nivel permita (consulta «Quién ve tu perfil»). Tus notas no las ve nadie más.",
+      "library": "Biblioteca: por cada título que guardas, su estado, tu progreso, tu puntuación, las fechas en que lo empezaste y lo terminaste, cuántas veces lo has vuelto a ver, tus notas, si lo marcaste como favorito y cuándo, el lugar en que lo fijaste en tu perfil, y un nivel de visibilidad (privado de forma predeterminada). Si cambias el nivel de una entrada, la verán las personas que ese nivel permita (consulta «Quién ve tu perfil»). Tus notas no las ve nadie más.",
       "favorites": "Favoritos del sitio: las entradas con visibilidad pública de personas con perfil público cuentan, sin nombre, en las listas de Tendencias, y un título solo aparece cuando al menos 3 personas coinciden. Si cambias la visibilidad de una entrada, el nivel de tu perfil o borras tu cuenta, dejas de contar en un máximo de una hora.",
       "viewings": "Historial de visualizaciones: las fechas y las notas de cada vez que viste un título, si decides anotarlas.",
       "activity": "Actividad: cuando empiezas, avanzas, terminas, abandonas o calificas un título, guardamos ese evento (qué pasó, el título, tu progreso o la calificación y la fecha) para el feed. En la pestaña Siguiendo lo ven quienes te siguen; en la pestaña Todos lo ve cualquier persona con sesión iniciada, pero solo si tu perfil, la entrada y el evento son públicos y tu cuenta tiene más de 24 horas. Para que deje de aparecer en Todos, haz más privada la entrada o tu perfil. Una reseña sigue su propio nivel, como en la página del título: si es visible para todas las personas, aparece en Todos aunque la entrada o tu perfil sean privados, salvo con Privacidad total; para quitarla de Todos, cambia el nivel de la reseña. Lo puede ver quien permita el nivel más estricto entre la entrada y tu perfil, y si después haces más privado alguno de los dos, deja de verse. Tus notas nunca van en él, y lo que importas desde un archivo no genera actividad. Se borra al quitar el título de tu biblioteca o al eliminar tu cuenta, y va en tu exportación de datos.",
@@ -1041,7 +1041,14 @@
       "rewatched_read": "Empezaste de nuevo desde el principio.",
       "rewatch_read": "Volver a leerlo",
       "rewatchHint_read": "Guarda esta vez en tu historial y empieza de nuevo desde el principio.",
-      "review": "Tu reseña de este título"
+      "review": "Tu reseña de este título",
+      "pin": {
+        "add": "Fijar en mi perfil",
+        "remove": "Quitar de mi perfil",
+        "pin_on": "Se fijó en tu perfil.",
+        "pin_off": "Ya no está fijado en tu perfil.",
+        "order": "Ordenar los fijados"
+      }
     },
     "errors": {
       "summary": "Revisa los campos marcados.",
@@ -1052,8 +1059,27 @@
       "not_completed": "Solo puedes volver a ver un título completado.",
       "viewings_limit": "Llegaste al máximo de veces que se pueden guardar para este título.",
       "conflict": "Esta entrada cambió mientras la editabas, y no guardamos nada para no pisar ese cambio. Revisa la página e inténtalo de nuevo.",
+      "pins_full": "Ya tienes 12 favoritos fijados en tu perfil. Quita uno en «Ordenar los fijados» para fijar este.",
       "generic": "No pudimos guardar los cambios. Inténtalo de nuevo.",
       "not_completed_read": "Solo puedes volver a leer un título completado."
+    },
+    "pinned": {
+      "title": "Favoritos fijados en tu perfil",
+      "back": "Volver a la biblioteca",
+      "intro_one": "Tu perfil muestra primero {{count}} favorito fijado en el orden que elijas, y después los que marcaste más recientemente. Cada uno se ve solo para quien puede ver esa entrada.",
+      "intro_other": "Tu perfil muestra primero hasta {{count}} favoritos fijados en el orden que elijas, y después los que marcaste más recientemente. Cada uno se ve solo para quien puede ver esa entrada.",
+      "empty": "Aún no fijas ningún favorito: tu perfil muestra los que marcaste más recientemente. Para fijar uno, abre el título en tu biblioteca y elige «Fijar en mi perfil».",
+      "hidden": "Título para adultos oculto",
+      "place": "{{place}}.",
+      "up": "Subir {{name}}",
+      "down": "Bajar {{name}}",
+      "unpin": "Quitar {{name}} de tu perfil",
+      "notices": {
+        "moved": "Se guardó el nuevo orden.",
+        "unpinned": "Ya no está fijado en tu perfil. Sigue en tus favoritos.",
+        "gone": "Ese favorito ya no está fijado: cambió en otra pestaña. Este es el orden guardado.",
+        "conflict": "Tus fijados cambiaron al mismo tiempo en otra pestaña, y no guardamos nada. Revisa el orden e inténtalo de nuevo."
+      }
     }
   },
   "report": {

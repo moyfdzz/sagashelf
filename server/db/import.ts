@@ -74,6 +74,11 @@ export type EntryToWrite = {
   notifyNewEpisodes: boolean;
   /** Used only when the entry is new, like the visibility; an existing entry keeps its own (SAG-112). */
   favoritedAt: string | null;
+  /**
+   * The place of the favorite on the profile, from 0 (SAG-275). Used only when the entry is new and
+   * no other entry of the person holds that place; an existing entry keeps its own.
+   */
+  favoriteRank: number | null;
   viewings: {
     startedOn: string | null;
     finishedOn: string | null;
@@ -111,6 +116,7 @@ export async function writeEntries(
       visibility: entry.visibility,
       notify_new_episodes: entry.notifyNewEpisodes,
       favorited_at: entry.favoritedAt,
+      favorite_rank: entry.favoriteRank,
       viewings: entry.viewings.map((viewing) => ({
         started_on: viewing.startedOn,
         finished_on: viewing.finishedOn,
@@ -126,22 +132,40 @@ export async function writeEntries(
     : sql`DO NOTHING`;
   const { rows } = (await db.execute(sql`
     WITH input AS (
-      SELECT * FROM jsonb_to_recordset(${payload}::jsonb) AS x(
+      SELECT x.*,
+             -- A file edited by hand can give two entries one place: the first new one by id keeps
+             -- it. An entry the person already has keeps its own place, so it takes no turn.
+             row_number() OVER (
+               PARTITION BY x.favorite_rank, EXISTS (
+                 SELECT 1 FROM library_entries had
+                 WHERE had.user_id = ${userId}::uuid AND had.media_id = x.media_id
+               )
+               ORDER BY x.media_id
+             ) AS rank_turn
+      FROM jsonb_to_recordset(${payload}::jsonb) AS x(
         media_id uuid, status text, progress int, progress_unit text, progress_total int,
         score int, started_at date, finished_at date, notes text, visibility text,
-        notify_new_episodes boolean, favorited_at timestamptz, viewings jsonb
+        notify_new_episodes boolean, favorited_at timestamptz, favorite_rank int, viewings jsonb
       )
     ),
     written AS (
       INSERT INTO library_entries
         (user_id, media_id, status, progress, progress_unit, progress_total, score, started_at,
-         finished_at, notes, visibility, notify_new_episodes, favorited_at)
+         finished_at, notes, visibility, notify_new_episodes, favorited_at, favorite_rank)
       SELECT ${userId}::uuid, media_id, status::library_status, progress, progress_unit,
              progress_total, score, started_at, finished_at, notes, visibility::privacy_level,
              coalesce(notify_new_episodes, true),
              -- A time from the future in a file edited by hand would keep the title first forever.
              -- Not least(): it skips a null and would mark every entry of the file.
-             CASE WHEN favorited_at > now() THEN now() ELSE favorited_at END
+             CASE WHEN favorited_at > now() THEN now() ELSE favorited_at END,
+             -- A place on the profile only for a favorite, and only while no entry of the person
+             -- holds it: a queued import writes in several statements (SAG-275).
+             CASE WHEN favorited_at IS NOT NULL AND favorite_rank IS NOT NULL AND rank_turn = 1
+                    AND NOT EXISTS (
+                      SELECT 1 FROM library_entries held
+                      WHERE held.user_id = ${userId}::uuid AND held.favorite_rank = input.favorite_rank
+                    )
+                  THEN favorite_rank END
       FROM input
       ON CONFLICT ON CONSTRAINT library_entries_user_media_unique ${onConflict}
       RETURNING id, media_id, (xmax = 0) AS added

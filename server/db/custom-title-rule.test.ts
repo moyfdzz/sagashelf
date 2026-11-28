@@ -80,6 +80,8 @@ const ownRowsOnly = [
   "account/export.ts",
   "db/episode-alerts.ts",
   "db/erase-user.ts",
+  // The favorites the person pinned, read only by themselves to order them (SAG-275).
+  "db/favorite-places.ts",
   // The number of titles of the person's own lists, which hold their own custom titles too.
   "db/lists.ts",
   "db/next-episodes.ts",

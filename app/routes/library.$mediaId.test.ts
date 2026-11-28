@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   rewatchEntry: vi.fn(),
   setEntryNotifyNewEpisodes: vi.fn(),
   setEntryFavorite: vi.fn(),
+  pinFavorite: vi.fn(),
+  unpinFavorite: vi.fn(),
   listViewings: vi.fn(),
   listsForTitle: vi.fn(),
   addViewing: vi.fn(),
@@ -36,6 +38,10 @@ vi.mock("~server/db/library", () => ({
 }));
 vi.mock("~server/db/favorites", () => ({
   setEntryFavorite: mocks.setEntryFavorite,
+}));
+vi.mock("~server/db/favorite-places", () => ({
+  pinFavorite: mocks.pinFavorite,
+  unpinFavorite: mocks.unpinFavorite,
 }));
 vi.mock("~server/db/list-items", () => ({
   listsForTitle: mocks.listsForTitle,
@@ -79,6 +85,7 @@ const stored = {
   version: "2026-11-01 10:00:00.123456",
   notifyNewEpisodes: true,
   favorite: false,
+  pinned: false,
   updatedAt: new Date(),
 };
 
@@ -96,6 +103,8 @@ beforeEach(() => {
   mocks.rewatchEntry.mockReset().mockResolvedValue("saved");
   mocks.setEntryNotifyNewEpisodes.mockReset().mockResolvedValue(true);
   mocks.setEntryFavorite.mockReset().mockResolvedValue(true);
+  mocks.pinFavorite.mockReset().mockResolvedValue("saved");
+  mocks.unpinFavorite.mockReset().mockResolvedValue("saved");
   mocks.listViewings.mockReset().mockResolvedValue([]);
   mocks.listsForTitle.mockReset().mockResolvedValue([]);
   mocks.addViewing.mockReset().mockResolvedValue("ok");
@@ -848,6 +857,93 @@ describe("the favorite mark of a title (SAG-112)", () => {
       302,
     );
     expect(mocks.setEntryFavorite).not.toHaveBeenCalled();
+  });
+});
+
+describe("pinning a favorite to the profile (SAG-275)", () => {
+  type Answer = {
+    data: Record<string, unknown>;
+    init?: { status?: number; headers?: Record<string, string> };
+  };
+  const pin = (value: string) =>
+    send({ intent: "pin", pin: value }) as unknown as Promise<Answer>;
+
+  it("gives the page whether the entry is pinned", async () => {
+    mocks.getEntry.mockResolvedValue({
+      ...stored,
+      favorite: true,
+      pinned: true,
+    });
+    const loaded = (await load()) as unknown as { entry: { pinned: boolean } };
+
+    expect(loaded.entry.pinned).toBe(true);
+  });
+
+  it("pins it for the person of the session and the title of the page, and says so", async () => {
+    const result = await pin("on");
+
+    expect(mocks.pinFavorite).toHaveBeenCalledWith(
+      { fake: "database" },
+      "user-1",
+      mediaId,
+    );
+    expect(mocks.unpinFavorite).not.toHaveBeenCalled();
+    expect(result.data).toMatchObject({ ok: true, saved: "pin_on" });
+    expect(result.init?.headers?.["Cache-Control"]).toBe("private, no-store");
+  });
+
+  it.each(["saved", "missing"] as const)(
+    "unpins it, and an unpin of one that is not pinned (%s) is what was asked for",
+    async (outcome) => {
+      mocks.unpinFavorite.mockResolvedValue(outcome);
+
+      const result = await pin("off");
+
+      expect(mocks.unpinFavorite).toHaveBeenCalledWith(
+        { fake: "database" },
+        "user-1",
+        mediaId,
+      );
+      expect(mocks.pinFavorite).not.toHaveBeenCalled();
+      expect(result.data).toMatchObject({ ok: true, saved: "pin_off" });
+    },
+  );
+
+  it.each([
+    ["full", "pins_full"],
+    ["missing", "conflict"],
+    ["conflict", "conflict"],
+  ] as const)("says why a pin was not saved (%s)", async (outcome, error) => {
+    mocks.pinFavorite.mockResolvedValue(outcome);
+
+    const result = await pin("on");
+
+    expect(result.init?.status).toBe(409);
+    expect(result.data).toMatchObject({
+      ok: false,
+      errors: { form: error },
+    });
+  });
+
+  it.each([
+    ["no value", {}],
+    ["a yes written out", { pin: "true" }],
+    ["a place in the form", { pin: "on", place: "1" }],
+  ])("refuses %s and pins nothing", async (_name, extra) => {
+    expect(await statusOf(send({ intent: "pin", ...extra }))).toBe(400);
+    expect(mocks.pinFavorite).not.toHaveBeenCalled();
+    expect(mocks.unpinFavorite).not.toHaveBeenCalled();
+  });
+
+  it("is refused from another site and over the limit", async () => {
+    expect(
+      await statusOf(
+        send({ intent: "pin", pin: "on" }, { Origin: "https://evil.example" }),
+      ),
+    ).toBe(403);
+    mocks.limit.mockResolvedValue({ success: false });
+    expect(await statusOf(send({ intent: "pin", pin: "on" }))).toBe(429);
+    expect(mocks.pinFavorite).not.toHaveBeenCalled();
   });
 });
 

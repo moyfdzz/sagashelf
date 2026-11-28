@@ -661,6 +661,18 @@ describe("the favorites of a profile (SAG-112)", () => {
     expect(html).toContain('aria-label="Ver todos: Favoritos"');
   });
 
+  it("link the owner, and only the owner, to the page that orders the pinned ones (SAG-275)", async () => {
+    const own = await render(
+      profile({ ...withFavorites(3), you: { kind: "owner" } }),
+    );
+    const other = await render(profile(withFavorites(3)));
+
+    expect(own).toMatch(
+      /<a href="\/library\/favorites\/order"[^>]*>Ordenar los fijados<\/a>/,
+    );
+    expect(other).not.toContain("/library/favorites/order");
+  });
+
   it("are not drawn while the viewer may see none", async () => {
     const html = await render(profile(withFavorites(0)));
 

@@ -32,7 +32,7 @@ Decided with the owner on 2026-11-22.
 ## Consequences
 
 - A favorite is read twice in the library and the profile queries (once per section); the numbers stay small (12 a section, 24 a page).
-- A person who wants to choose the order of their profile cannot yet. It would be a new nullable column (`favorite_rank`, 1 to 12, unique per person): the profile would show the ranked ones first and fill the rest by `favorited_at`. The column of this ADR does not stand in its way.
+- A person who wants to choose the order of their profile cannot yet. It would be a new nullable column (`favorite_rank`, 1 to 12, unique per person): the profile would show the ranked ones first and fill the rest by `favorited_at`. The column of this ADR does not stand in its way. Done by [ADR-069](069-pinned-favorites.md) (SAG-275), with places from 0.
 - Erasing the account erases the entries, and the mark with them.
 
 ## Open questions
