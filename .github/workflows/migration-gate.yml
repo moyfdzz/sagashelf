@@ -1,0 +1,53 @@
+name: Migration gate
+
+# Sets the commit status "Migrations applied to production" on the head of every pull request:
+# green when it changes nothing under drizzle/, pending when it does, until the workflow Database
+# migrations applies that commit's drizzle/ to production and turns it green (SAG-293, ADR-070).
+# The ruleset of main requires that status, so a migration cannot be merged, and so deployed by
+# Workers Builds, before it is in production. It never turns a green status back.
+#
+# pull_request_target, not pull_request: a pull_request run started by Dependabot (or from a fork)
+# gets a read-only token whatever `permissions` says, and could never set the status. This trigger
+# runs main's version of this file and of the script, with main checked out. NEVER check out or run
+# the code of the pull request here: the token can write statuses. The pull request is only read
+# through the API (its list of files).
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migration-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  HUSKY: "0"
+
+jobs:
+  gate:
+    name: Migration gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    steps:
+      # main (the base branch), never the pull request.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The branch name goes through an env var, never straight into the script.
+      - run: npx tsx scripts/migration-gate.ts pr
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}

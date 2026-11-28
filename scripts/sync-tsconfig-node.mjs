@@ -29,6 +29,8 @@ const rootFiles = [
   "scripts/check-staging-build.ts",
   // The steps of the migration workflow (SAG-267).
   "scripts/migration-report.ts",
+  // The status that keeps a pull request with a migration from merging early (SAG-293).
+  "scripts/migration-gate.ts",
   // `npm run db:migrate` (SAG-204).
   "scripts/db-migrate.ts",
 ];

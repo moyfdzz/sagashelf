@@ -6,16 +6,16 @@ Never paste a connection string into the repository, an issue, a pull request or
 
 ## Applying a migration (each time)
 
-The order with the deploy does not change: an additive migration that the new code reads or writes on a common path is applied **before the merge**, with the pull request open; one that the code can live without may go after. The pull request says which.
+Every migration is applied **before the merge**, with the pull request open, even one the code could live without ([ADR-070](adr/070-merge-waits-for-migration.md)): Workers Builds deploys `main` as soon as it is merged. This is enforced. The workflow **Migration gate** of a pull request that changes anything under `drizzle/` leaves the commit status **Migrations applied to production** pending, the ruleset of `main` requires it, and the last step of **Apply to production** turns it green on the commit it applied. A push after the migration (including **Update branch**) makes a new commit that starts pending: run the workflow again with the same `pr_branch`. It applies nothing and only marks the new commit.
 
 1. If the migration changes or deletes data (the plan below marks it "changes or deletes data"), take a Neon snapshot of production first ([backups](backups.md)). The check is on purpose cautious: replacing a `CHECK` constraint (`DROP CONSTRAINT` then `ADD CONSTRAINT`) also asks for it, and a snapshot takes a minute.
 2. GitHub, the repository, **Actions**, **Database migrations**, **Run workflow**:
    - **Use workflow from:** `main` (always; any other branch is refused).
-   - **pr_branch:** the branch of the pull request, for a migration before the merge (for example `feat/SAG-12-saga-page`). Leave it empty after the merge.
+   - **pr_branch:** the branch of the pull request (for example `feat/SAG-12-saga-page`). Only that marks its commit so it can be merged. Empty applies the migrations of `main`: only to recover, for example when a merge went through the ruleset's bypass.
    - **snapshot_taken:** tick it only if you took the snapshot of step 1.
 3. Open the run. The job **Plan (no database)** lists the new migrations with their SQL in its summary. It fails if a migration that is already on `main` was edited.
 4. **Apply to staging** runs by itself. Its summary says the database (`sagashelf_staging`), the role, the newest applied migration and the SQL it is about to run. If it fails, production is not touched.
-5. **Apply to production** waits: **Review deployments**, tick `production-db`, read the summaries, **Approve and deploy**. When it ends, its summary says `Newest applied migration now: <tag>`. That tag is the new "last applied migration" of the handoff.
+5. **Apply to production** waits: **Review deployments**, tick `production-db`, read the summaries, **Approve and deploy**. When it ends, its summary says `Newest applied migration now: <tag>`. That tag is the new "last applied migration" of the handoff. With `pr_branch` set, its last step marks the pull request commit, and the pull request can be merged.
 
 The workflow takes from the pull request branch **only the folder `drizzle/`**, at the commit the plan read: a later push to the branch does not change what an approved run applies, and the code that holds the secret is always `main`'s.
 
@@ -75,6 +75,10 @@ In each environment, **Environment secrets**, **Add secret**, name `MIGRATION_DA
 ### 4. The first run
 
 Run the workflow from `main` with nothing in `pr_branch`. Both summaries must say role = the main role, `Migrations to apply now: None`, and the newest applied migration of the handoff. Then the setup is done.
+
+### 5. The required status (GitHub, once, after SAG-293 is merged)
+
+**Settings**, **Rules**, **Rulesets**, the ruleset of `main`, **Require status checks to pass**, **Add checks**: `Migrations applied to production`, with **GitHub Actions** as its source (a status set any other way then does not count). Before saving, check that a pull request opened after the merge shows the status (green without migrations). Pull requests already open have none: re-run their **Migration gate** run once, or push to them. Until this rule exists, the status only informs.
 
 ## The fallback by hand
 

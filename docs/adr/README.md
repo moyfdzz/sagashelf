@@ -73,6 +73,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [067](067-saved-day-zone.md)                     | A saved day (start, finish) uses the person's time zone, Mexico City when none is chosen     | Accepted | Done (SAG-214)                        |
 | [068](068-viewer-time-zone.md)                   | Times are shown in the zone of the person who is looking; calendar days stay                 | Accepted | Done (SAG-281)                        |
 | [069](069-pinned-favorites.md)                   | A person pins up to 12 favorites to their profile, in the order they choose                  | Accepted | Done (SAG-275)                        |
+| [070](070-merge-waits-for-migration.md)          | A pull request with a migration cannot be merged before the migration is in production       | Accepted | Partial (SAG-293)                     |
 | [021](021-books-open-library.md)                 | Books through Open Library: authors column, covers by redirect, switched on by a variable    | Accepted | Done (SAG-14)                         |
 | [020](020-library-import.md)                     | Restoring the library from the data export (the CSV import is SAG-52)                        | Accepted | Partial (SAG-41)                      |
 

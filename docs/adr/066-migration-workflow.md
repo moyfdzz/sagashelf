@@ -4,6 +4,7 @@
 - **Date:** 2026-11-23
 - **Implementation:** Partial (SAG-267): the workflow, the checks and the docs are in the repository; the role, the two environments and their secrets are made by the owner with the steps of [docs/migrations.md](../migrations.md)
 - **Tickets:** SAG-267
+- **Amended by:** [ADR-070](070-merge-waits-for-migration.md) (SAG-293): a required commit status now keeps a pull request with a migration from being merged before the migration is in production
 - **Supersedes:** the "applied by hand" part of [ADR-002](002-data-postgres-neon-drizzle.md). **Builds on:** [ADR-065](065-staging.md) (staging), [ADR-036](036-daily-encrypted-database-copy.md) (backups and `backup_reader`)
 
 ## Context
