@@ -130,6 +130,10 @@ jobs:
     # Required reviewer: the owner. Deployment branches: main only. The secret is given to this
     # job only after the approval.
     environment: production-db
+    # statuses: write only for the last step, which marks the pull request commit it applied.
+    permissions:
+      contents: read
+      statuses: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -165,3 +169,14 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
         run: npx tsx scripts/migration-report.ts applied
+
+      # Turns "Migrations applied to production" green on the pull request commit whose drizzle/
+      # was applied, so that pull request may be merged (SAG-293, ADR-070). A later push leaves
+      # the new commit pending: run this workflow again, it applies nothing and marks it.
+      - name: Mark the pull request commit as applied
+        if: needs.plan.outputs.commit != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.plan.outputs.commit }}
+          TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: npx tsx scripts/migration-gate.ts applied
