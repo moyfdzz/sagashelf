@@ -25,7 +25,8 @@ export function loader() {
  * Adds a title to the library of the signed-in person and takes them to their entry, where they
  * set the status and the progress. The person is the one in the verified session, never a field
  * of the form. A session that ran out between loading the page and pressing the button sends
- * them to sign in and then back to the title, so the press is lost but nothing is broken.
+ * them to sign in and then back to the page they pressed it on (the search when the browser did
+ * not say which), so the press is lost but nothing is broken.
  */
 export async function action(args: Route.ActionArgs) {
   const { request } = args;
@@ -40,7 +41,7 @@ export async function action(args: Route.ActionArgs) {
 
   const user = await getOptionalUser(args);
   if (!user) {
-    return redirectDocument(signInPath(cameFrom(request)), 303);
+    return redirectDocument(signInPath(cameFrom(request, "/search")), 303);
   }
 
   const limited = await rateLimit(
