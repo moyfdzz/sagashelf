@@ -120,8 +120,8 @@ describe("addListItem", () => {
     const mine = await newMedia({ type: "custom", title: "Mine" });
     const his = await newMedia({ type: "custom", title: "His" });
     await db.insert(customEntries).values([
-      { mediaId: mine.id, ownerId: ana.id },
-      { mediaId: his.id, ownerId: ben.id },
+      { mediaId: mine.id, ownerId: ana.id, kind: "movie" },
+      { mediaId: his.id, ownerId: ben.id, kind: "movie" },
     ]);
 
     expect(await addListItem(db, ana.id, list.id, his.id)).toBe("not_found");

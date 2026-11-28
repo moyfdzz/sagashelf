@@ -201,6 +201,20 @@ describe("the entry page loader", () => {
     });
   });
 
+  it("sends a custom title to its own form instead of a page it does not have (SAG-19)", async () => {
+    mocks.getEntry.mockResolvedValue({
+      ...stored,
+      type: "series",
+      custom: true,
+    });
+
+    const result = (await load()) as unknown as Record<string, unknown>;
+
+    expect(result).toMatchObject({
+      media: { custom: true, detailPath: `/library/custom/${mediaId}` },
+    });
+  });
+
   it("answers 404 when the person has no such entry, which is also what somebody else's looks like", async () => {
     mocks.getEntry.mockResolvedValue(null);
 

@@ -69,6 +69,10 @@ export type AccountExport = {
     genres: string[] | null;
     imageUrl: string | null;
     status: string;
+    /** The kind of story the person chose (SAG-19): movie, series, anime, book or manga. */
+    kind: string;
+    /** The episodes, pages or chapters the person said it has, or null. */
+    parts: number | null;
     visibility: string;
     createdAt: Date;
   }[];
@@ -274,6 +278,8 @@ export async function exportAccount(
         genres: mediaItems.genres,
         imageUrl: mediaItems.imageUrl,
         status: mediaItems.status,
+        kind: customEntries.kind,
+        parts: customEntries.parts,
         visibility: customEntries.visibility,
         createdAt: customEntries.createdAt,
       })

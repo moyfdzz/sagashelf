@@ -834,6 +834,7 @@
   "library": {
     "title": "Mi biblioteca",
     "listsLink": "Mis listas",
+    "customLink": "Mis títulos propios",
     "description": "Los títulos que sigues, con tu estado, progreso y puntuación.",
     "notes": {
       "button": "Ver las notas de {{title}}",
@@ -958,6 +959,7 @@
     "editor": {
       "back": "Volver a mi biblioteca",
       "viewTitle": "Ver la página del título",
+      "editCustom": "Editar este título",
       "saved": "Se guardó tu entrada.",
       "rewatched": "Empezaste de nuevo desde el primer episodio.",
       "status": "Estado",
@@ -1080,6 +1082,59 @@
         "gone": "Ese favorito ya no está fijado: cambió en otra pestaña. Este es el orden guardado.",
         "conflict": "Tus fijados cambiaron al mismo tiempo en otra pestaña, y no guardamos nada. Revisa el orden e inténtalo de nuevo."
       }
+    }
+  },
+  "custom": {
+    "title": "Mis títulos propios",
+    "intro": "Agrega un título que no encuentras en el catálogo y lleva tu avance como con cualquier otro. Es privado: nadie más lo ve, a menos que lo sugieras y un moderador lo apruebe.",
+    "newLink": "Agregar un título",
+    "empty": "Todavía no agregas ningún título propio.",
+    "used": "Llevas {{made}} de {{max}}.",
+    "back": "Mis títulos propios",
+    "libraryLink": "Ver en mi biblioteca",
+    "track": "Agregar a mi biblioteca",
+    "editLink": "Editar",
+    "notices": {
+      "created": "Se agregó el título a tu biblioteca.",
+      "saved": "Se guardaron los cambios.",
+      "deleted": "Se borró el título."
+    },
+    "new": {
+      "title": "Agregar un título",
+      "submit": "Agregar a mi biblioteca"
+    },
+    "edit": {
+      "title": "Editar título",
+      "submit": "Guardar cambios",
+      "delete": "Borrar título"
+    },
+    "confirm": {
+      "title": "¿Borrar este título?",
+      "body": "Este título está en tu biblioteca o en alguna de tus listas. Si lo borras, se quita de todas partes junto con tu avance y tus notas. No se puede deshacer.",
+      "yes": "Sí, borrar",
+      "no": "Cancelar"
+    },
+    "fields": {
+      "title": "Título",
+      "titleHint": "Hasta {{max}} caracteres.",
+      "kind": "Tipo",
+      "year": "Año",
+      "yearHint": "Opcional, de {{min}} a {{max}}.",
+      "parts": "Número de partes",
+      "partsHint": "Opcional, hasta {{max}}. Son episodios en anime y series, páginas en libros y capítulos en manga. Las películas no lo usan.",
+      "suggest": "Sugerirlo al catálogo",
+      "suggestHint": "Un moderador lo revisa. Si lo aprueba, otras personas podrán ver su nombre en tus listas y en tu perfil, nunca en la búsqueda. Mientras tanto sigue siendo privado."
+    },
+    "state": {
+      "private": "Privado",
+      "pending": "En revisión",
+      "approved": "Aprobado",
+      "rejected": "Rechazado"
+    },
+    "errors": {
+      "invalid_request": "Revisa los datos: el título no puede quedar vacío, el año va de {{minYear}} a {{maxYear}} y las partes de 1 a {{maxParts}}.",
+      "limit": "Llegaste al límite de {{max}} títulos propios. Borra uno para agregar otro.",
+      "not_found": "Ese título ya no existe."
     }
   },
   "report": {
@@ -1620,6 +1675,7 @@
       "stats": "Estadísticas",
       "sagas": "Sagas",
       "moderation": "Moderación",
+      "titles": "Títulos sugeridos",
       "messages": "Mensajes"
     },
     "messages": {
@@ -1767,6 +1823,22 @@
         "askSpoiler": "Pedir que la marque como spoiler",
         "closeFixed": "Ya la marcó: cerrar",
         "alreadyRemoved": "Esta reseña ya se quitó por otro reporte. Descarta este."
+      }
+    },
+    "customTitles": {
+      "title": "Títulos sugeridos",
+      "description": "Títulos que la gente agregó y quiere mostrar en su perfil. Si apruebas uno, otras personas verán su nombre en las listas y el perfil de quien lo agregó, sin enlace y nunca en la búsqueda. Si lo rechazas, vuelve a ser privado.",
+      "empty": "No hay títulos esperando revisión.",
+      "by": "Lo agregó {{username}}",
+      "approve": "Aprobar",
+      "reject": "Rechazar",
+      "notices": {
+        "approved": "Se aprobó el título.",
+        "rejected": "Se rechazó el título y volvió a ser privado."
+      },
+      "errors": {
+        "changed": "Ese título cambió o alguien ya lo revisó. Revisa la lista de nuevo.",
+        "invalid_request": "No pudimos leer el formulario. Recarga la página e inténtalo de nuevo."
       }
     },
     "sagas": {

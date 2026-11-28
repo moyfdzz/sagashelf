@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { mediaItems } from "./media";
-import { primaryId, privacyLevel, timestamps } from "./shared";
+import { mediaType, primaryId, privacyLevel, timestamps } from "./shared";
 import { users } from "./users";
 
 export const moderationState = pgEnum("moderation_state", [
@@ -37,7 +37,15 @@ export const customEntries = pgTable(
     ownerId: uuid("owner_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    // Private until the owner shares it, and never public before a moderator approves it (app rule).
+    // What kind of story it is (SAG-19). The title row has the type `custom`, so the library reads
+    // this to know what its progress counts. Never `custom` itself.
+    kind: mediaType("kind").notNull(),
+    // How many episodes, pages or chapters it has, as its owner said (null: not said, or a movie).
+    // The library keeps its own copy (episodes as parts, pages or chapters as the total of the
+    // entry); this one is what the form shows, and what a new library entry starts from.
+    parts: integer("parts"),
+    // Private until the owner suggests it. Public means "suggested": others see its text only once
+    // a moderator approved it (`titleShownSql`). There is no "friends" level for a custom title.
     visibility: privacyLevel("visibility").notNull().default("private"),
     moderationState: moderationState("moderation_state")
       .notNull()
@@ -45,6 +53,15 @@ export const customEntries = pgTable(
     ...timestamps,
   },
   (t) => [
+    check("custom_entries_kind_check", sql`${t.kind} <> 'custom'`),
+    check(
+      "custom_entries_parts_check",
+      sql`${t.parts} is null or ${t.parts} > 0`,
+    ),
+    check(
+      "custom_entries_visibility_check",
+      sql`${t.visibility} in ('private', 'public')`,
+    ),
     index("custom_entries_owner_idx").on(t.ownerId),
     // The moderation queue: what still needs a decision.
     index("custom_entries_pending_idx")

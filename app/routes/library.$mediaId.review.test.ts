@@ -139,6 +139,12 @@ describe("the page of a review", () => {
     mocks.getEntry.mockResolvedValue(null);
     await expect(load()).rejects.toMatchObject({ init: { status: 404 } });
   });
+
+  it("answers 404 for a title the person made for themselves, which has no review (SAG-19)", async () => {
+    mocks.getEntry.mockResolvedValue({ ...entry, custom: true });
+    await expect(load()).rejects.toMatchObject({ init: { status: 404 } });
+    await expect(send(form)).rejects.toMatchObject({ init: { status: 404 } });
+  });
 });
 
 describe("saving a review", () => {

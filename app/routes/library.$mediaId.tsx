@@ -159,11 +159,15 @@ export async function loader(args: Route.LoaderArgs) {
       type: entry.type,
       year: entry.year,
       poster: imageSrc(entry.imageUrl, "w185"),
-      detailPath: mediaPath(
-        entry.type as Parameters<typeof mediaPath>[0],
-        entry.title,
-        entry.mediaId,
-      ),
+      // A title the person made for themselves has no page: it links to its own form instead (SAG-19).
+      custom: entry.custom,
+      detailPath: entry.custom
+        ? `/library/custom/${entry.mediaId}`
+        : mediaPath(
+            entry.type as Parameters<typeof mediaPath>[0],
+            entry.title,
+            entry.mediaId,
+          ),
     },
     viewings,
     lists,
@@ -493,15 +497,19 @@ export default function LibraryEntry({
 
         <AddToList mediaId={entry.mediaId} lists={loaderData.lists} />
 
-        {/* The review of the title (SAG-22): its page says what to do when it is only planned. */}
-        <p className="mt-6">
-          <a href={`/library/${entry.mediaId}/review`} className={linkClass}>
-            {t("library.editor.review")}
-          </a>
-        </p>
+        {/* The review of the title (SAG-22): its page says what to do when it is only planned. A
+            custom title has no review (SAG-19). */}
+        {media.custom ? null : (
+          <p className="mt-6">
+            <a href={`/library/${entry.mediaId}/review`} className={linkClass}>
+              {t("library.editor.review")}
+            </a>
+          </p>
+        )}
 
-        {/* Only a series or an anime has episodes to be told about (SAG-101). */}
-        {media.type === "series" || media.type === "anime" ? (
+        {/* Only a series or an anime of the catalog has new episodes to be told about (SAG-101). */}
+        {!media.custom &&
+        (media.type === "series" || media.type === "anime") ? (
           <AlertsSection entry={entry} saving={saving} />
         ) : null}
 

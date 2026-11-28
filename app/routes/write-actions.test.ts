@@ -160,6 +160,20 @@ const rows: Row[] = [
     limitKey: "library:user-1",
   },
   {
+    file: "library.custom.new.tsx",
+    path: "/library/custom/new",
+    params: {},
+    who: "user",
+    limitKey: "custom:user-1",
+  },
+  {
+    file: "library.custom.$mediaId.tsx",
+    path: `/library/custom/${uuid}`,
+    params: { mediaId: uuid },
+    who: "user",
+    limitKey: "custom:user-1",
+  },
+  {
     file: "lists.new.tsx",
     path: "/lists/new",
     params: {},
@@ -296,6 +310,13 @@ const rows: Row[] = [
   {
     file: "admin.moderation.tsx",
     path: "/admin/moderation",
+    params: {},
+    who: "admin",
+    limitKey: "admin:moderation:user-1",
+  },
+  {
+    file: "admin.moderation.titles.tsx",
+    path: "/admin/moderation/titles",
     params: {},
     who: "admin",
     limitKey: "admin:moderation:user-1",

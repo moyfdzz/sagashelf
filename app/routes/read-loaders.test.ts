@@ -68,6 +68,11 @@ const rows: Row[] = [
   row("library.$mediaId.review.tsx", "session", `/library/${uuid}/review`, {
     mediaId: uuid,
   }),
+  row("library.custom.tsx", "session", "/library/custom"),
+  row("library.custom.new.tsx", "session", "/library/custom/new"),
+  row("library.custom.$mediaId.tsx", "session", `/library/custom/${uuid}`, {
+    mediaId: uuid,
+  }),
   row("lists.tsx", "session", "/lists"),
   row("lists.new.tsx", "session", "/lists/new"),
   row("lists.$id.tsx", "session", `/lists/${uuid}`, { id: uuid }),
@@ -89,6 +94,7 @@ const rows: Row[] = [
   row("admin.stats.webhooks.tsx", "admin", "/admin/stats/webhooks"),
   row("admin.stats.providers.tsx", "admin", "/admin/stats/providers"),
   row("admin.moderation.tsx", "admin", "/admin/moderation"),
+  row("admin.moderation.titles.tsx", "admin", "/admin/moderation/titles"),
   row("admin.messages.tsx", "admin", "/admin/messages"),
   row("admin.sagas.tsx", "admin", "/admin/sagas"),
   row("admin.sagas.$id.tsx", "admin", `/admin/sagas/${uuid}`, { id: uuid }),

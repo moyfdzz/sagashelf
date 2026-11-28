@@ -245,7 +245,7 @@ export async function insertSyntheticData(
   if (!fanzine) throw new Error("The demo custom title was not created");
   const [custom] = await db
     .insert(customEntries)
-    .values({ mediaId: fanzine.id, ownerId: ana.id })
+    .values({ mediaId: fanzine.id, ownerId: ana.id, kind: "book" })
     .returning();
   if (!custom) throw new Error("The demo custom entry was not created");
 

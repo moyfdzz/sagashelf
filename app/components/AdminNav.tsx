@@ -10,7 +10,7 @@ import { tabClass } from "~/lib/ui";
 export function AdminNav({
   current,
 }: {
-  current: "stats" | "sagas" | "moderation" | "messages";
+  current: "stats" | "sagas" | "moderation" | "titles" | "messages";
 }) {
   const { t } = useTranslation();
   const items = [
@@ -20,6 +20,11 @@ export function AdminNav({
       key: "moderation",
       href: "/admin/moderation",
       label: t("admin.nav.moderation"),
+    },
+    {
+      key: "titles",
+      href: "/admin/moderation/titles",
+      label: t("admin.nav.titles"),
     },
     {
       key: "messages",
