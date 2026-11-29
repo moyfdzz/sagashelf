@@ -48,3 +48,18 @@ export function airedIn(show: TmdbShowDates, year: number): boolean {
   const last = yearOf(show.last_air_date) ?? first;
   return year >= first && year <= Math.max(first, last);
 }
+
+/** The form two names are compared in: no accents, no capitals, single spaces. */
+const comparable = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/\s+/gu, " ")
+    .trim();
+
+/** Whether two names are the same once accents, capitals and spacing are set aside (ADR-072). */
+export function sameName(a: string, b: string): boolean {
+  const left = comparable(a);
+  return left !== "" && left === comparable(b);
+}

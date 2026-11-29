@@ -1,6 +1,7 @@
 import type { SqlExecutor } from "../db/clerk-sync";
 import {
   lookupTitles,
+  matchTitlesByName,
   writeEntries,
   type EntryToWrite,
   type KnownTitle,
@@ -11,6 +12,7 @@ import { enqueueImport } from "../db/import-queue";
 import { titleFetchesPerDay } from "../db/title-budget";
 import type { MediaProvider } from "../providers/types";
 import {
+  keyOf,
   normalizeImported,
   type ImportEntry,
   type ParsedImport,
@@ -40,6 +42,41 @@ const withoutPlaces = (parsed: ParsedImport): ParsedImport => ({
     entry: { ...item.entry, favoriteRank: null },
   })),
 });
+
+/**
+ * The titles of the file with no id of ours that we hold under that very name, year and kind get
+ * the id of that title (ADR-072), so they are written at once instead of waiting in the queue for
+ * TMDB. One query. A title the file already names by its id makes the second one a duplicate.
+ */
+async function matchByName(
+  db: Db,
+  parsed: ParsedImport,
+): Promise<ParsedImport> {
+  const found = await matchTitlesByName(
+    db,
+    parsed.toMatch.map(({ key, entry }) => ({ key, ...entry.match })),
+  );
+  if (found.size === 0) return parsed;
+  const named = new Set(parsed.entries.map(({ key }) => key));
+  const entries = [...parsed.entries];
+  const toMatch: ParsedImport["toMatch"] = [];
+  const skipped = [...parsed.skipped];
+  for (const item of parsed.toMatch) {
+    const source = found.get(item.key);
+    if (!source) {
+      toMatch.push(item);
+      continue;
+    }
+    const key = keyOf(source);
+    if (named.has(key)) {
+      skipped.push({ title: item.entry.title, reason: "duplicate" });
+      continue;
+    }
+    named.add(key);
+    entries.push({ key, entry: { ...item.entry, source } });
+  }
+  return { entries, toMatch, skipped };
+}
 
 /** Sorts the entries of a file by what an import would do with each. One query. */
 async function classify(
@@ -101,11 +138,12 @@ export async function previewImport(
   userId: string,
   parsed: ParsedImport,
 ): Promise<ImportPreview> {
-  const sorted = await classify(deps.db, userId, parsed, deps.providers);
+  const file = await matchByName(deps.db, parsed);
+  const sorted = await classify(deps.db, userId, file, deps.providers);
   const added = [
     ...sorted.known.filter(({ title }) => !title.hasEntry),
     ...sorted.toFetch,
-    ...parsed.toMatch,
+    ...file.toMatch,
   ];
   const countOf = (visibility: ImportEntry["visibility"]) =>
     added.filter(({ entry }) => entry.visibility === visibility).length;
@@ -114,7 +152,7 @@ export async function previewImport(
     add: sorted.known.filter(({ title }) => !title.hasEntry).length,
     exists: sorted.known.filter(({ title }) => title.hasEntry).length,
     fetch: sorted.toFetch.length,
-    match: parsed.toMatch.length,
+    match: file.toMatch.length,
     shared: { public: countOf("public"), friends: countOf("friends") },
     skipped: sorted.skipped,
   };
@@ -175,9 +213,10 @@ export async function runImport(
   // The places of pinned favorites in the file count only for a person who has pinned none when the
   // file is sent, such as a backup restored into a new account (SAG-275, ADR-069). Decided once
   // here, because the titles of the queue are written later, in several statements.
-  const file = (await hasPinnedFavorites(db, userId))
-    ? withoutPlaces(parsed)
-    : parsed;
+  const file = await matchByName(
+    db,
+    (await hasPinnedFavorites(db, userId)) ? withoutPlaces(parsed) : parsed,
+  );
   const sorted = await classify(db, userId, file, providers);
   const keepVisibility = options.keepVisibility ?? false;
   const skipped = [...sorted.skipped];

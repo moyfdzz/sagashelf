@@ -75,8 +75,9 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [069](069-pinned-favorites.md)                   | A person pins up to 12 favorites to their profile, in the order they choose                  | Accepted | Done (SAG-275)                        |
 | [070](070-merge-waits-for-migration.md)          | A pull request with a migration cannot be merged before the migration is in production       | Accepted | Partial (SAG-293)                     |
 | [071](071-custom-titles.md)                      | A person adds titles no catalog has; others read one only once a moderator approves it       | Accepted | Done (SAG-19)                         |
+| [072](072-csv-import.md)                         | A CSV from another tracker is imported by name and year, through the same queue              | Accepted | Partial (SAG-52; books, SAG-297)      |
 | [021](021-books-open-library.md)                 | Books through Open Library: authors column, covers by redirect, switched on by a variable    | Accepted | Done (SAG-14)                         |
-| [020](020-library-import.md)                     | Restoring the library from the data export (the CSV import is SAG-52)                        | Accepted | Partial (SAG-41)                      |
+| [020](020-library-import.md)                     | Restoring the library from the data export (the CSV import is ADR-072)                       | Accepted | Done (SAG-41, SAG-52)                 |
 
 "Accepted" means the decision is made. "Planned" means it is not built yet, so the ADR describes the intended design and may be refined by its ticket without a new ADR as long as the decision itself does not change.
 

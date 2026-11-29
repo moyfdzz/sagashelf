@@ -35,3 +35,7 @@ Tried on 2026-11-10 against the real TMDB API with the 38 titles of that file, w
 - A title with a very common name can fit one wrong anime that aired in that year; the rule only refuses ambiguity it can see inside the 3 candidates read. The second search drops a trailing number or a subtitle, so a title that ends in a real number (a third season) can land on its base series, which is the case that search is for.
 - The queue is slower for a file with many such entries: one per run per person, at most 4 runs an hour.
 - A hand-edited file of our own export can carry `match` too. It is checked by the same schema, costs the same places, and an entry that has an id uses its id.
+
+## Update (SAG-52, 2026-11-28)
+
+A CSV of another tracker uses the same `match` for movies and series too ([ADR-072](072-csv-import.md)). `match` carries `anime`: missing (every Simkl entry and every row queued before) reads as true, so this rule is unchanged for them. With `anime` false, `matchByYear` reads candidates of any type and makes no second, shorter search. For any row, when several candidates fit, the one whose title or original title is the very name asked for is taken if it is the only one. Before the queue, the upload now looks for every `match` among the titles we hold (one statement), so an anime of a Simkl backup that we hold under that name and year is written at once.

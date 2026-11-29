@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { parseImportFile } from "./import-file";
-import { runImport } from "./import";
+import { previewImport, runImport } from "./import";
 
 const mocks = vi.hoisted(() => ({
   lookupTitles: vi.fn(),
+  // No title of a file is held under its name unless a test says so (SAG-52).
+  matchTitlesByName: vi.fn<
+    (db: unknown, wanted: unknown) => Promise<Map<string, unknown>>
+  >(async () => new Map()),
   writeEntries: vi.fn(),
   enqueueImport: vi.fn(),
   hasPinnedFavorites: vi.fn(),
@@ -12,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../db/import", () => ({
   lookupTitles: mocks.lookupTitles,
+  matchTitlesByName: mocks.matchTitlesByName,
   writeEntries: mocks.writeEntries,
 }));
 vi.mock("../db/import-queue", () => ({
@@ -62,6 +67,7 @@ beforeEach(() => {
   mocks.writeEntries.mockReset().mockResolvedValue({ added: 0, replaced: 0 });
   mocks.enqueueImport.mockReset().mockResolvedValue("job-1");
   mocks.hasPinnedFavorites.mockReset().mockResolvedValue(false);
+  mocks.matchTitlesByName.mockReset().mockResolvedValue(new Map());
 });
 
 describe("the places of pinned favorites in a file (SAG-275, ADR-069)", () => {
@@ -206,6 +212,7 @@ describe("an entry with a name and a year but no id (SAG-243)", () => {
       kind: "tv",
       title: "Name 2",
       year: 2015,
+      anime: true,
     });
     expect(job.pending[1].entry.source).toBeUndefined();
   });
@@ -217,5 +224,110 @@ describe("an entry with a name and a year but no id (SAG-243)", () => {
     expect(
       mocks.enqueueImport.mock.calls[0]?.[2].pending[0].entry.source,
     ).toEqual({ provider: "tmdb", id: "movie/1" });
+  });
+});
+
+describe("a title of a CSV that we hold under its name (SAG-52, ADR-072)", () => {
+  const csv = (lines: string[]) => {
+    const parsed = parseImportFile(
+      ["title,type,year,provider,external_id", ...lines].join("\n"),
+    );
+    if (!parsed.ok) throw new Error(parsed.error);
+    return parsed.value;
+  };
+  const deps = { db: {} as never, providers: [{ id: "tmdb" }] as never };
+
+  it("is written now with the id of the title found, and never queued", async () => {
+    mocks.matchTitlesByName.mockResolvedValue(
+      new Map([
+        ["match:movie:2010:inception", { provider: "tmdb", id: "movie/27205" }],
+      ]),
+    );
+    mocks.lookupTitles.mockImplementation(
+      async (_db, _user, sources) =>
+        new Map(
+          sources
+            .filter((source: { id: string }) => source.id === "movie/27205")
+            .map(() => ["tmdb:movie/27205", held("m-1")]),
+        ),
+    );
+    mocks.writeEntries.mockResolvedValue({ added: 1, replaced: 0 });
+
+    const result = await runImport(
+      deps,
+      "user-1",
+      csv(["Inception,movie,2010,,", "Dark,series,2017,,"]),
+      {
+        replace: false,
+        locale: "es",
+      },
+    );
+
+    expect(mocks.matchTitlesByName.mock.calls[0]?.[1]).toEqual([
+      {
+        key: "match:movie:2010:inception",
+        kind: "movie",
+        title: "Inception",
+        year: 2010,
+        anime: false,
+      },
+      {
+        key: "match:tv:2017:dark",
+        kind: "tv",
+        title: "Dark",
+        year: 2017,
+        anime: false,
+      },
+    ]);
+    expect(mocks.writeEntries.mock.calls[0]?.[2]).toEqual([
+      expect.objectContaining({
+        mediaId: "m-1",
+        status: "planned",
+        visibility: "private",
+      }),
+    ]);
+    expect(result).toMatchObject({ added: 1, queued: 1, skipped: [] });
+    const job = mocks.enqueueImport.mock.calls[0]?.[2];
+    expect(job.pending.map((row: { title: string }) => row.title)).toEqual([
+      "Dark (2017)",
+    ]);
+    // Every row of the file is counted once.
+    expect(job.total).toBe(2);
+  });
+
+  it("lists it as a duplicate when the file also names that title by its id", async () => {
+    mocks.matchTitlesByName.mockResolvedValue(
+      new Map([
+        ["match:movie:2010:inception", { provider: "tmdb", id: "movie/27205" }],
+      ]),
+    );
+    const result = await runImport(
+      deps,
+      "user-1",
+      csv([",,,tmdb,movie/27205", "Inception,movie,2010,,"]),
+      { replace: false, locale: "es" },
+    );
+    expect(result.skipped).toEqual([
+      { title: "Inception (2010)", reason: "duplicate" },
+    ]);
+  });
+
+  it("is counted in the preview as a title we hold, not one to look for", async () => {
+    mocks.matchTitlesByName.mockResolvedValue(
+      new Map([
+        ["match:movie:2010:inception", { provider: "tmdb", id: "movie/27205" }],
+      ]),
+    );
+    mocks.lookupTitles.mockResolvedValue(
+      new Map([["tmdb:movie/27205", held("m-1")]]),
+    );
+
+    const preview = await previewImport(
+      deps,
+      "user-1",
+      csv(["Inception,movie,2010,,", "Dark,series,2017,,"]),
+    );
+
+    expect(preview).toMatchObject({ add: 1, fetch: 0, match: 1 });
   });
 });

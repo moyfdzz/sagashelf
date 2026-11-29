@@ -5,7 +5,7 @@ import {
   titleAnswer,
 } from "./schemas";
 import { createHttpClient, ProviderError, type HttpClient } from "../http";
-import { airedIn, simplifyTitle, type TmdbShowDates } from "./match";
+import { airedIn, sameName, simplifyTitle, type TmdbShowDates } from "./match";
 import type {
   Locale,
   MediaProvider,
@@ -186,16 +186,19 @@ export function createTmdbProvider(http: HttpClient): MediaProvider {
       return mapParts(seasons);
     },
 
-    async matchByYear({ title, kind, year }, { locale, signal }) {
+    async matchByYear({ title, kind, year, anime = true }, { locale, signal }) {
       const text = title.trim();
       if (text === "") return null;
-      const simpler = simplifyTitle(text);
-      // The plain title first; the shorter one only when the first finds nothing that fits.
+      // The plain title first; the shorter one only when the first finds nothing that fits, and
+      // only for anime, whose names carry season markers and romaji subtitles (SAG-243). A movie or
+      // a series of a CSV is named as the person knows it, and its shorter name is often another
+      // title (ADR-072).
+      const simpler = anime ? simplifyTitle(text) : text;
       for (const query of simpler === text ? [text] : [text, simpler]) {
-        // Only anime: it is what the other tracker lists here, and a name that fits no anime must
-        // not land on an unrelated series that happened to air that year.
+        // Only anime when an anime is asked for: a name that fits no anime must not land on an
+        // unrelated series that happened to air that year. A movie or a series fits any type.
         const found = (await searchKind(kind, query, locale, signal, year))
-          .filter((item) => item.type === "anime")
+          .filter((item) => !anime || item.type === "anime")
           .slice(0, 3);
         const checked = await Promise.all(
           found.map(async (item): Promise<string | null> => {
@@ -219,10 +222,18 @@ export function createTmdbProvider(http: HttpClient): MediaProvider {
             }
           }),
         );
-        const fits = checked.filter((id): id is string => id !== null);
-        // Two series that fit are a guess: better left for the person than a wrong title.
+        const fits = found.filter((_, index) => checked[index] !== null);
+        // Two titles that fit are a guess, unless exactly one of them has the very name asked for
+        // ("Dune" of 2021 and a making-of of that year). Otherwise it is better left for the
+        // person than a wrong title.
+        const named = fits.filter(
+          (item) =>
+            sameName(item.title, query) ||
+            sameName(item.originalTitle ?? "", query),
+        );
+        const chosen = fits.length === 1 ? fits : named;
+        if (chosen.length === 1 && chosen[0]) return chosen[0].externalId.id;
         if (fits.length > 1) return null;
-        if (fits[0]) return fits[0];
       }
       return null;
     },

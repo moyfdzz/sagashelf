@@ -8,7 +8,7 @@ import { BackLink } from "~/components/BackLink";
 import { ClerkSession } from "~/components/ClerkSession";
 import { MeterBar } from "~/components/Progress";
 import { ProfilePagination } from "~/components/ProfilePagination";
-import { primaryButtonClass, secondaryLinkClass } from "~/lib/ui";
+import { primaryButtonClass, linkClass, secondaryLinkClass } from "~/lib/ui";
 import { getInstance, getLocale } from "~/middleware/i18next";
 import { requireUser } from "~server/auth/require";
 import { readForm } from "~server/http/body";
@@ -493,7 +493,7 @@ export default function SettingsImport({
               id="file"
               name="file"
               type="file"
-              accept="application/json,.json"
+              accept="application/json,.json,text/csv,.csv"
               required
               aria-describedby="file-hint"
               className={inputClass}
@@ -503,6 +503,12 @@ export default function SettingsImport({
                 max: maxImportEntries,
                 mb: maxImportBytes / (1024 * 1024),
               })}
+            </p>
+            <p className="text-sm">
+              {/* A static file: the columns the CSV import reads, with an example of each type. */}
+              <a href="/import-template.csv" download className={linkClass}>
+                {t("settings.import.template")}
+              </a>
             </p>
           </div>
           <button type="submit" disabled={busy} className={primaryButtonClass}>

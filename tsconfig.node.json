@@ -118,6 +118,7 @@
     "server/jobs/process-imports.ts",
     "server/jobs/refresh-next-episodes.ts",
     "server/library/activity.ts",
+    "server/library/import-csv.ts",
     "server/library/import-file.ts",
     "server/library/import-notice.ts",
     "server/library/import-simkl.ts",

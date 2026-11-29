@@ -212,3 +212,111 @@ describe("matchByYear of the TMDB provider (SAG-243)", () => {
     expect(seen).toHaveLength(matchCallsMax);
   });
 });
+
+describe("matchByYear for a movie or a series of a CSV (SAG-52, ADR-072)", () => {
+  const askAny = (
+    provider: ReturnType<typeof createTmdbProviderWithToken>,
+    title: string,
+    year: number,
+    kind: "movie" | "tv" = "tv",
+  ) =>
+    provider.matchByYear?.(
+      { title, kind, year, anime: false },
+      { locale: "es" },
+    );
+  const movie = (
+    id: number,
+    title: string,
+    year: number,
+    original?: string,
+  ) => ({
+    id,
+    title,
+    ...(original ? { original_title: original } : {}),
+    release_date: `${year}-06-01`,
+    genre_ids: [18],
+    original_language: "en",
+  });
+
+  it("accepts a series that is not anime", async () => {
+    const { provider } = setup(
+      { "Serie de prueba": [show(1, "Serie de prueba", 2010, false)] },
+      { 1: { first_air_date: "2010-01-01", last_air_date: "2016-01-01" } },
+    );
+    expect(await askAny(provider, "Serie de prueba", 2012)).toBe("tv/1");
+  });
+
+  it("also accepts an anime when a movie or a series is asked for", async () => {
+    const { provider } = setup(
+      { "Serie de prueba": [show(1, "Serie de prueba", 2010)] },
+      { 1: { first_air_date: "2010-01-01", last_air_date: "2016-01-01" } },
+    );
+    expect(await askAny(provider, "Serie de prueba", 2012)).toBe("tv/1");
+  });
+
+  it("never looks again with a shorter title", async () => {
+    const { provider, seen } = setup(
+      { "Serie de prueba": [show(1, "Serie de prueba", 2010, false)] },
+      { 1: { first_air_date: "2010-01-01", last_air_date: "2016-01-01" } },
+    );
+    expect(
+      await askAny(provider, "Serie de prueba: Arco final", 2012),
+    ).toBeNull();
+    expect(seen).toEqual(["search/tv Serie de prueba: Arco final"]);
+  });
+
+  it("takes the one of several that has the very name, accents and capitals aside", async () => {
+    const { provider } = setup(
+      {},
+      {},
+      {
+        Dune: [
+          movie(1, "Dune: el making of", 2021),
+          movie(2, "DÚNE", 2021),
+          movie(3, "Dune Drifter", 2021),
+        ],
+      },
+    );
+    expect(await askAny(provider, "Dune", 2021, "movie")).toBe("movie/2");
+  });
+
+  it("matches the very name by the original title too", async () => {
+    const { provider } = setup(
+      {},
+      {},
+      {
+        "Kimi no na wa": [
+          movie(1, "Your Name.", 2016, "Kimi no na wa"),
+          movie(2, "Kimi no na wa: detrás de cámaras", 2016),
+        ],
+      },
+    );
+    expect(await askAny(provider, "Kimi no na wa", 2016, "movie")).toBe(
+      "movie/1",
+    );
+  });
+
+  it("answers null when several fit and none, or more than one, has the very name", async () => {
+    const { provider } = setup(
+      {},
+      {},
+      {
+        Dune: [movie(1, "Dune Part", 2021), movie(2, "Dune Drifter", 2021)],
+        Solaris: [movie(3, "Solaris", 2021), movie(4, "Solaris", 2021)],
+      },
+    );
+    expect(await askAny(provider, "Dune", 2021, "movie")).toBeNull();
+    expect(await askAny(provider, "Solaris", 2021, "movie")).toBeNull();
+  });
+
+  it("does not take the very name of another year; the one of that year fits, as for an anime", async () => {
+    const { provider } = setup(
+      {},
+      {},
+      {
+        Dune: [movie(1, "Dune", 1984), movie(2, "Dune Drifter", 2021)],
+      },
+    );
+    expect(await askAny(provider, "Dune", 2021, "movie")).toBe("movie/2");
+  });
+});

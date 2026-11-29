@@ -61,6 +61,28 @@ describe("the import page", () => {
     expect(en).toContain("Import your library");
   });
 
+  it("takes a CSV too, and offers its template, in both languages (SAG-52)", async () => {
+    const es = await render("es", <SettingsImport {...props()} />);
+    const en = await render("en", <SettingsImport {...props()} />);
+
+    expect(es).toContain('accept="application/json,.json,text/csv,.csv"');
+    expect(es).toMatch(
+      /<a href="\/import-template.csv" download="" class="[^"]*">Descargar una plantilla CSV<\/a>/,
+    );
+    expect(en).toContain(">Download a CSV template</a>");
+  });
+
+  it("names the columns a CSV lacks (SAG-52)", async () => {
+    const html = await render(
+      "en",
+      <SettingsImport {...props({ ok: false, error: "csv_columns" })} />,
+    );
+
+    expect(html).toContain(
+      "The CSV is missing columns: use those of the template.",
+    );
+  });
+
   it("shows what would happen and asks to confirm, with the file kept for the next step", async () => {
     const html = await render(
       "es",
