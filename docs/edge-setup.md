@@ -302,4 +302,6 @@ Migrations reach `sagashelf_staging` and then production through the GitHub work
 - [x] A run from `main` with nothing in `pr_branch`: staging says `None` to apply and the newest applied migration of the handoff. It stops before production (no secret yet): **Reject** or cancel there.
 - [x] Neon, production branch: the same role. GitHub: `MIGRATION_DATABASE_URL` in `production-db`.
 - [x] A second run, approved: both summaries say `None` to apply and the same newest migration (2026-11-23).
+- [x] GitHub: the Actions policy that lets the Migration gate keep `pull_request_target` after 2026-12-02 ([migrations](migrations.md), "One-time setup", step 6; SAG-296, 2026-11-28).
+- [ ] After 2026-12-02, the gate still sets its status on a new pull request.
 - [ ] The next migration goes through the workflow; then this section is done.
