@@ -205,8 +205,9 @@ function sortEntries(rawEntries: readonly unknown[]): ParsedImport {
       }
       // Two seasons of one series are different here (they may fit one series later, and the queue
       // lists the second one as repeated then); only the same name and year twice is a duplicate.
-      const { kind, title, year } = parsed.data.match;
-      const key = `match:${kind}:${year}:${title.toLowerCase()}`;
+      // An anime and a title of any type of one name and year are looked for differently (SAG-52).
+      const { kind, title, year, anime } = parsed.data.match;
+      const key = `match:${kind}${anime ? "" : ":any"}:${year}:${title.toLowerCase()}`;
       if (seen.has(key)) {
         skipped.push({ title: label, reason: "duplicate" });
         continue;

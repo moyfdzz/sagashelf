@@ -32,11 +32,11 @@ describe("splitCsv (SAG-52)", () => {
 
   it("refuses a quote left open, a row of too many cells and a cell too long", () => {
     expect(splitCsv('a,"b\nc', ",", 10)).toBeNull();
-    expect(splitCsv(",".repeat(40), ",", 10)).toBeNull();
-    expect(splitCsv(",".repeat(39), ",", 10)).toHaveLength(1);
-    expect(splitCsv("x".repeat(10_001), ",", 10)).toBeNull();
-    expect(splitCsv(`"${"x".repeat(10_001)}"`, ",", 10)).toBeNull();
-    expect(splitCsv("x".repeat(10_000), ",", 10)).toHaveLength(1);
+    expect(splitCsv(",".repeat(200), ",", 10)).toBeNull();
+    expect(splitCsv(",".repeat(199), ",", 10)).toHaveLength(1);
+    expect(splitCsv("x".repeat(100_001), ",", 10)).toBeNull();
+    expect(splitCsv(`"${"x".repeat(100_001)}"`, ",", 10)).toBeNull();
+    expect(splitCsv("x".repeat(100_000), ",", 10)).toHaveLength(1);
   });
 
   it("stops reading one row after the most it was asked for", () => {
@@ -197,8 +197,8 @@ describe("convertCsv", () => {
         startedAt: "2024-01-01",
         finishedAt: "2024-02-01",
         notes: "-note",
-        // The file's visibility is never read from a CSV.
-        visibility: "private",
+        // Kept as the file says; it counts only when the person asks to keep it.
+        visibility: "public",
       },
     ]);
   });

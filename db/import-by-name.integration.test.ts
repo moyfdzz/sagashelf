@@ -135,6 +135,15 @@ describe("matchTitlesByName (SAG-52, ADR-072)", () => {
     expect(await found(want("Mine", 2020))).toEqual({});
   });
 
+  it("never finds an adult title, which TMDB's own search would not answer either", async () => {
+    const mediaId = await saveMedia(db, title("movie/1", "Adult", 2020));
+    await db.execute(
+      sql`UPDATE media_items SET adult = true WHERE id = ${mediaId}`,
+    );
+
+    expect(await found(want("Adult", 2020))).toEqual({});
+  });
+
   it("asks nothing for an empty list", async () => {
     expect(await found()).toEqual({});
   });

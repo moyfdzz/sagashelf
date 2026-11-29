@@ -240,7 +240,10 @@ describe("a title of a CSV that we hold under its name (SAG-52, ADR-072)", () =>
   it("is written now with the id of the title found, and never queued", async () => {
     mocks.matchTitlesByName.mockResolvedValue(
       new Map([
-        ["match:movie:2010:inception", { provider: "tmdb", id: "movie/27205" }],
+        [
+          "match:movie:any:2010:inception",
+          { provider: "tmdb", id: "movie/27205" },
+        ],
       ]),
     );
     mocks.lookupTitles.mockImplementation(
@@ -265,14 +268,14 @@ describe("a title of a CSV that we hold under its name (SAG-52, ADR-072)", () =>
 
     expect(mocks.matchTitlesByName.mock.calls[0]?.[1]).toEqual([
       {
-        key: "match:movie:2010:inception",
+        key: "match:movie:any:2010:inception",
         kind: "movie",
         title: "Inception",
         year: 2010,
         anime: false,
       },
       {
-        key: "match:tv:2017:dark",
+        key: "match:tv:any:2017:dark",
         kind: "tv",
         title: "Dark",
         year: 2017,
@@ -298,7 +301,10 @@ describe("a title of a CSV that we hold under its name (SAG-52, ADR-072)", () =>
   it("lists it as a duplicate when the file also names that title by its id", async () => {
     mocks.matchTitlesByName.mockResolvedValue(
       new Map([
-        ["match:movie:2010:inception", { provider: "tmdb", id: "movie/27205" }],
+        [
+          "match:movie:any:2010:inception",
+          { provider: "tmdb", id: "movie/27205" },
+        ],
       ]),
     );
     const result = await runImport(
@@ -315,7 +321,10 @@ describe("a title of a CSV that we hold under its name (SAG-52, ADR-072)", () =>
   it("is counted in the preview as a title we hold, not one to look for", async () => {
     mocks.matchTitlesByName.mockResolvedValue(
       new Map([
-        ["match:movie:2010:inception", { provider: "tmdb", id: "movie/27205" }],
+        [
+          "match:movie:any:2010:inception",
+          { provider: "tmdb", id: "movie/27205" },
+        ],
       ]),
     );
     mocks.lookupTitles.mockResolvedValue(

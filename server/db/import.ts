@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 
 import type { ProfileDb } from "./profile";
-import { sharedTitleSql } from "./titles";
+import { adultShownSql, sharedTitleSql } from "./titles";
 
 // Neon (HTTP) and `pg` both answer a raw statement with `{ rows }`; the type of the shared
 // database does not say so.
@@ -72,7 +72,8 @@ export type TitleByName = {
  * given (ADR-072): the name equals the title, the original title or the Spanish or English name,
  * accents and capitals aside; the year is the one saved; the kind is the TMDB kind of its id. Only
  * a name that fits exactly one title is answered (the key gives its TMDB id); none, or two, leave
- * it to the queue, which asks TMDB. A title a person made for themselves is never found.
+ * it to the queue, which asks TMDB. A title a person made for themselves is never found, nor an
+ * adult one: TMDB's own search, which the queue asks, never answers one either.
  */
 export async function matchTitlesByName(
   db: ProfileDb,
@@ -86,7 +87,8 @@ export async function matchTitlesByName(
   const name = (form: SQL) => sql`immutable_unaccent(lower(${form}))`;
   const byName = (form: SQL) => sql`
     SELECT x.key, m.id FROM x
-    JOIN media_items m ON ${name(form)} = x.name AND ${sharedTitleSql("m")}`;
+    JOIN media_items m ON ${name(form)} = x.name AND ${sharedTitleSql("m")}
+     AND ${adultShownSql("m", null)}`;
   const { rows } = (await db.execute(sql`
     WITH x AS (
       SELECT key, kind, year, anime, ${name(sql`title`)} AS name

@@ -592,7 +592,7 @@ describe("a CSV of another tracker (SAG-52)", () => {
     expect(value.entries).toEqual([]);
     expect(value.toMatch.map(({ key, entry }) => [key, entry.match])).toEqual([
       [
-        "match:movie:2010:inception",
+        "match:movie:any:2010:inception",
         { kind: "movie", title: "Inception", year: 2010, anime: false },
       ],
     ]);

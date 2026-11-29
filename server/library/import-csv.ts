@@ -25,21 +25,30 @@ const columnNames = {
   notes: ["notes"],
   provider: ["provider"],
   externalId: ["external_id"],
+  // Read only to keep the visibility of our own export, when the person asks to (ADR-020).
+  visibility: ["visibility"],
 } as const;
 
 type Column = keyof typeof columnNames;
 
-/** The most cells a row may have and the most characters a cell may hold before parsing stops. */
-const maxCells = 40;
-const maxCellLength = 10_000;
+/**
+ * The most cells a row may have and the most characters a cell may hold before parsing stops. Wide
+ * exports of other trackers pass; the file itself is at most 5 MB.
+ */
+const maxCells = 200;
+const maxCellLength = 100_000;
 
 /**
- * The words a tracker may use for a status, in English and Spanish. A missing status is a title
- * planned; any other word leaves the row out as not valid.
+ * The words a tracker may use for a status, in English and Spanish, with `_` and `-` read as spaces
+ * (`plan_to_watch`, `on-hold`). A missing status is a title planned; any other word leaves the row
+ * out as not valid.
  */
 const statusOf: Record<string, string> = {
   planned: "planned",
   "plan to watch": "planned",
+  "want to see": "planned",
+  "to watch": "planned",
+  "to read": "planned",
   "plan to read": "planned",
   "want to watch": "planned",
   "want to read": "planned",
@@ -48,7 +57,6 @@ const statusOf: Record<string, string> = {
   pendiente: "planned",
   "por ver": "planned",
   "por leer": "planned",
-  in_progress: "in_progress",
   "in progress": "in_progress",
   watching: "in_progress",
   reading: "in_progress",
@@ -72,7 +80,6 @@ const statusOf: Record<string, string> = {
   leido: "completed",
   paused: "paused",
   "on hold": "paused",
-  "on-hold": "paused",
   hold: "paused",
   "en pausa": "paused",
   pausado: "paused",
@@ -85,23 +92,35 @@ const statusOf: Record<string, string> = {
   dejada: "dropped",
 };
 
-/** The types a row may name, in English and Spanish. */
-const typeOf: Record<string, "movie" | "series" | "anime" | "book" | "manga"> =
-  {
-    movie: "movie",
-    film: "movie",
-    película: "movie",
-    pelicula: "movie",
-    series: "series",
-    serie: "series",
-    show: "series",
-    tv: "series",
-    "tv show": "series",
-    anime: "anime",
-    book: "book",
-    libro: "book",
-    manga: "manga",
-  };
+/**
+ * The types a row may name, in English and Spanish (`_` and `-` read as spaces). An anime is a
+ * series; an anime film is `anime movie`, which is looked for among the films that are anime.
+ */
+const typeOf: Record<
+  string,
+  "movie" | "series" | "anime" | "animeMovie" | "book" | "manga"
+> = {
+  movie: "movie",
+  film: "movie",
+  película: "movie",
+  pelicula: "movie",
+  series: "series",
+  serie: "series",
+  show: "series",
+  tv: "series",
+  "tv show": "series",
+  anime: "anime",
+  "anime series": "anime",
+  "anime movie": "animeMovie",
+  "anime film": "animeMovie",
+  "película anime": "animeMovie",
+  "pelicula anime": "animeMovie",
+  "película de anime": "animeMovie",
+  "pelicula de anime": "animeMovie",
+  book: "book",
+  libro: "book",
+  manga: "manga",
+};
 
 export type CsvError = "invalid_file" | "csv_columns" | "too_many";
 
@@ -135,9 +154,13 @@ export function splitCsv(
     cell = "";
     return row.length <= maxCells;
   };
+  // Empty lines do not count toward the most rows: a file may have one between every two.
+  let filled = 0;
   const endRow = (): boolean => {
     if (!endCell()) return false;
-    rows.push(row.length === 1 && row[0] === "" ? [] : row);
+    const empty = row.length === 1 && row[0] === "";
+    rows.push(empty ? [] : row);
+    if (!empty) filled++;
     row = [];
     return true;
   };
@@ -161,7 +184,7 @@ export function splitCsv(
     } else if (char === "\n" || char === "\r") {
       if (char === "\r" && text[i + 1] === "\n") i++;
       if (!endRow()) return null;
-      if (rows.length > maxRows) return rows;
+      if (filled > maxRows) return rows;
     } else {
       cell += char;
     }
@@ -188,9 +211,24 @@ function delimiterOf(text: string): "," | ";" {
 const unguarded = (value: string) =>
   /^'[=+\-@\t\r]/.test(value) ? value.slice(1) : value;
 
+/** A word of a cell in the form the tables above use: lower case, `_` and `-` as single spaces. */
+const wordsOf = (value: string) =>
+  value.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+
 /** A whole number written with digits only, or the text itself, which the schema then refuses. */
 function numberOr(value: string): number | string {
   return /^\d{1,9}$/.test(value) ? Number(value) : value;
+}
+
+/**
+ * Whether a line is the header of a table: its first cell is `title` and every cell is a name of
+ * letters and `_` (a row of data has a year, a date or a number somewhere).
+ */
+function isHeader(row: string[]): boolean {
+  return (
+    row[0]?.trim().toLowerCase() === "title" &&
+    row.every((cell) => /^[a-z_ ]+$/i.test(cell.trim()))
+  );
 }
 
 /** Maps each column read to its place in the header, or null when a needed column is missing. */
@@ -218,32 +256,38 @@ function convertRow(
     const place = columns[column];
     return place === undefined ? "" : unguarded((row[place] ?? "").trim());
   };
-  const title = cell("title").slice(0, 300);
   const provider = cell("provider").toLowerCase();
   const externalId = cell("externalId");
   const source =
     provider !== "" && externalId !== "" ? { provider, id: externalId } : null;
 
-  const typeText = cell("type").toLowerCase();
+  const typeText = wordsOf(cell("type"));
   const type = Object.hasOwn(typeOf, typeText) ? typeOf[typeText] : undefined;
   const yearText = cell("year");
   const year = /^\d{4}$/.test(yearText) ? Number(yearText) : null;
+  const named =
+    !source &&
+    year !== null &&
+    (type === "movie" ||
+      type === "series" ||
+      type === "anime" ||
+      type === "animeMovie");
+  // The year is added to the name shown, so the name is cut to leave room for it: a longer label
+  // would read as no name at all (`importEntrySchema`).
+  const title = cell("title").slice(0, named ? 300 - 7 : 300);
   // Only a movie, a series or an anime can be looked for by name (on TMDB). An anime is looked for
   // among anime only; a movie or a series also fits an anime, which TMDB files as either.
   const match =
-    !source &&
-    title !== "" &&
-    year !== null &&
-    (type === "movie" || type === "series" || type === "anime")
+    named && title !== ""
       ? {
-          kind: type === "movie" ? "movie" : "tv",
+          kind: type === "movie" || type === "animeMovie" ? "movie" : "tv",
           title,
           year,
-          anime: type === "anime",
+          anime: type === "anime" || type === "animeMovie",
         }
       : null;
 
-  const statusText = cell("status").toLowerCase();
+  const statusText = wordsOf(cell("status"));
   const status =
     statusText === ""
       ? "planned"
@@ -265,12 +309,14 @@ function convertRow(
     progress: progress === "" ? 0 : numberOr(progress),
     progressUnit: unit === "" ? null : unit,
     progressTotal: total === "" ? null : numberOr(total),
-    score: score === "" ? null : numberOr(score),
+    // Many trackers write 0 for a title not scored.
+    score: score === "" || score === "0" ? null : numberOr(score),
     startedAt: cell("startedAt") || null,
     finishedAt: cell("finishedAt") || null,
     notes: notes === "" ? null : notes,
-    // An import never makes anything public, and a CSV of another tracker has no such setting.
-    visibility: "private",
+    // Our own export has it; it counts only when the person asks to keep it, and anything but the
+    // three levels reads as private (`importEntrySchema`).
+    visibility: cell("visibility") || "private",
   };
 }
 
@@ -292,26 +338,32 @@ export function convertCsv(
     return { ok: false, error: "invalid_file" };
   }
 
-  let start = 0;
+  // A table starts on the first line, or on a line after an empty one (empty lines at the top
+  // included). The first table whose header has `title` is read.
+  let start = -1;
   let columns: Partial<Record<Column, number>> | null = null;
-  while (start < rows.length) {
-    const header = rows[start] ?? [];
-    if (header.some((name) => name.trim().toLowerCase() === "title")) {
+  for (let index = 0; index < rows.length; index++) {
+    const header = rows[index] ?? [];
+    const opens = index === 0 || rows[index - 1]?.length === 0;
+    if (opens && header.some((name) => name.trim().toLowerCase() === "title")) {
+      start = index;
       columns = columnsOf(header);
       break;
     }
-    // Skip to the line after the next empty one: the next table.
-    const blank = rows.findIndex(
-      (row, index) => index > start && row.length === 0,
-    );
-    if (blank < 0) break;
-    start = blank + 1;
   }
   if (!columns) return { ok: false, error: "csv_columns" };
 
+  // Empty lines inside the table are skipped. One ends it only when the next line is the header of
+  // another table, as the viewings after the library of our own export.
   const body: string[][] = [];
-  for (const row of rows.slice(start + 1)) {
-    if (row.length === 0) break;
+  const rest = rows.slice(start + 1);
+  for (let index = 0; index < rest.length; index++) {
+    const row = rest[index] ?? [];
+    if (row.length === 0) {
+      const next = rest.slice(index + 1).find((line) => line.length > 0);
+      if (next && isHeader(next)) break;
+      continue;
+    }
     body.push(row);
     if (body.length > maxEntries) return { ok: false, error: "too_many" };
   }
