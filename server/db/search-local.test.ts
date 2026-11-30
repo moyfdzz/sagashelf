@@ -1,35 +1,60 @@
+import { PgDialect } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
 
-import { toTsQuery } from "./search-local";
+import { formQuery, tsQueryWords } from "./search-local";
 
-describe("toTsQuery", () => {
-  it("requires every word and lets the last one be unfinished", () => {
-    expect(toTsQuery("one pie")).toBe("one & pie:*");
-    expect(toTsQuery("dune")).toBe("dune:*");
+describe("formQuery", () => {
+  const built = (words: string[]) =>
+    new PgDialect().sqlToQuery(formQuery(words));
+
+  it("folds each word in the database, quoted, and lets only the last one be unfinished (SAG-288)", () => {
+    const { sql, params } = built(["łodz", "straß"]);
+    const word = (n: number, end: string) =>
+      `to_tsquery('simple', '''' || replace(replace(immutable_unaccent($${n}::text), '\\', '\\\\'), '''', '''''') || ${end})`;
+    expect(sql).toBe(`(${word(1, "''''")} && ${word(2, "''':*'")})`);
+    expect(params).toEqual(["łodz", "straß"]);
+  });
+
+  it("sends the words as parameters, never inside the text of the statement", () => {
+    const { sql, params } = built(["dune"]);
+    expect(sql).not.toContain("dune");
+    expect(params).toEqual(["dune"]);
+  });
+});
+
+describe("tsQueryWords", () => {
+  it("splits the form into its words", () => {
+    expect(tsQueryWords("one pie")).toEqual(["one", "pie"]);
+    expect(tsQueryWords("dune")).toEqual(["dune"]);
   });
 
   it("keeps only letters and digits, so the text cannot add operators", () => {
-    expect(toTsQuery("a | b & !c")).toBe("a & b & c:*");
-    expect(toTsQuery("dune:*) | (x")).toBe("dune & x:*");
-    expect(toTsQuery("'; drop table users; --")).toBe("drop & table & users:*");
+    expect(tsQueryWords("a | b & !c")).toEqual(["a", "b", "c"]);
+    expect(tsQueryWords("dune:*) | (x")).toEqual(["dune", "x"]);
+    expect(tsQueryWords("'; drop table users; --")).toEqual([
+      "drop",
+      "table",
+      "users",
+    ]);
   });
 
-  it("keeps words of other scripts", () => {
-    expect(toTsQuery("進撃の巨人")).toBe("進撃の巨人:*");
+  it("keeps words of other scripts, and letters that only the database folds", () => {
+    expect(tsQueryWords("進撃の巨人")).toEqual(["進撃の巨人"]);
+    expect(tsQueryWords("łodz straße")).toEqual(["łodz", "straße"]);
   });
 
   it("keeps the marks and joiners that words are written with (SAG-286)", () => {
-    expect(toTsQuery("दंगल ผีเสื้อ")).toBe("दंगल & ผีเสื้อ:*");
-    expect(toTsQuery("می\u{200c}خواهم")).toBe("می\u{200c}خواهم:*");
+    expect(tsQueryWords("दंगल ผีเสื้อ")).toEqual(["दंगल", "ผีเสื้อ"]);
+    expect(tsQueryWords("می\u{200c}خواهم")).toEqual(["می\u{200c}خواهم"]);
   });
 
   it("splits on any space, and leaves out a word with no letter or digit", () => {
-    expect(toTsQuery("one\u{3000}pie")).toBe("one & pie:*");
-    expect(toTsQuery("dune \u{301} \u{200d}")).toBe("dune:*");
+    expect(tsQueryWords("one\u{3000}pie")).toEqual(["one", "pie"]);
+    expect(tsQueryWords("dune \u{301} \u{200d}")).toEqual(["dune"]);
   });
 
   it("is empty when nothing is left", () => {
-    expect(toTsQuery("")).toBe("");
-    expect(toTsQuery("!!! ???")).toBe("");
+    expect(tsQueryWords("")).toEqual([]);
+    expect(tsQueryWords("!!! ???")).toEqual([]);
   });
 });

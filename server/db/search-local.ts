@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 
 import type { SqlExecutor } from "./clerk-sync";
 import type { Locale, MediaKind, ProviderId } from "../providers/types";
@@ -27,19 +27,41 @@ export type LocalHit = {
 };
 
 /**
- * One form of the query as a `tsquery` for the 'simple' configuration: every word must be there
- * and the last one may be unfinished ("one pie" finds "One Piece"), which is what a person typing
- * needs. Only letters, their marks, digits and the joiners some scripts are written with survive,
- * so the text cannot add operators to the query. A word with no letter or digit is left out.
+ * The words of one form of the query for the full-text match: every word must be there and the
+ * last one may be unfinished ("one pie" finds "One Piece"), which is what a person typing needs.
+ * Only letters, their marks, digits and the joiners some scripts are written with survive, so the
+ * text cannot add operators to the query. A word with no letter or digit is left out.
  */
-export function toTsQuery(form: string): string {
-  const words = form
+export function tsQueryWords(form: string): string[] {
+  return form
     .split(/\s+/u)
     .map((word) => word.replace(/[^\p{L}\p{M}\p{N}\p{Join_Control}]/gu, ""))
     .filter((word) => /[\p{L}\p{N}]/u.test(word));
-  return words
-    .map((word, index) => (index === words.length - 1 ? `${word}:*` : word))
-    .join(" & ");
+}
+
+/**
+ * One word as a `tsquery` of the 'simple' configuration, folded by the same function as
+ * `search_vector`, so "łodz" and "straße" find what is held as "lodz" and "strasse" (SAG-288).
+ * Folding can give an apostrophe ("ʼ" is a letter), which is syntax in `to_tsquery`: the folded
+ * word goes in quotes with it escaped, so it stays text. A backslash is escaped too, though no
+ * letter folds into one today (only signs do, and `tsQueryWords` drops them): a later rules file
+ * of `unaccent` cannot break the query. A word folded into signs alone (a lone "ʼ") gives an empty
+ * `tsquery`, which `&&` leaves out, as `tsQueryWords` leaves out a word of signs; Postgres logs a
+ * notice for it. A word that folding splits ("½" is " 1/2") lets each piece be unfinished.
+ */
+function wordQuery(word: string, unfinished: boolean): SQL {
+  const folded = sql`immutable_unaccent(${word}::text)`;
+  const escaped = sql`replace(replace(${folded}, '\\', '\\\\'), '''', '''''')`;
+  const end = unfinished ? sql`''':*'` : sql`''''`;
+  return sql`to_tsquery('simple', '''' || ${escaped} || ${end})`;
+}
+
+/** Every word of one form, the last one unfinished. */
+export function formQuery(words: string[]): SQL {
+  const parts = words.map((word, index) =>
+    wordQuery(word, index === words.length - 1),
+  );
+  return sql`(${sql.join(parts, sql` && `)})`;
 }
 
 /**
@@ -65,13 +87,18 @@ export async function searchLocal(
   }: { limit?: number; viewerId?: string | null } = {},
 ): Promise<LocalHit[]> {
   const forms = localQueryForms(query);
-  const tsQueries = [...new Set(forms.map(toTsQuery).filter(Boolean))];
-  if (tsQueries.length === 0) return [];
+  // One list of words per form, without repeats.
+  const wordLists = [
+    ...new Map(
+      forms
+        .map(tsQueryWords)
+        .filter((list) => list.length > 0)
+        .map((list) => [list.join(" "), list]),
+    ).values(),
+  ];
+  if (wordLists.length === 0) return [];
 
-  const words = sql.join(
-    tsQueries.map((text) => sql`to_tsquery('simple', ${text})`),
-    sql` || `,
-  );
+  const words = sql.join(wordLists.map(formQuery), sql` || `);
   // Written out in each condition, not named once: only then can the planner use the indexes.
   const wanted = forms.map(
     (form) => sql`immutable_unaccent(lower(${form}::text))`,

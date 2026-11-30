@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-20
 - **Implementation:** Partial (SAG-15): movies, series and anime through TMDB. Books and manga wait for SAG-14, and the "search more sources" button for a second provider. See "How it was built" at the end.
-- **Tickets:** SAG-15, SAG-13, SAG-14, SAG-16, SAG-17, SAG-49
+- **Tickets:** SAG-15, SAG-13, SAG-14, SAG-16, SAG-17, SAG-49, SAG-288
 
 ## Context
 
@@ -112,7 +112,7 @@ Step 1 removed every combining mark. That is right for Latin accents, but in mos
 - **No migration.** The database could apply NFKC to both sides, but that rebuilds a generated column and two indexes. What it would add are titles stored in an unusual form and typed in another one.
 - **The text exactly as typed is not sent to the providers.** TMDB answered fewer movies for a Latin word with its accent (2 instead of 7).
 - **TMDB compares characters as it holds them** (asked on 2026-11-26): 24 movies whose Bengali or Devanagari original uses a letter that NFC splits were found typed that way, and 1 of them when split; 24 written with two signs were found typed so, and none when joined. Half width kana found movies only after NFKC.
-- **The words of the full text match are not folded by the database**, so the start of a word with `ł` or `ß` does not find a longer title there (the exact and similarity matches are folded). This is older than the change.
+- **The words of the full text match are not folded by the database**, so the start of a word with `ł` or `ß` does not find a longer title there (the exact and similarity matches are folded). This is older than the change. _Corrected by SAG-288 (see the amendment below): whole words were missed too, and the words are now folded._
 - **More answers can come from the database alone**, now that it matches more: with five good hits the providers are not asked (step 2).
 - Checked on the UTF-8 locales of Postgres (libc `en_US.utf8` and `C.UTF-8`, builtin, ICU), which agree; the plain `C` locale does not fold capitals outside Latin.
 
@@ -128,3 +128,12 @@ A person who remembers a title only in the other language of the site can type i
 - **The empty name is the original title**, as TMDB's own answer gives it: for 41 titles (the trending ones and 18 first made in Korean, French, Japanese, Italian, German, Danish or Hindi), the name taken from the translations equalled the title TMDB answers in that language in 80 of 82 cases; the other 2 had no entry for `es-MX` and keep no name, so the first visit in Spanish fills it (read 2026-11-28).
 - **Checked on real data** (2026-11-28): 28 TMDB titles (fixed ones and the week's trending) and 12 MangaDex manga, opened half in each language into a local Postgres, then searched by the name of the other language. All 40 came first. The name differed from the title shown and the original title in 10, and those 10 showed it in parentheses.
 - Titles saved before keep one name until the refresh job fills the language they lack, which it already did (ADR-017).
+
+## Amendment (SAG-288, 2026-11-29): the words of the full text match are folded
+
+The SAG-286 amendment said that only the start of a word with a letter such as `ł` or `ß` was missed. Whole words were missed too: `search_vector` holds the titles folded (`Łódź` as `lodz`, `Straße` as `strasse`), but the words of the query went to `to_tsquery` as typed. On a long title the similarity is under 0.3, so only the full text match could find it.
+
+- **Seen in production on 2026-11-29**, with two TMDB titles saved there: `lodz` and `strasse` found them in our database; `łodz`, `Łódź` and `straße` brought them only from TMDB; `łó` and `straß` did not bring them at all.
+- **Each word is now folded by the database** with the same function as `search_vector` (`immutable_unaccent`), so both sides agree, and the last word stays unfinished. 9,317 of 1,516,891 original titles of TMDB (0.61%) have one of the letters `ł`, `ß`, `ø`, `æ`, `œ`, `đ`, `ħ` or `ŧ` (counted on 2026-11-27).
+- **The folded word goes in quotes** inside `to_tsquery`, with an apostrophe and a backslash escaped: folding turns some letters into an apostrophe (`ʼ`), which is syntax there. JavaScript still keeps only letters, marks, digits and joiners, so no sign of the query becomes an operator.
+- No migration, and the statement keeps using its indexes (the `EXPLAIN` test).

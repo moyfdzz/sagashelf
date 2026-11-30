@@ -239,6 +239,62 @@ describe("searchLocal", () => {
     ]);
   });
 
+  describe("letters that only the database folds, such as ł and ß (SAG-288)", () => {
+    // Long titles, so the similarity is too low to find them: only the full-text match can.
+    const polish = "Droga do miasta Łódź nocą w deszczu";
+    const german = "Die lange Straße nach Hause am Abend";
+
+    it.each([
+      ["łodz", polish],
+      ["Łódź", polish],
+      ["łó", polish],
+      ["łódź no", polish],
+      ["Straße", german],
+      ["straß", german],
+      ["straße na", german],
+    ])("finds a long title by %s", async (query, title) => {
+      await add(polish);
+      await add(german);
+
+      const hits = await find(query);
+      expect(hits.map((hit) => hit.title)).toEqual([title]);
+      expect(hits[0]?.similarity).toBeLessThan(0.3);
+    });
+
+    it("still finds it typed without that letter", async () => {
+      await add(polish);
+      await add(german);
+
+      expect((await find("lodz")).map((hit) => hit.title)).toEqual([polish]);
+      expect((await find("strasse")).map((hit) => hit.title)).toEqual([german]);
+    });
+
+    it("takes a letter that folds into syntax as text, and leaves it out", async () => {
+      await add("Dune");
+      await add("Las arenas del planeta desierto de Herbert");
+
+      // "ʼ" is a letter that folds into an apostrophe, a sign of the syntax of to_tsquery.
+      const titles = async (query: string) =>
+        (await find(query)).map((hit) => hit.title);
+      expect(await titles("dune ʼ")).toEqual(["Dune"]);
+      expect(await titles("ʼʼ dune")).toEqual(["Dune"]);
+      expect(await titles("ʼ")).toEqual([]);
+      expect(await titles("planeta ʼ des")).toEqual([
+        "Las arenas del planeta desierto de Herbert",
+      ]);
+    });
+
+    it("finds a word that folding splits, such as a fraction", async () => {
+      await add("Las arenas del planeta desierto, parte ½ de Herbert");
+      await add("Dune");
+
+      // "½" folds into " 1/2", which the parser keeps as one piece.
+      expect((await find("planeta ½")).map((hit) => hit.title)).toEqual([
+        "Las arenas del planeta desierto, parte ½ de Herbert",
+      ]);
+    });
+  });
+
   it("finds a title with a typo", async () => {
     await add("Pokémon");
 
