@@ -5,7 +5,8 @@ import {
   titleAnswer,
 } from "./schemas";
 import { createHttpClient, ProviderError, type HttpClient } from "../http";
-import { airedIn, sameName, simplifyTitle, type TmdbShowDates } from "./match";
+import { sameName } from "../match-name";
+import { airedIn, simplifyTitle, type TmdbShowDates } from "./match";
 import type {
   Locale,
   MediaProvider,
@@ -188,7 +189,10 @@ export function createTmdbProvider(http: HttpClient): MediaProvider {
       return mapParts(seasons);
     },
 
-    async matchByYear({ title, kind, year, anime = true }, { locale, signal }) {
+    async matchByName(request, { locale, signal }) {
+      // A book or a manga is looked for in its own catalog (`matchProviderOf`).
+      if (request.kind !== "movie" && request.kind !== "tv") return null;
+      const { title, kind, year, anime = true } = request;
       const text = title.trim();
       if (text === "") return null;
       // The plain title first; the shorter one only when the first finds nothing that fits, and

@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { convertCsv, looksLikeCsv, splitCsv } from "./import-csv";
+import { parseImportFile } from "./import-file";
 
 const rowsOf = (text: string, max = 100) => {
   const result = convertCsv(text, max);
@@ -120,16 +122,70 @@ describe("convertCsv", () => {
     });
   });
 
-  it("gives no match to a book, a manga, an unknown type or a row with no year or title", () => {
+  it("looks a book up by its author or its year, and a manga by its year (SAG-297)", () => {
     const rows = rowsOf(
       [
-        "title,type,year",
-        "Dune,book,1965",
-        "Berserk,manga,1989",
-        "Thing,podcast,2020",
+        "title,type,year,author",
+        "Dune,book,1965,Frank Herbert",
+        "Rayuela,libro,,Julio Cortázar",
+        "It,book,1986,",
+        "Berserk,manga,1989,Kentaro Miura",
+      ].join("\n"),
+    );
+    expect(rows.map((row) => [row.title, row.match])).toEqual([
+      [
+        "Dune (1965)",
+        { kind: "book", title: "Dune", year: 1965, author: "Frank Herbert" },
+      ],
+      [
+        "Rayuela",
+        {
+          kind: "book",
+          title: "Rayuela",
+          year: null,
+          author: "Julio Cortázar",
+        },
+      ],
+      ["It (1986)", { kind: "book", title: "It", year: 1986, author: null }],
+      // The author of a manga is not read: its year tells it apart.
+      ["Berserk (1989)", { kind: "manga", title: "Berserk", year: 1989 }],
+    ]);
+  });
+
+  it("leaves out a year no book can have, and keeps the author (code review)", () => {
+    const rows = rowsOf(
+      "title,type,year,author\nBeowulf,book,0800,Anónimo\nOld,book,0800,\n",
+    );
+    expect(rows.map((row) => [row.title, row.match])).toEqual([
+      [
+        "Beowulf",
+        { kind: "book", title: "Beowulf", year: null, author: "Anónimo" },
+      ],
+      ["Old", undefined],
+    ]);
+  });
+
+  it("reads a file of books with an author column and no year column", () => {
+    const [row] = rowsOf("title,type,author\nPedro Páramo,book,Juan Rulfo\n");
+    expect(row?.match).toEqual({
+      kind: "book",
+      title: "Pedro Páramo",
+      year: null,
+      author: "Juan Rulfo",
+    });
+  });
+
+  it("gives no match to a book with neither author nor year, a manga with no year, an unknown type or a row with no year or title", () => {
+    const rows = rowsOf(
+      [
+        "title,type,year,author",
+        "Dune,book,,",
+        "Berserk,manga,,Kentaro Miura",
+        "Thing,podcast,2020,",
         "No year,movie,",
         "Bad year,movie,20201",
         ",movie,2020",
+        ",book,2020,Someone",
       ].join("\n"),
     );
     for (const row of rows) {
@@ -239,5 +295,23 @@ describe("convertCsv", () => {
       match: { kind: "movie", title: "X", year: 2000, anime: false },
       status: "planned",
     });
+  });
+});
+
+describe("the template the page links (SAG-297)", () => {
+  it("has a row of each kind, and every one is looked for by name", () => {
+    const text = readFileSync("public/import-template.csv", "utf8");
+    const parsed = parseImportFile(text);
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.value.skipped).toEqual([]);
+    expect(parsed.value.toMatch.map(({ entry }) => entry.match.kind)).toEqual([
+      "movie",
+      "tv",
+      "tv",
+      "movie",
+      "book",
+      "book",
+      "manga",
+    ]);
   });
 });

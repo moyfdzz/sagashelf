@@ -1,5 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 
+import { surnameOf } from "../providers/match-name";
+import { matchProviderOf } from "../providers/types";
 import type { ProfileDb } from "./profile";
 import { adultShownSql, sharedTitleSql } from "./titles";
 
@@ -57,29 +59,58 @@ export async function lookupTitles(
   );
 }
 
-/** A title of a file with no id of ours, to look for by name and year (SAG-52). */
-export type TitleByName = {
-  key: string;
-  title: string;
-  kind: "movie" | "tv";
-  year: number;
-  /** Only an anime fits. */
-  anime: boolean;
+/**
+ * A title of a file with no id of ours, to look for by name among the titles we hold (SAG-52,
+ * SAG-297): a movie or a series by its year, a book by its author or its year, a manga by its year.
+ */
+export type TitleByName = { key: string; title: string } & (
+  | { kind: "movie" | "tv"; year: number; anime: boolean }
+  | { kind: "book"; year: number | null; author: string | null }
+  | { kind: "manga"; year: number }
+);
+
+type Found = {
+  provider: (typeof matchProviderOf)[TitleByName["kind"]];
+  id: string;
 };
 
 /**
- * Finds, in one query, the titles of a file we already hold whose name, year and kind are the ones
- * given (ADR-072): the name equals the title, the original title or the Spanish or English name,
- * accents and capitals aside; the year is the one saved; the kind is the TMDB kind of its id. Only
- * a name that fits exactly one title is answered (the key gives its TMDB id); none, or two, leave
- * it to the queue, which asks TMDB. A title a person made for themselves is never found, nor an
- * adult one: TMDB's own search, which the queue asks, never answers one either.
+ * Finds, in one query, the titles of a file we already hold whose name is the one given and that
+ * fit the rest of the row (ADR-072): the name equals the title, the original title or the Spanish
+ * or English name, accents and capitals aside. A movie or a series has the year saved and the TMDB
+ * kind of its id (and is an anime when an anime is asked for); a manga has the year saved; a book
+ * has an author whose last word is the one written, or the year saved when no author is given
+ * (SAG-297). The author is compared here, with `surnameOf`, so the rule is the one `pickBook` uses
+ * on Open Library, the year breaking a tie as it does there. Only a name that fits exactly one
+ * title is answered, with its id in the catalog of its kind; none, or two, leave it to the queue,
+ * which asks that catalog. A title a person made for themselves is never found, nor an adult one:
+ * the lookups of the queue leave them out too.
  */
 export async function matchTitlesByName(
   db: ProfileDb,
   wanted: readonly TitleByName[],
-): Promise<Map<string, { provider: "tmdb"; id: string }>> {
-  if (wanted.length === 0) return new Map();
+): Promise<Map<string, Found>> {
+  const asked = wanted.flatMap((item) => {
+    const surname =
+      item.kind === "book" && item.author !== null
+        ? surnameOf(item.author)
+        : null;
+    // An author with no word in it is no author: the queue refuses it too (`pickBook`).
+    if (item.kind === "book" && item.author !== null && surname === null) {
+      return [];
+    }
+    return [{ item, surname }];
+  });
+  if (asked.length === 0) return new Map();
+  const rows = asked.map(({ item, surname }) => ({
+    key: item.key,
+    title: item.title,
+    kind: item.kind,
+    year: item.year,
+    anime: item.kind === "movie" || item.kind === "tv" ? item.anime : false,
+    by_author: surname !== null,
+    provider: matchProviderOf[item.kind],
+  }));
   // Each name is compared in its own branch, so the database can join on it by hashing: one pass
   // of the table for each name. Comparing the four names at once in one join made it compare every
   // title with every row of the file (5,000 rows took 36 s against 200,000 titles; this way about
@@ -89,11 +120,11 @@ export async function matchTitlesByName(
     SELECT x.key, m.id FROM x
     JOIN media_items m ON ${name(form)} = x.name AND ${sharedTitleSql("m")}
      AND ${adultShownSql("m", null)}`;
-  const { rows } = (await db.execute(sql`
+  const { rows: found } = (await db.execute(sql`
     WITH x AS (
-      SELECT key, kind, year, anime, ${name(sql`title`)} AS name
-      FROM jsonb_to_recordset(${JSON.stringify(wanted)}::jsonb)
-        AS r(key text, title text, kind text, year int, anime boolean)
+      SELECT key, kind, year, anime, by_author, provider, ${name(sql`title`)} AS name
+      FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
+        AS r(key text, title text, kind text, year int, anime boolean, by_author boolean, provider text)
     ),
     named AS (
       ${byName(sql`m.title`)}
@@ -101,26 +132,57 @@ export async function matchTitlesByName(
       UNION ${byName(sql`m."titles"->>'es'`)}
       UNION ${byName(sql`m."titles"->>'en'`)}
     )
-    SELECT x.key, min(e.external_id) AS external_id
+    SELECT x.key, x.provider, m.id, m.year, m.creators, min(e.external_id) AS external_id
     FROM named n
     JOIN x ON x.key = n.key
     JOIN media_items m
       ON m.id = n.id
-     AND m.year = x.year
      AND ${sharedTitleSql("m")}
-     AND (NOT x.anime OR m.type = 'anime')
+     AND CASE x.kind
+       WHEN 'book' THEN x.by_author OR m.year = x.year
+       WHEN 'manga' THEN m.year = x.year
+       ELSE m.year = x.year AND (NOT x.anime OR m.type = 'anime')
+     END
+    -- The catalog of the id says the kind of a book or a manga: only Open Library has books, and
+    -- only MangaDex has manga.
     JOIN media_external_ids e
-      ON e.media_id = m.id AND e.provider = 'tmdb' AND e.external_id LIKE x.kind || '/%'
-    GROUP BY x.key
-    HAVING count(DISTINCT m.id) = 1
+      ON e.media_id = m.id
+     AND e.provider = x.provider::external_provider
+     AND (x.kind NOT IN ('movie', 'tv') OR e.external_id LIKE x.kind || '/%')
+    GROUP BY x.key, x.provider, m.id, m.year, m.creators
   `)) as RawRows;
-  return new Map(
-    rows.map((row) => [
-      String(row.key),
-      { provider: "tmdb" as const, id: String(row.external_id) },
-    ]),
-  );
+
+  const candidates = new Map<string, RawRows["rows"]>();
+  for (const row of found) {
+    const key = String(row.key);
+    candidates.set(key, [...(candidates.get(key) ?? []), row]);
+  }
+  const answer = new Map<string, Found>();
+  for (const { item, surname } of asked) {
+    let fits = candidates.get(item.key) ?? [];
+    if (surname !== null) {
+      fits = fits.filter((row) =>
+        creatorsOf(row.creators).some((who) => surnameOf(who) === surname),
+      );
+      const inYear = fits.filter((row) => Number(row.year) === item.year);
+      if (fits.length > 1 && inYear.length > 0) fits = inYear;
+    }
+    const [only, other] = fits;
+    if (only && !other) {
+      answer.set(item.key, {
+        provider: matchProviderOf[item.kind],
+        id: String(only.external_id),
+      });
+    }
+  }
+  return answer;
 }
+
+/** The creators saved with a title, or none when the column holds anything but a list of names. */
+const creatorsOf = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((who): who is string => typeof who === "string")
+    : [];
 
 /** One entry ready to be written, after the rules of `normalizeImported`. */
 export type EntryToWrite = {

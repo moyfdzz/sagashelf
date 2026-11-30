@@ -770,18 +770,18 @@ describe("a title looked up by name and year in the queue (SAG-243)", () => {
 
     const tmdb = {
       ...provider([1, 2, 11, 12, 90]),
-      matchByYear: vi.fn(async () => "movie/90"),
+      matchByName: vi.fn(async () => "movie/90"),
     };
     const first = await run(tmdb);
 
     // The 2 titles of Ana and the 2 of Luis fit in the 5 places; the lookup needs 3 of Ana's.
     expect(first.taken).toBe(4);
-    expect(tmdb.matchByYear).not.toHaveBeenCalled();
+    expect(tmdb.matchByName).not.toHaveBeenCalled();
 
     const second = await run(tmdb);
 
     expect(second.taken).toBe(1);
-    expect(tmdb.matchByYear).toHaveBeenCalledTimes(1);
+    expect(tmdb.matchByName).toHaveBeenCalledTimes(1);
     expect(await libraryOf(ana.id)).toBe(3);
   });
 
@@ -793,13 +793,13 @@ describe("a title looked up by name and year in the queue (SAG-243)", () => {
 
     const tmdb = {
       ...provider([11, 12, 13, 90]),
-      matchByYear: vi.fn(async () => "movie/90"),
+      matchByName: vi.fn(async () => "movie/90"),
     };
     const summary = await run(tmdb);
 
     // Ana's first lookup takes her 3 places; Luis still gets 2 of the 5, as a person always did.
     expect(summary.taken).toBe(3);
-    expect(tmdb.matchByYear).toHaveBeenCalledTimes(1);
+    expect(tmdb.matchByName).toHaveBeenCalledTimes(1);
     expect(await libraryOf(luis.id)).toBe(2);
   });
 
@@ -809,7 +809,7 @@ describe("a title looked up by name and year in the queue (SAG-243)", () => {
 
     const tmdb = {
       ...provider([90]),
-      matchByYear: vi.fn(async () => "movie/90"),
+      matchByName: vi.fn(async () => "movie/90"),
     };
     await run(tmdb);
 
@@ -822,7 +822,7 @@ describe("a title looked up by name and year in the queue (SAG-243)", () => {
     const ana = await newUser();
     await uploadWithMatches(ana.id, [], [90]);
 
-    const tmdb = { ...provider([]), matchByYear: vi.fn(async () => null) };
+    const tmdb = { ...provider([]), matchByName: vi.fn(async () => null) };
     await run(tmdb);
 
     expect(tmdb.getById).not.toHaveBeenCalled();
@@ -834,5 +834,43 @@ describe("a title looked up by name and year in the queue (SAG-243)", () => {
       .from(users)
       .where(eq(users.id, ana.id));
     expect(row?.used).toBe(0);
+  });
+});
+
+describe("a book or a manga looked up by name in the queue (SAG-297)", () => {
+  it("takes one place for each lookup, as a title with an id does", async () => {
+    const ana = await newUser();
+    const luis = await newUser();
+    const parsed = parseImportFile(
+      JSON.stringify({
+        schemaVersion: 1,
+        libraryEntries: [1989, 1990, 1991].map((year) => ({
+          ...entry(year),
+          source: undefined,
+          match: { kind: "manga", title: `Manga ${year}`, year },
+        })),
+      }),
+    );
+    if (!parsed.ok) throw new Error(parsed.error);
+    await runImport({ db, providers: [provider([])] }, ana.id, parsed.value, {
+      replace: false,
+      locale: "es",
+    });
+    await upload(luis.id, [11, 12]);
+
+    const mangadex = {
+      ...provider([]),
+      id: "mangadex" as const,
+      matchByName: vi.fn(async () => null),
+    };
+    const summary = await processImportBatch({
+      db,
+      providers: [provider([11, 12]), mangadex],
+    });
+
+    // Ana's 3 lookups take 3 places, and Luis gets the other 2 (a movie lookup would take all 3).
+    expect(summary.taken).toBe(5);
+    expect(mangadex.matchByName).toHaveBeenCalledTimes(3);
+    expect(await libraryOf(luis.id)).toBe(2);
   });
 });

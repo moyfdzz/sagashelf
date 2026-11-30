@@ -54,9 +54,9 @@ const ask = (
   title: string,
   year: number,
   kind: "movie" | "tv" = "tv",
-) => provider.matchByYear?.({ title, kind, year }, { locale: "es" });
+) => provider.matchByName?.({ title, kind, year }, { locale: "es" });
 
-describe("matchByYear of the TMDB provider (SAG-243)", () => {
+describe("matchByName of the TMDB provider (SAG-243)", () => {
   it("accepts the one series that aired in the year, though it began earlier", async () => {
     const { provider } = setup(
       { "Serie de prueba": [show(1, "Serie de prueba", 2010)] },
@@ -211,16 +211,37 @@ describe("matchByYear of the TMDB provider (SAG-243)", () => {
     expect(await ask(provider, "Serie de prueba: A", 2020)).toBeNull();
     expect(seen).toHaveLength(matchCallsMax);
   });
+
+  it("asks nothing for a book or a manga, which are looked for in their own catalogs (SAG-297)", async () => {
+    const { provider, seen } = setup(
+      { "Serie de prueba": [show(1, "Serie de prueba", 2000)] },
+      { 1: { first_air_date: "2000-01-01" } },
+    );
+    const options = { locale: "es" as const };
+    expect(
+      await provider.matchByName?.(
+        { kind: "book", title: "Serie de prueba", author: null, year: 2000 },
+        options,
+      ),
+    ).toBeNull();
+    expect(
+      await provider.matchByName?.(
+        { kind: "manga", title: "Serie de prueba", year: 2000 },
+        options,
+      ),
+    ).toBeNull();
+    expect(seen).toHaveLength(0);
+  });
 });
 
-describe("matchByYear for a movie or a series of a CSV (SAG-52, ADR-072)", () => {
+describe("matchByName for a movie or a series of a CSV (SAG-52, ADR-072)", () => {
   const askAny = (
     provider: ReturnType<typeof createTmdbProviderWithToken>,
     title: string,
     year: number,
     kind: "movie" | "tv" = "tv",
   ) =>
-    provider.matchByYear?.(
+    provider.matchByName?.(
       { title, kind, year, anime: false },
       { locale: "es" },
     );

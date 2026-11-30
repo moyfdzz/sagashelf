@@ -8,6 +8,7 @@ import {
   parseExternalId,
   type MangadexManga,
 } from "./map";
+import { pickManga } from "./match";
 
 const baseUrl = "https://api.mangadex.org";
 
@@ -15,6 +16,9 @@ const baseUrl = "https://api.mangadex.org";
 // 429 (terms read 2026-10-28). Stay under it; a Worker shares its address with others.
 const requestsPerSecond = 4;
 const pageSize = 20;
+// The manga a lookup by name reads (SAG-297). The search keeps only the year asked for, so the one
+// meant is among the first few; measured on 40 names typed as a person would.
+const matchSize = 10;
 
 type Collection = { data?: MangadexManga[] };
 type Single = { data?: MangadexManga };
@@ -80,6 +84,37 @@ export function createMangadexProvider(
           // A rating that was not asked for and came anyway is dropped too.
           .filter((item) => includeAdult || !item.adult)
       );
+    },
+
+    async matchByName(request, { signal }) {
+      if (request.kind !== "manga") return null;
+      const text = request.title.trim();
+      if (text === "") return null;
+      // No includes: a lookup reads only the names and the year, and saving the manga asks again.
+      const search = new URLSearchParams({
+        title: text,
+        year: String(request.year),
+        limit: String(matchSize),
+      });
+      search.append("order[relevance]", "desc");
+      // Never adult material, whatever the person turned on: a wrong guess there costs too much,
+      // and the local match and TMDB leave it out too (SAG-297).
+      for (const rating of allowedRatings) {
+        search.append("contentRating[]", rating);
+      }
+      const data = await http.getJson<Collection>(
+        `${baseUrl}/manga?${search}`,
+        { signal },
+      );
+      // A rating that was not asked for and came anyway is dropped, as in the search.
+      const listed = (data.data ?? []).filter(
+        (raw) =>
+          !isRemoved("mangadex", raw.id, removed) &&
+          (allowedRatings as readonly string[]).includes(
+            raw.attributes?.contentRating ?? "safe",
+          ),
+      );
+      return pickManga(listed, { title: text, year: request.year });
     },
 
     async getById(externalId, { locale, signal }) {

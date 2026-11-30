@@ -91,8 +91,45 @@ export type SearchOptions = {
   includeAdult?: boolean;
 };
 
-/** The most requests `matchByYear` may make: two searches and three shows to read. */
+/** The most requests `matchByName` may make on TMDB: two searches and three shows to read. */
 export const matchCallsMax = 8;
+
+/**
+ * The most requests `matchByName` may make for a book (one search, and a second when Open Library
+ * refuses the first, as it does for a name like "It") and for a manga (one search). With the 3 or
+ * 1 of saving the title, each fits in one place of the import queue (SAG-297).
+ */
+export const bookMatchCallsMax = 2;
+export const mangaMatchCallsMax = 1;
+
+/**
+ * A title of another tracker with no id of ours, as it is looked for by name (ADR-072): a movie or
+ * a series on TMDB by its year, a book on Open Library by its author or its year (editions make the
+ * year weak, so a book needs one of them), and a manga on MangaDex by its year (SAG-297).
+ */
+export type MatchRequest =
+  | {
+      kind: "movie" | "tv";
+      title: string;
+      year: number;
+      /** Only anime fit (the default, SAG-243); false lets a movie or a series of any type fit (ADR-072). */
+      anime?: boolean;
+    }
+  | {
+      kind: "book";
+      title: string;
+      year: number | null;
+      author: string | null;
+    }
+  | { kind: "manga"; title: string; year: number };
+
+/** The provider that looks for each kind of `MatchRequest`, and whose id the title then gets. */
+export const matchProviderOf = {
+  movie: "tmdb",
+  tv: "tmdb",
+  book: "open_library",
+  manga: "mangadex",
+} as const satisfies Record<MatchRequest["kind"], ProviderId>;
 
 export type TrendingWindow = "day" | "week";
 
@@ -121,18 +158,13 @@ export interface MediaProvider {
     options?: { signal?: AbortSignal },
   ): Promise<NormalizedPart[]>;
   /**
-   * Finds the one title of `kind` that a tracker without our ids means by `title` and `year`
-   * (SAG-243): the external id, or null when none fits or more than one does. It makes at most
-   * `matchCallsMax` requests.
+   * Finds the one title a tracker without our ids means by its name (SAG-243, ADR-072): the
+   * external id, or null when none fits or more than one does. A provider answers only the kinds
+   * `matchProviderOf` gives it, and null for the others. It makes at most `matchCallsMax` requests
+   * (`bookMatchCallsMax` and `mangaMatchCallsMax` for a book and a manga).
    */
-  matchByYear?(
-    request: {
-      title: string;
-      kind: "movie" | "tv";
-      year: number;
-      /** Only anime fit (the default, SAG-243); false lets a movie or a series of any type fit (ADR-072). */
-      anime?: boolean;
-    },
+  matchByName?(
+    request: MatchRequest,
     options: { locale: Locale; signal?: AbortSignal },
   ): Promise<string | null>;
   trending?(

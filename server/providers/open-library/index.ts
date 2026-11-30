@@ -14,6 +14,7 @@ import {
   type OpenLibrarySearchDoc,
   type OpenLibraryWork,
 } from "./map";
+import { pickBook } from "./match";
 
 const baseUrl = "https://openlibrary.org";
 
@@ -24,6 +25,10 @@ const requestsPerSecond = 3;
 const searchFields =
   "key,title,author_name,first_publish_year,cover_i,edition_count,language";
 const pageSize = 20;
+// The works a lookup by name reads (SAG-297): enough for the real book and its copies, measured.
+const matchSize = 10;
+// The edition that matched the search comes with each work, so a Spanish name finds its work.
+const matchFields = `${searchFields},editions,editions.title`;
 
 type SearchResponse = { docs?: OpenLibrarySearchDoc[] };
 type EditionsResponse = { entries?: OpenLibraryEdition[] };
@@ -135,6 +140,36 @@ export function createOpenLibraryProvider(http: HttpClient): MediaProvider {
           titles.get(`/works/${work.externalId.id}`) ?? null,
         ),
       );
+    },
+
+    async matchByName(request, { locale, signal }) {
+      if (request.kind !== "book") return null;
+      const { title, author, year } = request;
+      const text = title.trim();
+      if (text === "" || (author === null && year === null)) return null;
+      const ask = async (query: Record<string, string>) => {
+        const params = new URLSearchParams({
+          ...query,
+          fields: matchFields,
+          limit: String(matchSize),
+        });
+        const data = await http.getJson<SearchResponse>(
+          `${baseUrl}/search.json?${params}`,
+          { signal },
+        );
+        return data.docs ?? [];
+      };
+      let docs: OpenLibrarySearchDoc[];
+      try {
+        // The whole text, in the language of the person, finds a work by the title of an edition.
+        docs = await ask({ q: text, lang: locale });
+      } catch (error) {
+        // A name of common words only ("It") is refused with a 422; the title field takes it.
+        if (!(error instanceof ProviderError && error.status === 422))
+          throw error;
+        docs = await ask({ title: text, ...(author ? { author } : {}) });
+      }
+      return pickBook(docs, { title: text, author, year });
     },
 
     async getById(externalId, { locale, signal }) {

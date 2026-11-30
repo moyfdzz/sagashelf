@@ -18,7 +18,7 @@ import {
   type MatchEntry,
 } from "../library/import-file";
 import { importMedia } from "../media/import";
-import type { MediaProvider } from "../providers/types";
+import { matchProviderOf, type MediaProvider } from "../providers/types";
 
 type Db = ProfileDb & SqlExecutor;
 
@@ -41,10 +41,11 @@ export type ImportBatchSummary = {
  * the budget (5), the providers (5 places of up to 6 each) and for each of 2 people the lookups,
  * the write and a refund (4 each), plus the pause of the day (1).
  *
- * An entry that has a name and a year but no id (SAG-243) is looked for first (`matchByYear`, up to
- * 8 requests) and then goes on like any other. It takes 3 of the 5 places, and 8 + 6 requests fit
- * in 3 places of 6. One that fits no series (or two) is listed as having no catalog id; a provider
- * that does not answer is a try, like for a title.
+ * An entry that has a name but no id (SAG-243, ADR-072) is looked for first (`matchByName`) in the
+ * catalog of its kind and then goes on like any other. A movie or a series takes 3 of the 5 places
+ * (up to 8 requests on TMDB, and 8 + 6 fit in 3 places of 6); a book (up to 2, then 3 to save it)
+ * and a manga (1, then 1) take one (SAG-297). One that fits no title (or two) is listed as having
+ * no catalog id; a provider that does not answer is a try, like for a title.
  *
  * A title we hold already (another person saved it meanwhile) costs no budget. A title the provider
  * does not know is listed as not found. When the provider does not answer, the unit is given back
@@ -107,34 +108,34 @@ export async function processImportBatch(deps: {
       else skipped.push({ id: row.id, reason: "invalid" });
     }
 
-    const matcher = providers.find(
-      (provider) => provider.id === "tmdb" && provider.matchByYear,
+    // Each title is looked for in the catalog of its kind (`matchProviderOf`); without that
+    // provider, it has no source.
+    const lookups = toMatch.map(({ row, entry }) => {
+      const id = matchProviderOf[entry.match.kind];
+      const matcher = providers.find((provider) => provider.id === id);
+      return { row, entry, id, matcher };
+    });
+    const answers = await Promise.allSettled(
+      lookups.map(({ row, entry, matcher }) =>
+        matcher?.matchByName
+          ? matcher.matchByName(entry.match, { locale: row.locale })
+          : Promise.resolve(null),
+      ),
     );
-    if (toMatch.length > 0 && !matcher) {
-      for (const { row } of toMatch) {
+    lookups.forEach(({ row, entry, id }, index) => {
+      const answer = answers[index];
+      if (answer?.status === "rejected") {
+        retry.push(row.id);
+      } else if (answer?.status === "fulfilled" && answer.value) {
+        // The name and year stay on the object, unread: only the source matters from here on.
+        entries.push({
+          row,
+          entry: { ...entry, source: { provider: id, id: answer.value } },
+        });
+      } else {
         skipped.push({ id: row.id, reason: "no_source" });
       }
-    } else if (matcher?.matchByYear) {
-      const answers = await Promise.allSettled(
-        toMatch.map(({ row, entry }) =>
-          matcher.matchByYear?.(entry.match, { locale: row.locale }),
-        ),
-      );
-      toMatch.forEach(({ row, entry }, index) => {
-        const answer = answers[index];
-        if (answer?.status === "rejected") {
-          retry.push(row.id);
-        } else if (answer?.status === "fulfilled" && answer.value) {
-          // The name and year stay on the object, unread: only the source matters from here on.
-          entries.push({
-            row,
-            entry: { ...entry, source: { provider: "tmdb", id: answer.value } },
-          });
-        } else {
-          skipped.push({ id: row.id, reason: "no_source" });
-        }
-      });
-    }
+    });
 
     // Two rows can name one title once the lookups are done (two seasons of a series): the first
     // goes on and the rest are duplicates, so the title is not fetched and charged twice.
