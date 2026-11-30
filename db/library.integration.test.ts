@@ -711,6 +711,40 @@ describe("listLibrary", () => {
       expect(await titles(ana.id, { q: "\\" })).toEqual([]);
     });
 
+    it("takes the signs that folding turns into % _ and \\ as plain text (SAG-289)", async () => {
+      const ana = await fillForSearch();
+      const slash = await addMedia("Ruta A\\B al norte");
+      await addEntry(db, ana.id, slash);
+      await addEntry(db, ana.id, await addMedia("100 metros"));
+
+      // The database folds the full width "％" and "＿" into "%" and "_".
+      expect(await titles(ana.id, { q: "％" })).toEqual([
+        "Éxito al 100% de nota_buena",
+      ]);
+      expect(await titles(ana.id, { q: "100％" })).toEqual([
+        "Éxito al 100% de nota_buena",
+      ]);
+      expect(await titles(ana.id, { q: "nota＿b" })).toEqual([
+        "Éxito al 100% de nota_buena",
+      ]);
+      expect(await titles(ana.id, { q: "o＿a" })).toEqual([]);
+      // And "＼" and "∖" into a backslash, which is then read as itself.
+      expect(await titles(ana.id, { q: "＼" })).toEqual(["Ruta A\\B al norte"]);
+      expect(await titles(ana.id, { q: "a∖b" })).toEqual([
+        "Ruta A\\B al norte",
+      ]);
+      expect(await titles(ana.id, { q: "a\\b" })).toEqual([
+        "Ruta A\\B al norte",
+      ]);
+      expect(await titles(ana.id, { q: "100 m" })).toEqual(["100 metros"]);
+    });
+
+    it("finds nothing for a text that folds into nothing, such as a lone accent", async () => {
+      const ana = await fillForSearch();
+
+      expect(await titles(ana.id, { q: "\u{301}" })).toEqual([]);
+    });
+
     it("counts the tabs by what matches the search", async () => {
       const ana = await fillForSearch();
       const movie = await addMedia("Pokémon la película", { type: "movie" });
