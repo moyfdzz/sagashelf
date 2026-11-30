@@ -10,6 +10,43 @@ describe("slugify", () => {
     expect(slugify("Pokémon: ¡Atrápalos ya!")).toBe("pokemon-atrapalos-ya");
   });
 
+  it("keeps Latin letters that have no accent to drop, such as ł and ß (SAG-298)", () => {
+    expect(slugify("Zlot Młodych w Łodzi")).toBe("zlot-mlodych-w-lodzi");
+    expect(slugify("Die lange Straße")).toBe("die-lange-strasse");
+    expect(slugify("GROẞE")).toBe("grosse");
+  });
+
+  it.each([
+    ["Æ æ", "ae-ae"],
+    ["Œ œ", "oe-oe"],
+    ["Ø ø", "o-o"],
+    ["Ł ł", "l-l"],
+    ["Ŀ ŀ", "l-l"],
+    ["Đ đ", "d-d"],
+    ["Ð ð", "d-d"],
+    ["Þ þ", "th-th"],
+    ["Ħ ħ", "h-h"],
+    ["İ ı", "i-i"],
+    ["ĸ", "q"],
+    ["Ŋ ŋ", "n-n"],
+    ["Ŧ ŧ", "t-t"],
+    ["Ƚ ƚ", "l-l"],
+    ["Ɨ ɨ", "i-i"],
+    ["Ƀ ƀ", "b-b"],
+    ["Ǥ ǥ", "g-g"],
+    ["Ȼ ȼ", "c-c"],
+    ["Ƶ ƶ", "z-z"],
+    ["Sǿren Ǣlfred", "soren-aelfred"],
+  ])("turns %j into %j", (title, slug) => {
+    expect(slugify(title)).toBe(slug);
+  });
+
+  it("keeps what NFKD spells in capitals, such as ™ and №", () => {
+    expect(slugify("Brand™ Name")).toBe("brandtm-name");
+    expect(slugify("№ 6")).toBe("no-6");
+    expect(slugify("𝐀𝐁𝐂")).toBe("abc");
+  });
+
   it("falls back to a word when nothing Latin is left", () => {
     expect(slugify("君の名は。")).toBe("title");
     expect(slugify("")).toBe("title");

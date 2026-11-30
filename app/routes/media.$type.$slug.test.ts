@@ -610,6 +610,26 @@ describe("the detail page loader", () => {
     );
   });
 
+  it("sends an address made before ł was kept to the new one (SAG-298)", async () => {
+    mocks.getMediaDetail.mockResolvedValue(
+      detail({
+        type: "book",
+        title: "Zlot Młodych w Łodzi",
+        titles: { es: "Zlot Młodych w Łodzi" },
+      }),
+    );
+
+    const response = (await load(
+      "book",
+      `zlot-m-odych-w-odzi-${id}`,
+    )) as Response;
+
+    expect(response.status).toBe(301);
+    expect(response.headers.get("Location")).toBe(
+      `/media/book/zlot-mlodych-w-lodzi-${id}`,
+    );
+  });
+
   it("does not ask again for a language the source had no synopsis in", async () => {
     mocks.getMediaDetail.mockResolvedValue(detail({ synopsis: { es: "" } }));
 
