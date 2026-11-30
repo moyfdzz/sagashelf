@@ -80,6 +80,10 @@ Run the workflow from `main` with nothing in `pr_branch`. Both summaries must sa
 
 **Settings**, **Rules**, **Rulesets**, the ruleset of `main`, **Require status checks to pass**, **Add checks**: `Migrations applied to production`, with **GitHub Actions** as its source (a status set any other way then does not count). Before saving, check that a pull request opened after the merge shows the status (green without migrations). Pull requests already open have none: re-run their **Migration gate** run once, or push to them. Until this rule exists, the status only informs.
 
+### 6. The Actions policy (GitHub, once, before 2026-12-02)
+
+From 2026-12-02 GitHub blocks `pull_request_target` in public repositories unless a policy allows it, and the gate runs on it (ADR-070, amendment of SAG-296). **Settings**, **Actions**, **Policies**, **New policy**: name "Allow pull_request_target for the Migration gate", **Enforcement status** Active, **Target workflows**: **Add target**, **Include by pattern**, `.github/workflows/migration-gate.yml` (and nothing else included, not "All workflows"), **Restrict events** on with only `pull_request_target` allowed, **Restrict actors** and **Require lockfile** off. Renaming the gate's file means changing this pattern too.
+
 ## The fallback by hand
 
 If GitHub Actions is down or the workflow cannot be used, the `apply-migration` skill has the one-line PowerShell command. Use the direct address of the main role (or `migrator`) in your own terminal only.
