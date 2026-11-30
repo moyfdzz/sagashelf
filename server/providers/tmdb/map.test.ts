@@ -148,6 +148,79 @@ describe("mapTitle", () => {
   });
 });
 
+describe("the name in the other language (SAG-49)", () => {
+  const entry = (lang: string, region: string, data: unknown) => ({
+    iso_639_1: lang,
+    iso_3166_1: region,
+    data,
+  });
+  const withTranslations = (translations: unknown) =>
+    mapTitle("movie", { ...matrix, translations: { translations } }, "es")
+      .titles;
+
+  it("takes the English name of the US for a title asked in Spanish", () => {
+    expect(
+      withTranslations([
+        entry("en", "GB", { title: "The Matrix (UK)" }),
+        entry("en", "US", { title: "  The Matrix " }),
+      ]),
+    ).toEqual({ en: "The Matrix" });
+  });
+
+  it("takes the Spanish of Mexico, never the one of Spain, for a title asked in English", () => {
+    const translations = [
+      entry("es", "ES", { name: "Del revés" }),
+      entry("es", "MX", { name: "Intensa-Mente" }),
+    ];
+    expect(
+      mapTitle(
+        "tv",
+        { id: 1, name: "Inside Out", translations: { translations } },
+        "en",
+      ).titles,
+    ).toEqual({ es: "Intensa-Mente" });
+    expect(
+      mapTitle(
+        "tv",
+        {
+          id: 1,
+          name: "Inside Out",
+          translations: { translations: translations.slice(0, 1) },
+        },
+        "en",
+      ),
+    ).not.toHaveProperty("titles");
+  });
+
+  it("uses the original title where TMDB leaves the name empty, as its own answer does", () => {
+    expect(withTranslations([entry("en", "US", { title: "" })])).toEqual({
+      en: "The Matrix",
+    });
+    expect(withTranslations([entry("en", "US", null)])).toEqual({
+      en: "The Matrix",
+    });
+  });
+
+  it("says nothing without translations (a search) or with ones it cannot read", () => {
+    expect(mapTitle("movie", matrix, "es")).not.toHaveProperty("titles");
+    expect(withTranslations("nonsense")).toBeUndefined();
+    expect(
+      withTranslations([null, 7, "en", entry("en", "US", { title: 5 })]),
+    ).toEqual({ en: "The Matrix" });
+    expect(
+      mapTitle(
+        "movie",
+        {
+          id: 2,
+          title: "Solo",
+          translations: { translations: [entry("en", "US", { title: "" })] },
+        },
+        "es",
+      ),
+    ).not.toHaveProperty("titles");
+  });
+});
+
 describe("the texts of a title (SAG-285)", () => {
   it("cleans the title, the original title and the synopsis", () => {
     expect(

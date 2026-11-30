@@ -6,6 +6,7 @@ import {
 } from "react-router";
 
 import type { Route } from "./+types/search";
+import { OtherTitle } from "~/components/OtherTitle";
 import { SearchBox } from "~/components/SearchBox";
 import { linkClass, smallButtonClass, tabClass } from "~/lib/ui";
 import { getInstance, getLocale } from "~/middleware/i18next";
@@ -256,6 +257,7 @@ function ResultRow({
               {result.title}
             </Link>
           )}
+          <OtherTitle value={result.otherTitle} />
           {result.year ? (
             <span className="text-fg-muted font-normal">
               {" "}

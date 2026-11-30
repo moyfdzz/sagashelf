@@ -5,6 +5,8 @@ import { Form, useFetcher } from "react-router";
 
 import type { loader } from "~/routes/search";
 
+import { OtherTitle } from "./OtherTitle";
+
 const suggestionDelayMs = 350;
 const suggestionLimit = 5;
 const minLength = 2;
@@ -138,6 +140,7 @@ export function SearchBox({ initialQuery, type }: Props) {
               }`}
             >
               {result.title}
+              <OtherTitle value={result.otherTitle} />
               {result.year ? (
                 <span className="text-fg-muted">
                   {" "}

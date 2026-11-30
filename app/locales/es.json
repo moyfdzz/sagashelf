@@ -128,6 +128,7 @@
     "count_other": "{{count}} resultados",
     "partial": "Algunas fuentes no respondieron a tiempo, así que puede faltar algún resultado. Inténtalo de nuevo en un momento.",
     "year": "({{year}})",
+    "otherTitle": "({{title}})",
     "by": "de {{names}}",
     "inLibrary": "En tu biblioteca: {{status}}",
     "add": "Añadir",

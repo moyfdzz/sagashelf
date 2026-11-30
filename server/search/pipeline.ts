@@ -14,6 +14,7 @@ import {
   queryMinLength,
   type SearchType,
 } from "./normalize";
+import { matchedOtherTitle } from "./other-title";
 
 /** Titles that match this well count as "good hits" that need no provider. */
 const goodSimilarity = 0.6;
@@ -42,7 +43,11 @@ export type SearchDeps = {
   log?: (line: string) => void;
 };
 
-function localToResult(hit: LocalHit, locale: Locale): SearchResult {
+function localToResult(
+  hit: LocalHit,
+  locale: Locale,
+  query: string,
+): SearchResult {
   const result = toResult(
     {
       type: hit.type,
@@ -60,7 +65,12 @@ function localToResult(hit: LocalHit, locale: Locale): SearchResult {
     "local",
     hit.id,
   );
-  return { ...result, match: { exact: hit.exact, similarity: hit.similarity } };
+  const otherTitle = matchedOtherTitle(query, locale, hit);
+  return {
+    ...result,
+    match: { exact: hit.exact, similarity: hit.similarity },
+    ...(otherTitle ? { otherTitle } : {}),
+  };
 }
 
 /**
@@ -98,7 +108,7 @@ export async function runSearch(
       }),
     );
   }
-  const local = hits.map((hit) => localToResult(hit, locale));
+  const local = hits.map((hit) => localToResult(hit, locale, input.query));
 
   const good = hits.filter(
     (hit) => hit.exact || hit.similarity >= goodSimilarity,

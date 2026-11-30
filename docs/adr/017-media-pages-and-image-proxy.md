@@ -69,6 +69,7 @@ A movie first opened in Spanish showed its Spanish title and synopsis to a visit
 - The title page, its address and the share tags, the search results from our own database, the library (list, order by title and entry page) and the data export (`titles`) use the title in the language of the visitor, then `title`. The page address follows the language, so the canonical URL of a title can differ between Spanish and English (the old address redirects with a `301`).
 - Follow-up (SAG-50): the source sends no original title when it equals the title of the language asked, so `saveMedia` keeps the stored one instead of writing null. A title from our database also carries how it matched in the query, and the ranking uses it, because the title shown can be in another language than the one that matched.
 - Not changed: the search still matches `title` and `original_title` only. Finding a title by its name in the other language, and showing that name in parentheses, is SAG-49 (it needs the full-text column and its index rebuilt).
+- **Done in SAG-49 (2026-11-28):** a TMDB title opened by its id brings its name in the other language in the same request (`append_to_response=translations`), and a MangaDex manga keeps the name a visitor in the other language would get, so `titles` holds both as soon as a title is saved. The refresh job already filled the language a title lacked, so titles saved before fill in there. How the search uses them is in [ADR-004](004-search-strategy.md).
 
 ## Amendment: a link back to the search (SAG-79, 2026-10-29)
 

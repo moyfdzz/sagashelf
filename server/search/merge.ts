@@ -5,6 +5,7 @@ import type {
   ProviderId,
 } from "../providers/types";
 import { normalizeQuery, similarity, withoutOptionalMarks } from "./normalize";
+import type { OtherTitle } from "./other-title";
 
 /** One line of the results: a title from our own database or from a provider. */
 export type SearchResult = {
@@ -29,6 +30,11 @@ export type SearchResult = {
    * compared. The title shown may be in another language than the one that matched.
    */
   match?: { exact: boolean; similarity: number };
+  /**
+   * For a title from our database, its name in the other language of the site when that is the
+   * name the query matched (SAG-49). The page shows it in parentheses.
+   */
+  otherTitle?: OtherTitle;
 };
 
 export function toResult(

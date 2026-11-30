@@ -127,6 +127,26 @@ describe("the links of the search results", () => {
     expect(without).not.toContain("Frank Herbert");
   });
 
+  it("shows the name of the other language that matched in parentheses, in its language (SAG-49)", async () => {
+    const html = await render(
+      <Search
+        {...props([
+          result({
+            title: "Intensa-Mente",
+            originalTitle: "Inside Out",
+            otherTitle: { text: "Inside Out", lang: "en" },
+          }),
+          result({ externalId: "movie/2", title: "Otra", originalTitle: null }),
+        ])}
+      />,
+    );
+
+    expect(html).toMatch(
+      /Intensa-Mente<\/a>.*?<span lang="en">\(Inside Out\)<\/span>/s,
+    );
+    expect(html.match(/<span lang="en">/g)).toHaveLength(1);
+  });
+
   it("opens a title we already hold with a move inside the page", async () => {
     const html = await render(
       <Search
