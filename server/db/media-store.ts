@@ -35,6 +35,10 @@ export async function saveMedia(
   markFresh = true,
 ): Promise<string> {
   const { provider, id } = media.externalId;
+  // Google's terms forbid keeping what Google Books returns (ADR-073): no path may save it.
+  if (provider === "google_books") {
+    throw new Error("Google Books content is never saved");
+  }
   // The title of the language asked for wins over one the source also sent for that language. An
   // empty one says the source sent no name, which never replaces a name we hold (SAG-285).
   const titles = JSON.stringify({

@@ -50,6 +50,35 @@ function nextHop(provider: string, from: string, answer: Response) {
   }
 }
 
+/**
+ * How long, and where, an image may be kept by what its provider's `Cache-Control` says, and never
+ * longer than our own day. No header, `no-store`, `no-cache` or no `max-age` keeps nothing; `private`
+ * keeps it in the visitor's browser only, out of the edge cache (ADR-073).
+ */
+export function allowedKeeping(header: string | null): {
+  seconds: number;
+  shared: boolean;
+} {
+  const directives = (header ?? "")
+    .toLowerCase()
+    .split(",")
+    .map((part) => part.trim());
+  const maxAge = directives
+    .map((part) => /^max-age=([0-9]{1,10})$/.exec(part)?.[1])
+    .find((value) => value !== undefined);
+  if (
+    maxAge === undefined ||
+    directives.includes("no-store") ||
+    directives.includes("no-cache")
+  ) {
+    return { seconds: 0, shared: false };
+  }
+  return {
+    seconds: Math.min(Number(maxAge), imageCacheSeconds),
+    shared: !directives.includes("private"),
+  };
+}
+
 export type ImageProxyDeps = {
   cache: Cache | null;
   /** Counts one request against the limit and says whether it may go on. */
@@ -183,12 +212,25 @@ export async function serveImage(
     return failure(502);
   }
 
+  // A source bound to its cache headers is kept no longer than they say, and only by the browser of
+  // the visitor, whatever they say: the shared edge cache keeps nothing of it (ADR-073).
+  const keep = source?.followCacheHeaders
+    ? {
+        seconds: allowedKeeping(answer.headers.get("Cache-Control")).seconds,
+        shared: false,
+      }
+    : { seconds: imageCacheSeconds, shared: true };
   const response = new Response(body, {
     headers: {
       "Content-Type": type,
-      "Cache-Control": `public, max-age=${imageCacheSeconds}`,
+      "Cache-Control":
+        keep.seconds === 0
+          ? "no-store"
+          : `${keep.shared ? "public" : "private"}, max-age=${keep.seconds}`,
     },
   });
+  // What only the visitor's browser may keep never goes into the cache that every visitor shares.
+  if (!keep.shared || keep.seconds === 0) return response;
   try {
     await deps.cache?.put(key, response.clone());
   } catch {

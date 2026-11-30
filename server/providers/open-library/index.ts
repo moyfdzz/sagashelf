@@ -31,6 +31,9 @@ const matchSize = 10;
 const matchFields = `${searchFields},editions,editions.title`;
 
 type SearchResponse = { docs?: OpenLibrarySearchDoc[] };
+/** A work as the search sends it with `fields=key,isbn`: the ISBNs of all its editions, 10 and 13 digits. */
+type IsbnDoc = { key?: string; isbn?: unknown[] };
+const isbnWorksLimit = 100;
 type EditionsResponse = { entries?: OpenLibraryEdition[] };
 
 // The editions of one work that a page asks for; a work with more has the rest left out.
@@ -170,6 +173,42 @@ export function createOpenLibraryProvider(http: HttpClient): MediaProvider {
         docs = await ask({ title: text, ...(author ? { author } : {}) });
       }
       return pickBook(docs, { title: text, author, year });
+    },
+
+    async worksByIsbn(isbns, { signal }) {
+      const asked = new Set(
+        isbns.flatMap((raw) => {
+          const isbn = normalizeIsbn(raw);
+          return isbn ? [isbn] : [];
+        }),
+      );
+      const found = new Map<string, string>();
+      if (asked.size === 0) return found;
+      // One search for all of them; every work lists the ISBNs of its editions (tried 2026-11-30).
+      const params = new URLSearchParams({
+        q: `isbn:(${[...asked].join(" OR ")})`,
+        fields: "key,isbn",
+        // Works that match none of them come too, so the page is wide; ISBNs alone keep it small.
+        limit: String(isbnWorksLimit),
+      });
+      const data = await http.getJson<{ docs?: IsbnDoc[] }>(
+        `${baseUrl}/search.json?${params}`,
+        { signal },
+      );
+      const ambiguous = new Set<string>();
+      for (const doc of data.docs ?? []) {
+        const id = parseExternalId(doc.key ?? "");
+        if (!id) continue;
+        for (const raw of doc.isbn ?? []) {
+          const isbn = typeof raw === "string" ? normalizeIsbn(raw) : null;
+          if (!isbn || !asked.has(isbn)) continue;
+          const held = found.get(isbn);
+          if (held !== undefined && held !== id) ambiguous.add(isbn);
+          found.set(isbn, id);
+        }
+      }
+      for (const isbn of ambiguous) found.delete(isbn);
+      return found;
     },
 
     async getById(externalId, { locale, signal }) {

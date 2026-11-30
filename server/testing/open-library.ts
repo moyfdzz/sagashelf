@@ -131,6 +131,22 @@ export function openLibraryHandlers(seen: SeenRequest[] = []) {
       if (q === "isbn:9780441172719") {
         return HttpResponse.json({ numFound: 1, docs: [dune] });
       }
+      // The works of several ISBNs at once (SAG-67): each work lists the ISBNs of all its editions,
+      // 10 and 13 digits mixed, and a work that matched none of them can come too (seen 2026-11-30).
+      if (q.startsWith("isbn:(")) {
+        const docs = [
+          ...(q.includes("9780441172719")
+            ? [
+                {
+                  key: dune.key,
+                  isbn: ["0441172717", "9780441172719", "9780593099322"],
+                },
+              ]
+            : []),
+          { key: "/works/OL31967309W", isbn: ["0000000000", "9789990000000"] },
+        ];
+        return HttpResponse.json({ numFound: docs.length, docs });
+      }
       if (q === "qzxwvkjhgfdsa") return HttpResponse.json({ docs: [] });
       return HttpResponse.json({
         numFound: 4,

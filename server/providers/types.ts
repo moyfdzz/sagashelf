@@ -167,6 +167,15 @@ export interface MediaProvider {
     request: MatchRequest,
     options: { locale: Locale; signal?: AbortSignal },
   ): Promise<string | null>;
+  /**
+   * The work each ISBN (13 digits) belongs to, in one request (SAG-67): a book that only Google
+   * Books found opens the page of the same book here. An ISBN of no work, or of more than one, is
+   * left out of the map.
+   */
+  worksByIsbn?(
+    isbns: readonly string[],
+    options: { signal?: AbortSignal },
+  ): Promise<Map<string, string>>;
   trending?(
     window: TrendingWindow,
     options: SearchOptions,

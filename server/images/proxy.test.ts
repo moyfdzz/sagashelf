@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { providerUserAgent } from "../providers/http";
-import { maxImageBytes, missCacheSeconds, serveImage } from "./proxy";
+import {
+  allowedKeeping,
+  maxImageBytes,
+  missCacheSeconds,
+  serveImage,
+} from "./proxy";
 
 function fakeCache() {
   const store = new Map<string, Response>();
@@ -432,5 +437,86 @@ describe("serveImage for MangaDex covers", () => {
 
     expect(response.status).toBe(502);
     expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a cover of Google Books (SAG-67, ADR-073)", () => {
+  it("asks Google for the thumbnail of the volume, and keeps it only as long and as privately as Google says", async () => {
+    const { cache, spy } = fakeCache();
+    const fetcher = vi.fn<typeof fetch>(async () =>
+      jpeg("cover", { "Cache-Control": "private, max-age=86400" }),
+    );
+
+    const response = await serveImage(
+      deps({ fetch: fetcher, cache }),
+      "google_books",
+      "w92",
+      "B1hSG45JCX4C.jpg",
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe(
+      "private, max-age=86400",
+    );
+    expect(await response.text()).toBe("cover");
+    expect(fetcher.mock.calls[0]?.[0]).toBe(
+      "https://books.google.com/books/content?id=B1hSG45JCX4C&printsec=frontcover&img=1&zoom=1",
+    );
+    // Private: the cache every visitor shares keeps nothing.
+    expect(spy.put).not.toHaveBeenCalled();
+  });
+
+  it("keeps nothing when Google sends no cache header, never more than a day, and never in the shared cache", async () => {
+    const { cache, spy } = fakeCache();
+    const answers = [
+      [{}, "no-store"],
+      [{ "Cache-Control": "public, max-age=600" }, "private, max-age=600"],
+      [{ "Cache-Control": "public, max-age=999999" }, "private, max-age=86400"],
+    ] as const;
+    for (const [headers, expected] of answers) {
+      const response = await serveImage(
+        deps({ fetch: async () => jpeg("cover", headers), cache }),
+        "google_books",
+        "w92",
+        "B1hSG45JCX4C.jpg",
+      );
+      expect(response.headers.get("Cache-Control")).toBe(expected);
+    }
+    expect(spy.put).not.toHaveBeenCalled();
+  });
+
+  it("serves no other file name", async () => {
+    const fetcher = vi.fn<typeof fetch>();
+    for (const file of [
+      "B1hSG45JCX4C.png",
+      "short.jpg",
+      "B1hSG45JCX4C&x=1.jpg",
+    ]) {
+      const response = await serveImage(
+        deps({ fetch: fetcher }),
+        "google_books",
+        "w92",
+        file,
+      );
+      expect(response.status).toBe(404);
+    }
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+});
+
+describe("allowedKeeping", () => {
+  it.each([
+    [null, { seconds: 0, shared: false }],
+    ["", { seconds: 0, shared: false }],
+    ["public", { seconds: 0, shared: false }],
+    ["no-store, max-age=600", { seconds: 0, shared: false }],
+    ["max-age=600, no-cache", { seconds: 0, shared: false }],
+    ["Private, Max-Age=600", { seconds: 600, shared: false }],
+    ["public, max-age=600", { seconds: 600, shared: true }],
+    ["max-age=172800", { seconds: 86400, shared: true }],
+    ["max-age=-1", { seconds: 0, shared: false }],
+    ["s-maxage=600", { seconds: 0, shared: false }],
+  ])("reads %j", (header, expected) => {
+    expect(allowedKeeping(header)).toEqual(expected);
   });
 });

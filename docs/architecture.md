@@ -23,7 +23,7 @@ flowchart LR
 
   neon[("Neon Postgres<br/>Drizzle, SAG-9")]
   clerk["Clerk accounts<br/>sessions (SAG-10), user webhook (SAG-11)"]
-  providers["Data providers<br/>TMDB, Open Library, MangaDex and Wikidata built<br/>(SAG-13, 14, 66, 16)<br/>TVmaze, Google Books<br/>planned (SAG-90, 67)"]
+  providers["Data providers<br/>TMDB, Open Library, MangaDex, Wikidata,<br/>TVmaze and Google Books built<br/>(SAG-13, 14, 66, 16, 90, 67)"]
   discord["Discord webhooks<br/>SAG-27"]
   gh["GitHub<br/>repository, Actions, ruleset"]
 
@@ -90,7 +90,7 @@ flowchart TD
   class q,n,l,enough,ans,cache,fan,merge,part,keep built
 ```
 
-Providers by type: movies, series and anime use TMDB. Books use Open Library with Google Books as a fallback. Manga uses MangaDex plus the book providers. Details and the constraints that come from each provider's terms are in [ADR-004](adr/004-search-strategy.md) and [ADR-005](adr/005-providers-and-licensing.md).
+Providers by type: movies, series and anime use TMDB. Books use Open Library, with Google Books as a display-only fallback when Open Library fails or finds nothing ([ADR-073](adr/073-google-books-fallback.md)). Manga uses MangaDex plus the book providers. Details and the constraints that come from each provider's terms are in [ADR-004](adr/004-search-strategy.md) and [ADR-005](adr/005-providers-and-licensing.md).
 
 ## 4. Outbox and outgoing webhooks (planned)
 

@@ -7,7 +7,7 @@ import {
 } from "./auth/clerk-options";
 import { parseEnv, type AppEnv } from "./env";
 import type { ModerationKeys } from "./moderation/sightengine";
-import { buildProviders } from "./providers/registry";
+import { buildBookFallback, buildProviders } from "./providers/registry";
 import { getTvmazeClient } from "./providers/tvmaze";
 import { getWikidataClient } from "./providers/wikidata";
 import { createSearchCache } from "./search/cache";
@@ -132,6 +132,11 @@ export function getMediaProviders() {
     openLibraryEnabled: OPEN_LIBRARY_ENABLED === "true",
     mangadexEnabled: MANGADEX_ENABLED === "true",
   });
+}
+
+/** Google Books for the book search when Open Library cannot answer, or null without its key. */
+export function getBookFallback() {
+  return buildBookFallback(getEnv().GOOGLE_BOOKS_API_KEY);
 }
 
 /** The Wikidata client, or null when this deployment has not switched it on (WIKIDATA_ENABLED). */

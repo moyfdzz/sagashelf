@@ -190,6 +190,8 @@ describe("opening a title from a search result", () => {
   it.each([
     ["no parameters", ""],
     ["an unknown provider", "?provider=evil&id=movie%2F1"],
+    // Nothing of Google Books is ever saved (SAG-67, ADR-073).
+    ["a book of Google Books", "?provider=google_books&id=B1hSG45JCX4C"],
     ["an id with a query in it", "?provider=tmdb&id=movie%2F1%3Fx%3D1"],
     ["an id that is too long", `?provider=tmdb&id=${"a".repeat(65)}`],
   ])(

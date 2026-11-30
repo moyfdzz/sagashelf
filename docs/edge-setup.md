@@ -305,3 +305,13 @@ Migrations reach `sagashelf_staging` and then production through the GitHub work
 - [x] GitHub: the Actions policy that lets the Migration gate keep `pull_request_target` after 2026-12-02 ([migrations](migrations.md), "One-time setup", step 6; SAG-296, 2026-11-28).
 - [ ] After 2026-12-02, the gate still sets its status on a new pull request.
 - [ ] The next migration goes through the workflow; then this section is done.
+
+## 20. Google Books (SAG-67)
+
+Google Books answers the book search only when Open Library fails or finds nothing, and nothing it returns is saved ([ADR-073](adr/073-google-books-fallback.md)). It needs an API key: without one Google answers 429 with a quota of 0 (tried 2026-11-30). With no key the feature is off and the search works as before.
+
+- [ ] Google Cloud: a project for SagaShelf (the one of the Google sign-in can be used), **APIs and services, Library, Books API, Enable**.
+- [ ] **Credentials, Create credentials, API key.** Restrict it: **API restrictions** to the Books API only. Leave application restrictions at None (the Worker calls from Cloudflare's addresses, which change).
+- [ ] **Quotas** of the Books API: set **Queries per day** to a cap you accept (1,000 is plenty for this site). This cap is what stops the calls: the app counts them on `/admin/stats/providers` and logs `search.google_books_quota` when Google says the quota ran out, then stops asking for 15 minutes.
+- [ ] Workers secret `GOOGLE_BOOKS_API_KEY`, in **your own PowerShell window** (it asks for the value; never through the `!` prefix): `npx.cmd wrangler secret put GOOGLE_BOOKS_API_KEY`. Check with `npx.cmd wrangler secret list`. Previews Base and staging: leave it unset.
+- [ ] Check after the deploy: `/search?q=<a book Open Library does not have>&type=book` shows the section "Resultados de búsqueda de Google Books" with the "Powered by Google" logo, each book links to Google Books, a book with an ISBN on Open Library opens its page there, and the covers load from `/img/google_books/...` with `Cache-Control: private`.
