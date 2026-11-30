@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-28
-- **Implementation:** Done for Open Library (SAG-14). MangaDex is SAG-66, Google Books SAG-67 and the volumes of a manga SAG-68.
+- **Implementation:** Done for Open Library (SAG-14). MangaDex is SAG-66, Google Books SAG-67 ([ADR-073](073-google-books-fallback.md)) and the volumes of a manga SAG-68.
 - **Tickets:** SAG-14, SAG-66, SAG-67, SAG-68
 - **Related:** [ADR-005](005-providers-and-licensing.md), [ADR-016](016-provider-layer-and-tmdb.md), [ADR-017](017-media-pages-and-image-proxy.md), [ADR-007](007-background-work-cron-and-outbox.md)
 

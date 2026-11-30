@@ -1,7 +1,9 @@
 import type { LocalHit } from "../db/search-local";
+import type { GoogleBooksClient } from "../providers/google-books";
 import { searchAll } from "../providers/search-all";
 import type { Locale, MediaProvider, ProviderId } from "../providers/types";
 import type { SearchCache } from "./cache";
+import { askBookFallback, type FallbackBook } from "./fallback";
 import {
   mergeResults,
   rankResults,
@@ -25,6 +27,11 @@ export type SearchResponse = {
   results: SearchResult[];
   /** Providers that did not answer in time or failed. The results are then incomplete. */
   failed: ProviderId[];
+  /**
+   * Books only Google Books found, asked when Open Library failed or found nothing (SAG-67). They
+   * are shown apart, in Google's order, and never cached or saved (ADR-073).
+   */
+  fallback: FallbackBook[];
   /** Where the answer came from, for the metrics and for tests. */
   source: "short" | "local" | "cache" | "providers";
 };
@@ -38,7 +45,10 @@ export type SearchDeps = {
   ) => Promise<LocalHit[]>;
   providers: readonly MediaProvider[];
   cache: SearchCache;
+  /** Google Books, for the book search only, or null when this deployment has no key (SAG-67). */
+  bookFallback?: GoogleBooksClient | null;
   deadlineMs?: number;
+  fallbackDeadlineMs?: number;
   /** One line per event, as JSON. Never the text that was searched. */
   log?: (line: string) => void;
 };
@@ -93,7 +103,7 @@ export async function runSearch(
   const { type, locale, includeAdult } = input;
   const normalized = normalizeQuery(input.query);
   if ([...normalized].length < queryMinLength) {
-    return { results: [], failed: [], source: "short" };
+    return { results: [], failed: [], fallback: [], source: "short" };
   }
 
   let hits: LocalHit[] = [];
@@ -117,6 +127,7 @@ export async function runSearch(
     return {
       results: rankResults(local, normalized),
       failed: [],
+      fallback: [],
       source: "local",
     };
   }
@@ -137,13 +148,46 @@ export async function runSearch(
     locale,
     adult: includeAdult && rated,
   };
+  // Google Books answers a book search that has nothing else to show, or whose Open Library failed.
+  const withFallback = async (
+    response: Omit<SearchResponse, "fallback">,
+  ): Promise<SearchResponse> => {
+    const openLibraryFailed = response.failed.includes("open_library");
+    if (
+      type !== "book" ||
+      !deps.bookFallback ||
+      (response.results.length > 0 && !openLibraryFailed)
+    ) {
+      return { ...response, fallback: [] };
+    }
+    const answer = await askBookFallback(
+      {
+        fallback: deps.bookFallback,
+        openLibrary:
+          deps.providers.find((provider) => provider.id === "open_library") ??
+          null,
+        openLibraryFailed,
+        deadlineMs: deps.fallbackDeadlineMs,
+        log,
+      },
+      { query: asked, includeAdult },
+    );
+    return {
+      ...response,
+      failed: answer.failed
+        ? [...response.failed, "google_books"]
+        : response.failed,
+      fallback: answer.books,
+    };
+  };
+
   const cached = await deps.cache.get(key);
   if (cached) {
-    return {
+    return withFallback({
       results: rankResults(mergeResults(local, cached.results), normalized),
       failed: [],
       source: "cache",
-    };
+    });
   }
 
   const outcome = await searchAll(
@@ -175,9 +219,9 @@ export async function runSearch(
     await deps.cache.put(key, { results: fromProviders });
   }
 
-  return {
+  return withFallback({
     results: rankResults(mergeResults(local, fromProviders), normalized),
     failed: outcome.failures.map((failure) => failure.provider),
     source: "providers",
-  };
+  });
 }

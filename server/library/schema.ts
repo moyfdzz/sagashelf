@@ -185,16 +185,10 @@ export const asFavoriteOrderNotice = (
  * A title that only a provider knows, as the search gives it: where it comes from and its id
  * there. The id looks like `movie/603` for TMDB: letters, digits and a few separators, never more
  * than 64. It is the same thing `/media/open` takes, so a title is named the same way by both.
+ * Google Books is not on the list: nothing of it is ever saved (SAG-67, ADR-073).
  */
 export const externalTitleSchema = z.strictObject({
-  provider: z.enum([
-    "tmdb",
-    "tvmaze",
-    "wikidata",
-    "open_library",
-    "google_books",
-    "mangadex",
-  ]),
+  provider: z.enum(["tmdb", "tvmaze", "wikidata", "open_library", "mangadex"]),
   id: z.string().regex(/^[A-Za-z0-9_/.-]{1,64}$/),
 });
 

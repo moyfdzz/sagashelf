@@ -4,7 +4,7 @@ import { Link } from "react-router";
 
 import { textLinkClass } from "~/lib/ui";
 import type { Route } from "./+types/credits";
-import { LegalList, LegalPage, LegalSection } from "~/components/LegalPage";
+import { LegalPage, LegalSection } from "~/components/LegalPage";
 import { getInstance } from "~/middleware/i18next";
 
 export function loader({ context }: Route.LoaderArgs) {
@@ -106,19 +106,15 @@ export default function Credits() {
           />
         </p>
       </LegalSection>
-      <LegalSection title={t("credits.soon.title")}>
-        <p>{t("credits.soon.intro")}</p>
-        <LegalList
-          items={[
-            <Trans
-              key="googleBooks"
-              i18nKey="credits.soon.googleBooks"
-              components={{
-                site: <SourceLink href="https://books.google.com/" />,
-              }}
-            />,
-          ]}
-        />
+      <LegalSection title={t("credits.googleBooks.title")}>
+        <p>
+          <Trans
+            i18nKey="credits.googleBooks.body"
+            components={{
+              site: <SourceLink href="https://books.google.com/" />,
+            }}
+          />
+        </p>
       </LegalSection>
       <LegalSection title={t("credits.nonCommercial.title")}>
         <p>{t("credits.nonCommercial.body")}</p>

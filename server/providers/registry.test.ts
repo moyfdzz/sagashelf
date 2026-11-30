@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildProviders } from "./registry";
+import { buildBookFallback, buildProviders } from "./registry";
 
 describe("buildProviders", () => {
   it("has no provider without a secret and without Open Library switched on", () => {
@@ -58,5 +58,20 @@ describe("buildProviders", () => {
       "tmdb",
       "open_library",
     ]);
+  });
+});
+
+describe("buildBookFallback (SAG-67)", () => {
+  it("has no Google Books without a key", () => {
+    expect(buildBookFallback(undefined)).toBeNull();
+    expect(buildBookFallback("")).toBeNull();
+  });
+
+  it("builds one client per key, so its circuit lasts between requests", () => {
+    const first = buildBookFallback("test-key-one");
+
+    expect(first).not.toBeNull();
+    expect(buildBookFallback("test-key-one")).toBe(first);
+    expect(buildBookFallback("test-key-two")).not.toBe(first);
   });
 });

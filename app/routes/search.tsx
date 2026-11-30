@@ -6,6 +6,10 @@ import {
 } from "react-router";
 
 import type { Route } from "./+types/search";
+import {
+  GoogleBooksResults,
+  type GoogleBookRow,
+} from "~/components/GoogleBooksResults";
 import { OtherTitle } from "~/components/OtherTitle";
 import { SearchBox } from "~/components/SearchBox";
 import { linkClass, smallButtonClass, tabClass } from "~/lib/ui";
@@ -13,7 +17,7 @@ import { getInstance, getLocale } from "~/middleware/i18next";
 import { getOptionalUser, getOptionalUserQuietly } from "~server/auth/require";
 import { getEntryStatuses } from "~server/db/library";
 import type { LibraryStatus } from "~server/library/schema";
-import { getMediaProviders } from "~server/runtime-env";
+import { getBookFallback, getMediaProviders } from "~server/runtime-env";
 import { getDb, getSearchCache, getSearchLimiter } from "~server/runtime-env";
 import { searchLocal } from "~server/db/search-local";
 import { rateLimit } from "~server/rate-limit";
@@ -24,7 +28,9 @@ import {
   searchTypes,
   type SearchType,
 } from "~server/search/normalize";
-import { imageSrc } from "~server/images/sources";
+import { imageSrc, proxiedImage } from "~server/images/sources";
+import { googleBooksPage } from "~server/providers/google-books";
+import type { FallbackBook } from "~server/search/fallback";
 import { mediaPath, openPath } from "~server/media/slug";
 import { runSearch } from "~server/search/pipeline";
 import { searchPath } from "~server/search/path";
@@ -67,6 +73,7 @@ export async function loader(args: Route.LoaderArgs) {
       signedIn: false as const,
       results: [],
       failed: [],
+      fallback: [] as GoogleBookRow[],
     };
   }
   if ([...q].length < queryMinLength) {
@@ -79,6 +86,7 @@ export async function loader(args: Route.LoaderArgs) {
       signedIn: false as const,
       results: [],
       failed: [],
+      fallback: [] as GoogleBookRow[],
     };
   }
 
@@ -94,6 +102,9 @@ export async function loader(args: Route.LoaderArgs) {
         }),
       providers,
       cache: getSearchCache(),
+      // The suggestions of the box ask on every pause in typing: Google's daily quota is kept for
+      // the search itself (SAG-67).
+      bookFallback: suggest ? null : getBookFallback(),
     },
     {
       query: q,
@@ -137,6 +148,24 @@ export async function loader(args: Route.LoaderArgs) {
       poster: imageSrc(result.imageUrl ?? null, "w92"),
     })),
     failed: response.failed,
+    fallback: response.fallback.map(googleBookRow),
+  };
+}
+
+/** A book only Google Books found, as the page shows it: our addresses, never one Google sent. */
+function googleBookRow(book: FallbackBook): GoogleBookRow {
+  const opens = "openLibraryId" in book.opens ? book.opens : null;
+  return {
+    volumeId: book.volumeId,
+    title: book.title,
+    authors: book.authors,
+    year: book.year,
+    poster: book.coverFile
+      ? proxiedImage("google_books", "w92", book.coverFile)
+      : null,
+    googleHref: googleBooksPage(book.volumeId),
+    href: opens ? openPath("open_library", opens.openLibraryId) : null,
+    missing: "none" in book.opens ? book.opens.none : null,
   };
 }
 
@@ -287,7 +316,7 @@ function ResultRow({
 
 export default function Search({ loaderData }: Route.ComponentProps) {
   const { t } = useTranslation();
-  const { q, type, status, results, failed, signedIn } = loaderData;
+  const { q, type, status, results, failed, fallback, signedIn } = loaderData;
   const tabs: (SearchType | undefined)[] = [undefined, ...loaderData.tabs];
 
   return (
@@ -323,7 +352,7 @@ export default function Search({ loaderData }: Route.ComponentProps) {
             {t("search.tooLong", { max: queryMaxLength })}
           </p>
         ) : null}
-        {status === "done" && results.length === 0 ? (
+        {status === "done" && results.length === 0 && fallback.length === 0 ? (
           <p>{t("search.empty", { query: q })}</p>
         ) : null}
         {status === "done" && results.length > 0 ? (
@@ -349,6 +378,8 @@ export default function Search({ loaderData }: Route.ComponentProps) {
           ))}
         </ul>
       ) : null}
+
+      <GoogleBooksResults books={fallback} />
     </main>
   );
 }

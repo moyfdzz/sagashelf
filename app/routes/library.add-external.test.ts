@@ -264,6 +264,8 @@ describe("adding a title that a search found", () => {
   it("answers 400 as data for a provider or an id that is not valid, or a field that is not the form", async () => {
     for (const form of [
       { provider: "evil", id: "tv/1" },
+      // Nothing of Google Books is ever saved (SAG-67, ADR-073).
+      { provider: "google_books", id: "B1hSG45JCX4C" },
       { provider: "tmdb", id: "tv 1" },
       { provider: "tmdb", id: "tv/1?x=1" },
       { provider: "tmdb", id: "x".repeat(65) },

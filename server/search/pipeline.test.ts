@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { LocalHit } from "../db/search-local";
+import type { GoogleBooksClient } from "../providers/google-books";
 import { ProviderError } from "../providers/http";
 import type {
   MediaKind,
@@ -98,7 +99,12 @@ describe("runSearch", () => {
 
     const response = await runSearch(deps, ask(" a "));
 
-    expect(response).toEqual({ results: [], failed: [], source: "short" });
+    expect(response).toEqual({
+      results: [],
+      failed: [],
+      fallback: [],
+      source: "short",
+    });
     expect(deps.searchLocal).not.toHaveBeenCalled();
   });
 
@@ -444,5 +450,160 @@ describe("the adult setting of the person who searches (SAG-70)", () => {
     const on = await runSearch(deps, ask("dune", undefined, true));
 
     expect(on.results.map((result) => result.title)).toContain("Dune erotica");
+  });
+});
+
+describe("the Google Books fallback of the book search (SAG-67)", () => {
+  const googleBook = {
+    volumeId: "B1hSG45JCX4C",
+    title: "Dune",
+    authors: ["Frank Herbert"],
+    year: 1990,
+    isbns: [],
+    coverFile: null,
+  };
+
+  function book(title: string, id: string): NormalizedMedia {
+    return {
+      ...media(title, id),
+      type: "book",
+      externalId: { provider: "open_library", id },
+    };
+  }
+
+  function books(search: MediaProvider["search"]) {
+    return provider("open_library", search, ["book"]);
+  }
+
+  function fallback() {
+    return {
+      search: vi.fn<GoogleBooksClient["search"]>(async () => [googleBook]),
+    };
+  }
+
+  const askBook = (query: string, type: "book" | "movie" | undefined) => ({
+    query,
+    type,
+    locale: "es" as const,
+    includeAdult: false,
+  });
+
+  it("asks Google when Open Library found nothing, and shows its books apart", async () => {
+    const google = fallback();
+    const { deps } = setup({
+      providers: [books(async () => [])],
+      bookFallback: google,
+    });
+
+    const response = await runSearch(deps, askBook("dune", "book"));
+
+    expect(google.search).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(google.search).mock.calls[0]?.[0]).toBe("dune");
+    expect(response.results).toEqual([]);
+    expect(response.fallback).toEqual([
+      { ...googleBook, opens: { none: "no_isbn" } },
+    ]);
+    expect(response.failed).toEqual([]);
+  });
+
+  it("asks Google when Open Library is down, even with titles of our own", async () => {
+    const google = fallback();
+    const { deps } = setup({
+      searchLocal: vi.fn(async () => [
+        hit({ type: "book", provider: "open_library", externalId: "OL1W" }),
+      ]),
+      providers: [
+        books(async () => {
+          throw new ProviderError("open_library", "http", 503);
+        }),
+      ],
+      bookFallback: google,
+    });
+
+    const response = await runSearch(deps, askBook("dune", "book"));
+
+    expect(response.results).toHaveLength(1);
+    expect(response.fallback).toHaveLength(1);
+    expect(response.failed).toEqual(["open_library"]);
+  });
+
+  it("does not ask Google when Open Library answered, or for another tab", async () => {
+    const google = fallback();
+    const { deps } = setup({
+      providers: [
+        books(async () => [book("Dune", "OL893414W")]),
+        provider("tmdb", async () => []),
+      ],
+      bookFallback: google,
+    });
+
+    const answered = await runSearch(deps, askBook("dune", "book"));
+    const allTab = await runSearch(deps, askBook("qzxw", undefined));
+    const movies = await runSearch(deps, askBook("qzxw", "movie"));
+
+    expect(google.search).not.toHaveBeenCalled();
+    for (const response of [answered, allTab, movies]) {
+      expect(response.fallback).toEqual([]);
+    }
+  });
+
+  it("asks Google when the cached answer of Open Library is empty, and never caches Google", async () => {
+    const google = fallback();
+    const { deps, raw } = setup({
+      providers: [books(async () => [])],
+      bookFallback: google,
+    });
+
+    const first = await runSearch(deps, askBook("dune", "book"));
+    const second = await runSearch(deps, askBook("dune", "book"));
+
+    expect(first.source).toBe("providers");
+    expect(second.source).toBe("cache");
+    expect(second.fallback).toHaveLength(1);
+    expect(google.search).toHaveBeenCalledTimes(2);
+    // What was cached is the answer of Open Library alone.
+    expect(raw.put).toHaveBeenCalledTimes(1);
+    const kept = await (raw.put.mock.calls[0]?.[1] as Response).clone().text();
+    expect(kept).toBe(JSON.stringify({ results: [] }));
+    expect(kept).not.toContain("B1hSG45JCX4C");
+  });
+
+  it("adds Google to the sources that failed when it does not answer", async () => {
+    const { deps } = setup({
+      providers: [books(async () => [])],
+      bookFallback: {
+        search: async () => {
+          throw new ProviderError("google_books", "timeout");
+        },
+      },
+    });
+
+    const response = await runSearch(deps, askBook("dune", "book"));
+
+    expect(response.fallback).toEqual([]);
+    expect(response.failed).toEqual(["google_books"]);
+  });
+
+  it("gives Google the adult setting of the person who searches", async () => {
+    const google = fallback();
+    const { deps } = setup({
+      providers: [books(async () => [])],
+      bookFallback: google,
+    });
+
+    await runSearch(deps, { ...askBook("dune", "book"), includeAdult: true });
+    await runSearch(deps, askBook("dune", "book"));
+
+    expect(
+      vi.mocked(google.search).mock.calls.map((call) => call[1].includeAdult),
+    ).toEqual([true, false]);
+  });
+
+  it("does nothing more without a key", async () => {
+    const { deps } = setup({ providers: [books(async () => [])] });
+
+    const response = await runSearch(deps, askBook("dune", "book"));
+
+    expect(response).toMatchObject({ results: [], failed: [], fallback: [] });
   });
 });

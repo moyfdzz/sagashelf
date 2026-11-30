@@ -1,3 +1,7 @@
+import {
+  createGoogleBooksClientWithKey,
+  type GoogleBooksClient,
+} from "./google-books";
 import { createMangadexProviderWithDefaults } from "./mangadex";
 import { createOpenLibraryProviderWithDefaults } from "./open-library";
 import { createTmdbProviderWithToken } from "./tmdb";
@@ -42,4 +46,23 @@ export function buildProviders(options: {
   }
 
   return providers;
+}
+
+let cachedGoogleBooks: { key: string; client: GoogleBooksClient } | null = null;
+
+/**
+ * Google Books, the fallback of the book search (SAG-67), or null when this deployment has no key.
+ * Built once per key, so its circuit remembers a quota that ran out between requests.
+ */
+export function buildBookFallback(
+  apiKey: string | undefined,
+): GoogleBooksClient | null {
+  if (!apiKey) return null;
+  if (cachedGoogleBooks?.key !== apiKey) {
+    cachedGoogleBooks = {
+      key: apiKey,
+      client: createGoogleBooksClientWithKey(apiKey),
+    };
+  }
+  return cachedGoogleBooks.client;
 }

@@ -88,7 +88,11 @@ const result = (overrides: Record<string, unknown>) => ({
   ...overrides,
 });
 
-const props = (results: Record<string, unknown>[], signedIn = false) =>
+const props = (
+  results: Record<string, unknown>[],
+  signedIn = false,
+  fallback: Record<string, unknown>[] = [],
+) =>
   ({
     loaderData: {
       title: "Buscar",
@@ -99,6 +103,7 @@ const props = (results: Record<string, unknown>[], signedIn = false) =>
       signedIn,
       results,
       failed: [],
+      fallback,
     },
   }) as unknown as Parameters<typeof Search>[0];
 
@@ -296,5 +301,99 @@ describe("a result while it is being added", () => {
     expect(html.match(/En tu biblioteca: Pendiente/g)).toHaveLength(1);
     expect(html.match(/>Añadir</g)).toHaveLength(1);
     expect(html).toContain('aria-label="Añadir Dos a mi biblioteca"');
+  });
+});
+
+describe("the books of Google Books (SAG-67)", () => {
+  const googleBook = (overrides: Record<string, unknown>) => ({
+    volumeId: "B1hSG45JCX4C",
+    title: "Dune",
+    authors: ["Frank Herbert"],
+    year: 1990,
+    poster: "/img/google_books/w92/B1hSG45JCX4C.jpg",
+    googleHref: "https://books.google.com/books?id=B1hSG45JCX4C",
+    href: "/media/open?provider=open_library&id=OL893414W",
+    missing: null,
+    ...overrides,
+  });
+
+  it("shows them apart, under Google's name and logo, each with its page at Google", async () => {
+    const html = await render(
+      <Search
+        {...props([result({})], true, [
+          googleBook({}),
+          googleBook({
+            volumeId: "rArE_book-01",
+            title: "Un libro raro",
+            poster: null,
+            href: null,
+            missing: "not_in_open_library",
+          }),
+        ])}
+      />,
+    );
+
+    const section = html.slice(
+      html.indexOf('aria-labelledby="google-books-heading"'),
+    );
+    expect(section).toContain("Resultados de búsqueda de Google Books");
+    expect(section).toContain('src="/powered-by-google.png"');
+    expect(section).toContain('alt="Powered by Google"');
+    expect(section).toContain(
+      'href="https://books.google.com/books?id=B1hSG45JCX4C"',
+    );
+    expect(section).toContain('aria-label="Ver Dune en Google Books"');
+    expect(section).toContain('src="/img/google_books/w92/B1hSG45JCX4C.jpg"');
+    // A book also on Open Library opens that page, with a whole page load.
+    expect(section).toMatch(
+      /<a href="\/media\/open\?provider=open_library&amp;id=OL893414W" class="[^"]*">Dune<\/a>/,
+    );
+    expect(section).toContain(
+      "Sin página en SagaShelf: este libro no está en Open Library.",
+    );
+    // Nothing of Google Books can be added: no form, no button.
+    expect(section).not.toContain("<form");
+    expect(section).not.toContain(">Añadir<");
+    // Google's books come after the others, never mixed with them.
+    expect(html.indexOf("Interestelar")).toBeLessThan(
+      html.indexOf('aria-labelledby="google-books-heading"'),
+    );
+  });
+
+  it("does not say nothing was found when only Google found something", async () => {
+    const html = await render(
+      <Search {...props([], false, [googleBook({})])} />,
+    );
+
+    expect(html).not.toContain("No encontramos resultados");
+    expect(html).toContain("Resultados de búsqueda de Google Books");
+  });
+
+  it("draws no section when Google was not asked", async () => {
+    const html = await render(<Search {...props([result({})])} />);
+
+    expect(html).not.toContain("google-books-heading");
+    expect(html).not.toContain("powered-by-google");
+  });
+
+  it("says why a book has no page, in English too", async () => {
+    const html = await render(
+      <Search
+        {...props([], false, [
+          googleBook({ href: null, missing: "open_library_down" }),
+          googleBook({
+            volumeId: "NoIsbn_00001",
+            href: null,
+            missing: "no_isbn",
+          }),
+        ])}
+      />,
+      "en",
+    );
+
+    expect(html).toContain("Google Books search results");
+    expect(html).toContain("No page for now: Open Library did not answer.");
+    expect(html).toContain("Google gives no ISBN for it");
+    expect(html).toContain("View on Google Books");
   });
 });

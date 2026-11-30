@@ -330,3 +330,56 @@ describe("the Open Library provider (contract)", () => {
     });
   });
 });
+
+describe("the works of some ISBNs (SAG-67)", () => {
+  it("finds each ISBN's work in one request, whatever form the ISBN was written in", async () => {
+    const seen: SeenRequest[] = [];
+    const provider = setup(seen);
+
+    const works = await provider.worksByIsbn?.(
+      ["978-0-441-17271-9", "9786071234568", "0441172717", "not an isbn"],
+      {},
+    );
+
+    expect(works).toEqual(new Map([["9780441172719", "OL893414W"]]));
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.url.searchParams.get("q")).toBe(
+      "isbn:(9780441172719 OR 9786071234568)",
+    );
+    expect(seen[0]?.url.searchParams.get("fields")).toBe("key,isbn");
+    // Works that match none of them come too, so the page is wide.
+    expect(seen[0]?.url.searchParams.get("limit")).toBe("100");
+  });
+
+  it("chooses no work for an ISBN that two works list", async () => {
+    mswServer.use(
+      http.get(`${openLibraryBase}/search.json`, () =>
+        HttpResponse.json({
+          docs: [
+            { key: "/works/OL893414W", isbn: ["9780441172719"] },
+            { key: "/works/OL1234567W", isbn: ["0441172717"] },
+            { key: "/works/OL893461W", isbn: ["9786071234568"] },
+            { key: "not a work", isbn: ["9786071234568"] },
+            { key: "/works/OL893461W", isbn: [42, null] },
+          ],
+        }),
+      ),
+    );
+    const provider = createOpenLibraryProviderWithDefaults(fast);
+
+    const works = await provider.worksByIsbn?.(
+      ["9780441172719", "9786071234568"],
+      {},
+    );
+
+    expect(works).toEqual(new Map([["9786071234568", "OL893461W"]]));
+  });
+
+  it("asks nothing when no ISBN is valid", async () => {
+    const seen: SeenRequest[] = [];
+    const provider = setup(seen);
+
+    expect(await provider.worksByIsbn?.(["123", ""], {})).toEqual(new Map());
+    expect(seen).toHaveLength(0);
+  });
+});

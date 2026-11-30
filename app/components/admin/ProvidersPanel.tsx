@@ -19,7 +19,8 @@ const tones: Segment["tone"][] = [
 const providerNames: Record<string, string> = {
   tmdb: "TMDB",
   mangadex: "MangaDex",
-  "open-library": "Open Library",
+  open_library: "Open Library",
+  google_books: "Google Books",
   tvmaze: "TVmaze",
   wikidata: "Wikidata",
 };

@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-20
 - **Implementation:** Partial (SAG-15): movies, series and anime through TMDB. Books and manga wait for SAG-14, and the "search more sources" button for a second provider. See "How it was built" at the end.
-- **Tickets:** SAG-15, SAG-13, SAG-14, SAG-16, SAG-17, SAG-49, SAG-288
+- **Tickets:** SAG-15, SAG-13, SAG-14, SAG-16, SAG-17, SAG-49, SAG-288, SAG-67 (the Google Books fallback, [ADR-073](073-google-books-fallback.md))
 
 ## Context
 

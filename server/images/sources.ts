@@ -22,6 +22,11 @@ export type ImageSource = {
   maxPerSecond?: number;
   /** The id of the title an image belongs to, so the list of removed titles can stop it. */
   externalIdOf?(file: string): string | null;
+  /**
+   * Keep an image no longer, and no more widely, than the provider's own `Cache-Control` allows.
+   * Google's terms bind its covers to their cache headers (ADR-073).
+   */
+  followCacheHeaders?: boolean;
 };
 
 const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -80,6 +85,25 @@ export const imageSources = {
     maxPerSecond: 4,
     externalIdOf: (file) => file.split("_")[0] ?? null,
   },
+  // The cover of a Google Books volume, shown only in the fallback of the book search (SAG-67). The
+  // file is the volume id; Google has one thumbnail size (128 px wide, `zoom=1`). It is never
+  // stored, so no stored address maps to it. Google answered `private, max-age=86400` on 2026-11-30.
+  google_books: {
+    host: "books.google.com",
+    sizes: ["w92", "w185"],
+    file: /^[A-Za-z0-9_-]{12}\.jpg$/,
+    path: (_size, file) =>
+      `/books/content?${new URLSearchParams({
+        id: file.replace(".jpg", ""),
+        printsec: "frontcover",
+        img: "1",
+        zoom: "1",
+      })}`,
+    fileFromStored: () => null,
+    maxPerSecond: 5,
+    externalIdOf: (file) => file.replace(".jpg", ""),
+    followCacheHeaders: true,
+  },
 } as const satisfies Partial<Record<ProviderId, ImageSource>>;
 
 export type ImageProvider = keyof typeof imageSources;
@@ -113,6 +137,20 @@ export function upstreamUrl(
   const source: ImageSource = imageSources[provider];
   if (!source.sizes.includes(size) || !source.file.test(file)) return null;
   return `https://${source.host}${source.path(size, file)}`;
+}
+
+/**
+ * The address on our own site of a provider image known by its file name, or null when the proxy
+ * would not serve it. For a source whose images are never stored (Google Books).
+ */
+export function proxiedImage(
+  provider: ImageProvider,
+  size: string,
+  file: string,
+): string | null {
+  return upstreamUrl(provider, size, file)
+    ? `/img/${provider}/${size}/${file}`
+    : null;
 }
 
 /** Whether a redirect from this provider's image may go to `url`: https, and a host on its list. */

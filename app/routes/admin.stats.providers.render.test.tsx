@@ -134,6 +134,29 @@ describe("the providers page of the administration (SAG-26)", () => {
     expect(cards[1]).toContain("Sin datos");
   });
 
+  it("names Open Library and Google Books by the names their counts are written with (SAG-67)", async () => {
+    const card = (provider: string) => ({
+      provider,
+      calls: 1,
+      failed: 0,
+      stopped: 0,
+      requests: 1,
+      peakDayRequests: 1,
+      latencyAvgMs: 100,
+      outcomes: outcomes({ ok: 1 }),
+    });
+    const html = await render(
+      <AdminStatsProviders
+        {...props({
+          providers: [card("open_library"), card("google_books")],
+        })}
+      />,
+    );
+
+    expect(html).toMatch(/<h4 [^>]*>Open Library<\/h4>/);
+    expect(html).toMatch(/<h4 [^>]*>Google Books<\/h4>/);
+  });
+
   it("says there is no average time for a provider that has none, with no NaN", async () => {
     const html = await render(<AdminStatsProviders {...props()} />);
 

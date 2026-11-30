@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   getOptionalUser: vi.fn(),
   getOptionalUserQuietly: vi.fn(),
   getEntryStatuses: vi.fn(),
+  bookFallback: { search: vi.fn() },
 }));
 
 vi.mock("~server/search/pipeline", () => ({ runSearch: mocks.runSearch }));
@@ -28,6 +29,7 @@ vi.mock("~server/db/search-local", () => ({
 vi.mock("~server/runtime-env", () => ({
   getDb: mocks.getDb,
   getMediaProviders: () => mocks.providers(),
+  getBookFallback: () => mocks.bookFallback,
   getSearchCache: () => ({ get: async () => null, put: async () => undefined }),
   getSearchLimiter: () => ({ limit: mocks.limit }),
 }));
@@ -40,6 +42,7 @@ beforeEach(() => {
   mocks.runSearch.mockReset().mockResolvedValue({
     results: [],
     failed: [],
+    fallback: [],
     source: "providers",
   });
   mocks.limit.mockReset().mockResolvedValue({ success: true });
@@ -106,6 +109,7 @@ describe("the search page loader", () => {
     mocks.runSearch.mockResolvedValue({
       results: [{ title: "Dune" }],
       failed: ["tmdb"],
+      fallback: [],
       source: "providers",
     });
 
@@ -140,6 +144,7 @@ describe("the search page loader", () => {
         { ...hit, id: null, imageUrl: undefined },
       ],
       failed: [],
+      fallback: [],
       source: "providers",
     });
 
@@ -274,6 +279,7 @@ describe("the search page loader for a person who is signed in", () => {
     mocks.runSearch.mockResolvedValue({
       results: results(),
       failed: [],
+      fallback: [],
       source: "providers",
     });
   });
@@ -337,6 +343,7 @@ describe("the search page loader for a person who is signed in", () => {
     mocks.runSearch.mockResolvedValue({
       results: [hit({ id: null, externalId: "movie/9" })],
       failed: [],
+      fallback: [],
       source: "providers",
     });
 
@@ -409,5 +416,70 @@ describe("what the search page asks again after a form", () => {
     expect(after("/library/abc/step")).toBe(true);
     expect(after("/library/addx")).toBe(true);
     expect(after("/api/locale")).toBe(true);
+  });
+});
+
+describe("the books of Google Books (SAG-67)", () => {
+  it("gives the search Google Books, but not the suggestions of the search box", async () => {
+    await load("?q=dune&type=book");
+    await load("?q=dune&type=book&suggest=1");
+
+    expect(mocks.runSearch.mock.calls[0]?.[0].bookFallback).toBe(
+      mocks.bookFallback,
+    );
+    expect(mocks.runSearch.mock.calls[1]?.[0].bookFallback).toBeNull();
+  });
+
+  it("builds every address of a book itself, from the id of the volume and of the work", async () => {
+    mocks.runSearch.mockResolvedValue({
+      results: [],
+      failed: ["open_library"],
+      fallback: [
+        {
+          volumeId: "B1hSG45JCX4C",
+          title: "Dune",
+          authors: ["Frank Herbert"],
+          year: 1990,
+          isbns: ["9780441172719"],
+          coverFile: "B1hSG45JCX4C.jpg",
+          opens: { openLibraryId: "OL893414W" },
+        },
+        {
+          volumeId: "NoIsbn_00001",
+          title: "Apuntes",
+          authors: [],
+          year: null,
+          isbns: [],
+          coverFile: null,
+          opens: { none: "no_isbn" },
+        },
+      ],
+      source: "providers",
+    });
+
+    const result = await load("?q=dune&type=book");
+
+    expect((result as { fallback: unknown[] }).fallback).toEqual([
+      {
+        volumeId: "B1hSG45JCX4C",
+        title: "Dune",
+        authors: ["Frank Herbert"],
+        year: 1990,
+        poster: "/img/google_books/w92/B1hSG45JCX4C.jpg",
+        googleHref: "https://books.google.com/books?id=B1hSG45JCX4C",
+        href: "/media/open?provider=open_library&id=OL893414W",
+        missing: null,
+      },
+      {
+        volumeId: "NoIsbn_00001",
+        title: "Apuntes",
+        authors: [],
+        year: null,
+        poster: null,
+        googleHref: "https://books.google.com/books?id=NoIsbn_00001",
+        href: null,
+        missing: "no_isbn",
+      },
+    ]);
   });
 });

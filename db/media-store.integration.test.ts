@@ -48,6 +48,19 @@ const titan: NormalizedMedia = {
 };
 
 describe("saveMedia", () => {
+  it("never writes a title of Google Books (SAG-67)", async () => {
+    await expect(
+      saveMedia(db, {
+        ...titan,
+        type: "book",
+        externalId: { provider: "google_books", id: "B1hSG45JCX4C" },
+      }),
+    ).rejects.toThrow("Google Books content is never saved");
+
+    expect(await db.select().from(mediaItems)).toEqual([]);
+    expect(await db.select().from(mediaExternalIds)).toEqual([]);
+  });
+
   it("creates the title and records its external id", async () => {
     const id = await saveMedia(db, titan);
 

@@ -133,7 +133,19 @@
     "inLibrary": "In your library: {{status}}",
     "add": "Add",
     "addLabel": "Add {{title}} to my library",
-    "addFailed": "It could not be added. Try again."
+    "addFailed": "It could not be added. Try again.",
+    "google": {
+      "heading": "Google Books search results",
+      "logoAlt": "Powered by Google",
+      "intro": "Open Library did not find this book or did not answer, so these results come from Google Books. They are shown as Google gives them and are not saved in SagaShelf.",
+      "view": "View on Google Books",
+      "viewLabel": "View {{title}} on Google Books",
+      "missing": {
+        "no_isbn": "No page on SagaShelf: Google gives no ISBN for it, so it cannot be looked up on Open Library.",
+        "not_in_open_library": "No page on SagaShelf: this book is not on Open Library.",
+        "open_library_down": "No page for now: Open Library did not answer. Try again later."
+      }
+    }
   },
   "media": {
     "kinds": {
@@ -575,7 +587,7 @@
         "title": "Erotic manga",
         "stateOn": "On: you see erotic manga in searches, titles and profiles.",
         "stateOff": "Off: you do not see erotic manga anywhere.",
-        "what": "Turning it on shows the manga that MangaDex rates as erotic. Movies and series are shown as TMDB shows them, and books have no rating.",
+        "what": "Turning it on shows the manga that MangaDex rates as erotic and the books Google Books rates as mature. Movies and series are shown as TMDB shows them, and books from Open Library have no rating.",
         "never": "Explicit pornography is never shown on SagaShelf, whether this setting is on or off.",
         "others": "If you turn it off, your erotic titles are hidden from your library, lists and statistics, but not deleted: they come back when you turn it on. Visitors to your profile see them only if they turned it on too.",
         "confirmAge": "I confirm I am 18 or older.",
@@ -662,10 +674,9 @@
       "noticeCourtesy": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
       "body": "Movie, series and anime data comes from TMDB. SagaShelf does not store its images."
     },
-    "soon": {
-      "title": "Sources to be added",
-      "intro": "SagaShelf does not use these sources yet. When it does, they will be shown with this credit:",
-      "googleBooks": "Books from <site>Google Books</site>, for display only and never stored."
+    "googleBooks": {
+      "title": "Google Books",
+      "body": "When Open Library does not find a book or does not answer, the search shows results from <site>Google Books</site>, with the \"Powered by Google\" logo. They are only shown: SagaShelf keeps neither their data nor their covers, and covers pass through SagaShelf without staying in its shared cache."
     },
     "openLibrary": {
       "title": "Open Library",
@@ -746,7 +757,7 @@
       "cloudflare": "Cloudflare: hosts the site, delivers the pages, protects it against abuse, tells us the country and region of each visit, and keeps a temporary copy of searches and covers for up to one day, not linked to your account. It also stores the encrypted backup copies of the database.",
       "github": "GitHub: runs the daily job that creates the encrypted backup copies. The copies are not stored on GitHub.",
       "sightengine": "Sightengine: checks each profile picture you upload, before it is saved, to detect sexual content. It receives only the image, not your name, your email or your account. According to Sightengine, it deletes the image after processing it, and it may process it in the European Union, Canada or the United States.",
-      "titles": "Title data sources (TMDB, Open Library and MangaDex): when you search or open a title, our servers send them the search text or the title's identifier to get its data. They do not receive your name, email, account or cookies. Covers are loaded through our server, so those sources do not see who visits the site.",
+      "titles": "Title data sources (TMDB, Open Library, MangaDex and Google Books): when you search or open a title, our servers send them the search text or the title's identifier to get its data. Google Books only receives a book search when Open Library does not find it or does not answer. They do not receive your name, email, account or cookies. Covers are loaded through our server, so those sources do not see who visits the site.",
       "outro": "These providers may process data outside Mexico, including in the United States. We use them only to run the service."
     },
     "cookies": {

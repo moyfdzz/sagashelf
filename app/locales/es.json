@@ -133,7 +133,19 @@
     "inLibrary": "En tu biblioteca: {{status}}",
     "add": "Añadir",
     "addLabel": "Añadir {{title}} a mi biblioteca",
-    "addFailed": "No se pudo añadir. Inténtalo de nuevo."
+    "addFailed": "No se pudo añadir. Inténtalo de nuevo.",
+    "google": {
+      "heading": "Resultados de búsqueda de Google Books",
+      "logoAlt": "Powered by Google",
+      "intro": "Open Library no encontró este libro o no respondió, así que estos resultados vienen de Google Books. Se muestran tal como Google los da y no se guardan en SagaShelf.",
+      "view": "Ver en Google Books",
+      "viewLabel": "Ver {{title}} en Google Books",
+      "missing": {
+        "no_isbn": "Sin página en SagaShelf: Google no da su ISBN, así que no se puede buscar en Open Library.",
+        "not_in_open_library": "Sin página en SagaShelf: este libro no está en Open Library.",
+        "open_library_down": "Sin página por ahora: Open Library no respondió. Inténtalo de nuevo más tarde."
+      }
+    }
   },
   "media": {
     "kinds": {
@@ -575,7 +587,7 @@
         "title": "Manga erótico",
         "stateOn": "Está encendido: ves manga erótico en búsquedas, títulos y perfiles.",
         "stateOff": "Está apagado: no ves manga erótico en ninguna parte.",
-        "what": "Al encenderlo verás el manga que MangaDex clasifica como erótico. Las películas y series se muestran como las muestra TMDB, y los libros no tienen clasificación.",
+        "what": "Al encenderlo verás el manga que MangaDex clasifica como erótico y los libros que Google Books marca para adultos. Las películas y series se muestran como las muestra TMDB, y los libros de Open Library no tienen clasificación.",
         "never": "La pornografía explícita nunca se muestra en SagaShelf, tengas o no este ajuste.",
         "others": "Si lo apagas, tus títulos eróticos se ocultan de tu biblioteca, listas y estadísticas, pero no se borran: vuelven al encenderlo. Quien visite tu perfil solo los ve si también lo encendió.",
         "confirmAge": "Confirmo que tengo 18 años o más.",
@@ -662,10 +674,9 @@
       "noticeCourtesy": "Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica. (Traducción de cortesía: el aviso oficial es el de arriba.)",
       "body": "Los datos de películas, series y anime vienen de TMDB. Las imágenes no se guardan en SagaShelf."
     },
-    "soon": {
-      "title": "Fuentes que se añadirán",
-      "intro": "SagaShelf todavía no usa estas fuentes. Cuando lo haga, se mostrarán con este crédito:",
-      "googleBooks": "Libros de <site>Google Books</site>, solo para mostrar y sin guardarse."
+    "googleBooks": {
+      "title": "Google Books",
+      "body": "Cuando Open Library no encuentra un libro o no responde, la búsqueda muestra resultados de <site>Google Books</site>, con el logo «Powered by Google». Solo se muestran: SagaShelf no guarda sus datos ni sus portadas, y las portadas pasan por SagaShelf sin quedarse en su caché compartida."
     },
     "openLibrary": {
       "title": "Open Library",
@@ -746,7 +757,7 @@
       "cloudflare": "Cloudflare: aloja el sitio, entrega las páginas, lo protege contra abusos, nos indica el país y la región de cada visita y guarda por hasta un día una copia temporal de las búsquedas y de las portadas, sin relación con tu cuenta. También guarda las copias de seguridad cifradas de la base de datos.",
       "github": "GitHub: ejecuta la tarea diaria que crea las copias de seguridad cifradas. Las copias no se guardan en GitHub.",
       "sightengine": "Sightengine: revisa cada foto de perfil que subes, antes de guardarla, para detectar contenido sexual. Recibe solo la imagen, no tu nombre, tu correo ni tu cuenta. Según Sightengine, borra la imagen después de procesarla, y puede procesarla en la Unión Europea, Canadá o Estados Unidos.",
-      "titles": "Fuentes de datos de títulos (TMDB, Open Library y MangaDex): cuando buscas o abres un título, nuestros servidores les envían el texto de la búsqueda o el identificador del título para obtener sus datos. No reciben tu nombre, tu correo, tu cuenta ni tus cookies. Las portadas pasan por nuestro servidor, así que esas fuentes no ven quién visita el sitio.",
+      "titles": "Fuentes de datos de títulos (TMDB, Open Library, MangaDex y Google Books): cuando buscas o abres un título, nuestros servidores les envían el texto de la búsqueda o el identificador del título para obtener sus datos. Google Books solo recibe la búsqueda de un libro cuando Open Library no lo encuentra o no responde. No reciben tu nombre, tu correo, tu cuenta ni tus cookies. Las portadas pasan por nuestro servidor, así que esas fuentes no ven quién visita el sitio.",
       "outro": "Estos proveedores pueden procesar datos fuera de México, incluso en Estados Unidos. No los usamos para nada más que operar el servicio."
     },
     "cookies": {
