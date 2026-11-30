@@ -312,7 +312,13 @@ function convertRow(
   const typeText = wordsOf(cell("type"));
   const type = Object.hasOwn(typeOf, typeText) ? typeOf[typeText] : undefined;
   const yearText = cell("year");
-  const year = /^\d{4}$/.test(yearText) ? Number(yearText) : null;
+  const written = /^\d{4}$/.test(yearText) ? Number(yearText) : null;
+  // A book goes by its author too, so a year no title can have (`titleYear`) is left out instead of
+  // failing the whole row; with no author either, the row then has nothing to be looked for by.
+  const year =
+    type === "book" && written !== null && (written < 1000 || written > 2200)
+      ? null
+      : written;
   const author = cell("author").slice(0, matchAuthorMaxLength);
   const kind = source ? null : matchKindOf(type, year, author);
   // The year is added to the name shown, so the name is cut to leave room for it: a longer label

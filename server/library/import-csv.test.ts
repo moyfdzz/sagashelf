@@ -152,6 +152,19 @@ describe("convertCsv", () => {
     ]);
   });
 
+  it("leaves out a year no book can have, and keeps the author (code review)", () => {
+    const rows = rowsOf(
+      "title,type,year,author\nBeowulf,book,0800,Anónimo\nOld,book,0800,\n",
+    );
+    expect(rows.map((row) => [row.title, row.match])).toEqual([
+      [
+        "Beowulf",
+        { kind: "book", title: "Beowulf", year: null, author: "Anónimo" },
+      ],
+      ["Old", undefined],
+    ]);
+  });
+
   it("reads a file of books with an author column and no year column", () => {
     const [row] = rowsOf("title,type,author\nPedro Páramo,book,Juan Rulfo\n");
     expect(row?.match).toEqual({

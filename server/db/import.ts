@@ -78,27 +78,37 @@ type Found = {
  * Finds, in one query, the titles of a file we already hold whose name is the one given and that
  * fit the rest of the row (ADR-072): the name equals the title, the original title or the Spanish
  * or English name, accents and capitals aside. A movie or a series has the year saved and the TMDB
- * kind of its id (and is an anime when an anime is asked for); a book has an author whose last word
- * is the one written (`surnameOf`), or the year saved when no author is given; a manga has the year
- * saved (SAG-297). Only a name that fits exactly one title is answered, with its id in the catalog
- * of its kind; none, or two, leave it to the queue, which asks that catalog. A title a person made
- * for themselves is never found, nor an adult one: the lookups of the queue leave them out too.
+ * kind of its id (and is an anime when an anime is asked for); a manga has the year saved; a book
+ * has an author whose last word is the one written, or the year saved when no author is given
+ * (SAG-297). The author is compared here, with `surnameOf`, so the rule is the one `pickBook` uses
+ * on Open Library, the year breaking a tie as it does there. Only a name that fits exactly one
+ * title is answered, with its id in the catalog of its kind; none, or two, leave it to the queue,
+ * which asks that catalog. A title a person made for themselves is never found, nor an adult one:
+ * the lookups of the queue leave them out too.
  */
 export async function matchTitlesByName(
   db: ProfileDb,
   wanted: readonly TitleByName[],
 ): Promise<Map<string, Found>> {
-  if (wanted.length === 0) return new Map();
-  const rows = wanted.map((item) => ({
+  const asked = wanted.flatMap((item) => {
+    const surname =
+      item.kind === "book" && item.author !== null
+        ? surnameOf(item.author)
+        : null;
+    // An author with no word in it is no author: the queue refuses it too (`pickBook`).
+    if (item.kind === "book" && item.author !== null && surname === null) {
+      return [];
+    }
+    return [{ item, surname }];
+  });
+  if (asked.length === 0) return new Map();
+  const rows = asked.map(({ item, surname }) => ({
     key: item.key,
     title: item.title,
     kind: item.kind,
     year: item.year,
     anime: item.kind === "movie" || item.kind === "tv" ? item.anime : false,
-    surname:
-      item.kind === "book" && item.author !== null
-        ? surnameOf(item.author)
-        : null,
+    by_author: surname !== null,
     provider: matchProviderOf[item.kind],
   }));
   // Each name is compared in its own branch, so the database can join on it by hashing: one pass
@@ -110,13 +120,11 @@ export async function matchTitlesByName(
     SELECT x.key, m.id FROM x
     JOIN media_items m ON ${name(form)} = x.name AND ${sharedTitleSql("m")}
      AND ${adultShownSql("m", null)}`;
-  // The last run of letters and digits of an author, as `surnameOf` reads it.
-  const surname = sql`substring(${name(sql`c.name`)} from '([[:alnum:]]+)[^[:alnum:]]*$')`;
   const { rows: found } = (await db.execute(sql`
     WITH x AS (
-      SELECT key, kind, year, anime, surname, provider, ${name(sql`title`)} AS name
+      SELECT key, kind, year, anime, by_author, provider, ${name(sql`title`)} AS name
       FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
-        AS r(key text, title text, kind text, year int, anime boolean, surname text, provider text)
+        AS r(key text, title text, kind text, year int, anime boolean, by_author boolean, provider text)
     ),
     named AS (
       ${byName(sql`m.title`)}
@@ -124,20 +132,14 @@ export async function matchTitlesByName(
       UNION ${byName(sql`m."titles"->>'es'`)}
       UNION ${byName(sql`m."titles"->>'en'`)}
     )
-    SELECT x.key, x.provider, min(e.external_id) AS external_id
+    SELECT x.key, x.provider, m.id, m.year, m.creators, min(e.external_id) AS external_id
     FROM named n
     JOIN x ON x.key = n.key
     JOIN media_items m
       ON m.id = n.id
      AND ${sharedTitleSql("m")}
      AND CASE x.kind
-       WHEN 'book' THEN CASE
-         WHEN x.surname IS NOT NULL THEN EXISTS (
-           SELECT 1 FROM jsonb_array_elements_text(
-             CASE WHEN jsonb_typeof(m.creators) = 'array' THEN m.creators ELSE '[]'::jsonb END
-           ) AS c(name)
-           WHERE ${surname} = x.surname)
-         ELSE m.year = x.year END
+       WHEN 'book' THEN x.by_author OR m.year = x.year
        WHEN 'manga' THEN m.year = x.year
        ELSE m.year = x.year AND (NOT x.anime OR m.type = 'anime')
      END
@@ -147,19 +149,40 @@ export async function matchTitlesByName(
       ON e.media_id = m.id
      AND e.provider = x.provider::external_provider
      AND (x.kind NOT IN ('movie', 'tv') OR e.external_id LIKE x.kind || '/%')
-    GROUP BY x.key, x.provider
-    HAVING count(DISTINCT m.id) = 1
+    GROUP BY x.key, x.provider, m.id, m.year, m.creators
   `)) as RawRows;
-  return new Map(
-    found.map((row) => [
-      String(row.key),
-      {
-        provider: String(row.provider) as Found["provider"],
-        id: String(row.external_id),
-      },
-    ]),
-  );
+
+  const candidates = new Map<string, RawRows["rows"]>();
+  for (const row of found) {
+    const key = String(row.key);
+    candidates.set(key, [...(candidates.get(key) ?? []), row]);
+  }
+  const answer = new Map<string, Found>();
+  for (const { item, surname } of asked) {
+    let fits = candidates.get(item.key) ?? [];
+    if (surname !== null) {
+      fits = fits.filter((row) =>
+        creatorsOf(row.creators).some((who) => surnameOf(who) === surname),
+      );
+      const inYear = fits.filter((row) => Number(row.year) === item.year);
+      if (fits.length > 1 && inYear.length > 0) fits = inYear;
+    }
+    const [only, other] = fits;
+    if (only && !other) {
+      answer.set(item.key, {
+        provider: matchProviderOf[item.kind],
+        id: String(only.external_id),
+      });
+    }
+  }
+  return answer;
 }
+
+/** The creators saved with a title, or none when the column holds anything but a list of names. */
+const creatorsOf = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((who): who is string => typeof who === "string")
+    : [];
 
 /** One entry ready to be written, after the rules of `normalizeImported`. */
 export type EntryToWrite = {

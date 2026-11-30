@@ -51,7 +51,7 @@
     "routes/u.$username": 209,
     "routes/u.$username.$kind": 207,
     "routes/u.$username.library.$status": 207,
-    "routes/u.$username.lists.$id": 205,
+    "routes/u.$username.lists.$id": 206,
     "routes/reviews.$reviewId.report": 253,
     "routes/u.$username.report": 232
   },

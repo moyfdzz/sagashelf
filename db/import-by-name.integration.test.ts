@@ -287,6 +287,43 @@ describe("matchTitlesByName for books and manga (SAG-297)", () => {
     });
   });
 
+  it("reads an author the way the queue does, whatever the letters (code review)", async () => {
+    await saveMedia(db, book("OL1W", "The Snowman", 2007, ["Jo Nesbø"]));
+    await saveMedia(
+      db,
+      book("OL2W", "Преступление и наказание", 1866, ["Фёдор Достоевский"]),
+    );
+
+    expect(
+      await found(
+        wantBook("The Snowman", "Nesbø", null),
+        wantBook("Преступление и наказание", "Ф. Достоевский", null),
+        // An author with no word in it is no author: nothing is found, even by the year.
+        wantBook("The Snowman", "—", 2007),
+      ),
+    ).toEqual({
+      "book:null:Nesbø:The Snowman": "OL1W",
+      "book:null:Ф. Достоевский:Преступление и наказание": "OL2W",
+    });
+  });
+
+  it("breaks a tie of two books of one name and author by the year, as the queue does", async () => {
+    await saveMedia(db, book("OL1W", "It", 1986, ["Stephen King"]));
+    await saveMedia(db, book("OL2W", "It", 2017, ["Other King"]));
+
+    expect(
+      await found(
+        wantBook("It", "King", 1986),
+        wantBook("It", "King", 2017),
+        wantBook("It", "King", 1999),
+        wantBook("It", "King", null),
+      ),
+    ).toEqual({
+      "book:1986:King:It": "OL1W",
+      "book:2017:King:It": "OL2W",
+    });
+  });
+
   it("finds a manga by its year, and lists two books of one name and author", async () => {
     await saveMedia(db, manga(titanId, "Shingeki no Kyojin", 2009));
     await saveMedia(db, book("OL1W", "Dune", 1965, ["Frank Herbert"]));
