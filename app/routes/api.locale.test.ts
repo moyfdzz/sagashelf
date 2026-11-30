@@ -58,6 +58,13 @@ describe("POST /api/locale", () => {
     expect(response.headers.get("Set-Cookie")).toBeNull();
   });
 
+  it("rejects a field that the language switch never sends (SAG-292)", async () => {
+    const response = await post({ locale: "en", redirectTo: "/", theme: "x" });
+
+    expect(response.status).toBe(400);
+    expect(response.headers.get("Set-Cookie")).toBeNull();
+  });
+
   it("rejects requests that come from another site", async () => {
     const response = await post(
       { locale: "en", redirectTo: "/" },
@@ -105,7 +112,11 @@ describe("POST /api/locale", () => {
   it("goes home when no page is given", async () => {
     const response = await post({ locale: "es" });
 
+    // The strict form still takes a body without the page.
+    expect(response.status).toBe(303);
     expect(response.headers.get("Location")).toBe("/");
+    const cookie = response.headers.get("Set-Cookie") ?? "";
+    expect(await localeCookie.parse(cookie)).toBe("es");
   });
 });
 

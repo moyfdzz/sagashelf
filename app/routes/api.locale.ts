@@ -10,7 +10,8 @@ import { readForm } from "~server/http/body";
 import { safeRedirectPath } from "~server/http/redirect-path";
 import { checkWrite } from "~server/http/write-guard";
 
-const formSchema = z.object({
+// Only the two fields of the language switch: anything else is refused (SAG-292).
+const formSchema = z.strictObject({
   locale: z.enum(supportedLanguages),
   // Only a path on this site. Anything else falls back to home.
   redirectTo: z.string().catch("/").transform(safeRedirectPath),
