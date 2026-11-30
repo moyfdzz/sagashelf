@@ -8,6 +8,13 @@
  */
 export const withNewLines = (text: string) => text.replace(/\r\n?/g, "\n");
 
+/**
+ * The most bytes a browser sends for one character of a form: an emoji is four bytes of UTF-8,
+ * each written `%XX` in the URL-encoded body. The byte limit of a form with a long text is this
+ * times the longest text, plus room for the other fields (SAG-290).
+ */
+export const encodedBytesPerCharacter = 12;
+
 // What is never text (SAG-191): the control codes but the tab and the new line, half of a surrogate
 // pair, the bidirectional overrides and isolates (they make text read backwards), the zero width
 // space, the word joiner and the byte order mark. Postgres refuses the null character, and half a
