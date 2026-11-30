@@ -1,6 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readAdminWrite } from "./admin-write";
+import {
+  maxModerationFormBytes,
+  maxNoteLength,
+  moderationActionSchema,
+} from "../moderation/panel-schema";
+import {
+  createSagaSchema,
+  maxAdminFormBytes,
+  maxSagaName,
+  sagaActionSchema,
+} from "../sagas/admin-schema";
 
 const mocks = vi.hoisted(() => ({
   requireRole: vi.fn(),
@@ -23,6 +34,7 @@ const send = (
   body: string,
   headers: Record<string, string> = {},
   origin = "https://sagashelf.app",
+  maxBytes = 64,
 ) =>
   readAdminWrite(
     {
@@ -39,7 +51,7 @@ const send = (
       context: {},
     } as never,
     "sagas",
-    64,
+    maxBytes,
   );
 
 async function refusal(promise: Promise<unknown>) {
@@ -125,5 +137,49 @@ describe("readAdminWrite", () => {
     )) as unknown as Response;
 
     expect(thrown.status).toBe(429);
+  });
+});
+
+// The longest form each page can send, every free field in emoji: four bytes of UTF-8, twelve once
+// URL-encoded (SAG-290).
+describe("the byte limits of the administration forms", () => {
+  const emoji = (count: number) => "🎬".repeat(count);
+  // With its size in the header, as a browser sends it, so both checks of the size run.
+  const longest = (form: Record<string, string>, maxBytes: number) => {
+    const body = new URLSearchParams(form).toString();
+    const size = String(new TextEncoder().encode(body).length);
+    return send(body, { "Content-Length": size }, undefined, maxBytes);
+  };
+
+  it("takes a moderation note of the longest length in emoji, with the costliest username and reason", async () => {
+    // The username and the reason are counted in UTF-16 units, so their costliest character is
+    // one unit of three bytes ("あ", nine once encoded), not an emoji of two units.
+    const form = {
+      intent: "warn_person",
+      username: "あ".repeat(30),
+      reason: "あ".repeat(40),
+      note: emoji(maxNoteLength),
+    };
+
+    const result = await longest(form, maxModerationFormBytes);
+
+    expect(result.form).toEqual(form);
+    expect(moderationActionSchema.safeParse(result.form).success).toBe(true);
+  });
+
+  it("takes both names of a saga at the longest length in emoji, to create or to rename", async () => {
+    const names = { titleEs: emoji(maxSagaName), titleEn: emoji(maxSagaName) };
+
+    const created = await longest(
+      { intent: "create", ...names },
+      maxAdminFormBytes,
+    );
+    const renamed = await longest(
+      { intent: "rename", ...names },
+      maxAdminFormBytes,
+    );
+
+    expect(createSagaSchema.safeParse(created.form).success).toBe(true);
+    expect(sagaActionSchema.safeParse(renamed.form).success).toBe(true);
   });
 });
