@@ -176,12 +176,12 @@ describe("a Simkl backup", () => {
     ).toEqual([
       [
         "Anime sin id (2015)",
-        { kind: "tv", title: "Anime sin id", year: 2015 },
+        { kind: "tv", title: "Anime sin id", year: 2015, anime: true },
         "private",
       ],
       [
         "Anime pelicula (2007)",
-        { kind: "movie", title: "Anime pelicula", year: 2007 },
+        { kind: "movie", title: "Anime pelicula", year: 2007, anime: true },
         "private",
       ],
     ]);

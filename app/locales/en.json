@@ -374,10 +374,11 @@
     },
     "import": {
       "title": "Import your library",
-      "description": "Get your library back from the JSON file you downloaded in My data, or bring in your Simkl library with its JSON backup.",
+      "description": "Get your library back from the file you downloaded in My data, bring in your Simkl library with its JSON backup, or another app's in CSV.",
       "back": "Back to my data",
-      "file": "SagaShelf or Simkl JSON file",
-      "fileHint": "Up to {{mb}} MB and {{max}} titles. Only your library is read: your profile and anything that belongs to other people is ignored. From Simkl, titles that have a TMDB id come in, and anime without one are looked up by name and year; whatever is not found is listed as not imported.",
+      "file": "JSON or CSV file",
+      "fileHint": "Up to {{mb}} MB and {{max}} titles. Only your library is read: your profile and anything that belongs to other people is ignored. From Simkl, titles that have a TMDB id come in, and anime without one are looked up by name and year; whatever is not found is listed as not imported. A CSV uses the columns of the template.",
+      "template": "Download a CSV template",
       "previewButton": "See what would be imported",
       "previewing": "Checking the file…",
       "preview": {
@@ -439,7 +440,8 @@
         "failed": "the source did not answer after several tries: import the file again later"
       },
       "errors": {
-        "invalid_file": "The file is not a valid SagaShelf export or Simkl JSON backup.",
+        "invalid_file": "The file is not a valid SagaShelf export, a Simkl JSON backup or a CSV that can be read.",
+        "csv_columns": "The CSV is missing columns: use those of the template.",
         "unsupported_version": "This file is from a version that cannot be imported. Download a new one in My data.",
         "too_many": "The file has too many titles (at most {{max}}).",
         "file_missing": "Choose a file.",

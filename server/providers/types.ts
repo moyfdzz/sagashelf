@@ -126,7 +126,13 @@ export interface MediaProvider {
    * `matchCallsMax` requests.
    */
   matchByYear?(
-    request: { title: string; kind: "movie" | "tv"; year: number },
+    request: {
+      title: string;
+      kind: "movie" | "tv";
+      year: number;
+      /** Only anime fit (the default, SAG-243); false lets a movie or a series of any type fit (ADR-072). */
+      anime?: boolean;
+    },
     options: { locale: Locale; signal?: AbortSignal },
   ): Promise<string | null>;
   trending?(

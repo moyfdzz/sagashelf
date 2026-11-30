@@ -1,7 +1,7 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 
 import type { ProfileDb } from "./profile";
-import { sharedTitleSql } from "./titles";
+import { adultShownSql, sharedTitleSql } from "./titles";
 
 // Neon (HTTP) and `pg` both answer a raw statement with `{ rows }`; the type of the shared
 // database does not say so.
@@ -53,6 +53,71 @@ export async function lookupTitles(
         episodes: Number(row.episodes),
         type: String(row.type),
       },
+    ]),
+  );
+}
+
+/** A title of a file with no id of ours, to look for by name and year (SAG-52). */
+export type TitleByName = {
+  key: string;
+  title: string;
+  kind: "movie" | "tv";
+  year: number;
+  /** Only an anime fits. */
+  anime: boolean;
+};
+
+/**
+ * Finds, in one query, the titles of a file we already hold whose name, year and kind are the ones
+ * given (ADR-072): the name equals the title, the original title or the Spanish or English name,
+ * accents and capitals aside; the year is the one saved; the kind is the TMDB kind of its id. Only
+ * a name that fits exactly one title is answered (the key gives its TMDB id); none, or two, leave
+ * it to the queue, which asks TMDB. A title a person made for themselves is never found, nor an
+ * adult one: TMDB's own search, which the queue asks, never answers one either.
+ */
+export async function matchTitlesByName(
+  db: ProfileDb,
+  wanted: readonly TitleByName[],
+): Promise<Map<string, { provider: "tmdb"; id: string }>> {
+  if (wanted.length === 0) return new Map();
+  // Each name is compared in its own branch, so the database can join on it by hashing: one pass
+  // of the table for each name. Comparing the four names at once in one join made it compare every
+  // title with every row of the file (5,000 rows took 36 s against 200,000 titles; this way about
+  // 1 s, and 0.06 s against 5,000 titles; ADR-072).
+  const name = (form: SQL) => sql`immutable_unaccent(lower(${form}))`;
+  const byName = (form: SQL) => sql`
+    SELECT x.key, m.id FROM x
+    JOIN media_items m ON ${name(form)} = x.name AND ${sharedTitleSql("m")}
+     AND ${adultShownSql("m", null)}`;
+  const { rows } = (await db.execute(sql`
+    WITH x AS (
+      SELECT key, kind, year, anime, ${name(sql`title`)} AS name
+      FROM jsonb_to_recordset(${JSON.stringify(wanted)}::jsonb)
+        AS r(key text, title text, kind text, year int, anime boolean)
+    ),
+    named AS (
+      ${byName(sql`m.title`)}
+      UNION ${byName(sql`m.original_title`)}
+      UNION ${byName(sql`m."titles"->>'es'`)}
+      UNION ${byName(sql`m."titles"->>'en'`)}
+    )
+    SELECT x.key, min(e.external_id) AS external_id
+    FROM named n
+    JOIN x ON x.key = n.key
+    JOIN media_items m
+      ON m.id = n.id
+     AND m.year = x.year
+     AND ${sharedTitleSql("m")}
+     AND (NOT x.anime OR m.type = 'anime')
+    JOIN media_external_ids e
+      ON e.media_id = m.id AND e.provider = 'tmdb' AND e.external_id LIKE x.kind || '/%'
+    GROUP BY x.key
+    HAVING count(DISTINCT m.id) = 1
+  `)) as RawRows;
+  return new Map(
+    rows.map((row) => [
+      String(row.key),
+      { provider: "tmdb" as const, id: String(row.external_id) },
     ]),
   );
 }

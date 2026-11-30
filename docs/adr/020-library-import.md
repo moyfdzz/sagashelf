@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-27
-- **Implementation:** Partial (SAG-41): the import of our own export. The import of a CSV from other trackers is SAG-52.
+- **Implementation:** Done (SAG-41): the import of our own export. The import of a CSV from other trackers is [ADR-072](072-csv-import.md) (SAG-52).
 - **Tickets:** SAG-41, SAG-52, SAG-48, SAG-12
 - **Related:** [ADR-017](017-media-pages-and-image-proxy.md), [ADR-019](019-library-viewings.md), [ADR-014](014-account-deletion-erases-everything.md), [ADR-001](001-runtime-react-router-on-workers.md), [ADR-002](002-data-postgres-neon-drizzle.md)
 
@@ -60,7 +60,7 @@ A person can download their data (SAG-12) and delete their account (ADR-014). Th
 ## Open questions
 
 - Lists and custom entries.
-- The import of a CSV (SAG-52) and how its rows are processed.
+- ~~The import of a CSV (SAG-52) and how its rows are processed.~~ Decided in [ADR-072](072-csv-import.md): through the queue of ADR-047, by name and year.
 - Whether the cap should be higher on the paid plan, which has a much larger subrequest limit.
 
 ## Amendment (2026-10-27, SAG-55): keep the visibility of the file, if the person asks

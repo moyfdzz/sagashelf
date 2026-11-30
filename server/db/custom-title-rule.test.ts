@@ -207,8 +207,9 @@ const showsEveryTitle = [
   "db/custom-entries.ts",
   "db/custom-moderation.ts",
   "db/erase-user.ts",
-  // The import of the person's own file: an adult title we hold is matched, not asked again of the
-  // provider, and its entry is written and stays hidden while the setting is off (ADR-058).
+  // The import of the person's own file: an adult title we hold is matched by its id, not asked
+  // again of the provider, and its entry is written and stays hidden while the setting is off
+  // (ADR-058). The match by name of a CSV (SAG-52) leaves adult titles out on its own.
   "db/import.ts",
   "db/media-store.ts",
   "db/moderation.ts",

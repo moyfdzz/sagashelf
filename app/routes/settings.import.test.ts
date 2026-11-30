@@ -157,6 +157,29 @@ describe("the preview", () => {
     expect(mocks.previewImport).not.toHaveBeenCalled();
   });
 
+  it("reads a CSV, and names the columns one lacks (SAG-52)", async () => {
+    const csv = "title,type,year\nDark,series,2017\n";
+    const answer = await send({
+      intent: "preview",
+      file: new File([csv], "export.csv", { type: "text/csv" }),
+    });
+
+    expect(answer).toMatchObject({
+      data: { ok: true, step: "preview", payload: csv },
+    });
+    expect(
+      mocks.previewImport.mock.calls[0]?.[2].toMatch.map(
+        ({ entry }: { entry: { match: unknown } }) => entry.match,
+      ),
+    ).toEqual([{ kind: "tv", title: "Dark", year: 2017, anime: false }]);
+    expect(
+      await send({
+        intent: "preview",
+        file: new File(["title,status\nX,completed\n"], "x.csv"),
+      }),
+    ).toMatchObject({ init: { status: 400 }, data: { error: "csv_columns" } });
+  });
+
   it("refuses a file over the limit", async () => {
     const big = jsonFile(" ".repeat(maxImportBytes + 1));
 

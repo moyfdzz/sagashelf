@@ -134,7 +134,8 @@ describe("an entry with a name and a year but no id (SAG-243)", () => {
     await runWith(matchByYear);
 
     expect(matchByYear).toHaveBeenCalledWith(
-      { kind: "tv", title: "Name 1", year: 2015 },
+      // A queued row from before SAG-52 has no `anime`: it reads as true, as it meant then.
+      { kind: "tv", title: "Name 1", year: 2015, anime: true },
       { locale: "es" },
     );
     expect(mocks.importMedia).toHaveBeenCalledWith(

@@ -566,3 +566,71 @@ describe("a day before the year 1 (SAG-274)", () => {
     ]);
   });
 });
+
+describe("a CSV of another tracker (SAG-52)", () => {
+  const parse = (text: string) => {
+    const result = parseImportFile(text);
+    if (!result.ok) throw new Error(result.error);
+    return result.value;
+  };
+
+  it("queues the titles to look for, and lists what it cannot read or look up, with a reason", () => {
+    const value = parse(
+      [
+        "title,type,year,status,progress,score,started,finished,notes",
+        "Inception,movie,2010,completed,,9,2024-01-05,2024-01-06,",
+        "inception,movie,2010,completed,,,,,",
+        "Dune,book,1965,completed,,,,,",
+        "Bad score,movie,2001,completed,,11,,,",
+        "Half score,movie,2002,completed,,8.5,,,",
+        "Odd status,movie,2003,maybe,,,,,",
+        "Backwards,movie,2004,completed,,,2024-02-01,2024-01-01,",
+        "Not a day,movie,2005,completed,,,2024-02-30,,",
+        "No year,series,,watching,,,,,",
+      ].join("\n"),
+    );
+    expect(value.entries).toEqual([]);
+    expect(value.toMatch.map(({ key, entry }) => [key, entry.match])).toEqual([
+      [
+        "match:movie:any:2010:inception",
+        { kind: "movie", title: "Inception", year: 2010, anime: false },
+      ],
+    ]);
+    expect(value.skipped).toEqual([
+      { title: "inception (2010)", reason: "duplicate" },
+      { title: "Dune", reason: "no_source" },
+      { title: "Bad score (2001)", reason: "invalid" },
+      { title: "Half score (2002)", reason: "invalid" },
+      { title: "Odd status (2003)", reason: "invalid" },
+      { title: "Backwards (2004)", reason: "invalid" },
+      { title: "Not a day (2005)", reason: "invalid" },
+      { title: "No year", reason: "no_source" },
+    ]);
+  });
+
+  it("matches a row with an id exactly, and a long note is not valid", () => {
+    const value = parse(
+      `title,provider,external_id,notes\nThe Wire,tmdb,tv/1438,ok\nLong,tmdb,tv/1,${"n".repeat(2001)}\n`,
+    );
+    expect(value.entries.map(({ key, entry }) => [key, entry.notes])).toEqual([
+      ["tmdb:tv/1438", "ok"],
+    ]);
+    expect(value.skipped).toEqual([{ title: "Long", reason: "invalid" }]);
+  });
+
+  it("answers with an error a file it cannot read as a table", () => {
+    expect(parseImportFile("title,status\nX,completed")).toEqual({
+      ok: false,
+      error: "csv_columns",
+    });
+    expect(
+      parseImportFile(
+        `title,type,year\n${"X,movie,2000\n".repeat(maxImportEntries + 1)}`,
+      ),
+    ).toEqual({ ok: false, error: "too_many" });
+    // The size is checked before anything is read.
+    expect(
+      parseImportFile(`title,type,year\n${"x".repeat(maxImportBytes)}`),
+    ).toEqual({ ok: false, error: "invalid_file" });
+  });
+});

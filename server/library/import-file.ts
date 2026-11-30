@@ -17,6 +17,7 @@ import {
   isSimklBackup,
   simklEntryCount,
 } from "./import-simkl";
+import { convertCsv, looksLikeCsv } from "./import-csv";
 
 /** The most bytes of a file to import. A library of 5,000 titles with notes is under it. */
 export const maxImportBytes = 5 * 1024 * 1024;
@@ -102,6 +103,9 @@ export const matchEntrySchema = importEntrySchema
       kind: z.enum(["movie", "tv"]),
       title: z.string().transform(cleanLine).pipe(z.string().min(1).max(300)),
       year: z.number().int().min(1800).max(2200),
+      // Only anime fit (SAG-243). Missing (a Simkl entry, or a row queued before SAG-52) reads as
+      // true; a CSV row of a movie or a series sets it to false (ADR-072).
+      anime: z.boolean().catch(true),
     }),
   });
 
@@ -125,7 +129,8 @@ export type ParsedImport = {
   skipped: Skipped[];
 };
 
-export type ParseError = "invalid_file" | "unsupported_version" | "too_many";
+export type ParseError =
+  "invalid_file" | "unsupported_version" | "too_many" | "csv_columns";
 
 export const keyOf = (source: { provider: string; id: string }) =>
   `${source.provider}:${source.id}`;
@@ -136,7 +141,7 @@ const fileSchema = z.object({
 });
 
 /**
- * Reads the text of a file made by the data export, or a Simkl JSON backup (SAG-242). The file is data from outside, so only the
+ * Reads the text of a file made by the data export, a Simkl JSON backup (SAG-242) or a CSV (SAG-52). The file is data from outside, so only the
  * library entries are read and only the fields of `importEntrySchema`: the profile, the lists and an id
  * of a person in the file are never looked at. An entry that does not pass is left
  * out and listed, and the rest still import. Two entries of the same title count once.
@@ -146,6 +151,13 @@ export function parseImportFile(
 ): { ok: true; value: ParsedImport } | { ok: false; error: ParseError } {
   if (new TextEncoder().encode(text).byteLength > maxImportBytes) {
     return { ok: false, error: "invalid_file" };
+  }
+
+  // A CSV (of another tracker, or our own) is converted to the entries of our export and then
+  // checked the same way.
+  if (looksLikeCsv(text)) {
+    const csv = convertCsv(text, maxImportEntries);
+    return csv.ok ? { ok: true, value: sortEntries(csv.rows) } : csv;
   }
 
   let json: unknown;
@@ -174,7 +186,11 @@ export function parseImportFile(
     }
     rawEntries = file.data.libraryEntries;
   }
+  return { ok: true, value: sortEntries(rawEntries) };
+}
 
+/** Checks each raw entry, dedupes and lists the ones left out. */
+function sortEntries(rawEntries: readonly unknown[]): ParsedImport {
   const entries: ParsedImport["entries"] = [];
   const toMatch: ParsedImport["toMatch"] = [];
   const skipped: Skipped[] = [];
@@ -189,8 +205,9 @@ export function parseImportFile(
       }
       // Two seasons of one series are different here (they may fit one series later, and the queue
       // lists the second one as repeated then); only the same name and year twice is a duplicate.
-      const { kind, title, year } = parsed.data.match;
-      const key = `match:${kind}:${year}:${title.toLowerCase()}`;
+      // An anime and a title of any type of one name and year are looked for differently (SAG-52).
+      const { kind, title, year, anime } = parsed.data.match;
+      const key = `match:${kind}${anime ? "" : ":any"}:${year}:${title.toLowerCase()}`;
       if (seen.has(key)) {
         skipped.push({ title: label, reason: "duplicate" });
         continue;
@@ -216,7 +233,7 @@ export function parseImportFile(
     seen.add(key);
     entries.push({ key, entry: parsed.data });
   }
-  return { ok: true, value: { entries, toMatch, skipped } };
+  return { entries, toMatch, skipped };
 }
 
 function titleOf(raw: unknown): string {
