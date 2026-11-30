@@ -1,7 +1,6 @@
 import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 
 import { activityCtes } from "./activity";
-import { escapeLike } from "./escape-like";
 import { sectionOrderSql, sectionsOfEntrySql } from "./favorites";
 import { activityOf, rewatchActivity } from "../library/activity";
 import type { ProfileDb } from "./profile";
@@ -379,20 +378,23 @@ const orderBy = (locale: Locale): Record<LibraryQuery["sort"], SQL[]> => ({
 
 /**
  * A title matches the search when it contains the text, ignoring case and accents, in its name,
- * its original title or the name it has in any language we hold.
+ * its original title or the name it has in any language we hold. Both sides are folded first and
+ * compared with `strpos`, not `LIKE`: folding turns some signs into `%`, `_` and `\` ("％" into
+ * "%"), which a pattern would take for wildcards (SAG-289). A text that folds into nothing (a
+ * lone accent) matches nothing, where `strpos` would find it in every title.
  */
 function matchesSearch(text: string): SQL {
-  const needle = sql`immutable_unaccent(lower(${`%${escapeLike(text)}%`}::text))`;
-  const like = (value: SQL) =>
-    sql`immutable_unaccent(lower(${value})) LIKE ${needle}`;
-  return sql`(
-    ${like(sql`${mediaItems.title}`)}
-    OR ${like(sql`coalesce(${mediaItems.originalTitle}, '')`)}
+  const needle = sql`immutable_unaccent(lower(${text}::text))`;
+  const contains = (value: SQL) =>
+    sql`strpos(immutable_unaccent(lower(${value})), ${needle}) > 0`;
+  return sql`(${needle} <> '' AND (
+    ${contains(sql`${mediaItems.title}`)}
+    OR ${contains(sql`coalesce(${mediaItems.originalTitle}, '')`)}
     OR EXISTS (
       SELECT 1 FROM jsonb_each_text(${mediaItems.titles}) AS other_title
-      WHERE ${like(sql`other_title.value`)}
+      WHERE ${contains(sql`other_title.value`)}
     )
-  )`;
+  ))`;
 }
 
 function filtersOf(
