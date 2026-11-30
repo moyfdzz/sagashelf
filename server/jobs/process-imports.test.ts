@@ -112,10 +112,10 @@ describe("an entry with a name and a year but no id (SAG-243)", () => {
       },
     };
   };
-  const runWith = (matchByYear: unknown) =>
+  const runWith = (matchByName: unknown) =>
     processImportBatch({
       db: {} as never,
-      providers: [{ id: "tmdb", matchByYear }] as never,
+      providers: [{ id: "tmdb", matchByName }] as never,
     });
 
   it("is looked up, and then saved like any title with the id found", async () => {
@@ -129,11 +129,11 @@ describe("an entry with a name and a year but no id (SAG-243)", () => {
         new Map([["tmdb:tv/42", { mediaId: "m1", hasEntry: false }]]),
       );
     mocks.writeEntries.mockResolvedValue({ added: 1, replaced: 0 });
-    const matchByYear = vi.fn().mockResolvedValue("tv/42");
+    const matchByName = vi.fn().mockResolvedValue("tv/42");
 
-    await runWith(matchByYear);
+    await runWith(matchByName);
 
-    expect(matchByYear).toHaveBeenCalledWith(
+    expect(matchByName).toHaveBeenCalledWith(
       // A queued row from before SAG-52 has no `anime`: it reads as true, as it meant then.
       { kind: "tv", title: "Name 1", year: 2015, anime: true },
       { locale: "es" },
@@ -193,6 +193,62 @@ describe("an entry with a name and a year but no id (SAG-243)", () => {
 
     await runWith(undefined);
 
+    expect(mocks.finishImportRows.mock.calls[0]?.[1].skipped).toEqual([
+      { id: "row-1", reason: "no_source" },
+    ]);
+  });
+});
+
+describe("a book or a manga with a name but no id (SAG-297)", () => {
+  const named = (n: number, match: Record<string, unknown>) => ({
+    ...row(n),
+    entry: { ...row(n).entry, source: undefined, match },
+  });
+
+  it("is looked up in the catalog of its kind, and saved with the id of that catalog", async () => {
+    const book = { kind: "book", title: "Dune", author: "Herbert", year: null };
+    const manga = { kind: "manga", title: "Berserk", year: 1989 };
+    mocks.claimImportRows.mockResolvedValue([named(1, book), named(2, manga)]);
+    mocks.claimTitleFetch.mockResolvedValue("ok");
+    mocks.importMedia.mockResolvedValue({ id: "m1" });
+    const tmdb = vi.fn().mockResolvedValue("movie/1");
+    const openLibrary = vi.fn().mockResolvedValue("OL893414W");
+    const mangadex = vi
+      .fn()
+      .mockResolvedValue("801513ba-a712-498c-8f57-cae55b38cc92");
+
+    await processImportBatch({
+      db: {} as never,
+      providers: [
+        { id: "tmdb", matchByName: tmdb },
+        { id: "open_library", matchByName: openLibrary },
+        { id: "mangadex", matchByName: mangadex },
+      ] as never,
+    });
+
+    expect(tmdb).not.toHaveBeenCalled();
+    expect(openLibrary).toHaveBeenCalledWith(book, { locale: "es" });
+    expect(mangadex).toHaveBeenCalledWith(manga, { locale: "es" });
+    expect(
+      mocks.importMedia.mock.calls.map((call) => call.slice(1, 3)),
+    ).toEqual([
+      ["open_library", "OL893414W"],
+      ["mangadex", "801513ba-a712-498c-8f57-cae55b38cc92"],
+    ]);
+  });
+
+  it("is listed as having no catalog id when the provider of its kind is not there", async () => {
+    mocks.claimImportRows.mockResolvedValue([
+      named(1, { kind: "manga", title: "Berserk", year: 1989 }),
+    ]);
+    const tmdb = vi.fn().mockResolvedValue("movie/1");
+
+    await processImportBatch({
+      db: {} as never,
+      providers: [{ id: "tmdb", matchByName: tmdb }] as never,
+    });
+
+    expect(tmdb).not.toHaveBeenCalled();
     expect(mocks.finishImportRows.mock.calls[0]?.[1].skipped).toEqual([
       { id: "row-1", reason: "no_source" },
     ]);

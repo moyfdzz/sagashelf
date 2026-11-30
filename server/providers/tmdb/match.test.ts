@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { airedIn, sameName, simplifyTitle } from "./match";
+import { airedIn, simplifyTitle } from "./match";
 
 describe("simplifyTitle", () => {
   it("drops a subtitle after a colon and a season marker", () => {
@@ -52,19 +52,5 @@ describe("airedIn", () => {
   it("takes the first year as the only bound of a series with no last date", () => {
     expect(airedIn({ first_air_date: "2022-01-01" }, 2022)).toBe(true);
     expect(airedIn({ first_air_date: "2022-01-01" }, 2023)).toBe(false);
-  });
-});
-
-describe("sameName (SAG-52)", () => {
-  it("sets accents, capitals and spacing aside", () => {
-    expect(sameName("  El  Origen ", "el origen")).toBe(true);
-    expect(sameName("Amélie", "AMELIE")).toBe(true);
-    expect(sameName("Dune", "Dune Part Two")).toBe(false);
-  });
-
-  it("never takes two empty names, or two of marks only, for the same", () => {
-    expect(sameName("", "")).toBe(false);
-    expect(sameName(" ", "")).toBe(false);
-    expect(sameName("\u0301", "\u0300")).toBe(false);
   });
 });

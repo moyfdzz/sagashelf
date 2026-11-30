@@ -377,7 +377,7 @@
       "description": "Recupera tu biblioteca desde el archivo que descargaste en Mis datos, trae la de Simkl con su copia de seguridad en JSON o la de otra app en CSV.",
       "back": "Volver a mis datos",
       "file": "Archivo JSON o CSV",
-      "fileHint": "Hasta {{mb}} MB y {{max}} títulos. Solo se lee tu biblioteca: tu perfil y lo que sea de otras personas se ignora. De Simkl entran los títulos que tienen un id de TMDB, y los animes sin id se buscan por nombre y año; lo que no se encuentre queda en la lista de los que no se importaron. Un CSV usa las columnas de la plantilla.",
+      "fileHint": "Hasta {{mb}} MB y {{max}} títulos. Solo se lee tu biblioteca: tu perfil y lo que sea de otras personas se ignora. De Simkl entran los títulos que tienen un id de TMDB, y los animes sin id se buscan por nombre y año; lo que no se encuentre queda en la lista de los que no se importaron. Un CSV usa las columnas de la plantilla: las películas, series, animes y mangas se buscan por nombre y año, y los libros por nombre y autor o año.",
       "template": "Descargar una plantilla CSV",
       "previewButton": "Ver qué se importaría",
       "previewing": "Revisando el archivo…",

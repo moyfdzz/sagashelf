@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   maxImportBytes,
+  matchEntrySchema,
   maxImportEntries,
   normalizeImported,
   parseImportFile,
@@ -580,7 +581,7 @@ describe("a CSV of another tracker (SAG-52)", () => {
         "title,type,year,status,progress,score,started,finished,notes",
         "Inception,movie,2010,completed,,9,2024-01-05,2024-01-06,",
         "inception,movie,2010,completed,,,,,",
-        "Dune,book,1965,completed,,,,,",
+        "Dune,book,,completed,,,,,",
         "Bad score,movie,2001,completed,,11,,,",
         "Half score,movie,2002,completed,,8.5,,,",
         "Odd status,movie,2003,maybe,,,,,",
@@ -632,5 +633,85 @@ describe("a CSV of another tracker (SAG-52)", () => {
     expect(
       parseImportFile(`title,type,year\n${"x".repeat(maxImportBytes)}`),
     ).toEqual({ ok: false, error: "invalid_file" });
+  });
+});
+
+describe("a book or a manga of a CSV, looked for by name (SAG-297)", () => {
+  const parse = (text: string) => {
+    const result = parseImportFile(text);
+    if (!result.ok) throw new Error(result.error);
+    return result.value;
+  };
+
+  it("queues a book with an author or a year and a manga with a year, and lists the rest", () => {
+    const value = parse(
+      [
+        "title,type,year,author",
+        "Dune,book,,Frank Herbert",
+        "Dune,book,,Brian Herbert",
+        "dune,book,,frank herbert",
+        "Dune,book,1965,",
+        "Don Quijote,book,1605,Cervantes",
+        "Berserk,manga,1989,",
+        "Berserk,manga,1990,",
+        "BERSERK,manga,1989,",
+        "Old,book,999,",
+      ].join("\n"),
+    );
+    expect(value.toMatch.map(({ key }) => key)).toEqual([
+      "match:book::frank herbert:dune",
+      // Another author is another book of the same name.
+      "match:book::brian herbert:dune",
+      "match:book:1965::dune",
+      // Books are older than films.
+      "match:book:1605:cervantes:don quijote",
+      "match:manga:1989:berserk",
+      "match:manga:1990:berserk",
+    ]);
+    expect(value.skipped).toEqual([
+      { title: "dune", reason: "duplicate" },
+      { title: "BERSERK (1989)", reason: "duplicate" },
+      { title: "Old", reason: "no_source" },
+    ]);
+  });
+
+  it("refuses a stored book with neither author nor year, or a manga with no year", () => {
+    const entry = {
+      title: "Dune",
+      status: "planned",
+      progress: 0,
+      score: null,
+      startedAt: null,
+      finishedAt: null,
+      notes: null,
+    };
+    expect(
+      matchEntrySchema.safeParse({
+        ...entry,
+        match: { kind: "book", title: "Dune", year: null, author: "  " },
+      }).success,
+    ).toBe(false);
+    expect(
+      matchEntrySchema.safeParse({
+        ...entry,
+        match: { kind: "manga", title: "Dune", year: null },
+      }).success,
+    ).toBe(false);
+    expect(
+      matchEntrySchema.safeParse({
+        ...entry,
+        match: {
+          kind: "book",
+          title: "Dune",
+          year: null,
+          author: " Frank Herbert ",
+        },
+      }).data?.match,
+    ).toEqual({
+      kind: "book",
+      title: "Dune",
+      year: null,
+      author: "Frank Herbert",
+    });
   });
 });

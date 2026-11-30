@@ -17,7 +17,7 @@ import {
   isSimklBackup,
   simklEntryCount,
 } from "./import-simkl";
-import { convertCsv, looksLikeCsv } from "./import-csv";
+import { convertCsv, looksLikeCsv, matchAuthorMaxLength } from "./import-csv";
 
 /** The most bytes of a file to import. A library of 5,000 titles with notes is under it. */
 export const maxImportBytes = 5 * 1024 * 1024;
@@ -91,22 +91,50 @@ export const importEntrySchema = z.object({
 
 export type ImportEntry = z.output<typeof importEntrySchema>;
 
+const matchTitle = z
+  .string()
+  .transform(cleanLine)
+  .pipe(z.string().min(1).max(300));
+
 /**
  * An entry from a tracker that has no id of ours (an anime in a Simkl backup without a TMDB id,
- * SAG-243). It carries the name and the year of the entry instead of a source: the queue looks
- * for the title on TMDB (`matchByYear`) and the entry then goes on like any other.
+ * SAG-243, or a row of a CSV, ADR-072). It carries the name of the title instead of a source, and
+ * what else tells it apart: the year for a movie, a series or a manga, the author or the year for a
+ * book (SAG-297). The queue looks for it in the catalog of its kind (`matchByName`) and the entry
+ * then goes on like any other.
  */
 export const matchEntrySchema = importEntrySchema
   .omit({ source: true })
   .extend({
-    match: z.object({
-      kind: z.enum(["movie", "tv"]),
-      title: z.string().transform(cleanLine).pipe(z.string().min(1).max(300)),
-      year: z.number().int().min(1800).max(2200),
-      // Only anime fit (SAG-243). Missing (a Simkl entry, or a row queued before SAG-52) reads as
-      // true; a CSV row of a movie or a series sets it to false (ADR-072).
-      anime: z.boolean().catch(true),
-    }),
+    match: z.union([
+      z.object({
+        kind: z.enum(["movie", "tv"]),
+        title: matchTitle,
+        year: z.number().int().min(1800).max(2200),
+        // Only anime fit (SAG-243). Missing (a Simkl entry, or a row queued before SAG-52) reads as
+        // true; a CSV row of a movie or a series sets it to false (ADR-072).
+        anime: z.boolean().catch(true),
+      }),
+      z
+        .object({
+          kind: z.literal("book"),
+          title: matchTitle,
+          // Books are older than films: the years a title may have (`titleYear`).
+          year: z.number().int().min(1000).max(2200).nullable(),
+          author: z
+            .string()
+            .transform(cleanLine)
+            .pipe(z.string().max(matchAuthorMaxLength))
+            .nullable()
+            .transform((value) => (value === "" ? null : value)),
+        })
+        .refine((book) => book.year !== null || book.author !== null),
+      z.object({
+        kind: z.literal("manga"),
+        title: matchTitle,
+        year: z.number().int().min(1000).max(2200),
+      }),
+    ]),
   });
 
 export type MatchEntry = z.output<typeof matchEntrySchema>;
@@ -206,8 +234,7 @@ function sortEntries(rawEntries: readonly unknown[]): ParsedImport {
       // Two seasons of one series are different here (they may fit one series later, and the queue
       // lists the second one as repeated then); only the same name and year twice is a duplicate.
       // An anime and a title of any type of one name and year are looked for differently (SAG-52).
-      const { kind, title, year, anime } = parsed.data.match;
-      const key = `match:${kind}${anime ? "" : ":any"}:${year}:${title.toLowerCase()}`;
+      const key = matchKeyOf(parsed.data.match);
       if (seen.has(key)) {
         skipped.push({ title: label, reason: "duplicate" });
         continue;
@@ -234,6 +261,22 @@ function sortEntries(rawEntries: readonly unknown[]): ParsedImport {
     entries.push({ key, entry: parsed.data });
   }
   return { entries, toMatch, skipped };
+}
+
+/**
+ * The key of a title looked for by name: two rows with one key are a duplicate. A book is told
+ * apart by its author and its year, either of which may be missing (SAG-297).
+ */
+function matchKeyOf(match: MatchEntry["match"]): string {
+  const title = match.title.toLowerCase();
+  switch (match.kind) {
+    case "book":
+      return `match:book:${String(match.year ?? "")}:${(match.author ?? "").toLowerCase()}:${title}`;
+    case "manga":
+      return `match:manga:${String(match.year)}:${title}`;
+    default:
+      return `match:${match.kind}${match.anime ? "" : ":any"}:${String(match.year)}:${title}`;
+  }
 }
 
 function titleOf(raw: unknown): string {

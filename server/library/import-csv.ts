@@ -5,16 +5,21 @@
  * entry schema afterwards, and anything else in the file is left alone.
  *
  * A row with `provider` and `external_id` (our own CSV export has them) is matched by that id. Any
- * other row needs `title`, `type` and `year`: a movie, a series or an anime is then looked for by
- * name and year, first in our database and then on TMDB (`match`, ADR-049). A book or a manga with
- * no id has no source we can look it up in by name yet, so it is listed as not imported.
+ * other row needs `title` and `type`, and is then looked for by name (`match`), first in our
+ * database and then in the catalog of its kind: a movie, a series or an anime by its `year` on TMDB
+ * (ADR-049), a book by its `author` or its `year` on Open Library, and a manga by its `year` on
+ * MangaDex (SAG-297). A row missing what its kind needs is listed as not imported.
  */
+
+/** The longest author a row may name; the rest is cut (SAG-297). */
+export const matchAuthorMaxLength = 200;
 
 /** The columns read, by the names a header may give them (lower case, trimmed). */
 const columnNames = {
   title: ["title"],
   type: ["type"],
   year: ["year"],
+  author: ["author"],
   status: ["status"],
   progress: ["progress"],
   progressUnit: ["progress_unit"],
@@ -243,8 +248,51 @@ function columnsOf(header: string[]): Partial<Record<Column, number>> | null {
     if (place >= 0) places[column] = place;
   }
   const byId = places.provider !== undefined && places.externalId !== undefined;
-  const byName = places.type !== undefined && places.year !== undefined;
+  const byName =
+    places.type !== undefined &&
+    (places.year !== undefined || places.author !== undefined);
   return places.title !== undefined && (byId || byName) ? places : null;
+}
+
+type MatchKind = "movie" | "tv" | "anime" | "animeMovie" | "book" | "manga";
+
+/**
+ * How a row with no id is looked for, or null when it lacks what its kind needs: a movie, a series,
+ * an anime or a manga needs its year; a book its author or its year (SAG-297).
+ */
+function matchKindOf(
+  type: (typeof typeOf)[string] | undefined,
+  year: number | null,
+  author: string,
+): MatchKind | null {
+  if (type === "book") return year !== null || author !== "" ? "book" : null;
+  if (year === null || type === undefined) return null;
+  return type === "series" ? "tv" : type;
+}
+
+/**
+ * The `match` of a row. An anime is looked for among anime only; a movie or a series also fits an
+ * anime, which TMDB files as either.
+ */
+function matchOf(
+  kind: MatchKind,
+  title: string,
+  year: number | null,
+  author: string,
+): Record<string, unknown> {
+  switch (kind) {
+    case "book":
+      return { kind, title, year, author: author === "" ? null : author };
+    case "manga":
+      return { kind, title, year };
+    default:
+      return {
+        kind: kind === "movie" || kind === "animeMovie" ? "movie" : "tv",
+        title,
+        year,
+        anime: kind === "anime" || kind === "animeMovie",
+      };
+  }
 }
 
 /** One row in the shape `importEntrySchema` (or `matchEntrySchema`) reads. */
@@ -265,27 +313,14 @@ function convertRow(
   const type = Object.hasOwn(typeOf, typeText) ? typeOf[typeText] : undefined;
   const yearText = cell("year");
   const year = /^\d{4}$/.test(yearText) ? Number(yearText) : null;
-  const named =
-    !source &&
-    year !== null &&
-    (type === "movie" ||
-      type === "series" ||
-      type === "anime" ||
-      type === "animeMovie");
+  const author = cell("author").slice(0, matchAuthorMaxLength);
+  const kind = source ? null : matchKindOf(type, year, author);
   // The year is added to the name shown, so the name is cut to leave room for it: a longer label
   // would read as no name at all (`importEntrySchema`).
-  const title = cell("title").slice(0, named ? 300 - 7 : 300);
-  // Only a movie, a series or an anime can be looked for by name (on TMDB). An anime is looked for
-  // among anime only; a movie or a series also fits an anime, which TMDB files as either.
+  const shownYear = kind && year !== null ? year : null;
+  const title = cell("title").slice(0, shownYear === null ? 300 : 300 - 7);
   const match =
-    named && title !== ""
-      ? {
-          kind: type === "movie" || type === "animeMovie" ? "movie" : "tv",
-          title,
-          year,
-          anime: type === "anime" || type === "animeMovie",
-        }
-      : null;
+    kind && title !== "" ? matchOf(kind, title, year, author) : null;
 
   const statusText = wordsOf(cell("status"));
   const status =
@@ -302,7 +337,8 @@ function convertRow(
 
   return {
     // The year helps a person find a title that was not imported; a title found keeps its own.
-    title: match ? `${title} (${String(year)})` : title,
+    title:
+      match && shownYear !== null ? `${title} (${String(shownYear)})` : title,
     ...(source ? { source } : {}),
     ...(match ? { match } : {}),
     status,

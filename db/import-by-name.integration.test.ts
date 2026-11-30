@@ -174,7 +174,7 @@ describe("importing a CSV (SAG-52)", () => {
       { replace: false, locale: "es" },
     );
 
-    expect(result).toMatchObject({ added: 1, queued: 2 });
+    expect(result).toMatchObject({ added: 1, queued: 3 });
     const entries = await db
       .select({
         mediaId: libraryEntries.mediaId,
@@ -200,14 +200,110 @@ describe("importing a CSV (SAG-52)", () => {
     ).toEqual([
       ["Dark (2017)", "pending", null],
       ["Frieren (2023)", "pending", null],
-      ["Dune", "skipped", "no_source"],
+      // A book is looked for by name too now, on Open Library (SAG-297).
+      ["Dune (1965)", "pending", null],
     ]);
     expect(
       rows.map(({ entry }) => (entry as { match?: unknown } | null)?.match),
     ).toEqual([
       { kind: "tv", title: "Dark", year: 2017, anime: false },
       { kind: "tv", title: "Frieren", year: 2023, anime: true },
-      undefined,
+      { kind: "book", title: "Dune", year: 1965, author: null },
     ]);
+  });
+});
+
+describe("matchTitlesByName for books and manga (SAG-297)", () => {
+  const book = (id: string, name: string, year: number, creators: string[]) =>
+    title(id, name, year, {
+      type: "book",
+      creators,
+      externalId: { provider: "open_library", id },
+    });
+  const manga = (id: string, name: string, year: number) =>
+    title(id, name, year, {
+      type: "manga",
+      externalId: { provider: "mangadex", id },
+    });
+  const wantBook = (
+    name: string,
+    author: string | null,
+    year: number | null,
+  ): TitleByName => ({
+    key: `book:${String(year)}:${String(author)}:${name}`,
+    title: name,
+    kind: "book",
+    year,
+    author,
+  });
+  const wantManga = (name: string, year: number): TitleByName => ({
+    key: `manga:${String(year)}:${name}`,
+    title: name,
+    kind: "manga",
+    year,
+  });
+  const titanId = "304ceac3-8cdb-4fe7-acf7-2b6ff7a60613";
+
+  it("finds a book by the last word of an author, whatever the year, or by the year without one", async () => {
+    await saveMedia(
+      db,
+      book("OL274505W", "Cien años de soledad", 1967, [
+        "Gabriel García Márquez",
+      ]),
+    );
+
+    expect(
+      await found(
+        wantBook("cien anos de soledad", "García Márquez", 1990),
+        wantBook("Cien años de soledad", null, 1967),
+        wantBook("Cien años de soledad", "G. Garcia-MARQUEZ.", null),
+      ),
+    ).toEqual({
+      "book:1990:García Márquez:cien anos de soledad": "OL274505W",
+      "book:1967:null:Cien años de soledad": "OL274505W",
+      "book:null:G. Garcia-MARQUEZ.:Cien años de soledad": "OL274505W",
+    });
+    expect(
+      await found(
+        wantBook("Cien años de soledad", "Cortázar", 1967),
+        wantBook("Cien años de soledad", null, 1968),
+        wantBook("Cien años", "García Márquez", null),
+      ),
+    ).toEqual({});
+  });
+
+  it("answers the id of the book's own catalog, never a title of another kind", async () => {
+    await saveMedia(db, book("OL1W", "Monster", 1994, ["Someone"]));
+    await saveMedia(db, manga(titanId, "Monster", 1994));
+    await saveMedia(db, title("tv/1", "Monster", 1994));
+
+    const sources = await matchTitlesByName(db, [
+      wantBook("Monster", null, 1994),
+      wantManga("Monster", 1994),
+    ]);
+    expect(Object.fromEntries(sources)).toEqual({
+      "book:1994:null:Monster": { provider: "open_library", id: "OL1W" },
+      "manga:1994:Monster": { provider: "mangadex", id: titanId },
+    });
+  });
+
+  it("finds a manga by its year, and lists two books of one name and author", async () => {
+    await saveMedia(db, manga(titanId, "Shingeki no Kyojin", 2009));
+    await saveMedia(db, book("OL1W", "Dune", 1965, ["Frank Herbert"]));
+    await saveMedia(db, book("OL2W", "Dune", 1966, ["Frank Herbert"]));
+    await saveMedia(db, book("OL3W", "Sin autor", 2000, []));
+
+    expect(
+      await found(
+        wantManga("shingeki no kyojin", 2009),
+        wantManga("Shingeki no Kyojin", 2010),
+        wantBook("Dune", "Herbert", null),
+        wantBook("Dune", null, 1965),
+        wantBook("Sin autor", "Nadie", null),
+      ),
+    ).toEqual({
+      "manga:2009:shingeki no kyojin": titanId,
+      "book:1965:null:Dune": "OL1W",
+    });
   });
 });
