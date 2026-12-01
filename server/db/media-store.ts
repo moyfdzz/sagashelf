@@ -25,6 +25,10 @@ export const refreshAfterDays = providerDataMaxAgeDays - 30;
  * language, so a visit in the other language does not show this one. A source with no synopsis in
  * that language is stored as an empty text, which says "asked, nothing there" (a missing key
  * says "not asked yet"); an empty text never replaces a synopsis we already hold.
+ *
+ * `forgetSynopsisOf` empties the synopsis of another language, keeping its name: the refresh asks
+ * for it when TMDB answered in one language only, so the text of the other is not kept past the 6
+ * months TMDB allows once the row is marked fresh (SAG-303, ADR-016).
  */
 export async function saveMedia(
   db: SqlExecutor,
@@ -33,6 +37,7 @@ export async function saveMedia(
   // False saves the language without marking the row as fresh, so a run that stops before the other
   // language leaves the title due for a refresh (SAG-182).
   markFresh = true,
+  forgetSynopsisOf?: Locale,
 ): Promise<string> {
   const { provider, id } = media.externalId;
   // Google's terms forbid keeping what Google Books returns (ADR-073): no path may save it.
@@ -47,6 +52,10 @@ export async function saveMedia(
   });
   const synopsis = JSON.stringify(media.synopsis);
   const noSynopsis = JSON.stringify({ [locale]: "" });
+  // Goes last, so it wins over a text of that language the source also sent.
+  const forgotten = JSON.stringify(
+    forgetSynopsisOf ? { [forgetSynopsisOf]: "" } : {},
+  );
   // Null says "the source sent no authors", which never replaces the ones we hold.
   const creators = media.creators?.length
     ? JSON.stringify(media.creators)
@@ -75,7 +84,7 @@ export async function saveMedia(
          popularity, runtime_minutes, genres, cross_ids, adult)
       SELECT media_id, ${media.type}::media_type, ${media.title}, ${titles}::jsonb,
              ${media.originalTitle}, ${media.year}, ${creators}::jsonb,
-             ${noSynopsis}::jsonb || ${synopsis}::jsonb, ${media.imageUrl},
+             ${noSynopsis}::jsonb || ${synopsis}::jsonb || ${forgotten}::jsonb, ${media.imageUrl},
              ${media.status}::media_status, ${media.popularity},
              coalesce(${media.runtimeMinutes ?? null}::int, ${askedRuntime}::int),
              ${genres}::jsonb, ${crossIds}::jsonb, coalesce(${adult}::boolean, false)
@@ -106,7 +115,7 @@ export async function saveMedia(
         cross_ids = coalesce(
           CASE WHEN ${crossIds}::jsonb <> '{}'::jsonb THEN ${crossIds}::jsonb END,
           cross_ids, ${crossIds}::jsonb),
-        synopsis = ${noSynopsis}::jsonb || synopsis || ${synopsis}::jsonb,
+        synopsis = ${noSynopsis}::jsonb || synopsis || ${synopsis}::jsonb || ${forgotten}::jsonb,
         image_url = coalesce(${media.imageUrl}::text, image_url),
         status = CASE WHEN ${media.status} = 'unknown' THEN status
                       ELSE ${media.status}::media_status END,

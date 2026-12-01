@@ -128,6 +128,42 @@ describe("saveMedia", () => {
     });
   });
 
+  it("empties the synopsis of a language it is told to forget, and keeps its name (SAG-303)", async () => {
+    const id = await saveMedia(db, titan, "es");
+    await saveMedia(
+      db,
+      {
+        ...titan,
+        title: "Attack on Titan",
+        synopsis: { en: "Humanity lives behind walls." },
+      },
+      "en",
+    );
+
+    await saveMedia(
+      db,
+      {
+        ...titan,
+        title: "Attack on Titan",
+        // A source that also sent a text for the forgotten language does not keep it.
+        synopsis: { en: "New text.", es: "Texto viejo." },
+      },
+      "en",
+      true,
+      "es",
+    );
+
+    const [item] = await db
+      .select()
+      .from(mediaItems)
+      .where(eq(mediaItems.id, id));
+    expect(item.synopsis).toEqual({ es: "", en: "New text." });
+    expect(item.titles).toEqual({
+      es: "Ataque a los Titanes",
+      en: "Attack on Titan",
+    });
+  });
+
   it("keeps the title of each language, and the last one saved in `title`", async () => {
     const id = await saveMedia(db, titan, "es");
     await saveMedia(db, { ...titan, title: "Attack on Titan" }, "en");
