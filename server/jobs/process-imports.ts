@@ -18,6 +18,7 @@ import {
   type MatchEntry,
 } from "../library/import-file";
 import { importMedia } from "../media/import";
+import { isRefusal } from "../providers/http";
 import { matchProviderOf, type MediaProvider } from "../providers/types";
 
 type Db = ProfileDb & SqlExecutor;
@@ -48,9 +49,10 @@ export type ImportBatchSummary = {
  * no catalog id; a provider that does not answer is a try, like for a title.
  *
  * A title we hold already (another person saved it meanwhile) costs no budget. A title the provider
- * does not know is listed as not found. When the provider does not answer, the unit is given back
- * and the title waits an hour; after 3 tries it is listed as failed, so nothing waits forever. When
- * the day's budget is spent, the rest of that person waits until the next UTC day.
+ * does not know is listed as not found, and so is one whose lookup or save it refuses (`isRefusal`,
+ * SAG-301): the same request would be refused again. When the provider does not answer, the unit is
+ * given back and the title waits an hour; after 3 tries it is listed as failed, so nothing waits
+ * forever. When the day's budget is spent, the rest of that person waits until the next UTC day.
  */
 export async function processImportBatch(deps: {
   db: Db;
@@ -125,7 +127,9 @@ export async function processImportBatch(deps: {
     lookups.forEach(({ row, entry, id }, index) => {
       const answer = answers[index];
       if (answer?.status === "rejected") {
-        retry.push(row.id);
+        if (isRefusal(answer.reason)) {
+          skipped.push({ id: row.id, reason: "not_found" });
+        } else retry.push(row.id);
       } else if (answer?.status === "fulfilled" && answer.value) {
         // The name and year stay on the object, unread: only the source matters from here on.
         entries.push({
@@ -200,6 +204,10 @@ export async function processImportBatch(deps: {
         const outcome = outcomes[index];
         if (outcome?.status === "fulfilled" && outcome.value) saved.push(item);
         else if (outcome?.status === "fulfilled") {
+          skipped.push({ id: item.row.id, reason: "not_found" });
+        } else if (isRefusal(outcome?.reason)) {
+          // The provider refused the request: asking again would get the same answer. It answered,
+          // like for a title it does not know, so the unit stays spent.
           skipped.push({ id: item.row.id, reason: "not_found" });
         } else {
           // The provider did not answer: it used no quota, so the unit goes back.
