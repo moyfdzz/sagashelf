@@ -10,8 +10,9 @@ import {
   refreshRow as row,
   refreshTmdb as provider,
 } from "./refresh-stale-media.fixtures";
-import { countOutgoingCalls } from "../providers/http";
+import { countOutgoingCalls, ProviderError } from "../providers/http";
 import { createTmdbProviderWithToken } from "../providers/tmdb";
+import type { MediaProvider } from "../providers/types";
 import { mswServer } from "../testing/msw";
 import {
   attackDetails,
@@ -360,5 +361,163 @@ describe("refreshStaleMedia with one TMDB request for both languages (SAG-307)",
 
       expect(saved()).toEqual([["movie/704", "es", true, "en"]]);
     });
+  });
+
+  describe("a Spanish refusal that the English answer carries (SAG-309)", () => {
+    // Spanish is refused; English answers with the Spanish of its translations, as given.
+    const refusedInSpanish = (
+      spanish: { title?: string; overview?: string },
+      languages: (string | null)[] = [],
+    ) =>
+      http.get(`${tmdbBase}/movie/706`, ({ request }) => {
+        const language = new URL(request.url).searchParams.get("language");
+        languages.push(language);
+        return language === "es-MX"
+          ? HttpResponse.json({ status_code: 7 }, { status: 422 })
+          : HttpResponse.json({
+              id: 706,
+              title: "Seven Hundred Six",
+              overview: "Six.",
+              translations: {
+                translations: [
+                  { iso_639_1: "es", iso_3166_1: "MX", data: spanish },
+                ],
+              },
+            });
+      });
+
+    it("saves the title before the 180 days when the English answer carries the Spanish name and synopsis", async () => {
+      const languages: (string | null)[] = [];
+      mswServer.use(
+        refusedInSpanish(
+          { title: "Setecientos seis", overview: "Seis." },
+          languages,
+        ),
+        ...tmdbHandlers(),
+      );
+      mocks.findMediaToRefresh.mockResolvedValue([
+        row("movie/706", "carried", true),
+      ]);
+
+      const summary = await refreshStaleMedia({ db, providers: [provider()] });
+
+      expect(summary).toEqual({ found: 1, refreshed: 1, failed: 0 });
+      expect(languages).toEqual(["es-MX", "en-US"]);
+      expect(saved()).toEqual([["movie/706", "en", true, undefined]]);
+      const media = mocks.saveMedia.mock.calls[0]?.[1];
+      expect(media.titles.es).toBe("Setecientos seis");
+      expect(media.synopsis.es).toBe("Seis.");
+      expect(mocks.markRefreshAttempt).not.toHaveBeenCalled();
+      expect(mocks.removeProviderData).not.toHaveBeenCalled();
+      // The refusal stays in the log line, so it can still be seen.
+      expect(console.log).toHaveBeenCalledWith(
+        '{"event":"media.refresh_one_language","provider":"tmdb","missing":"es","reason":"refused","status":422}',
+      );
+    });
+
+    it("saves it when the translations say there is no Spanish synopsis, which empties the old one", async () => {
+      mswServer.use(
+        refusedInSpanish({ title: "Setecientos seis", overview: "" }),
+        ...tmdbHandlers(),
+      );
+      mocks.findMediaToRefresh.mockResolvedValue([row("movie/706", "carried")]);
+
+      await refreshStaleMedia({ db, providers: [provider()] });
+
+      expect(saved()).toEqual([["movie/706", "en", true, "es"]]);
+      expect(mocks.saveMedia.mock.calls[0]?.[1].noSynopsisIn).toEqual(["es"]);
+    });
+
+    it.each([
+      ["no Spanish name", { overview: "Seis." }],
+      ["no Spanish synopsis", { title: "Setecientos seis" }],
+    ])(
+      "still holds the title to the 180 days when the English answer has %s",
+      async (_, spanish) => {
+        mswServer.use(refusedInSpanish(spanish), ...tmdbHandlers());
+        mocks.findMediaToRefresh.mockResolvedValue([
+          row("movie/706", "partial", true),
+        ]);
+
+        const summary = await refreshStaleMedia({
+          db,
+          providers: [provider()],
+        });
+
+        expect(summary).toEqual({ found: 1, refreshed: 0, failed: 1 });
+        expect(mocks.saveMedia).not.toHaveBeenCalled();
+        expect(mocks.markRefreshAttempt).toHaveBeenCalledWith(db, "partial");
+        expect(console.log).toHaveBeenCalledWith(
+          '{"event":"media.refresh_refused","provider":"tmdb","status":422}',
+        );
+      },
+    );
+
+    it("is TMDB's rule only: another source that carries the refused language still waits", async () => {
+      // MangaDex's English answer also fills the Spanish name and synopsis.
+      const media = {
+        externalId: { provider: "mangadex", id: "m-1" },
+        titles: { en: "One", es: "Uno" },
+        synopsis: { en: "One.", es: "Uno." },
+      };
+      const mangadex = {
+        id: "mangadex",
+        capabilities: { types: ["manga"], parts: false, trending: false },
+        getById: async (_: string, { locale }: { locale: string }) => {
+          if (locale === "es") throw new ProviderError("mangadex", "http", 400);
+          return media;
+        },
+      } as unknown as MediaProvider;
+      mocks.findMediaToRefresh.mockResolvedValue([
+        { ...row("m-1", "manga", true), provider: "mangadex" },
+      ]);
+
+      const summary = await refreshStaleMedia({ db, providers: [mangadex] });
+
+      expect(summary).toEqual({ found: 1, refreshed: 0, failed: 1 });
+      expect(mocks.saveMedia).not.toHaveBeenCalled();
+      expect(mocks.markRefreshAttempt).toHaveBeenCalledWith(db, "manga");
+    });
+  });
+
+  describe("a title TMDB does not know in Spanish (SAG-309)", () => {
+    // TMDB's 404 by id does not depend on the language: an unknown id answered 404 in es-MX,
+    // en-US and a made-up language, and a known one 200 in all three (asked 2026-12-01).
+    // English would answer here, to prove it is not asked and nothing is saved from it.
+    const unknown = (languages: (string | null)[]) =>
+      http.get(`${tmdbBase}/movie/707`, ({ request }) => {
+        const language = new URL(request.url).searchParams.get("language");
+        languages.push(language);
+        return language === "es-MX"
+          ? HttpResponse.json({ status_code: 34 }, { status: 404 })
+          : HttpResponse.json({ id: 707, title: "Seven Hundred Seven" });
+      });
+
+    it.each([
+      [true, "removeProviderData", "media.refresh_removed"],
+      [false, "markRefreshAttempt", "media.refresh_missing"],
+    ] as const)(
+      "is gone with one request, not two (stale: %s)",
+      async (stale, write, event) => {
+        const languages: (string | null)[] = [];
+        mswServer.use(unknown(languages), ...tmdbHandlers());
+        mocks.findMediaToRefresh.mockResolvedValue([
+          row("movie/707", "deleted", stale),
+        ]);
+
+        const summary = await refreshStaleMedia({
+          db,
+          providers: [provider()],
+        });
+
+        expect(summary).toEqual({ found: 1, refreshed: 0, failed: 1 });
+        expect(languages).toEqual(["es-MX"]);
+        expect(mocks[write]).toHaveBeenCalledWith(db, "deleted");
+        expect(mocks.saveMedia).not.toHaveBeenCalled();
+        expect(console.log).toHaveBeenCalledWith(
+          `{"event":"${event}","provider":"tmdb"}`,
+        );
+      },
+    );
   });
 });
