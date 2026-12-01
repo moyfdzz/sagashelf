@@ -52,6 +52,7 @@ import {
 import {
   libraryActionSchema,
   libraryStatuses,
+  maxEntryFormBytes,
   notesMaxLength,
   progressUnitsFor,
   viewingNotesMaxLength,
@@ -65,10 +66,6 @@ import { readForm } from "~server/http/body";
 import { z } from "zod";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
-
-// The form has a few short fields and the notes. A browser sends a character as up to 12 bytes
-// (an emoji), so 2000 of them are 24,000 bytes.
-const maxFormBytes = 24 * 1024;
 
 const mediaIdSchema = z.uuid();
 
@@ -193,7 +190,7 @@ export async function action(args: Route.ActionArgs) {
   const { request } = args;
 
   // A page on another site must not be able to change someone's library.
-  const unsafe = checkWrite(request, maxFormBytes);
+  const unsafe = checkWrite(request, maxEntryFormBytes);
   if (unsafe) {
     return unsafe === "too_large"
       ? data({ ok: false as const, errors: notTheForm }, { status: 413 })
@@ -214,7 +211,7 @@ export async function action(args: Route.ActionArgs) {
   if (!mediaId.success) throw data(null, { status: 404 });
 
   const parsed = libraryActionSchema.safeParse(
-    await readForm(request, maxFormBytes),
+    await readForm(request, maxEntryFormBytes),
   );
   if (!parsed.success) {
     return data(

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { contentLengthOf, emoji } from "~server/testing/form-size";
 import type { Route } from "./+types/library.$mediaId.review";
 import { action, loader } from "./library.$mediaId.review";
 
@@ -85,11 +86,14 @@ const load = () =>
     context: {},
   } as unknown as Route.LoaderArgs);
 
-const send = (fields: Record<string, string>) =>
+const send = (
+  fields: Record<string, string>,
+  requestHeaders: Record<string, string> = {},
+) =>
   action({
     request: new Request(`https://sagashelf.app/library/${mediaId}/review`, {
       method: "POST",
-      headers: { Origin: "https://sagashelf.app" },
+      headers: { Origin: "https://sagashelf.app", ...requestHeaders },
       body: new URLSearchParams(fields),
     }),
     params: { mediaId },
@@ -167,6 +171,42 @@ describe("saving a review", () => {
     );
     // The score did not change, so the entry is not written.
     expect(mocks.saveEntry).not.toHaveBeenCalled();
+  });
+
+  it("takes the costliest form a browser can send, with its size in the header (SAG-299)", async () => {
+    const longest = emoji(5000);
+    const fields = {
+      ...form,
+      body: longest,
+      spoiler: "on",
+      visibility: "friends",
+      score: "10",
+    };
+
+    await send(fields, contentLengthOf(fields));
+
+    expect(mocks.saveReview).toHaveBeenCalledWith(
+      { fake: "database" },
+      "user-1",
+      mediaId,
+      expect.objectContaining({ body: longest }),
+      expect.anything(),
+    );
+  });
+
+  // The page does not stop a text over the length, and a refusal over the size gives nothing back:
+  // the size leaves room for more, so the text comes back with its own error (SAG-299).
+  it("gives back a text a tenth over the length in emoji, sent as a browser does", async () => {
+    const tooLong = emoji(5500);
+    const fields = { ...form, body: tooLong };
+
+    const answer = (await send(fields, contentLengthOf(fields))) as Answer;
+
+    expect(answer.init?.status).toBe(400);
+    expect(answer.data).toMatchObject({
+      error: "too_long",
+      sent: expect.objectContaining({ body: tooLong }) as unknown,
+    });
   });
 
   it("writes a changed score to the entry, as it was read", async () => {

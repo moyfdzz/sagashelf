@@ -1,10 +1,6 @@
 import { z } from "zod";
 
-import {
-  cleanLine,
-  countCharacters,
-  encodedBytesPerCharacter,
-} from "../http/form-text";
+import { cleanLine, countCharacters, formBytesFor } from "../http/form-text";
 
 /** The longest name of a saga, in characters: an emoji is one. Only this form limits it. */
 export const maxSagaName = 80;
@@ -13,8 +9,7 @@ export const maxSagaName = 80;
  * The forms of the curation screen are short; anything bigger is not from it. The longest carries
  * both names in emoji, and the rest fits in the room left (SAG-290).
  */
-export const maxAdminFormBytes =
-  2 * maxSagaName * encodedBytesPerCharacter + 512;
+export const maxAdminFormBytes = formBytesFor(2 * maxSagaName, 512);
 
 // Everyone reads the name of a saga, so it is cleaned as one line before it is counted (SAG-191).
 const name = z

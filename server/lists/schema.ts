@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { cleanLine, cleanLongText, countCharacters } from "../http/form-text";
+import {
+  cleanLine,
+  cleanLongText,
+  countCharacters,
+  formBytesFor,
+} from "../http/form-text";
 
 /**
  * The lists of a person (SAG-113, ADR-045). What a form of the lists may carry, and the limits. The
@@ -20,9 +25,14 @@ export const maxItemNote = 500;
 export const listVisibilities = ["public", "friends", "private"] as const;
 export type ListVisibility = (typeof listVisibilities)[number];
 
-// A browser sends a character as up to 12 bytes (an emoji), so the longest title and description
-// are 7,200 bytes, and the form has a few more fields.
-export const maxListsFormBytes = 8 * 1024;
+/**
+ * The longest title and description in emoji, and room for the intent and the visibility. A note of
+ * a title is as long as the description, so it fits too (SAG-299).
+ */
+export const maxListsFormBytes = formBytesFor(
+  maxListTitle + maxListDescription,
+  512,
+);
 
 const title = z
   .string()

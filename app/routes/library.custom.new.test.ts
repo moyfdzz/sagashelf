@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { maxCustomFormBytes } from "~server/custom/schema";
+import { contentLengthOf, emoji } from "~server/testing/form-size";
 import type { Route } from "./+types/library.custom.new";
 import { action, headers, loader, meta } from "./library.custom.new";
 
@@ -138,8 +140,16 @@ describe("the page that adds a custom title (SAG-19)", () => {
   });
 
   describe("POST: what stops a request before it does anything", () => {
-    it("takes the longest title a browser can send, at 12 bytes for each character (SAG-175)", async () => {
-      await submit(form({ title: "🎬".repeat(200) }));
+    it("takes the costliest form a browser can send, with its size in the header (SAG-175, SAG-299)", async () => {
+      const fields = form({
+        title: emoji(200),
+        kind: "series",
+        year: "2026",
+        parts: "2000",
+        suggest: "on",
+      });
+
+      await submit(fields, contentLengthOf(fields));
 
       expect(mocks.createCustomEntry).toHaveBeenCalledWith(
         db,
@@ -150,7 +160,9 @@ describe("the page that adds a custom title (SAG-19)", () => {
 
     it("refuses a body that is too big, without reading who sent it", async () => {
       const result = answer(
-        await submit(form(), { "Content-Length": String(5 * 1024) }),
+        await submit(form(), {
+          "Content-Length": String(maxCustomFormBytes + 1),
+        }),
       );
 
       expect(result.init?.status).toBe(413);

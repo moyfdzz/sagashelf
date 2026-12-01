@@ -4,11 +4,18 @@
  * `app/lib/review-limits.ts` that another test compares.
  */
 
-import { cleanLongText, countCharacters } from "../http/form-text";
+import {
+  cleanLongText,
+  countCharacters,
+  formBytesFor,
+} from "../http/form-text";
 
 /** The shortest and the longest review, in characters (code points, like `char_length`). */
 export const reviewMinLength = 500;
 export const reviewMaxLength = 5000;
+
+/** The form of a review: the longest text in emoji, and room for the short fields (SAG-299). */
+export const maxReviewFormBytes = formBytesFor(reviewMaxLength, 1024);
 
 /** New reviews a person may write in one hour, counted in Postgres. An edit does not count. */
 export const reviewsPerHour = 10;
