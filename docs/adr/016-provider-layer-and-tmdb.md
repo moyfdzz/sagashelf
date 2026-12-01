@@ -92,3 +92,9 @@ Levers, in the order they cost least; none is chosen:
 4. Refresh only the titles that are in a library or were visited, and empty the rest as the 404 rule does. It needs a decision on what a catalog title nobody holds should show.
 
 The decision stays with the owner, and no code changes until the real rate of new titles is known. `server/db/title-budget.ts` already says how many titles each person saved a day, so the rate can be read after some weeks of use.
+
+## Update (SAG-302, a request TMDB refuses, 2026-11-30)
+
+The rule of SAG-180 said that an error that is not a 404 never removes anything. A request TMDB refuses (a 400 or a 422, `isRefusal`) is now read like a title it does not know, since the same request would be refused again: it is logged as `media.refresh_refused` with its status, and tried again after 24 hours. A 401, 403, 408, 425, 429, a 5xx, a timeout or a network error are unchanged (`media.refresh_failed`).
+
+A refusal can also come from a fault of our own request (a parameter TMDB stops taking, a client change), which would refuse every title at once. So a title TMDB refuses in both languages has its TMDB data removed only once it is past the **180 days** TMDB allows (`providerDataMaxAgeDays`), not from 150 as a 404 is: a fault of ours then removes only data that had to go anyway, and a real refusal does not keep TMDB's data past its limit (owner, 2026-11-30). A title TMDB does not know in one language and refuses in the other is held to the 180 days of a refusal, the safer of the two. The line of the removal (`media.refresh_removed`) carries the status when a refusal caused it.

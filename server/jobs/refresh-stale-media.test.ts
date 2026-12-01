@@ -28,11 +28,13 @@ const row = (
   externalId: string,
   mediaId = `media-${externalId}`,
   stale = false,
+  expired = false,
 ) => ({
   mediaId,
   provider: "tmdb",
   externalId,
   stale,
+  expired,
 });
 
 beforeEach(() => {
@@ -271,6 +273,160 @@ describe("refreshStaleMedia", () => {
 
     expect(mocks.removeProviderData).not.toHaveBeenCalled();
     expect(mocks.markRefreshAttempt).toHaveBeenCalledWith(db, "down");
+  });
+
+  describe("a request the provider refuses (SAG-302)", () => {
+    const answering = (statusFor: (language: string | null) => number) =>
+      http.get(`${tmdbBase}/movie/422`, ({ request }) => {
+        const status = statusFor(
+          new URL(request.url).searchParams.get("language"),
+        );
+        return status === 200
+          ? HttpResponse.json({ id: 422, title: "Four Two Two" })
+          : HttpResponse.json({ status_code: 7 }, { status });
+      });
+
+    it("removes what TMDB sent for a title it refuses in both languages once it is past 180 days", async () => {
+      mswServer.use(
+        answering(() => 422),
+        ...tmdbHandlers(),
+      );
+      mocks.findMediaToRefresh.mockResolvedValue([
+        row("movie/422", "refused", true, true),
+      ]);
+
+      const summary = await refreshStaleMedia({ db, providers: [provider()] });
+
+      expect(summary).toEqual({ found: 1, refreshed: 0, failed: 1 });
+      expect(mocks.removeProviderData).toHaveBeenCalledWith(db, "refused");
+      expect(mocks.markRefreshAttempt).not.toHaveBeenCalled();
+      expect(mocks.saveMedia).not.toHaveBeenCalled();
+      expect(console.log).toHaveBeenCalledWith(
+        expect.stringContaining(
+          '"event":"media.refresh_removed","provider":"tmdb","status":422',
+        ),
+      );
+    });
+
+    it("keeps the data of a refused title past 150 days but not 180, since our own request may be at fault", async () => {
+      mswServer.use(
+        answering(() => 422),
+        ...tmdbHandlers(),
+      );
+      mocks.findMediaToRefresh.mockResolvedValue([
+        row("movie/422", "refused", true),
+      ]);
+
+      const summary = await refreshStaleMedia({ db, providers: [provider()] });
+
+      expect(summary).toEqual({ found: 1, refreshed: 0, failed: 1 });
+      expect(mocks.removeProviderData).not.toHaveBeenCalled();
+      expect(mocks.markRefreshAttempt).toHaveBeenCalledWith(db, "refused");
+      expect(console.log).toHaveBeenCalledWith(
+        expect.stringContaining('"event":"media.refresh_refused"'),
+      );
+    });
+
+    it("holds a title TMDB does not know in one language and refuses in the other to the 180 days of a refusal", async () => {
+      mswServer.use(
+        answering((language) => (language === "es-MX" ? 404 : 422)),
+        ...tmdbHandlers(),
+      );
+      mocks.findMediaToRefresh.mockResolvedValue([
+        row("movie/422", "both", true),
+      ]);
+
+      await refreshStaleMedia({ db, providers: [provider()] });
+
+      expect(mocks.removeProviderData).not.toHaveBeenCalled();
+      expect(mocks.markRefreshAttempt).toHaveBeenCalledWith(db, "both");
+      expect(console.log).toHaveBeenCalledWith(
+        expect.stringContaining(
+          '"event":"media.refresh_refused","provider":"tmdb","status":422',
+        ),
+      );
+    });
+
+    it("notes a refused title that is not stale as refused, and tries it again later", async () => {
+      mswServer.use(
+        answering(() => 400),
+        ...tmdbHandlers(),
+      );
+      mocks.findMediaToRefresh.mockResolvedValue([row("movie/422", "refused")]);
+
+      const summary = await refreshStaleMedia({ db, providers: [provider()] });
+
+      expect(summary).toEqual({ found: 1, refreshed: 0, failed: 1 });
+      expect(mocks.markRefreshAttempt).toHaveBeenCalledWith(db, "refused");
+      expect(mocks.removeProviderData).not.toHaveBeenCalled();
+      expect(console.log).toHaveBeenCalledWith(
+        expect.stringContaining(
+          '"event":"media.refresh_refused","provider":"tmdb","status":400',
+        ),
+      );
+      expect(console.log).not.toHaveBeenCalledWith(
+        expect.stringContaining('"event":"media.refresh_failed"'),
+      );
+    });
+
+    it("removes nothing when TMDB refuses the title in one language only", async () => {
+      mswServer.use(
+        answering((language) => (language === "es-MX" ? 422 : 200)),
+        ...tmdbHandlers(),
+      );
+      mocks.findMediaToRefresh.mockResolvedValue([
+        row("movie/422", "half", true, true),
+      ]);
+
+      const summary = await refreshStaleMedia({ db, providers: [provider()] });
+
+      expect(summary).toEqual({ found: 1, refreshed: 0, failed: 1 });
+      expect(mocks.removeProviderData).not.toHaveBeenCalled();
+      expect(mocks.saveMedia).not.toHaveBeenCalled();
+      expect(mocks.markRefreshAttempt).toHaveBeenCalledWith(db, "half");
+      expect(console.log).toHaveBeenCalledWith(
+        expect.stringContaining('"event":"media.refresh_refused"'),
+      );
+    });
+
+    it.each([401, 403, 429])(
+      "keeps a %i as a failed try, even past 150 days",
+      async (status) => {
+        mswServer.use(
+          answering(() => status),
+          ...tmdbHandlers(),
+        );
+        mocks.findMediaToRefresh.mockResolvedValue([
+          row("movie/422", "key", true, true),
+        ]);
+
+        await refreshStaleMedia({ db, providers: [provider()] });
+
+        expect(mocks.removeProviderData).not.toHaveBeenCalled();
+        expect(mocks.markRefreshAttempt).toHaveBeenCalledWith(db, "key");
+        expect(console.log).toHaveBeenCalledWith(
+          expect.stringContaining('"event":"media.refresh_failed"'),
+        );
+      },
+    );
+
+    it("keeps the title as a failed try when one language is refused and the other fails", async () => {
+      mswServer.use(
+        answering((language) => (language === "es-MX" ? 422 : 500)),
+        ...tmdbHandlers(),
+      );
+      mocks.findMediaToRefresh.mockResolvedValue([
+        row("movie/422", "mixed", true, true),
+      ]);
+
+      await refreshStaleMedia({ db, providers: [provider()] });
+
+      expect(mocks.removeProviderData).not.toHaveBeenCalled();
+      expect(mocks.markRefreshAttempt).toHaveBeenCalledWith(db, "mixed");
+      expect(console.log).toHaveBeenCalledWith(
+        expect.stringContaining('"event":"media.refresh_failed"'),
+      );
+    });
   });
 
   it("still finishes the batch when noting the attempt fails too", async () => {

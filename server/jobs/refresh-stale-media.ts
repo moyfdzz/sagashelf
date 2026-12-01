@@ -6,7 +6,11 @@ import {
   saveMedia,
   saveParts,
 } from "../db/media-store";
-import { countOutgoingCalls } from "../providers/http";
+import {
+  countOutgoingCalls,
+  isRefusal,
+  ProviderError,
+} from "../providers/http";
 import type { Locale, MediaProvider } from "../providers/types";
 
 /**
@@ -40,7 +44,12 @@ export type RefreshSummary = {
   failed: number;
 };
 
-const logFailure = (event: string, provider: string, error?: unknown) =>
+const logFailure = (
+  event: string,
+  provider: string,
+  error?: unknown,
+  status?: number,
+) =>
   console.log(
     JSON.stringify({
       event,
@@ -48,6 +57,9 @@ const logFailure = (event: string, provider: string, error?: unknown) =>
       ...(error === undefined
         ? {}
         : { error: error instanceof Error ? error.name : "unknown" }),
+      // The status of a refusal (SAG-302), so a log line tells a 400 from a 422 and a removal
+      // after a refusal from one after a "not found".
+      ...(status === undefined ? {} : { status }),
     }),
   );
 
@@ -55,8 +67,9 @@ const logFailure = (event: string, provider: string, error?: unknown) =>
  * Refreshes the titles that are about to pass the 6 months TMDB lets us keep (ADR-016), and
  * fills the language a title was never asked for. Each title is asked for in both languages
  * and saved only when both answers arrive, so a failure leaves it as it was. `saveMedia` keeps
- * what it holds when the provider sends nothing (a null original title never erases one). One
- * title that fails does not stop the rest.
+ * what it holds when the provider sends nothing (a null original title never erases one). A
+ * request the provider refuses counts like a title it does not know (SAG-302). One title that
+ * fails does not stop the rest.
  */
 export async function refreshStaleMedia(
   deps: { db: SqlExecutor; providers: readonly MediaProvider[] },
@@ -93,25 +106,56 @@ export async function refreshStaleMedia(
 
     try {
       const signal = AbortSignal.timeout(titleTimeoutMs);
-      const media = await Promise.all(
+      const answers = await Promise.allSettled(
         locales.map((locale) =>
           source.getById(row.externalId, { locale, signal }),
         ),
       );
+      // A request the provider refuses (a 400, a 422: `isRefusal`) would be refused again, so it
+      // counts like "not known" (SAG-302). Any other failure (our key, a busy or broken provider)
+      // fails the title as before and waits its turn.
+      const failure = answers.find(
+        (answer) => answer.status === "rejected" && !isRefusal(answer.reason),
+      );
+      if (failure?.status === "rejected") throw failure.reason;
+      const refusal = answers.find((answer) => answer.status === "rejected");
+      const refusedStatus =
+        refusal?.status === "rejected" &&
+        refusal.reason instanceof ProviderError
+          ? refusal.reason.status
+          : undefined;
+      const media = answers.map((answer) =>
+        answer.status === "fulfilled" ? answer.value : null,
+      );
       if (media.some((item) => item === null)) {
         statements += 1;
-        // Only when TMDB says it does not know the title in either language: a miss in one language
-        // is not proof that it is gone.
+        // Only when TMDB says it does not know the title (or refuses it) in either language: a
+        // miss in one language is not proof that it is gone.
         const gone = media.every((item) => item === null);
-        if (row.provider === "tmdb" && row.stale && gone) {
-          // TMDB no longer has it and the 6 months it allows are about to end: what it sent is
-          // removed and the row stays for the libraries that hold it (SAG-180, ADR-016).
+        // A 400 or 422 can also come from a fault of our own request, so a refusal removes only
+        // data already past the 180 days TMDB allows; a "not found" does from 150 (SAG-302).
+        const due = refusal ? row.expired : row.stale;
+        if (row.provider === "tmdb" && due && gone) {
+          // TMDB no longer has it, or refuses it, and the 6 months it allows are about to end (or
+          // are over): what it sent is removed and the row stays for the libraries that hold it
+          // (SAG-180, ADR-016).
           await removeProviderData(deps.db, row.mediaId);
-          logFailure("media.refresh_removed", row.provider);
+          logFailure(
+            "media.refresh_removed",
+            row.provider,
+            undefined,
+            refusedStatus,
+          );
         } else {
-          // The provider no longer knows it. It is tried again after a day, not on every run.
+          // The provider no longer knows it, or refuses it. It is tried again after a day, not on
+          // every run.
           await markRefreshAttempt(deps.db, row.mediaId);
-          logFailure("media.refresh_missing", row.provider);
+          logFailure(
+            refusal ? "media.refresh_refused" : "media.refresh_missing",
+            row.provider,
+            undefined,
+            refusedStatus,
+          );
         }
         summary.failed += 1;
         continue;
