@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ProviderError } from "../providers/http";
 import { processImportBatch } from "./process-imports";
 
 const mocks = vi.hoisted(() => ({
@@ -188,6 +189,23 @@ describe("an entry with a name and a year but no id (SAG-243)", () => {
     expect(summary.retried).toBe(1);
   });
 
+  it("is listed as not found at once when TMDB refuses the lookup, with no try", async () => {
+    mocks.claimImportRows.mockResolvedValue([matchRow(1), matchRow(2)]);
+    const matchByName = vi
+      .fn()
+      .mockRejectedValueOnce(new ProviderError("tmdb", "http", 422))
+      .mockRejectedValueOnce(new ProviderError("tmdb", "http", 401));
+
+    const summary = await runWith(matchByName);
+
+    const outcome = mocks.finishImportRows.mock.calls[0]?.[1];
+    expect(outcome.skipped).toEqual([{ id: "row-1", reason: "not_found" }]);
+    // A 401 speaks of our key, not of the title: it stays a try.
+    expect(outcome.retry).toEqual(["row-2"]);
+    expect(summary.retried).toBe(1);
+    expect(mocks.claimTitleFetch).not.toHaveBeenCalled();
+  });
+
   it("is listed as having no catalog id when the provider cannot match", async () => {
     mocks.claimImportRows.mockResolvedValue([matchRow(1)]);
 
@@ -252,5 +270,25 @@ describe("a book or a manga with a name but no id (SAG-297)", () => {
     expect(mocks.finishImportRows.mock.calls[0]?.[1].skipped).toEqual([
       { id: "row-1", reason: "no_source" },
     ]);
+  });
+});
+
+describe("a save the provider refuses (SAG-301)", () => {
+  it("is listed as not found at once with its unit spent; a provider that does not answer is a try", async () => {
+    mocks.claimImportRows.mockResolvedValue([row(1), row(2), row(3)]);
+    mocks.claimTitleFetch.mockResolvedValue("ok");
+    mocks.importMedia
+      .mockRejectedValueOnce(new ProviderError("tmdb", "http", 400))
+      .mockRejectedValueOnce(new ProviderError("tmdb", "http", 503))
+      .mockRejectedValueOnce(new ProviderError("tmdb", "http", 429));
+
+    const summary = await run();
+
+    const outcome = mocks.finishImportRows.mock.calls[0]?.[1];
+    expect(outcome.skipped).toEqual([{ id: "row-1", reason: "not_found" }]);
+    expect(outcome.retry).toEqual(["row-2", "row-3"]);
+    expect(summary.retried).toBe(2);
+    // The refused call was answered, like a 404, so only the two that were not answered go back.
+    expect(mocks.refundTitleFetches).toHaveBeenCalledWith({}, "user-1", 2);
   });
 });

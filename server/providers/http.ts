@@ -100,6 +100,23 @@ function isTransient(error: ProviderError): boolean {
 }
 
 /**
+ * The 4xx that do not speak of the request: our key (401), a ban (403), or a provider that is busy
+ * (408, 425, 429). Asking again later can work, so they are not a refusal.
+ */
+const notARefusal: readonly number[] = [401, 403, 408, 425, 429];
+
+/**
+ * The provider refused the request itself (a 400, a 422, a 404 the caller did not read as "not
+ * found"): the same request would be refused again, so a queue lists it instead of trying again
+ * (SAG-301).
+ */
+export function isRefusal(error: unknown): boolean {
+  if (!(error instanceof ProviderError) || error.kind !== "http") return false;
+  const status = error.status ?? 0;
+  return status >= 400 && status < 500 && !notARefusal.includes(status);
+}
+
+/**
  * How a failed call is counted: the status class for an answer that was not good, and the kind of
  * the error for the rest. A failure that is not a `ProviderError` was a broken connection.
  */

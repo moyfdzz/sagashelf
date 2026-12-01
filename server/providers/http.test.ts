@@ -5,6 +5,7 @@ import { z } from "zod";
 import { takeProviderCalls, type ProviderCall } from "./call-log";
 import {
   createHttpClient,
+  isRefusal,
   outcomeOf,
   ProviderError,
   providerUserAgent,
@@ -664,5 +665,24 @@ describe("outcomeOf (SAG-26)", () => {
       "circuit_open",
     );
     expect(outcomeOf(new Error("anything else"))).toBe("network");
+  });
+});
+
+describe("isRefusal (SAG-301)", () => {
+  it("is a 4xx about the request itself", () => {
+    for (const status of [400, 404, 410, 414, 422]) {
+      expect(isRefusal(new ProviderError("x", "http", status))).toBe(true);
+    }
+  });
+
+  it("is not a 4xx about our key, a ban or a busy provider, nor any other failure", () => {
+    for (const status of [401, 403, 408, 425, 429, 500, 503, 301]) {
+      expect(isRefusal(new ProviderError("x", "http", status))).toBe(false);
+    }
+    expect(isRefusal(new ProviderError("x", "http"))).toBe(false);
+    expect(isRefusal(new ProviderError("x", "timeout"))).toBe(false);
+    expect(isRefusal(new ProviderError("x", "invalid"))).toBe(false);
+    expect(isRefusal(new ProviderError("x", "circuit_open"))).toBe(false);
+    expect(isRefusal(new Error("down"))).toBe(false);
   });
 });
