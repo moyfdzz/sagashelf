@@ -221,6 +221,116 @@ describe("the name in the other language (SAG-49)", () => {
   });
 });
 
+describe("the synopsis in both languages (SAG-295)", () => {
+  const entry = (lang: string, region: string, data: unknown) => ({
+    iso_639_1: lang,
+    iso_3166_1: region,
+    data,
+  });
+  const map = (
+    locale: "es" | "en",
+    translations: unknown,
+    overview = "Own text.",
+  ) => {
+    const item = mapTitle(
+      "movie",
+      { id: 1, title: "X", overview, translations: { translations } },
+      locale,
+    );
+    return { synopsis: item.synopsis, noSynopsisIn: item.noSynopsisIn };
+  };
+
+  it("adds the English of the US to a title asked in Spanish", () => {
+    expect(
+      map("es", [
+        entry("en", "GB", { overview: "British text." }),
+        entry("en", "US", { title: "", overview: " US text. " }),
+      ]),
+    ).toEqual({
+      synopsis: { es: "Own text.", en: "US text." },
+      noSynopsisIn: undefined,
+    });
+  });
+
+  it("adds the Spanish of Mexico, then the one of Spain, to a title asked in English", () => {
+    const mexico = entry("es", "MX", { overview: "Texto de México." });
+    const spain = entry("es", "ES", { overview: "Texto de España." });
+    expect(map("en", [spain, mexico]).synopsis).toEqual({
+      en: "Own text.",
+      es: "Texto de México.",
+    });
+    expect(
+      map("en", [spain, entry("es", "MX", { overview: "" })]).synopsis,
+    ).toEqual({ en: "Own text.", es: "Texto de España." });
+    expect(map("en", [spain]).synopsis).toEqual({
+      en: "Own text.",
+      es: "Texto de España.",
+    });
+  });
+
+  it("keeps TMDB's own answer for the language asked, and fills it from the translations when empty", () => {
+    const translations = [
+      entry("es", "MX", { overview: "Traducción." }),
+      entry("es", "ES", { overview: "De España." }),
+    ];
+    expect(map("es", translations).synopsis).toEqual({ es: "Own text." });
+    expect(map("es", translations, "").synopsis).toEqual({ es: "Traducción." });
+    expect(map("es", translations.slice(1), " ").synopsis).toEqual({
+      es: "De España.",
+    });
+    expect(
+      map("en", [entry("en", "US", { overview: "From the list." })], "")
+        .synopsis,
+    ).toEqual({ en: "From the list." });
+  });
+
+  it("says the other language has no synopsis when its entry has none", () => {
+    for (const data of [
+      { title: "Y", overview: "" },
+      { overview: "\u{200B}" },
+      { overview: 5 },
+      { title: "Y" },
+      null,
+    ]) {
+      expect(map("es", [entry("en", "US", data)])).toEqual({
+        synopsis: { es: "Own text." },
+        noSynopsisIn: ["en"],
+      });
+    }
+    expect(
+      map("en", [
+        entry("es", "MX", { overview: "" }),
+        entry("es", "ES", { overview: "" }),
+      ]),
+    ).toEqual({ synopsis: { en: "Own text." }, noSynopsisIn: ["es"] });
+  });
+
+  it("leaves the other language not asked when TMDB has no entry for it", () => {
+    for (const translations of [
+      [],
+      [entry("en", "GB", { overview: "British text." })],
+      "nonsense",
+      [null, 7, "en"],
+    ]) {
+      expect(map("es", translations)).toEqual({
+        synopsis: { es: "Own text." },
+        noSynopsisIn: undefined,
+      });
+    }
+    // A search brings no translations: the synopsis is the one of the language asked, as before.
+    const searched = mapTitle("movie", matrix, "es");
+    expect(searched.synopsis).toEqual({ es: matrix.overview });
+    expect(searched).not.toHaveProperty("noSynopsisIn");
+  });
+
+  it("cleans the synopsis of a translation as one of TMDB's own answer", () => {
+    expect(
+      map("es", [entry("en", "US", { overview: "One\u{0}\r\nTwo\u{D800}" })])
+        .synopsis,
+    ).toEqual({ es: "Own text.", en: "One\nTwo" });
+  });
+});
+
 describe("the texts of a title (SAG-285)", () => {
   it("cleans the title, the original title and the synopsis", () => {
     expect(

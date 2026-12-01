@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { mswServer } from "../../testing/msw";
 import {
   matrix,
+  matrixOverviewEn,
   tmdbBase,
   tmdbHandlers,
   type SeenRequest,
@@ -129,6 +130,8 @@ describe("the TMDB provider (contract)", () => {
       title: "Matrix",
       // TMDB leaves the English name empty: it is the original title.
       titles: { en: "The Matrix" },
+      // And its synopsis in both languages (SAG-295).
+      synopsis: { es: matrix.overview, en: matrixOverviewEn },
       type: "movie",
       status: "finished",
       externalId: { provider: "tmdb", id: "movie/603" },

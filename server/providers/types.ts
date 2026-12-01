@@ -27,9 +27,16 @@ export type NormalizedMedia = {
   year: number | null;
   /**
    * Usually only the language that was asked for is filled. A source that has one text in a single
-   * language (Open Library) fills that language whatever was asked.
+   * language (Open Library) fills that language whatever was asked; one that sends every language
+   * in one answer (MangaDex, TMDB by its id since SAG-295) fills both.
    */
   synopsis: LocalizedText;
+  /**
+   * Languages other than the one asked for in which the source said it has no synopsis, saved as
+   * "asked, nothing there" (an empty text, which never replaces a synopsis we hold). Left out, a
+   * language missing from `synopsis` stays "not asked yet" (SAG-295).
+   */
+  noSynopsisIn?: Locale[];
   /** Authors, in the order the source lists them. Left out when the source has none. */
   creators?: string[];
   /**

@@ -6,6 +6,7 @@ import {
 } from "../../http/form-text";
 import { isServedFile } from "../../images/sources";
 import { type Genre, uniqueGenres } from "../genres";
+import type { LocalizedText } from "../../db/schema/shared";
 import type {
   Locale,
   MediaKind,
@@ -49,7 +50,11 @@ export type TmdbTitle = {
 type TmdbTranslation = {
   iso_639_1?: unknown;
   iso_3166_1?: unknown;
-  data?: { title?: unknown; name?: unknown } | null;
+  data?: {
+    title?: unknown;
+    name?: unknown;
+    overview?: unknown;
+  } | null;
 };
 
 export type TmdbSeason = {
@@ -215,6 +220,72 @@ function episodeMinutes(list: number[] | undefined): number | undefined {
 const otherLocale: Record<Locale, Locale> = { es: "en", en: "es" };
 
 /**
+ * The entry of `translations` for a language and region (`es-MX`), or undefined when TMDB sent no
+ * translations (a search), sent ones it cannot read, or has none there.
+ */
+function translation(raw: TmdbTitle, tag: string): TmdbTranslation | undefined {
+  const list = raw.translations?.translations;
+  if (!Array.isArray(list)) return undefined;
+  const [language, region] = tag.split("-");
+  return (list as TmdbTranslation[]).find(
+    (item) =>
+      isItem(item) && item.iso_639_1 === language && item.iso_3166_1 === region,
+  );
+}
+
+/** The texts of an entry of `translations`, or undefined when they are not an object. */
+const dataOf = (entry: TmdbTranslation | undefined) =>
+  entry && isItem(entry.data) ? (entry.data ?? undefined) : undefined;
+
+/** The synopsis of an entry of `translations`, cleaned as a synopsis, or null when it has none. */
+function overviewOf(entry: TmdbTranslation | undefined): string | null {
+  const overview = dataOf(entry)?.overview;
+  return typeof overview === "string" ? providerTextOrNull(overview) : null;
+}
+
+/**
+ * The entries a synopsis in a language of the site is read from, in order: the Spanish of Mexico,
+ * then the one of Spain, which TMDB often holds alone (SAG-295); the English of the US. Unlike a
+ * name, the words of a synopsis do not change between those regions.
+ */
+const synopsisTags: Record<Locale, readonly string[]> = {
+  es: [tmdbLanguage.es, "es-ES"],
+  en: [tmdbLanguage.en],
+};
+
+/**
+ * The synopsis in both languages of the site (SAG-295). A title opened by its id brings, in the
+ * same request, the synopsis of every language in `translations` (SAG-49): the same text TMDB
+ * answers when asked in that language, the entry of the original language included, and an entry
+ * with no synopsis only where TMDB's own answer has none either (97 titles, 2026-12-01). The language asked takes TMDB's own answer, then the
+ * translations.
+ *
+ * `noSynopsisIn` lists the other language when TMDB has an entry there with no synopsis, so it is
+ * saved as "asked, nothing there". With no entry at all it is left out, as "not asked": the first
+ * visit in that language asks TMDB, as before.
+ */
+function synopsisOf(
+  raw: TmdbTitle,
+  locale: Locale,
+): { synopsis: LocalizedText; noSynopsisIn?: Locale[] } {
+  const synopsis: LocalizedText = {};
+  const own =
+    providerTextOrNull(raw.overview) ??
+    synopsisTags[locale]
+      .map((tag) => overviewOf(translation(raw, tag)))
+      .find((text) => text !== null);
+  if (own) synopsis[locale] = own;
+
+  const other = otherLocale[locale];
+  const entries = synopsisTags[other].map((tag) => translation(raw, tag));
+  const text = entries.map(overviewOf).find((found) => found !== null);
+  if (text) return { synopsis: { ...synopsis, [other]: text } };
+  return entries.some(Boolean)
+    ? { synopsis, noSynopsisIn: [other] }
+    : { synopsis };
+}
+
+/**
  * The title in the other language of the site, from the translations TMDB sends with a title
  * opened by its id (SAG-49), so a title is found by its name in both languages as soon as it is
  * saved. Only the language and region the site asks for count (`es-MX`, `en-US`): the Spanish of
@@ -228,16 +299,10 @@ function otherTitles(
   locale: Locale,
   original: string | null,
 ): Partial<Record<Locale, string>> | undefined {
-  const list = raw.translations?.translations;
-  if (!Array.isArray(list)) return undefined;
   const other = otherLocale[locale];
-  const [language, region] = tmdbLanguage[other].split("-");
-  const entry = (list as TmdbTranslation[]).find(
-    (item) =>
-      isItem(item) && item.iso_639_1 === language && item.iso_3166_1 === region,
-  );
+  const entry = translation(raw, tmdbLanguage[other]);
   if (!entry) return undefined;
-  const data = isItem(entry.data) ? entry.data : undefined;
+  const data = dataOf(entry);
   const name = kind === "movie" ? data?.title : data?.name;
   const title =
     (typeof name === "string" ? providerLineOrNull(name) : null) ?? original;
@@ -268,7 +333,6 @@ export function mapTitle(
     original ??
     (repairProviderLine(ownName ?? "") ||
       repairProviderLine(originalName ?? ""));
-  const overview = providerTextOrNull(raw.overview);
   const runtimeMinutes =
     kind === "movie"
       ? minutesOrUndefined(raw.runtime)
@@ -277,6 +341,7 @@ export function mapTitle(
   // did not say, which is not the same as "none".
   const genreIds = raw.genre_ids ?? raw.genres?.map((genre) => genre.id);
   const titles = otherTitles(kind, raw, locale, original);
+  const { synopsis, noSynopsisIn } = synopsisOf(raw, locale);
 
   return {
     type: classify(kind, raw),
@@ -284,7 +349,8 @@ export function mapTitle(
     ...(titles ? { titles } : {}),
     originalTitle: original && original !== title ? original : null,
     year: yearOf(kind === "movie" ? raw.release_date : raw.first_air_date),
-    synopsis: overview ? { [locale]: overview } : {},
+    synopsis,
+    ...(noSynopsisIn ? { noSynopsisIn } : {}),
     imageUrl: posterAddress(raw.poster_path),
     status: statusOf(raw.status),
     popularity: raw.popularity ?? 0,

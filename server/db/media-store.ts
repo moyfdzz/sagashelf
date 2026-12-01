@@ -24,7 +24,9 @@ export const refreshAfterDays = providerDataMaxAgeDays - 30;
  * `locale` is the language the provider was asked for. The title and the synopsis are kept per
  * language, so a visit in the other language does not show this one. A source with no synopsis in
  * that language is stored as an empty text, which says "asked, nothing there" (a missing key
- * says "not asked yet"); an empty text never replaces a synopsis we already hold.
+ * says "not asked yet"); an empty text never replaces a synopsis we already hold. A source that
+ * answers for the other language too (TMDB by its id, SAG-295) sends its text in `synopsis`, or
+ * says in `noSynopsisIn` that it has none there, with the same rule.
  *
  * `forgetSynopsisOf` empties the synopsis of another language, keeping its name: the refresh asks
  * for it when TMDB answered in one language only, so the text of the other is not kept past the 6
@@ -51,7 +53,12 @@ export async function saveMedia(
     ...(media.title ? { [locale]: media.title } : {}),
   });
   const synopsis = JSON.stringify(media.synopsis);
-  const noSynopsis = JSON.stringify({ [locale]: "" });
+  // Goes before the synopsis we hold, so an empty text never replaces one.
+  const noSynopsis = JSON.stringify(
+    Object.fromEntries(
+      [locale, ...(media.noSynopsisIn ?? [])].map((language) => [language, ""]),
+    ),
+  );
   // Goes last, so it wins over a text of that language the source also sent.
   const forgotten = JSON.stringify(
     forgetSynopsisOf ? { [forgetSynopsisOf]: "" } : {},
