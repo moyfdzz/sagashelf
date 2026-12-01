@@ -15,12 +15,44 @@ export function isMediaKind(value: string): value is MediaKind {
 const uuidTail =
   /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
+/**
+ * Latin letters that are not a letter plus an accent, so NFKD leaves them whole and the
+ * filter below would drop them ("Łódź" became "odz"). Each maps as Postgres `unaccent`
+ * folds it for search (SAG-288; read from the local database), so `ĸ` is "q".
+ * Keys are lowercase, and the map runs after NFKD so `ǿ` (`ø` plus an accent) is caught too;
+ * lowercasing must stay after NFKD, which turns `™` into "TM".
+ */
+const plainLetters: Readonly<Record<string, string>> = {
+  ß: "ss",
+  æ: "ae",
+  œ: "oe",
+  ø: "o",
+  ł: "l",
+  ŀ: "l",
+  ƚ: "l",
+  đ: "d",
+  ð: "d",
+  þ: "th",
+  ħ: "h",
+  ı: "i",
+  ɨ: "i",
+  ĸ: "q",
+  ŋ: "n",
+  ŧ: "t",
+  ƀ: "b",
+  ǥ: "g",
+  ȼ: "c",
+  ƶ: "z",
+};
+const plainLetter = new RegExp(`[${Object.keys(plainLetters).join("")}]`, "g");
+
 /** The readable part of an address: lowercase letters and digits, no accents, joined by hyphens. */
 export function slugify(title: string): string {
   const slug = title
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()
+    .replace(plainLetter, (letter) => plainLetters[letter] ?? letter)
     // Latin letters and digits only, so the address needs no escaping.
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")

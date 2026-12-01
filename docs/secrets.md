@@ -38,7 +38,7 @@ Rotate when a value was exposed or might have been (it appeared in a log, a chat
 **The same three steps for every secret:**
 
 1. Make the new value in the provider's dashboard, as the provider's page says. The old value stops working there, or soon after.
-2. Put the new value in the Worker, from the repository folder, in **your own PowerShell** (the command asks for the value; paste it and press Enter, and it is not shown): `npx.cmd wrangler secret put NAME`. If it asks you to sign in, follow the browser window. For the previews, the same value goes in the **Previews Base** tab of the Worker's variables.
+2. Put the new value in the Worker, from the repository folder, in **your own PowerShell** (the command asks for the value; paste it and press Enter, and it is not shown): `npx.cmd wrangler secret put NAME`. If it asks you to sign in, follow the browser window. For the previews, the same value goes in the **Previews Base** tab of the Worker's variables. If the command fails with a Cloudflare 503 (it did on 2026-11-30), set the same secret in the dashboard instead: the Worker, **Settings**, **Variables and Secrets** (the runtime ones, not Build), type **Secret**.
 3. Check the thing that uses it (the last column below). Then remove the old value from wherever else it was (your `.dev.vars`).
 
 | Secret                         | Make the new one in                                                                                                                                                       | Check afterwards                                                                               | What happens in between                                                                                       |
