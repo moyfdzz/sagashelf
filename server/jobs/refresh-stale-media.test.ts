@@ -258,6 +258,101 @@ describe("refreshStaleMedia", () => {
     expect(mocks.markRefreshAttempt).toHaveBeenCalledWith(db, "gone");
   });
 
+  describe("a write of the not-found branch that fails (SAG-304)", () => {
+    const logged = () =>
+      vi.mocked(console.log).mock.calls.map(([line]) => String(line));
+
+    it("logs a failed removal as such, notes the try once and counts both writes", async () => {
+      mswServer.use(...tmdbHandlers());
+      mocks.removeProviderData.mockRejectedValue(new Error("db down"));
+      mocks.findMediaToRefresh.mockResolvedValue([
+        row("movie/999999", "gone", true),
+        row("movie/603"),
+      ]);
+
+      // 1 (the list) + 2 provider calls + the removal + the note = 5, and the next title needs 12.
+      const summary = await refreshStaleMedia(
+        { db, providers: [provider()] },
+        refreshBatchSize,
+        16,
+      );
+
+      expect(summary).toEqual({ found: 2, refreshed: 0, failed: 1 });
+      expect(mocks.removeProviderData).toHaveBeenCalledTimes(1);
+      expect(mocks.markRefreshAttempt).toHaveBeenCalledTimes(1);
+      expect(logged()).toContainEqual(
+        '{"event":"media.refresh_write_failed","provider":"tmdb","attempted":"remove","reason":"missing","noted":true,"error":"Error"}',
+      );
+      expect(logged().join("\n")).not.toMatch(
+        /media\.refresh_(failed|removed)"/,
+      );
+    });
+
+    it("does not try the note again when the removal and the note both fail", async () => {
+      mswServer.use(...tmdbHandlers());
+      mocks.removeProviderData.mockRejectedValue(new Error("db down"));
+      mocks.markRefreshAttempt.mockRejectedValue(new Error("db down"));
+      mocks.findMediaToRefresh.mockResolvedValue([
+        row("movie/999999", "gone", true),
+        row("movie/603"),
+      ]);
+
+      const summary = await refreshStaleMedia({ db, providers: [provider()] });
+
+      expect(summary).toEqual({ found: 2, refreshed: 1, failed: 1 });
+      expect(mocks.markRefreshAttempt).toHaveBeenCalledTimes(1);
+      expect(logged()).toContainEqual(
+        '{"event":"media.refresh_write_failed","provider":"tmdb","attempted":"remove","reason":"missing","noted":false,"error":"Error"}',
+      );
+    });
+
+    it("notes a missing title once when the note fails, and counts that one write", async () => {
+      mswServer.use(...tmdbHandlers());
+      mocks.markRefreshAttempt.mockRejectedValue(new Error("db down"));
+      mocks.findMediaToRefresh.mockResolvedValue([
+        row("movie/999999", "gone"),
+        row("movie/603"),
+      ]);
+
+      // 1 (the list) + 2 provider calls + the note = 4, so the next title (12) still fits in 16.
+      const summary = await refreshStaleMedia(
+        { db, providers: [provider()] },
+        refreshBatchSize,
+        16,
+      );
+
+      expect(summary).toEqual({ found: 2, refreshed: 1, failed: 1 });
+      expect(mocks.markRefreshAttempt).toHaveBeenCalledTimes(1);
+      expect(logged()).toContainEqual(
+        '{"event":"media.refresh_write_failed","provider":"tmdb","attempted":"note","reason":"missing","error":"Error"}',
+      );
+      expect(logged().join("\n")).not.toMatch(
+        /media\.refresh_(failed|missing)"/,
+      );
+    });
+
+    it("logs a refused title whose note fails with its status", async () => {
+      mswServer.use(
+        http.get(`${tmdbBase}/movie/422`, () =>
+          HttpResponse.json({ status_code: 7 }, { status: 422 }),
+        ),
+        ...tmdbHandlers(),
+      );
+      mocks.markRefreshAttempt.mockRejectedValue(new Error("db down"));
+      mocks.findMediaToRefresh.mockResolvedValue([row("movie/422", "refused")]);
+
+      await refreshStaleMedia({ db, providers: [provider()] });
+
+      expect(mocks.markRefreshAttempt).toHaveBeenCalledTimes(1);
+      expect(logged()).toContainEqual(
+        '{"event":"media.refresh_write_failed","provider":"tmdb","attempted":"note","reason":"refused","error":"Error","status":422}',
+      );
+      expect(logged().join("\n")).not.toMatch(
+        /media\.refresh_(failed|refused)"/,
+      );
+    });
+  });
+
   it("removes nothing when TMDB fails with an error that is not a 404, even past 150 days (SAG-180)", async () => {
     mswServer.use(
       http.get(`${tmdbBase}/movie/500`, () =>
