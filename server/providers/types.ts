@@ -33,8 +33,9 @@ export type NormalizedMedia = {
   synopsis: LocalizedText;
   /**
    * Languages other than the one asked for in which the source said it has no synopsis, saved as
-   * "asked, nothing there" (an empty text, which never replaces a synopsis we hold). Left out, a
-   * language missing from `synopsis` stays "not asked yet" (SAG-295).
+   * "asked, nothing there" (an empty text). For TMDB it replaces a synopsis we hold, since TMDB says
+   * it has none (SAG-308); for another source it never does. Left out, a language missing from
+   * `synopsis` stays "not asked yet" (SAG-295).
    */
   noSynopsisIn?: Locale[];
   /** Authors, in the order the source lists them. Left out when the source has none. */

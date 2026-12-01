@@ -164,7 +164,7 @@ describe("saveMedia", () => {
     });
   });
 
-  it("saves the synopsis TMDB sends for the other language, or that it has none, never over a text (SAG-295)", async () => {
+  it("saves the synopsis TMDB sends for the other language, or that it has none (SAG-295, SAG-308)", async () => {
     const entry = (overview: string) => ({
       translations: {
         translations: [
@@ -185,9 +185,9 @@ describe("saveMedia", () => {
     );
     expect(await read(id)).toEqual({ es: "Muros.", en: "Walls." });
 
-    // An entry with no synopsis does not erase the text we hold...
+    // An entry with no synopsis empties the text we hold: TMDB no longer has it (SAG-308)...
     await saveMedia(db, mapTitle("tv", { ...raw, ...entry("") }, "es"), "es");
-    expect(await read(id)).toEqual({ es: "Muros.", en: "Walls." });
+    expect(await read(id)).toEqual({ es: "Muros.", en: "" });
 
     // ...and on a new title it says "asked, nothing there", so the visit in English does not ask.
     const other = await saveMedia(
@@ -327,10 +327,14 @@ describe("saveMedia", () => {
     expect(item.synopsis).toEqual({ en: "" });
   });
 
-  it("never replaces a synopsis we hold with the empty one of a later answer", async () => {
-    const id = await saveMedia(db, titan, "es");
+  it("never replaces a synopsis we hold with the empty one of a later answer of a source that is not TMDB", async () => {
+    const manga = {
+      ...titan,
+      externalId: { provider: "mangadex", id: "titan" },
+    } as const;
+    const id = await saveMedia(db, manga, "es");
 
-    await saveMedia(db, { ...titan, synopsis: {} }, "es");
+    await saveMedia(db, { ...manga, synopsis: {} }, "es");
 
     const [item] = await db
       .select()

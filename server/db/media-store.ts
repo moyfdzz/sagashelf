@@ -24,7 +24,8 @@ export const refreshAfterDays = providerDataMaxAgeDays - 30;
  * `locale` is the language the provider was asked for. The title and the synopsis are kept per
  * language, so a visit in the other language does not show this one. A source with no synopsis in
  * that language is stored as an empty text, which says "asked, nothing there" (a missing key
- * says "not asked yet"); an empty text never replaces a synopsis we already hold. A source that
+ * says "not asked yet"). For TMDB it replaces a synopsis we hold, since TMDB no longer has one
+ * (SAG-308); for another source an empty text never replaces one. A source that
  * answers for the other language too (TMDB by its id, SAG-295) sends its text in `synopsis`, or
  * says in `noSynopsisIn` that it has none there, with the same rule.
  *
@@ -53,12 +54,20 @@ export async function saveMedia(
     ...(media.title ? { [locale]: media.title } : {}),
   });
   const synopsis = JSON.stringify(media.synopsis);
-  // Goes before the synopsis we hold, so an empty text never replaces one.
-  const noSynopsis = JSON.stringify(
-    Object.fromEntries(
-      [locale, ...(media.noSynopsisIn ?? [])].map((language) => [language, ""]),
-    ),
-  );
+  const emptyIn = (languages: readonly Locale[]) =>
+    JSON.stringify(
+      Object.fromEntries(languages.map((language) => [language, ""])),
+    );
+  const noSynopsis = emptyIn([locale, ...(media.noSynopsisIn ?? [])]);
+  // The language asked is marked "asked" before what we hold, so it never replaces a text. What
+  // TMDB said it has no synopsis for (`noSynopsisIn`) goes after it, and does: TMDB's answer by its
+  // id is the truth in both languages (SAG-295), and its old text must not outlive the 6 months it
+  // allows (SAG-308, ADR-016). Another source's goes before: it has no time limit, and an empty
+  // description can be a gap of one answer.
+  const [emptyBefore, emptyAfter] =
+    provider === "tmdb"
+      ? [emptyIn([locale]), emptyIn(media.noSynopsisIn ?? [])]
+      : [noSynopsis, "{}"];
   // Goes last, so it wins over a text of that language the source also sent.
   const forgotten = JSON.stringify(
     forgetSynopsisOf ? { [forgetSynopsisOf]: "" } : {},
@@ -122,7 +131,8 @@ export async function saveMedia(
         cross_ids = coalesce(
           CASE WHEN ${crossIds}::jsonb <> '{}'::jsonb THEN ${crossIds}::jsonb END,
           cross_ids, ${crossIds}::jsonb),
-        synopsis = ${noSynopsis}::jsonb || synopsis || ${synopsis}::jsonb || ${forgotten}::jsonb,
+        synopsis = ${emptyBefore}::jsonb || synopsis || ${emptyAfter}::jsonb || ${synopsis}::jsonb
+                   || ${forgotten}::jsonb,
         image_url = coalesce(${media.imageUrl}::text, image_url),
         status = CASE WHEN ${media.status} = 'unknown' THEN status
                       ELSE ${media.status}::media_status END,
