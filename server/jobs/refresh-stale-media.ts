@@ -47,13 +47,17 @@ export type RefreshSummary = {
 const logFailure = (
   event: string,
   provider: string,
-  error?: unknown,
-  status?: number,
+  {
+    error,
+    status,
+    ...details
+  }: { error?: unknown; status?: number; [field: string]: unknown } = {},
 ) =>
   console.log(
     JSON.stringify({
       event,
       provider,
+      ...details,
       ...(error === undefined
         ? {}
         : { error: error instanceof Error ? error.name : "unknown" }),
@@ -135,27 +139,43 @@ export async function refreshStaleMedia(
         // A 400 or 422 can also come from a fault of our own request, so a refusal removes only
         // data already past the 180 days TMDB allows; a "not found" does from 150 (SAG-302).
         const due = refusal ? row.expired : row.stale;
-        if (row.provider === "tmdb" && due && gone) {
-          // TMDB no longer has it, or refuses it, and the 6 months it allows are about to end (or
-          // are over): what it sent is removed and the row stays for the libraries that hold it
-          // (SAG-180, ADR-016).
-          await removeProviderData(deps.db, row.mediaId);
-          logFailure(
-            "media.refresh_removed",
-            row.provider,
-            undefined,
-            refusedStatus,
+        // TMDB no longer has it, or refuses it, and the 6 months it allows are about to end (or
+        // are over): what it sent is removed and the row stays for the libraries that hold it
+        // (SAG-180, ADR-016). Otherwise it is tried again after a day, not on every run.
+        const remove = row.provider === "tmdb" && due && gone;
+        const reason = refusal ? "refused" : "missing";
+        try {
+          await (remove ? removeProviderData : markRefreshAttempt)(
+            deps.db,
+            row.mediaId,
           );
-        } else {
-          // The provider no longer knows it, or refuses it. It is tried again after a day, not on
-          // every run.
-          await markRefreshAttempt(deps.db, row.mediaId);
           logFailure(
-            refusal ? "media.refresh_refused" : "media.refresh_missing",
+            `media.refresh_${remove ? "removed" : reason}`,
             row.provider,
-            undefined,
-            refusedStatus,
+            { status: refusedStatus },
           );
+        } catch (error) {
+          // The provider did answer: the write failed. It is caught here, not by the outer
+          // `catch`, so the line names what happened and every write is counted (SAG-304). A failed
+          // removal still notes the try (SAG-180), so a title whose removal keeps failing waits a
+          // day instead of taking a place in every run; a failed note is not tried twice.
+          // `noted` says whether that note was saved, so a line tells a title that waits a day from
+          // one that comes back in the next run.
+          let noted: boolean | undefined;
+          if (remove) {
+            statements += 1;
+            noted = await markRefreshAttempt(deps.db, row.mediaId).then(
+              () => true,
+              () => false,
+            );
+          }
+          logFailure("media.refresh_write_failed", row.provider, {
+            attempted: remove ? "remove" : "note",
+            reason,
+            ...(noted === undefined ? {} : { noted }),
+            error,
+            status: refusedStatus,
+          });
         }
         summary.failed += 1;
         continue;
@@ -188,7 +208,7 @@ export async function refreshStaleMedia(
       }
       summary.refreshed += 1;
     } catch (error) {
-      logFailure("media.refresh_failed", row.provider, error);
+      logFailure("media.refresh_failed", row.provider, { error });
       summary.failed += 1;
       statements += 1;
       await markRefreshAttempt(deps.db, row.mediaId).catch(() => undefined);
