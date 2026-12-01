@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import {
   data,
@@ -21,6 +20,7 @@ import { Navbar } from "~/components/Navbar";
 import { authMiddleware } from "~/middleware/clerk";
 import { fallbackTimeZone, ViewerTimeZone } from "~/lib/format";
 import { contentId } from "~/lib/skip";
+import { useLanguageOf } from "~/locales/load";
 import { readTheme } from "~/lib/theme";
 import { getLocale, i18nextMiddleware } from "~/middleware/i18next";
 import { zoneOrFallback } from "~server/account/time-zone";
@@ -118,12 +118,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App({ loaderData: { locale } }: Route.ComponentProps) {
-  const { i18n } = useTranslation();
-
   // Keeps the browser in sync if a navigation changes the language.
-  useEffect(() => {
-    if (i18n.language !== locale) void i18n.changeLanguage(locale);
-  }, [locale, i18n]);
+  useLanguageOf(locale);
 
   return <Outlet />;
 }

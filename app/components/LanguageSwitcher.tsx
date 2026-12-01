@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 
-import { localeNames, supportedLanguages } from "~/locales";
+import { localeNames, supportedLanguages } from "~/locales/languages";
 
 /**
  * A plain form (no JavaScript needed): it posts to /api/locale, which saves the

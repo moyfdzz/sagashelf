@@ -408,3 +408,14 @@ test.describe("the search field", () => {
     await expect(page.getByTestId("where")).toContainText("q=bleach");
   });
 });
+
+test.describe("the language after a save in another one (SAG-306)", () => {
+  test("fetches the text it lacks and switches to it", async ({ page }) => {
+    await mountComponent(page, "language");
+    await expect(page.getByTestId("text")).toHaveText("Página no encontrada");
+
+    await page.getByRole("button", { name: "English" }).click();
+
+    await expect(page.getByTestId("text")).toHaveText("Page not found");
+  });
+});

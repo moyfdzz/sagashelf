@@ -84,6 +84,26 @@ function assetsOf(id) {
   }
   return files;
 }
+// The text of the language a page shows is a chunk of its own that the entry fetches before
+// hydrating (SAG-306), so the manifest does not list it. Every page loads one: the heaviest counts.
+// Vite names the chunk after the file (`es.json` becomes `es-<8 characters>.js`).
+const languages = readdirSync("app/locales")
+  .filter((name) => /^[a-z]{2}\.json$/.test(name))
+  .map((name) => name.slice(0, 2));
+const clientAssets = readdirSync(join(clientDir, "assets"));
+const languageChunks = languages.map((code) => {
+  const found = clientAssets.filter((name) =>
+    new RegExp(String.raw`^${code}-[\w-]{8}\.js$`).test(name),
+  );
+  if (found.length !== 1) {
+    fail(
+      `Expected one chunk with the text of "${code}" in ${clientDir}/assets and found ${found.length}: the locales are not split by language any more, or the build names chunks differently.`,
+    );
+  }
+  return `/assets/${found[0]}`;
+});
+const languageKb = Math.max(...languageChunks.map(gzipKb));
+
 const kb = (files, extension) =>
   [...files]
     .filter((file) => file.endsWith(extension))
@@ -98,16 +118,18 @@ if (pages.length === 0) {
     "No page with a view was found in the manifest: the format of the build changed.",
   );
 }
-console.log(`JavaScript each page loads, gzipped (${pages.length} pages):`);
+console.log(
+  `JavaScript each page loads, gzipped (${pages.length} pages), with the text of one language (${languageKb.toFixed(1)} KB):`,
+);
 let largestCss = 0;
 for (const [id] of pages) {
   const files = assetsOf(id);
-  const js = kb(files, ".js");
+  const js = kb(files, ".js") + languageKb;
   largestCss = Math.max(largestCss, kb(files, ".css"));
   const limit = budgets.routes[id];
   if (limit === undefined) {
     failures.push(
-      `${id} has no budget (${js.toFixed(1)} KB now): add a line to performance-budgets.json with its size plus 15%`,
+      `${id} has no budget (${js.toFixed(1)} KB now): add a line to performance-budgets.json with its size plus 3 KB, rounded up`,
     );
     continue;
   }

@@ -5,8 +5,13 @@
  * `e2e/harness/global-setup.ts` bundles this file; nothing in the app imports it.
  */
 import { createInstance } from "i18next";
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { I18nextProvider, initReactI18next } from "react-i18next";
+import {
+  I18nextProvider,
+  initReactI18next,
+  useTranslation,
+} from "react-i18next";
 import {
   createMemoryRouter,
   RouterProvider,
@@ -21,6 +26,7 @@ import { NotesPreview } from "~/components/NotesPreview";
 import { SearchBox } from "~/components/SearchBox";
 import { StatusRegion } from "~/components/StatusRegion";
 import { resources } from "~/locales";
+import { loadTranslation, useLanguageOf } from "~/locales/load";
 import type { HarnessName } from "~/testing/harness-names";
 
 const longNote = Array.from(
@@ -47,11 +53,30 @@ function searchLoader({ request }: LoaderFunctionArgs) {
   };
 }
 
+/**
+ * The language a page answers with changes without a reload when the profile is saved in another
+ * one (SAG-306): the root calls `useLanguageOf` with it. The browser started with Spanish only.
+ */
+function LanguageSync() {
+  const { t } = useTranslation();
+  const [locale, setLocale] = useState("es");
+  useLanguageOf(locale);
+  return (
+    <main className="space-y-4 p-6">
+      <p data-testid="text">{t("errors.notFound.title")}</p>
+      <button type="button" onClick={() => setLocale("en")}>
+        English
+      </button>
+    </main>
+  );
+}
+
 function Page({ name }: { name: HarnessName }) {
   const location = useLocation();
   // The header is drawn alone and at the full width of the window: inside the padding of the page
   // below it would be narrower than the real one, and a measure of its row would lie (SAG-263). It has
   // the widest count ("99+"), which is the case the width was measured for.
+  if (name === "language") return <LanguageSync />;
   if (name === "header") {
     return (
       <Navbar savedTheme={null} signedIn username="ana_reads" unread={150} />
@@ -98,7 +123,11 @@ function Page({ name }: { name: HarnessName }) {
 async function mountHarness(name: HarnessName) {
   const i18n = createInstance();
   await i18n.use(initReactI18next).init({
-    resources,
+    // As the browser starts: with the text of the language it shows only (SAG-306).
+    resources:
+      name === "language"
+        ? { es: { translation: await loadTranslation("es") } }
+        : resources,
     lng: "es",
     fallbackLng: "es",
     interpolation: { escapeValue: false },
