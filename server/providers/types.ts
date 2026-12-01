@@ -152,6 +152,12 @@ export interface MediaProvider {
      * Only then does the search cache keep two answers for one query.
      */
     adultRatings?: boolean;
+    /**
+     * True when one answer of `getById` also carries the name and the synopsis of the other
+     * language of the site (TMDB's `translations`, SAG-295). The refresh then asks once per title
+     * and asks the other language only when the answer lacks it (SAG-307).
+     */
+    bothLanguagesById?: boolean;
   };
   readonly attribution: Attribution;
 

@@ -2,7 +2,10 @@ import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { refreshBatchSize, refreshStaleMedia } from "./refresh-stale-media";
-import { createTmdbProviderWithToken } from "../providers/tmdb";
+import {
+  refreshRow as row,
+  refreshTmdb as provider,
+} from "./refresh-stale-media.fixtures";
 import type { MediaProvider } from "../providers/types";
 import { mswServer } from "../testing/msw";
 import { tmdbBase, tmdbHandlers, type SeenRequest } from "../testing/tmdb";
@@ -18,25 +21,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../db/media-store", () => mocks);
 
 const db = { execute: vi.fn() };
-// No pauses between retries, so the failing provider answers quickly.
-const provider = () =>
-  createTmdbProviderWithToken("demo-token", {
-    sleep: async () => undefined,
-    retries: 0,
-  });
-
-const row = (
-  externalId: string,
-  mediaId = `media-${externalId}`,
-  stale = false,
-  expired = false,
-) => ({
-  mediaId,
-  provider: "tmdb",
-  externalId,
-  stale,
-  expired,
-});
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -48,55 +32,19 @@ beforeEach(() => {
 });
 
 describe("refreshStaleMedia", () => {
-  it("asks for each title in both languages and saves them, with the seasons of a series", async () => {
-    const seen: SeenRequest[] = [];
-    mswServer.use(...tmdbHandlers(seen));
-    mocks.findMediaToRefresh.mockResolvedValue([
-      row("movie/603"),
-      row("tv/1429"),
-    ]);
-
-    const summary = await refreshStaleMedia({ db, providers: [provider()] });
-
-    expect(summary).toEqual({ found: 2, refreshed: 2, failed: 0 });
-    expect(mocks.findMediaToRefresh).toHaveBeenCalledWith(
-      db,
-      refreshBatchSize,
-      ["tmdb"],
-    );
-    // English first, so the title column ends in Spanish.
-    expect(
-      mocks.saveMedia.mock.calls.map(([, media, locale]) => [
-        media.externalId.id,
-        locale,
-      ]),
-    ).toEqual([
-      ["movie/603", "en"],
-      ["movie/603", "es"],
-      ["tv/1429", "en"],
-      ["tv/1429", "es"],
-    ]);
-    const languages = seen
-      .filter((request) => request.url.pathname.endsWith("/movie/603"))
-      .map((request) => request.url.searchParams.get("language"));
-    expect(languages.sort()).toEqual(["en-US", "es-MX"]);
-    // A movie has no seasons (`saveParts` writes nothing for an empty list); the series does.
-    expect(
-      mocks.saveParts.mock.calls.map(([, id, parts]) => [id, parts.length > 0]),
-    ).toEqual([
-      ["saved-id", false],
-      ["saved-id", true],
-    ]);
-  });
-
   it("marks a title fresh only with the last language it saves (SAG-182)", async () => {
     mswServer.use(...tmdbHandlers());
-    mocks.findMediaToRefresh.mockResolvedValue([row("movie/603")]);
+    mocks.findMediaToRefresh.mockResolvedValue([
+      row("tv/1429"),
+      row("movie/603"),
+    ]);
 
     await refreshStaleMedia({ db, providers: [provider()] });
 
+    // The series is saved in two languages, the movie in one that carries both.
     expect(mocks.saveMedia.mock.calls.map((call) => call[3])).toEqual([
       false,
+      true,
       true,
     ]);
   });
@@ -109,43 +57,18 @@ describe("refreshStaleMedia", () => {
       row("movie/605"),
     ]);
 
-    // One title spends 1 (the list) + 2 provider calls + 2 saves = 5, and the next one needs 12 free.
+    // One movie spends 1 (the list) + 1 provider call + 1 save + 1 save of its (no) seasons = 4,
+    // and the next one needs 15 free: 19 is more than 18.
     const summary = await refreshStaleMedia(
       { db, providers: [provider()] },
       refreshBatchSize,
-      16,
+      18,
     );
 
     expect(summary).toEqual({ found: 3, refreshed: 1, failed: 0 });
     expect(console.log).toHaveBeenCalledWith(
       expect.stringContaining('"event":"media.refresh_budget"'),
     );
-  });
-
-  it("counts the retries of a failing provider against the budget (SAG-182)", async () => {
-    mswServer.use(
-      http.get(`${tmdbBase}/movie/500`, () =>
-        HttpResponse.json({}, { status: 500 }),
-      ),
-      ...tmdbHandlers(),
-    );
-    mocks.findMediaToRefresh.mockResolvedValue([
-      row("movie/500", "broken"),
-      row("movie/603"),
-    ]);
-    const retrying = createTmdbProviderWithToken("demo-token", {
-      sleep: async () => undefined,
-      retries: 2,
-    });
-
-    // Two languages x 3 tries = 6 calls + the list + the note = 8: the second title no longer fits.
-    const summary = await refreshStaleMedia(
-      { db, providers: [retrying] },
-      refreshBatchSize,
-      19,
-    );
-
-    expect(summary).toEqual({ found: 2, refreshed: 0, failed: 1 });
   });
 
   it("asks the store only for the providers that are on (SAG-179)", async () => {
@@ -314,7 +237,7 @@ describe("refreshStaleMedia", () => {
         row("movie/603"),
       ]);
 
-      // 1 (the list) + 2 provider calls + the removal + the note = 5, and the next title needs 12.
+      // 1 (the list) + 2 provider calls + the removal + the note = 5, and the next title needs 15.
       const summary = await refreshStaleMedia(
         { db, providers: [provider()] },
         refreshBatchSize,
@@ -358,11 +281,11 @@ describe("refreshStaleMedia", () => {
         row("movie/603"),
       ]);
 
-      // 1 (the list) + 2 provider calls + the note = 4, so the next title (12) still fits in 16.
+      // 1 (the list) + 2 provider calls + the note = 4, so the next title (15) still fits in 19.
       const summary = await refreshStaleMedia(
         { db, providers: [provider()] },
         refreshBatchSize,
-        16,
+        19,
       );
 
       expect(summary).toEqual({ found: 2, refreshed: 1, failed: 1 });

@@ -28,6 +28,7 @@ describe("the TMDB provider (contract)", () => {
       types: ["movie", "series", "anime"],
       parts: true,
       trending: true,
+      bothLanguagesById: true,
     });
     expect(provider.attribution.notice).toBe(
       "This product uses the TMDB API but is not endorsed or certified by TMDB.",

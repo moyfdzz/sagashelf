@@ -88,7 +88,7 @@ Levers, in the order they cost least; none is chosen:
 
 1. A fifth Cron Trigger for the refresh alone (the last one the Free plan allows): it has its own 50 subrequests, so as many titles a run as the first one, and every 30 minutes would carry about 240 a day. It keeps the Neon compute awake more often (ADR-012).
 2. The paid Workers plan: more subrequests per invocation, so a bigger batch. Read its limits when it is decided.
-3. Fewer provider calls a title: each title asks TMDB twice (one a language). One call with both languages would nearly halve the cost; the answer of TMDB for that has to be checked.
+3. Fewer provider calls a title: each title asks TMDB twice (one a language). One call with both languages would nearly halve the cost; the answer of TMDB for that has to be checked. **Done in SAG-307** (update below).
 4. Refresh only the titles that are in a library or were visited, and empty the rest as the 404 rule does. It needs a decision on what a catalog title nobody holds should show.
 
 The decision stays with the owner, and no code changes until the real rate of new titles is known. `server/db/title-budget.ts` already says how many titles each person saved a day, so the rate can be read after some weeks of use.
@@ -113,3 +113,13 @@ Until now a title TMDB answered in one language and did not know (or refused) in
 - Other sources follow the same rule but keep the synopsis of the other language: they set no time limit.
 
 A title TMDB does not know or refuses in both languages is unchanged (the rules of SAG-180 and SAG-302).
+
+## Update (SAG-307, one request a title for both languages, 2026-12-01)
+
+Lever 3 of the sizing above is done. Since SAG-49 and SAG-295 a TMDB title opened by its id carries the name and the synopsis of the other language in `translations`, the same text TMDB answers in that language (SAG-295 compared 97 titles). So the refresh asks TMDB in Spanish only, and saves both languages from that one answer (`bothLanguagesById`, `askLanguages` in `server/jobs/refresh-stale-media.ts`). Status, genres, length, popularity and seasons do not depend on the language. The poster does: TMDB picks it by the language asked. Before, the Spanish answer was saved last and its poster won, so the poster kept is the same.
+
+- English is asked too only when the Spanish answer lacks its name or its synopsis (no `en-US` entry in `translations`), when Spanish is not known, or when it is refused. Without that second request a title with no English entry would stay "not asked" in English, and the job would pick it every day. A failure that is not a refusal (our key, a busy TMDB) fails the title at once: English is not asked after it.
+- The one-language case of SAG-303: the language that did not answer keeps the synopsis that came in the other answer's `translations`. That text was just sent by TMDB, so it is fresh for another 6 months. `forgetSynopsisOf` empties the synopsis only when no text for that language arrived. An entry that only says "no synopsis" does not count: that empty text never replaces one we hold, so the old text would stay past the 6 months (found in the review). A refusal before 180 days still saves nothing, as SAG-302 decided.
+- Cost of a title: 1 request and 1 save for the details, instead of 2 and 2. A movie spends 3 subrequests and a series 5. `refreshBatchSize` is 10, and the budget check stops the run. That check now holds the real worst case of a title (`titleCost` 15: every request of a series of up to 20 seasons tried 3 times), not 12, so a run that ends on a title whose calls are all retried no longer passes the 40. Within the same 40 of `refreshSubrequestBudget` a run asks about up to 9 movies or 5 series, instead of 5 movies or 4 series: about 20 to 36 titles a day instead of 16 to 20. The test of the budget counts the requests and statements of a full run. The other levers of the sizing stay open.
+- Other providers are unchanged: they are asked in both languages at once.
+- Each request of a title has its own 20 seconds (`requestTimeoutMs`), not one 20 seconds for the whole title, because the two TMDB requests now go one after the other.
