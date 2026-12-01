@@ -235,6 +235,38 @@ describe("refreshStaleMedia with one TMDB request for both languages (SAG-307)",
       });
     });
 
+    it("saves that TMDB has no synopsis in the language asked, so the old one is emptied (SAG-308)", async () => {
+      mswServer.use(
+        http.get(`${tmdbBase}/movie/705`, () =>
+          HttpResponse.json({
+            id: 705,
+            title: "Setecientos cinco",
+            overview: "",
+            translations: {
+              translations: [
+                {
+                  iso_639_1: "en",
+                  iso_3166_1: "US",
+                  data: { title: "Seven Hundred Five", overview: "Five." },
+                },
+              ],
+            },
+          }),
+        ),
+        ...tmdbHandlers(),
+      );
+      mocks.findMediaToRefresh.mockResolvedValue([
+        row("movie/705", "stale", true),
+      ]);
+
+      await refreshStaleMedia({ db, providers: [provider()] });
+
+      expect(saved()).toEqual([["movie/705", "es", true, undefined]]);
+      const media = mocks.saveMedia.mock.calls[0]?.[1];
+      expect(media.synopsis).toEqual({ en: "Five." });
+      expect(media.noSynopsisIn).toEqual(["es"]);
+    });
+
     it("asks once when the translations name the other language and say it has no synopsis", async () => {
       const languages: (string | null)[] = [];
       mswServer.use(

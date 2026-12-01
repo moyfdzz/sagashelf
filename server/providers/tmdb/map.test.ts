@@ -284,13 +284,10 @@ describe("the synopsis in both languages (SAG-295)", () => {
     ).toEqual({ en: "From the list." });
   });
 
-  it("says the other language has no synopsis when its entry has none", () => {
+  it("says the other language has no synopsis when its entry has an empty one", () => {
     for (const data of [
       { title: "Y", overview: "" },
       { overview: "\u{200B}" },
-      { overview: 5 },
-      { title: "Y" },
-      null,
     ]) {
       expect(map("es", [entry("en", "US", data)])).toEqual({
         synopsis: { es: "Own text." },
@@ -303,6 +300,27 @@ describe("the synopsis in both languages (SAG-295)", () => {
         entry("es", "ES", { overview: "" }),
       ]),
     ).toEqual({ synopsis: { en: "Own text." }, noSynopsisIn: ["es"] });
+  });
+
+  it("leaves the other language not asked when its entry sends no synopsis field (SAG-308)", () => {
+    // Saying "none there" would empty the text we hold, so only an empty text TMDB sent counts.
+    for (const data of [{ overview: 5 }, { title: "Y" }, null]) {
+      expect(map("es", [entry("en", "US", data)])).toEqual({
+        synopsis: { es: "Own text." },
+        noSynopsisIn: undefined,
+      });
+    }
+  });
+
+  it("says the language asked has no synopsis only when TMDB sent an empty one (SAG-308)", () => {
+    expect(map("es", [], "")).toEqual({ synopsis: {}, noSynopsisIn: ["es"] });
+    const missing = mapTitle("movie", { id: 1, title: "X" }, "es");
+    expect(missing.synopsis).toEqual({});
+    expect(missing).not.toHaveProperty("noSynopsisIn");
+    // A text of the Spanish of Spain fills it, so it is not empty.
+    expect(
+      map("es", [entry("es", "ES", { overview: "De España." })], ""),
+    ).toEqual({ synopsis: { es: "De España." }, noSynopsisIn: undefined });
   });
 
   it("leaves the other language not asked when TMDB has no entry for it", () => {

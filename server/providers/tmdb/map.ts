@@ -260,9 +260,10 @@ const synopsisTags: Record<Locale, readonly string[]> = {
  * with no synopsis only where TMDB's own answer has none either (97 titles, 2026-12-01). The language asked takes TMDB's own answer, then the
  * translations.
  *
- * `noSynopsisIn` lists the other language when TMDB has an entry there with no synopsis, so it is
- * saved as "asked, nothing there". With no entry at all it is left out, as "not asked": the first
- * visit in that language asks TMDB, as before.
+ * `noSynopsisIn` lists each language where TMDB sent an empty synopsis: the one asked, or an entry
+ * of the other with no text. It is saved as "asked, nothing there", over a text we hold (SAG-308).
+ * With no entry at all the other language is left out, as "not asked": the first visit in that
+ * language asks TMDB, as before.
  */
 function synopsisOf(
   raw: TmdbTitle,
@@ -275,14 +276,21 @@ function synopsisOf(
       .map((tag) => overviewOf(translation(raw, tag)))
       .find((text) => text !== null);
   if (own) synopsis[locale] = own;
+  // A language counts as "TMDB has none" only when TMDB sent a synopsis field there, empty: an
+  // answer that left it out says nothing, and must not empty the text we hold (SAG-308).
+  const noSynopsisIn: Locale[] =
+    !own && typeof raw.overview === "string" ? [locale] : [];
 
   const other = otherLocale[locale];
   const entries = synopsisTags[other].map((tag) => translation(raw, tag));
   const text = entries.map(overviewOf).find((found) => found !== null);
-  if (text) return { synopsis: { ...synopsis, [other]: text } };
-  return entries.some(Boolean)
-    ? { synopsis, noSynopsisIn: [other] }
-    : { synopsis };
+  if (text) synopsis[other] = text;
+  else if (
+    entries.some((entry) => typeof dataOf(entry)?.overview === "string")
+  ) {
+    noSynopsisIn.push(other);
+  }
+  return noSynopsisIn.length ? { synopsis, noSynopsisIn } : { synopsis };
 }
 
 /**
