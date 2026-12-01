@@ -200,6 +200,7 @@ export async function saveParts(
  * is switched off) is left out too, for the same reason (SAG-179). A title people made themselves
  * (`custom`) is never returned (`sharedTitleSql`, SAG-196). The last attempt is the `updated_at`
  * of its external id: `saveMedia` sets it on a success and `markRefreshAttempt` on a failure.
+ * `expired` says the title is past the 180 days TMDB allows (`providerDataMaxAgeDays`, SAG-302).
  */
 export async function findMediaToRefresh(
   db: SqlExecutor,
@@ -207,13 +208,20 @@ export async function findMediaToRefresh(
   providerIds: readonly string[],
   retryAfterHours = 24,
 ): Promise<
-  { mediaId: string; provider: string; externalId: string; stale: boolean }[]
+  {
+    mediaId: string;
+    provider: string;
+    externalId: string;
+    stale: boolean;
+    expired: boolean;
+  }[]
 > {
   // No provider is on, so nothing can be asked.
   if (providerIds.length === 0) return [];
   const { rows } = await db.execute(sql`
     SELECT m.id AS media_id, e.provider::text AS provider, e.external_id,
-           (m.fetched_at < now() - make_interval(days => ${refreshAfterDays})) AS stale
+           (m.fetched_at < now() - make_interval(days => ${refreshAfterDays})) AS stale,
+           (m.fetched_at < now() - make_interval(days => ${providerDataMaxAgeDays})) AS expired
     FROM media_items m
     JOIN media_external_ids e ON e.media_id = m.id
     WHERE ${sharedTitleSql("m")}
@@ -245,6 +253,7 @@ export async function findMediaToRefresh(
     provider: String(row.provider),
     externalId: String(row.external_id),
     stale: row.stale === true,
+    expired: row.expired === true,
   }));
 }
 
@@ -259,8 +268,9 @@ export async function markRefreshAttempt(
 }
 
 /**
- * Removes what TMDB sent for a title that TMDB no longer has and that is past `refreshAfterDays`
- * (SAG-180, ADR-016): TMDB lets us keep its data for 6 months and there is nothing left to
+ * Removes what TMDB sent for a title that TMDB no longer has and that is past `refreshAfterDays`,
+ * or that TMDB refuses (SAG-302: the job calls it for a refusal only past `providerDataMaxAgeDays`,
+ * this guard checks only the 150 days) (SAG-180, ADR-016): TMDB lets us keep its data for 6 months and there is nothing left to
  * refresh it with. The row, its names and its seasons and episodes stay, so the entries of the
  * libraries that point to it are not lost; the synopsis, authors, length, genres, poster,
  * popularity and the titles and air dates of the parts are emptied. The row is left in the

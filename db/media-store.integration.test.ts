@@ -1194,10 +1194,10 @@ describe("findMediaToRefresh and markRefreshAttempt", () => {
     for (const id of [fresh, stale, older, oneLanguage])
       await makeAttemptOld(id);
     await db.execute(
-      sql`UPDATE media_items SET fetched_at = now() - interval '160 days' WHERE id = ${stale}`,
+      sql`UPDATE media_items SET fetched_at = now() - interval '179 days' WHERE id = ${stale}`,
     );
     await db.execute(
-      sql`UPDATE media_items SET fetched_at = now() - interval '170 days' WHERE id = ${older}`,
+      sql`UPDATE media_items SET fetched_at = now() - interval '181 days' WHERE id = ${older}`,
     );
 
     const found = await findMediaToRefresh(db, 10, allProviders);
@@ -1212,7 +1212,16 @@ describe("findMediaToRefresh and markRefreshAttempt", () => {
       provider: "tmdb",
       externalId: "tv/3",
       stale: true,
+      expired: true,
     });
+    // 179 days is past 150 but not past the 180 TMDB allows; 181 is (SAG-302).
+    expect(
+      found.map((item) => [item.mediaId, item.stale, item.expired]),
+    ).toEqual([
+      [older, true, true],
+      [stale, true, false],
+      [oneLanguage, false, false],
+    ]);
   });
 
   it("respects the limit and leaves out the titles people made themselves", async () => {
