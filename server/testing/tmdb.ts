@@ -18,15 +18,35 @@ export const matrix = {
   original_language: "en",
 };
 
+/** The synopsis of `matrix` in the English of the US. */
+export const matrixOverviewEn =
+  "A computer hacker learns the truth about his world.";
+
 /**
- * What `append_to_response=translations` adds to a title, as TMDB sends it (read 2026-11-28): one
- * entry per language and region, and an empty name where it is the original title.
+ * What `append_to_response=translations` adds to a title, as TMDB sends it (read 2026-11-28 and
+ * 2026-12-01): one entry per language and region, an empty name where it is the original title,
+ * and the synopsis of each language, the original one included (SAG-295).
  */
 export const matrixTranslations = {
   translations: [
-    { iso_3166_1: "US", iso_639_1: "en", data: { title: "", overview: "" } },
-    { iso_3166_1: "ES", iso_639_1: "es", data: { title: "Matrix (España)" } },
-    { iso_3166_1: "MX", iso_639_1: "es", data: { title: "Matrix" } },
+    {
+      iso_3166_1: "US",
+      iso_639_1: "en",
+      data: { title: "", overview: matrixOverviewEn },
+    },
+    {
+      iso_3166_1: "ES",
+      iso_639_1: "es",
+      data: {
+        title: "Matrix (España)",
+        overview: "Thomas Anderson lleva una doble vida.",
+      },
+    },
+    {
+      iso_3166_1: "MX",
+      iso_639_1: "es",
+      data: { title: "Matrix", overview: matrix.overview },
+    },
   ],
 };
 

@@ -164,6 +164,52 @@ describe("saveMedia", () => {
     });
   });
 
+  it("saves the synopsis TMDB sends for the other language, or that it has none, never over a text (SAG-295)", async () => {
+    const entry = (overview: string) => ({
+      translations: {
+        translations: [
+          { iso_639_1: "en", iso_3166_1: "US", data: { overview } },
+        ],
+      },
+    });
+    const read = async (id: string) =>
+      (await db.select().from(mediaItems).where(eq(mediaItems.id, id)))[0]
+        ?.synopsis;
+    const raw = { id: 1429, name: "Ataque a los Titanes", overview: "Muros." };
+
+    // Both languages are saved with the first visit.
+    const id = await saveMedia(
+      db,
+      mapTitle("tv", { ...raw, ...entry("Walls.") }, "es"),
+      "es",
+    );
+    expect(await read(id)).toEqual({ es: "Muros.", en: "Walls." });
+
+    // An entry with no synopsis does not erase the text we hold...
+    await saveMedia(db, mapTitle("tv", { ...raw, ...entry("") }, "es"), "es");
+    expect(await read(id)).toEqual({ es: "Muros.", en: "Walls." });
+
+    // ...and on a new title it says "asked, nothing there", so the visit in English does not ask.
+    const other = await saveMedia(
+      db,
+      mapTitle("tv", { ...raw, id: 1430, ...entry("") }, "es"),
+      "es",
+    );
+    expect(await read(other)).toEqual({ es: "Muros.", en: "" });
+
+    // With no entry, English stays "not asked yet", as before.
+    const unasked = await saveMedia(
+      db,
+      mapTitle(
+        "tv",
+        { ...raw, id: 1431, translations: { translations: [] } },
+        "es",
+      ),
+      "es",
+    );
+    expect(await read(unasked)).toEqual({ es: "Muros." });
+  });
+
   it("keeps the title of each language, and the last one saved in `title`", async () => {
     const id = await saveMedia(db, titan, "es");
     await saveMedia(db, { ...titan, title: "Attack on Titan" }, "en");
