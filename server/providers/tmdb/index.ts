@@ -102,6 +102,8 @@ export function createTmdbProvider(http: HttpClient): MediaProvider {
       types: ["movie", "series", "anime"],
       parts: true,
       trending: true,
+      // `getById` asks for the `translations` (SAG-49, SAG-295).
+      bothLanguagesById: true,
     },
     attribution: {
       name: "TMDB",

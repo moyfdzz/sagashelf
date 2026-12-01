@@ -11,32 +11,103 @@ import {
   isRefusal,
   ProviderError,
 } from "../providers/http";
-import type { Locale, MediaProvider } from "../providers/types";
+import type {
+  Locale,
+  MediaProvider,
+  NormalizedMedia,
+} from "../providers/types";
 
 /**
- * Titles asked about in one run. Workers Free allows 50 subrequests per invocation (ADR-001) and
- * a title costs at most 2 provider calls for the details, 2 saves, 2 or 3 for the seasons, 1 to
- * save them and 1 to note a failure: about 8, so 5 titles and the list query stay near 41.
+ * Titles read for one run; the budget below decides how many are asked about. Workers Free allows
+ * 50 subrequests per invocation (ADR-001). A TMDB title costs 1 request for the details (2 when the
+ * answer lacks the other language, SAG-307), 1 save (2), 2 or 3 for the seasons of a series and 1
+ * to save them: 3 for a movie and 5 for a series, so a run asks about up to 9 movies or 5 series
+ * (counted by the test of the budget). Reading more rows than fit costs nothing: it is one query,
+ * and a title left out waits for the next run.
  */
-export const refreshBatchSize = 5;
+export const refreshBatchSize = 10;
 
 /**
  * The share of the 50 subrequests of the first Cron Trigger that this job may spend: the rest is for
  * the Wikidata job (4), the sagas sync (4), the drafts (1) that run after it and the write of the count of the provider calls (1, SAG-26, ADR-052). A provider call
  * that is retried spends one more, so the count is read from the clients, not guessed (SAG-182).
- * Before each title the job asks whether one more title (`titleCost`: about 7 with no retry, 12
- * allowing for some) still fits; if not it stops and the title waits for the next run. The check
- * is made before a title, not inside it, so a title whose calls are all retried can still pass the
- * budget a little. Priority of the first trigger: this refresh, then
+ * Before each title the job asks whether one more title still fits; if not it stops and the title
+ * waits for the next run. `titleCost` is the worst title of up to 20 seasons: 2 requests for the
+ * details and 2 for the seasons, each tried 3 times (12), 2 saves and 1 save of the seasons, so a
+ * run never passes the budget (SAG-307). A title is usually 3 to 5. The check is made before a
+ * title, not inside it, so only a series of more than 20 seasons whose calls are all retried can
+ * pass the budget, by 3 for each 20 seasons more. Priority of the first trigger: this refresh, then
  * Wikidata, then the sagas sync, then the drafts.
  */
 export const refreshSubrequestBudget = 40;
-const titleCost = 12;
+const titleCost = 15;
 
 /** The two languages of the app. `en` goes first so the title column ends in Spanish, the default. */
 const locales: readonly Locale[] = ["en", "es"];
 
-const titleTimeoutMs = 20_000;
+/** The language asked first of a provider that answers both: the default of the site. */
+const firstLocale: Locale = "es";
+
+/** The time of each step of a title (its details in a language, its seasons), retries included. */
+const requestTimeoutMs = 20_000;
+
+type Answer = PromiseSettledResult<NormalizedMedia | null>;
+
+const settle = (promise: Promise<NormalizedMedia | null>): Promise<Answer> =>
+  promise.then(
+    (value) => ({ status: "fulfilled", value }),
+    (reason: unknown) => ({ status: "rejected", reason }),
+  );
+
+/**
+ * Whether an answer carries a language as fully as asking in it would: its name and what its
+ * synopsis is (a text, or "none there"). Without either, the title would still be "not asked"
+ * there, and the job would pick it every day.
+ */
+const carries = (media: NormalizedMedia, locale: Locale) =>
+  Boolean(media.titles?.[locale]) &&
+  (media.synopsis[locale] !== undefined ||
+    (media.noSynopsisIn?.includes(locale) ?? false));
+
+/**
+ * Asks the provider about a title in the languages of the site. A provider whose answer carries
+ * both (TMDB, SAG-307) is asked in Spanish, and in English only when that answer lacks it, could not
+ * be read or was refused, so a title costs one request, not two. A failure that is not a refusal
+ * stops there: the title fails either way. Any other provider is asked in both at once, as before.
+ * A language left out was not asked.
+ */
+async function askLanguages(
+  source: MediaProvider,
+  externalId: string,
+): Promise<Partial<Record<Locale, Answer>>> {
+  // Each request has its own time: the two of TMDB go one after the other.
+  const ask = (locale: Locale) =>
+    settle(
+      source.getById(externalId, {
+        locale,
+        signal: AbortSignal.timeout(requestTimeoutMs),
+      }),
+    );
+  if (!source.capabilities.bothLanguagesById) {
+    const answers = await Promise.all(locales.map(ask));
+    return Object.fromEntries(
+      locales.map((locale, index) => [locale, answers[index]]),
+    );
+  }
+  const first = await ask(firstLocale);
+  const other = locales.find((locale) => locale !== firstLocale) ?? "en";
+  if (first.status === "rejected" && !isRefusal(first.reason)) {
+    return { [firstLocale]: first };
+  }
+  if (
+    first.status === "fulfilled" &&
+    first.value &&
+    carries(first.value, other)
+  ) {
+    return { [firstLocale]: first };
+  }
+  return { [firstLocale]: first, [other]: await ask(other) };
+}
 
 export type RefreshSummary = {
   found: number;
@@ -69,8 +140,9 @@ const logFailure = (
 
 /**
  * Refreshes the titles that are about to pass the 6 months TMDB lets us keep (ADR-016), and
- * fills the language a title was never asked for. Each title is asked for in both languages,
- * and a provider that fails in either leaves it as it was. `saveMedia` keeps what it holds when the
+ * fills the language a title was never asked for. Each title is asked for in both languages (TMDB
+ * once, since its answer carries both, SAG-307), and a provider that fails in either leaves it as
+ * it was. `saveMedia` keeps what it holds when the
  * provider sends nothing (a null original title never erases one). A request the provider refuses
  * counts like a title it does not know (SAG-302). A title known in one language only is saved in
  * that one (SAG-303; after a refusal, only past 180 days). One title that fails does not stop the
@@ -110,30 +182,33 @@ export async function refreshStaleMedia(
     if (!source) continue;
 
     try {
-      const signal = AbortSignal.timeout(titleTimeoutMs);
-      const answers = await Promise.allSettled(
-        locales.map((locale) =>
-          source.getById(row.externalId, { locale, signal }),
-        ),
-      );
+      const answers = await askLanguages(source, row.externalId);
+      const asked = locales.flatMap((locale) => {
+        const answer = answers[locale];
+        return answer ? [answer] : [];
+      });
       // A request the provider refuses (a 400, a 422: `isRefusal`) would be refused again, so it
       // counts like "not known" (SAG-302). Any other failure (our key, a busy or broken provider)
       // fails the title as before and waits its turn.
-      const failure = answers.find(
+      const failure = asked.find(
         (answer) => answer.status === "rejected" && !isRefusal(answer.reason),
       );
       if (failure?.status === "rejected") throw failure.reason;
-      const refusal = answers.find((answer) => answer.status === "rejected");
+      const refusal = asked.find((answer) => answer.status === "rejected");
       const refusedStatus =
         refusal?.status === "rejected" &&
         refusal.reason instanceof ProviderError
           ? refusal.reason.status
           : undefined;
-      const media = answers.map((answer) =>
-        answer.status === "fulfilled" ? answer.value : null,
-      );
+      // Null is a language asked that brought nothing; a language not asked, because the answer in
+      // the other one carried it (SAG-307), has no answer at all.
+      const media = locales.map((locale) => {
+        const answer = answers[locale];
+        if (!answer) return undefined;
+        return answer.status === "fulfilled" ? answer.value : null;
+      });
       const reason = refusal ? "refused" : "missing";
-      const gone = media.every((item) => item === null);
+      const gone = media.every((item) => !item);
       // The provider does not know the title (or refuses it) in either language. A miss in one
       // language only is not proof that it is gone: the other is saved below (SAG-303), but after a
       // refusal only past the 180 days, since a fault of our own request in one language would
@@ -187,11 +262,18 @@ export async function refreshStaleMedia(
 
       // A title that answers in one language only (the other not known or refused) is saved in that
       // one and marked fresh, so it is not asked again every day and never left stale (SAG-303). The
-      // language that did not answer keeps its name; for TMDB its synopsis is emptied, since it
-      // could not be refreshed and TMDB lets us keep it 6 months only (ADR-016).
+      // language that did not answer keeps its name. For TMDB its synopsis is emptied, since it
+      // could not be refreshed and TMDB lets us keep it 6 months only (ADR-016), unless the answer
+      // in the other language brought it in its translations: that text is fresh (SAG-307).
       const missing = locales.find((_, index) => media[index] === null);
+      const forget =
+        row.provider === "tmdb" &&
+        missing &&
+        !media.some((item) => item?.synopsis[missing] !== undefined)
+          ? missing
+          : undefined;
       const last = media.reduce(
-        (found, item, index) => (item ? index : found),
+        (found: number, item, index) => (item ? index : found),
         -1,
       );
       let id = row.mediaId;
@@ -205,7 +287,7 @@ export async function refreshStaleMedia(
           item,
           locales[index],
           index === last,
-          row.provider === "tmdb" ? missing : undefined,
+          forget,
         );
       }
       if (missing) {
@@ -221,7 +303,9 @@ export async function refreshStaleMedia(
           await saveParts(
             deps.db,
             id,
-            await source.getParts(row.externalId, { signal }),
+            await source.getParts(row.externalId, {
+              signal: AbortSignal.timeout(requestTimeoutMs),
+            }),
           );
         } catch {
           // The title is useful without its seasons; the next refresh tries again.
