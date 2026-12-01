@@ -69,11 +69,12 @@ const logFailure = (
 
 /**
  * Refreshes the titles that are about to pass the 6 months TMDB lets us keep (ADR-016), and
- * fills the language a title was never asked for. Each title is asked for in both languages
- * and saved only when both answers arrive, so a failure leaves it as it was. `saveMedia` keeps
- * what it holds when the provider sends nothing (a null original title never erases one). A
- * request the provider refuses counts like a title it does not know (SAG-302). One title that
- * fails does not stop the rest.
+ * fills the language a title was never asked for. Each title is asked for in both languages,
+ * and a provider that fails in either leaves it as it was. `saveMedia` keeps what it holds when the
+ * provider sends nothing (a null original title never erases one). A request the provider refuses
+ * counts like a title it does not know (SAG-302). A title known in one language only is saved in
+ * that one (SAG-303; after a refusal, only past 180 days). One title that fails does not stop the
+ * rest.
  */
 export async function refreshStaleMedia(
   deps: { db: SqlExecutor; providers: readonly MediaProvider[] },
@@ -131,19 +132,22 @@ export async function refreshStaleMedia(
       const media = answers.map((answer) =>
         answer.status === "fulfilled" ? answer.value : null,
       );
-      if (media.some((item) => item === null)) {
+      const reason = refusal ? "refused" : "missing";
+      const gone = media.every((item) => item === null);
+      // The provider does not know the title (or refuses it) in either language. A miss in one
+      // language only is not proof that it is gone: the other is saved below (SAG-303), but after a
+      // refusal only past the 180 days, since a fault of our own request in one language would
+      // otherwise empty the synopsis of every title it reaches (SAG-302).
+      if (gone || (refusal && !row.expired)) {
         statements += 1;
-        // Only when TMDB says it does not know the title (or refuses it) in either language: a
-        // miss in one language is not proof that it is gone.
-        const gone = media.every((item) => item === null);
         // A 400 or 422 can also come from a fault of our own request, so a refusal removes only
         // data already past the 180 days TMDB allows; a "not found" does from 150 (SAG-302).
         const due = refusal ? row.expired : row.stale;
         // TMDB no longer has it, or refuses it, and the 6 months it allows are about to end (or
         // are over): what it sent is removed and the row stays for the libraries that hold it
-        // (SAG-180, ADR-016). Otherwise it is tried again after a day, not on every run.
-        const remove = row.provider === "tmdb" && due && gone;
-        const reason = refusal ? "refused" : "missing";
+        // (SAG-180, ADR-016). Otherwise it is tried again after a day, not on every run. A title
+        // refused in one language only comes here only before the 180 days, so it is never due.
+        const remove = row.provider === "tmdb" && due;
         try {
           await (remove ? removeProviderData : markRefreshAttempt)(
             deps.db,
@@ -181,18 +185,35 @@ export async function refreshStaleMedia(
         continue;
       }
 
+      // A title that answers in one language only (the other not known or refused) is saved in that
+      // one and marked fresh, so it is not asked again every day and never left stale (SAG-303). The
+      // language that did not answer keeps its name; for TMDB its synopsis is emptied, since it
+      // could not be refreshed and TMDB lets us keep it 6 months only (ADR-016).
+      const missing = locales.find((_, index) => media[index] === null);
+      const last = media.reduce(
+        (found, item, index) => (item ? index : found),
+        -1,
+      );
       let id = row.mediaId;
       for (const [index, item] of media.entries()) {
         if (!item) continue;
         statements += 1;
-        // Only the last language marks the title as fresh: a run that stops between the two leaves
-        // it due again, not half saved and looking fresh.
+        // Only the last language saved marks the title as fresh: a run that stops between the two
+        // leaves it due again, not half saved and looking fresh.
         id = await saveMedia(
           deps.db,
           item,
           locales[index],
-          index === media.length - 1,
+          index === last,
+          row.provider === "tmdb" ? missing : undefined,
         );
+      }
+      if (missing) {
+        logFailure("media.refresh_one_language", row.provider, {
+          missing,
+          reason,
+          status: refusedStatus,
+        });
       }
       if (source.capabilities.parts) {
         try {

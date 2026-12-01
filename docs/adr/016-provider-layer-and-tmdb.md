@@ -102,3 +102,14 @@ A refusal can also come from a fault of our own request (a parameter TMDB stops 
 ## Update (SAG-304, a write that fails after TMDB answered, 2026-12-01)
 
 When TMDB does not know or refuses a title, the job writes once: it removes the data or notes the try. If that write fails, the line is `media.refresh_write_failed` with what was attempted (`remove` or `note`), the reason (`missing` or `refused`), whether the note after a failed removal was saved (`noted`), the status of a refusal and the error's name, not `media.refresh_failed`, which stays for a provider that did not answer. A failed removal still notes the try (SAG-180), so a title whose removal keeps failing waits a day instead of taking a place in every run; a failed note is not tried a second time. Every write is counted against the subrequest budget.
+
+## Update (SAG-303, a title TMDB knows in one language only, 2026-12-01)
+
+Until now a title TMDB answered in one language and did not know (or refused) in the other was only noted as tried: the answer that arrived was thrown away, so a stale title in that state was never refreshed nor removed and kept TMDB's data past 180 days. The owner chose (2026-12-01) to save the language that answered:
+
+- The answer is saved with `saveMedia` and the title is marked fresh, so it is not asked again every day. Everything that does not depend on the language (poster, genres, length, popularity, status, seasons) is refreshed with it. The line is `media.refresh_one_language` with the language that did not answer (`missing`), the reason (`missing` or `refused`) and the status of a refusal; the title counts as refreshed.
+- The language that did not answer keeps its name, as the removal of SAG-180 keeps the names. For TMDB its synopsis is emptied in the same statement (`forgetSynopsisOf`), since it could not be refreshed and would otherwise stay past the 6 months. The next refresh, 150 days later, asks both languages again and fills it if TMDB answers.
+- When the language that did not answer was refused (a 400 or a 422), not unknown, this happens only once the title is past the **180 days** (`expired`); before that the try is noted as `media.refresh_refused`, as before. A fault of our own request in one language (TMDB stops taking `es-MX`, say) would otherwise empty the synopsis of that language in every title the job reaches and stop asking for 150 days: the reason SAG-302 holds a refusal to 180 days (found in the review of SAG-303).
+- Other sources follow the same rule but keep the synopsis of the other language: they set no time limit.
+
+A title TMDB does not know or refuses in both languages is unchanged (the rules of SAG-180 and SAG-302).
