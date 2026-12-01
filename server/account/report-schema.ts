@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-import { cleanLongText, countCharacters } from "../http/form-text";
+import {
+  cleanLongText,
+  countCharacters,
+  formBytesFor,
+} from "../http/form-text";
 
 /** What can be reported from a profile (ADR-038): the picture of a person, or the person. */
 export const profileReportKinds = ["picture", "user"] as const;
@@ -47,9 +51,8 @@ export const hidingReason = "sexual_minors";
 /** The column of the table allows the same. */
 export const maxReportDetails = 1000;
 
-// A browser sends a character as up to 12 bytes (an emoji), so the longest details the table takes
-// are 12,000 bytes, and the form has a few more fields.
-export const maxReportFormBytes = 12 * 1024;
+/** The longest details in emoji, and room for the intent, the kind and the reason (SAG-299). */
+export const maxReportFormBytes = formBytesFor(maxReportDetails, 512);
 
 const details = z
   .string()

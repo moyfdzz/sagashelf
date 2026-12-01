@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-import { cleanLongText, countCharacters } from "../http/form-text";
+import {
+  cleanLongText,
+  countCharacters,
+  formBytesFor,
+} from "../http/form-text";
 
 // What the contact page and its administration agree on (SAG-110). Pure: no database, so the page,
 // the loaders and the tests can all import it.
@@ -18,9 +22,11 @@ export const maxContactBody = 2000;
 /** The longest address a visitor can leave to be answered at (the limit of an email address). */
 export const maxReplyEmail = 254;
 
-// A browser sends a character as up to 12 bytes (an emoji), so the longest text the table takes is
-// 24,000 bytes, and the form has a few more fields.
-export const maxContactFormBytes = 24 * 1024;
+/**
+ * The longest message in emoji, and room for the kind and the address: 254 characters, some of them
+ * three bytes once encoded (SAG-299).
+ */
+export const maxContactFormBytes = formBytesFor(maxContactBody, 1024);
 
 /** A signed-in person can send this many messages a day. */
 export const dailyMemberCap = 5;

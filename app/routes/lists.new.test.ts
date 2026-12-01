@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { maxListsFormBytes } from "~server/lists/schema";
+import { contentLengthOf, emoji } from "~server/testing/form-size";
 import type { Route } from "./+types/lists.new";
 import { action, headers, loader, meta } from "./lists.new";
 
@@ -141,13 +143,11 @@ describe("the page that makes a list (SAG-113)", () => {
   });
 
   describe("POST: what stops a request before it does anything", () => {
-    it("takes the longest texts a browser can send, at 12 bytes for each character (SAG-175)", async () => {
-      const texts = {
-        title: "🎬".repeat(100),
-        description: "🎬".repeat(500),
-      };
+    it("takes the costliest form a browser can send, with its size in the header (SAG-175, SAG-299)", async () => {
+      const texts = { title: emoji(100), description: emoji(500) };
+      const fields = form(texts);
 
-      await submit(form(texts));
+      await submit(fields, contentLengthOf(fields));
 
       expect(mocks.createList).toHaveBeenCalledWith(
         db,
@@ -166,7 +166,9 @@ describe("the page that makes a list (SAG-113)", () => {
 
     it("refuses a body that is too big, without reading who sent it", async () => {
       const result = answer(
-        await submit(form(), { "Content-Length": String(9 * 1024) }),
+        await submit(form(), {
+          "Content-Length": String(maxListsFormBytes + 1),
+        }),
       );
 
       expect(result.init?.status).toBe(413);
@@ -200,6 +202,19 @@ describe("the page that makes a list (SAG-113)", () => {
       expect(mocks.limit).toHaveBeenCalledWith({
         key: expect.stringContaining("lists:user-from-session"),
       });
+      expect(mocks.createList).not.toHaveBeenCalled();
+    });
+
+    // The page does not stop a text over the length, and a refusal over the size gives nothing back:
+    // the size leaves room for more, so the texts come back with their own error (SAG-299).
+    it("gives back texts a tenth over the length in emoji, sent as a browser does", async () => {
+      const texts = { title: emoji(110), description: emoji(550) };
+      const fields = form(texts);
+
+      const result = answer(await submit(fields, contentLengthOf(fields)));
+
+      expect(result.init?.status).toBe(400);
+      expect(result.data.values).toMatchObject(texts);
       expect(mocks.createList).not.toHaveBeenCalled();
     });
 

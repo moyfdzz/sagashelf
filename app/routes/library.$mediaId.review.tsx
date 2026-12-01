@@ -26,13 +26,11 @@ import { mediaPath } from "~server/media/slug";
 import { rateLimit } from "~server/rate-limit";
 import {
   bodyProblem,
+  maxReviewFormBytes,
   normalizeReviewBody,
   reviewFingerprint,
 } from "~server/reviews/rules";
 import { getClerkKeys, getDb, getWriteLimiter } from "~server/runtime-env";
-
-// 5000 characters of up to 4 bytes, sent as a form (each byte can take 3), and a few short fields.
-const maxFormBytes = 64 * 1024;
 
 const mediaIdSchema = z.uuid();
 
@@ -142,7 +140,7 @@ export async function action(args: Route.ActionArgs) {
   const { request } = args;
 
   // A page on another site must not be able to write a review for someone.
-  const unsafe = checkWrite(request, maxFormBytes);
+  const unsafe = checkWrite(request, maxReviewFormBytes);
   if (unsafe) return fail("invalid", unsafe === "too_large" ? 413 : 403);
 
   const user = await requireUser(args);
@@ -157,7 +155,9 @@ export async function action(args: Route.ActionArgs) {
   const mediaId = mediaIdSchema.safeParse(args.params.mediaId);
   if (!mediaId.success) throw data(null, { status: 404 });
 
-  const parsed = formSchema.safeParse(await readForm(request, maxFormBytes));
+  const parsed = formSchema.safeParse(
+    await readForm(request, maxReviewFormBytes),
+  );
   if (!parsed.success) return fail("invalid", 400);
 
   const db = await getDb();

@@ -523,7 +523,7 @@ describe("answering a report (SAG-143)", () => {
     expect(mocks.readAdminWrite).toHaveBeenCalledWith(
       expect.anything(),
       "moderation",
-      3424, // 200 emoji of 12 bytes and 1,024 for the rest (SAG-290)
+      4024, // 200 emoji and a quarter more, of 12 bytes, and 1,024 for the rest (SAG-290, SAG-299)
     );
   });
 

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { maxListsFormBytes } from "~server/lists/schema";
+import { contentLengthOf, emoji } from "~server/testing/form-size";
 import type { Route } from "./+types/lists.$id";
 import { action, loader } from "./lists.$id";
 
@@ -165,7 +167,9 @@ describe("the page of one list (SAG-113)", () => {
   describe("POST: what stops a request before it does anything", () => {
     it("refuses a body that is too big, without reading who sent it", async () => {
       const result = answer(
-        await submit(save(), { "Content-Length": String(9 * 1024) }),
+        await submit(save(), {
+          "Content-Length": String(maxListsFormBytes + 1),
+        }),
       );
 
       expect(result.init?.status).toBe(413);
@@ -434,10 +438,25 @@ describe("the page of one list (SAG-113)", () => {
       );
     });
 
-    it("takes the longest note a browser can send, at 12 bytes for each character (SAG-175)", async () => {
-      const note = "🎬".repeat(500);
+    it("takes the costliest form a browser can send: both texts in emoji, with its size in the header (SAG-299)", async () => {
+      const texts = { title: emoji(100), description: emoji(500) };
+      const fields = save({ ...texts, visibility: "friends" });
 
-      await submit({ intent: "note_item", mediaId: media, note });
+      await submit(fields, contentLengthOf(fields));
+
+      expect(mocks.updateList).toHaveBeenCalledWith(
+        db,
+        "user-from-session",
+        id,
+        expect.objectContaining(texts),
+      );
+    });
+
+    it("takes the longest note a browser can send, with its size in the header (SAG-175, SAG-299)", async () => {
+      const note = emoji(500);
+      const fields = { intent: "note_item", mediaId: media, note };
+
+      await submit(fields, contentLengthOf(fields));
 
       expect(mocks.saveListItemNote).toHaveBeenCalledWith(
         db,

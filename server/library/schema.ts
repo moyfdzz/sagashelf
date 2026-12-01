@@ -1,7 +1,11 @@
 import { z } from "zod";
 
 import { storableDay } from "../db/storable-dates";
-import { cleanLongText, countCharacters } from "../http/form-text";
+import {
+  cleanLongText,
+  countCharacters,
+  formBytesFor,
+} from "../http/form-text";
 import { genres } from "../providers/genres";
 
 export const libraryStatuses = [
@@ -18,6 +22,11 @@ export type Visibility = (typeof visibilityLevels)[number];
 
 export const notesMaxLength = 2000;
 export const viewingNotesMaxLength = 500;
+/**
+ * The forms of the editor of an entry: the notes in emoji, and room for the short fields. The notes of
+ * a viewing are shorter and go in a form of their own (SAG-299).
+ */
+export const maxEntryFormBytes = formBytesFor(notesMaxLength, 1024);
 /** More episodes than any series has: a typo does not reach the database as a huge number. */
 export const progressMax = 100_000;
 

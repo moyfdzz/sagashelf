@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { contentLengthOf, emoji } from "~server/testing/form-size";
 import type { Route } from "./+types/u.$username.report";
 import { action, loader } from "./u.$username.report";
 
@@ -106,10 +107,16 @@ describe("POST /u/:username/report", () => {
     expect(whereTo(result)).toBe("/u/bob_reads?notice=report_reported");
   });
 
-  it("takes the longest details a browser can send, at 12 bytes for each character (SAG-175)", async () => {
-    const details = "🎬".repeat(1000);
+  it("takes the costliest form a browser can send, with its size in the header (SAG-175, SAG-299)", async () => {
+    const details = emoji(1000);
+    const form = {
+      intent: "report",
+      kind: "picture",
+      reason: "sexual_content",
+      details,
+    };
 
-    await send({ intent: "report", kind: "user", reason: "other", details });
+    await send(form, contentLengthOf(form));
 
     expect(mocks.createReport).toHaveBeenCalledWith(
       db,

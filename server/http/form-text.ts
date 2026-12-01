@@ -10,10 +10,18 @@ export const withNewLines = (text: string) => text.replace(/\r\n?/g, "\n");
 
 /**
  * The most bytes a browser sends for one character of a form: an emoji is four bytes of UTF-8,
- * each written `%XX` in the URL-encoded body. The byte limit of a form with a long text is this
- * times the longest text, plus room for the other fields (SAG-290).
+ * each written `%XX` in the URL-encoded body (SAG-290). `formBytesFor` builds a limit with it.
  */
 export const encodedBytesPerCharacter = 12;
+
+/**
+ * The byte limit of a form whose long texts add up to `characters` at their longest: every character
+ * an emoji, a quarter more so a text a little too long still reaches the field error that keeps it
+ * (the page does not stop it, and a refusal over the size gives back nothing), and `room` for the
+ * short fields (SAG-299).
+ */
+export const formBytesFor = (characters: number, room: number) =>
+  Math.ceil(characters * 1.25) * encodedBytesPerCharacter + room;
 
 // What is never text (SAG-191): the control codes but the tab and the new line, half of a surrogate
 // pair, the bidirectional overrides and isolates (they make text read backwards), the zero width

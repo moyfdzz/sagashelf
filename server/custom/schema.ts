@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { cleanLine, countCharacters } from "../http/form-text";
+import { cleanLine, countCharacters, formBytesFor } from "../http/form-text";
 
 /**
  * A title a person adds because no catalog has it (SAG-19). What its form may carry, and the
@@ -43,9 +43,8 @@ export const partsOf = (kind: CustomKind) =>
         ? "chapters"
         : null;
 
-// A browser sends a character as up to 12 bytes (an emoji): 2,400 for the longest title, plus the
-// other fields, which are short.
-export const maxCustomFormBytes = 4 * 1024;
+/** The longest title in emoji, and room for the other fields, which are short (SAG-299). */
+export const maxCustomFormBytes = formBytesFor(maxCustomTitle, 512);
 
 const title = z
   .string()

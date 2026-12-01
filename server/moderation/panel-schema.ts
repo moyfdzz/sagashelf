@@ -4,7 +4,7 @@ import { usernameShape } from "../account/profile-schema";
 import {
   cleanLongText,
   countCharacters,
-  encodedBytesPerCharacter,
+  formBytesFor,
 } from "../http/form-text";
 
 /** The longest internal note. Only the audit log keeps it, and the person never sees it. */
@@ -14,8 +14,7 @@ export const maxNoteLength = 200;
  * The forms of the panel carry an action, an id or a username, a reason and a short note: the
  * longest note in emoji, and room for the rest (SAG-290).
  */
-export const maxModerationFormBytes =
-  maxNoteLength * encodedBytesPerCharacter + 1024;
+export const maxModerationFormBytes = formBytesFor(maxNoteLength, 1024);
 
 /** A username as the form or the address gives it, or null if it cannot be one. */
 export const asPersonName = (value: string | null): string | null => {

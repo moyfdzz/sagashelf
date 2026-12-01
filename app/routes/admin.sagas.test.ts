@@ -116,7 +116,7 @@ describe("creating a saga (SAG-92)", () => {
     expect(mocks.readAdminWrite).toHaveBeenCalledWith(
       expect.anything(),
       "sagas",
-      2432, // two names of 80 emoji of 12 bytes and 512 for the rest (SAG-290)
+      2912, // two names of 80 emoji and a quarter more, of 12 bytes, and 512 for the rest (SAG-290, SAG-299)
     );
     expect(mocks.createSaga).toHaveBeenCalledWith(
       { fake: "database" },

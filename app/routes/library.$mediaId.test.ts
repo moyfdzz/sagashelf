@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { maxEntryFormBytes } from "~server/library/schema";
+import { contentLengthOf, emoji } from "~server/testing/form-size";
 import type { Route } from "./+types/library.$mediaId";
 import { action, loader } from "./library.$mediaId";
 
@@ -295,10 +297,19 @@ describe("saving an entry", () => {
     });
   });
 
-  it("takes the longest notes a browser can send, at 12 bytes for each character (SAG-175)", async () => {
-    const notes = "🎬".repeat(2000);
+  it("takes the costliest form a browser can send, with its size in the header (SAG-175, SAG-299)", async () => {
+    const notes = emoji(2000);
+    const fields = {
+      ...form,
+      progressUnit: "chapters",
+      progressTotal: "100000",
+      finishedAt: "2026-01-03",
+      score: "10",
+      notes,
+      visibility: "friends",
+    };
 
-    await send({ ...form, notes });
+    await send(fields, contentLengthOf(fields));
 
     expect(mocks.saveEntry).toHaveBeenCalledWith(
       { fake: "database" },
@@ -971,7 +982,11 @@ describe("every write", () => {
   });
 
   it("refuses a body that is too big", async () => {
-    expect(await statusOf(send(form, { "Content-Length": "30000" }))).toBe(413);
+    expect(
+      await statusOf(
+        send(form, { "Content-Length": String(maxEntryFormBytes + 1) }),
+      ),
+    ).toBe(413);
     expect(mocks.saveEntry).not.toHaveBeenCalled();
   });
 

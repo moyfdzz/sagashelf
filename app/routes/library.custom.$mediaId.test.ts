@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { maxCustomFormBytes } from "~server/custom/schema";
+import { contentLengthOf, emoji } from "~server/testing/form-size";
 import type { Route } from "./+types/library.custom.$mediaId";
 import { action, headers, loader } from "./library.custom.$mediaId";
 
@@ -169,7 +171,7 @@ describe("the page that changes a custom title (SAG-19)", () => {
         Origin: "https://evil.example",
       });
       const big = await submit(saveForm(), {
-        "Content-Length": String(5 * 1024),
+        "Content-Length": String(maxCustomFormBytes + 1),
       });
 
       expect(foreign).toMatchObject({ init: { status: 403 } });
@@ -185,6 +187,23 @@ describe("the page that changes a custom title (SAG-19)", () => {
         key: expect.stringContaining("custom:user-from-session"),
       });
       expect(mocks.updateCustomEntry).not.toHaveBeenCalled();
+    });
+
+    it("takes the costliest form a browser can send, with its size in the header (SAG-299)", async () => {
+      const fields = saveForm({
+        title: emoji(200),
+        year: "2026",
+        parts: "2000",
+      });
+
+      await submit(fields, contentLengthOf(fields));
+
+      expect(mocks.updateCustomEntry).toHaveBeenCalledWith(
+        db,
+        "user-from-session",
+        mediaId,
+        expect.objectContaining({ title: emoji(200) }),
+      );
     });
 
     it("saves the fields of the person of the session's title", async () => {

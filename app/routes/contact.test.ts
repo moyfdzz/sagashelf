@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Route } from "./+types/contact";
 import { action, headers, loader, meta } from "./contact";
+import { contentLengthOf, emoji } from "~server/testing/form-size";
 
 const mocks = vi.hoisted(() => ({
   getOptionalUser: vi.fn(),
@@ -38,11 +39,14 @@ const load = (search = "") =>
     context: {},
   } as unknown as Route.LoaderArgs);
 
-const submit = (form: Record<string, string>) =>
+const submit = (
+  form: Record<string, string>,
+  requestHeaders: Record<string, string> = {},
+) =>
   action({
     request: new Request(`${origin}/contact`, {
       method: "POST",
-      headers: { Origin: origin },
+      headers: { Origin: origin, ...requestHeaders },
       body: new URLSearchParams(form),
     }),
     params: {},
@@ -199,10 +203,18 @@ describe("sending a message", () => {
     expect(values.replyEmail).toHaveLength(254);
   });
 
-  it("takes the longest text a browser can send, at 12 bytes for each character (SAG-175)", async () => {
-    const body = "🎬".repeat(2000);
+  // The longest text in emoji and the longest address, each "+" three bytes once encoded: about
+  // 24,800 bytes, which the fixed 24 KiB refused (SAG-299).
+  it("takes the costliest form a browser can send, with its size in the header (SAG-175, SAG-299)", async () => {
+    const body = emoji(2000);
+    const form = {
+      kind: "feedback",
+      body,
+      replyEmail: `${"+".repeat(248)}@ab.mx`,
+      website: "",
+    };
 
-    await submit({ kind: "help", body });
+    await submit(form, contentLengthOf(form));
 
     expect(mocks.createContactMessage).toHaveBeenCalledWith(
       { fake: "database" },
