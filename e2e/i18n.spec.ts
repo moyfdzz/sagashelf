@@ -46,6 +46,66 @@ test.describe("language detection", () => {
   });
 });
 
+/**
+ * The browser loads the text of the language the page shows, and only that (SAG-306): both
+ * languages were about 63 KB of gzipped JavaScript on every page. Each language is told by a
+ * sentence only it has; the JavaScript files are read whole, whatever chunk carries the text.
+ */
+test.describe("text loaded by the browser", () => {
+  const notFoundTitle = { es: "Página no encontrada", en: "Page not found" };
+
+  for (const [locale, shown, other] of [
+    ["es-MX", "es", "en"],
+    ["en-GB", "en", "es"],
+  ] as const) {
+    test.describe(`browser in ${locale}`, () => {
+      test.use({ locale });
+
+      test(`loads ${shown} only and hydrates without an error`, async ({
+        page,
+      }) => {
+        const scripts: Promise<string>[] = [];
+        page.on("response", (response) => {
+          if (response.request().resourceType() === "script") {
+            // A request aborted while the page loads has no body; it carries no text either.
+            scripts.push(response.text().catch(() => ""));
+          }
+        });
+        const errors: string[] = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        page.on("console", (message) => {
+          if (message.type() === "error") errors.push(message.text());
+        });
+
+        await page.goto("/");
+        await expect(page.locator("html")).toHaveAttribute("lang", shown);
+        // Hydrated: the theme switch turns only once React runs.
+        await expect(async () => {
+          const toggle = page.getByRole("switch").first();
+          const before = await toggle.getAttribute("aria-checked");
+          await toggle.click();
+          await expect(toggle).not.toHaveAttribute(
+            "aria-checked",
+            before ?? "",
+            { timeout: 1000 },
+          );
+        }).toPass({ timeout: 10_000 });
+        await page.waitForLoadState("networkidle");
+
+        const code = (await Promise.all(scripts)).join("\n");
+        // Booleans, so a failure names the language instead of printing every script.
+        expect(code.includes(notFoundTitle[shown]), `text of ${shown}`).toBe(
+          true,
+        );
+        expect(code.includes(notFoundTitle[other]), `text of ${other}`).toBe(
+          false,
+        );
+        expect(errors).toEqual([]);
+      });
+    });
+  }
+});
+
 test.describe("language selector", () => {
   test.use({ locale: "es-MX" });
 

@@ -6,6 +6,7 @@ export const harnessNames = [
   "search",
   "toast",
   "header",
+  "language",
 ] as const;
 
 export type HarnessName = (typeof harnessNames)[number];

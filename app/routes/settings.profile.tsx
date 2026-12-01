@@ -13,7 +13,7 @@ import { SettingsNav } from "~/components/SettingsNav";
 import { StatusRegion } from "~/components/StatusRegion";
 import { TimeZoneField } from "~/components/TimeZoneField";
 import { useFormatters } from "~/lib/format";
-import { localeNames, supportedLanguages } from "~/locales";
+import { localeNames, supportedLanguages } from "~/locales/languages";
 import {
   inputClass,
   secondaryButtonClass,
