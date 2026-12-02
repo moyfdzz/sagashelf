@@ -1,6 +1,7 @@
 import type { SqlExecutor } from "../db/clerk-sync";
 import { moveFavorite, unpinFavorite } from "../db/favorite-places";
-import { favoriteOrderSchema, type FavoriteOrderNotice } from "./schema";
+import { favoriteOrderSchema } from "./schema";
+import { type FavoriteOrderNotice } from "./values";
 
 /**
  * What a form of the page that orders the pinned favorites does (SAG-275): move one a place up or

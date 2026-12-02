@@ -6,7 +6,7 @@ import { todayIn } from "~server/account/time-zone";
 import { requireUser } from "~server/auth/require";
 import { entryPage, returnPath } from "~server/library/back";
 import { applyStatus } from "~server/library/rules";
-import { libraryStatuses } from "~server/library/schema";
+import { libraryStatuses } from "~server/library/values";
 import {
   failureOf,
   lazyTotalEpisodes,

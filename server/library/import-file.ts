@@ -9,8 +9,8 @@ import {
   progressUnits,
   progressUnitsFor,
   viewingNotesMaxLength,
-} from "./schema";
-import { pinnedFavoritesLimit, type LibraryStatus } from "./schema";
+} from "./values";
+import { pinnedFavoritesLimit, type LibraryStatus } from "./values";
 import { maxViewings } from "../db/viewings";
 import {
   convertSimklBackup,
@@ -18,14 +18,7 @@ import {
   simklEntryCount,
 } from "./import-simkl";
 import { convertCsv, looksLikeCsv, matchAuthorMaxLength } from "./import-csv";
-
-/** The most bytes of a file to import. A library of 5,000 titles with notes is under it. */
-export const maxImportBytes = 5 * 1024 * 1024;
-/**
- * The most entries one file may hold. The titles that only a provider knows are not asked for in
- * the request that carries the file: they wait in a queue (SAG-241, ADR-047).
- */
-export const maxImportEntries = 5000;
+import { maxImportBytes, maxImportEntries } from "./import-limits";
 
 // The text counts characters, as the database does: an emoji is one.
 const shortText = (max: number) =>

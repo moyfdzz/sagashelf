@@ -10,12 +10,14 @@ import { getInstance } from "~/middleware/i18next";
 import {
   contactFormError,
   contactFormSchema,
+} from "~server/account/contact-schema";
+import {
   contactKinds,
   contactTrapField,
   maxContactBody,
   maxContactFormBytes,
   maxReplyEmail,
-} from "~server/account/contact-schema";
+} from "~server/account/contact-values";
 import { getOptionalUser } from "~server/auth/require";
 import { createContactMessage } from "~server/db/contact-messages";
 import { readForm } from "~server/http/body";

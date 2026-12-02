@@ -1,4 +1,4 @@
-import { isReportReason, reasonsOf } from "../account/report-schema";
+import { isReportReason, reasonsOf } from "../account/report-values";
 import {
   findPersonByUsername,
   restrictAccount,

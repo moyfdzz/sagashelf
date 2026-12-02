@@ -5,7 +5,7 @@ import {
   mediaKindsOf,
   normalizeQuery,
   providerQuery,
-  searchTypeSchema,
+  searchTypeOf,
   similarity,
   withoutOptionalMarks,
 } from "./normalize";
@@ -164,11 +164,11 @@ describe("localQueryForms", () => {
   });
 });
 
-describe("searchTypeSchema", () => {
+describe("searchTypeOf", () => {
   it("accepts the types we search and nothing else", () => {
-    expect(searchTypeSchema.safeParse("anime").success).toBe(true);
+    expect(searchTypeOf("anime")).toBe("anime");
     for (const bad of ["custom", "", "ANIME", null]) {
-      expect(searchTypeSchema.safeParse(bad).success).toBe(false);
+      expect(searchTypeOf(bad)).toBeUndefined();
     }
   });
 

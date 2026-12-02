@@ -1,16 +1,15 @@
 import { describe, expect, it } from "vitest";
 
+import { reportFormSchema, reviewReportFormSchema } from "./report-schema";
 import {
   canCancelReport,
   isProfileReportKind,
   reasonsOf,
-  reportFormSchema,
   reviewModerationNotice,
-  reviewReportFormSchema,
   reportNotice,
   warningNotice,
   warningType,
-} from "./report-schema";
+} from "./report-values";
 
 const report = (fields: Record<string, string>) =>
   reportFormSchema.safeParse({ intent: "report", ...fields });

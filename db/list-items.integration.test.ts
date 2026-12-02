@@ -10,7 +10,7 @@ import {
   saveListItemNote,
 } from "../server/db/list-items";
 import { customEntries, listItems, lists } from "../server/db/schema";
-import { maxListItems } from "../server/lists/schema";
+import { maxListItems } from "../server/lists/values";
 import { createTestDb } from "./test-database";
 import { factories } from "./test-helpers";
 

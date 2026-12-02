@@ -19,7 +19,7 @@ import { runFavoriteOrderAction } from "~server/library/favorite-order";
 import {
   asFavoriteOrderNotice,
   pinnedFavoritesLimit,
-} from "~server/library/schema";
+} from "~server/library/values";
 import { rateLimit } from "~server/rate-limit";
 import { getClerkKeys, getDb, getWriteLimiter } from "~server/runtime-env";
 import { listTitleView } from "~server/lists/title-view";

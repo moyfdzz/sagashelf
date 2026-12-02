@@ -22,7 +22,7 @@ import {
 import { readForm } from "~server/http/body";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
-import { visibilityLevels } from "~server/library/schema";
+import { visibilityLevels } from "~server/library/values";
 import { mediaPath } from "~server/media/slug";
 import { rateLimit } from "~server/rate-limit";
 import {

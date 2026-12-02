@@ -4,9 +4,8 @@ import {
   addEntrySchema,
   libraryActionSchema,
   libraryQuerySchema,
-  notesMaxLength,
-  searchMaxLength,
 } from "./schema";
+import { notesMaxLength, searchMaxLength } from "./values";
 
 const valid = {
   intent: "save",

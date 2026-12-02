@@ -10,7 +10,7 @@ import {
   updateList,
 } from "../server/db/lists";
 import { listItems, lists } from "../server/db/schema";
-import { maxLists, type ListFields } from "../server/lists/schema";
+import { maxLists, type ListFields } from "../server/lists/values";
 import { createTestDb } from "./test-database";
 import { factories } from "./test-helpers";
 

@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  maxReviewImportBytes,
-  maxReviewsPerImport,
-  parseReviewFile,
-} from "./import-file";
+import { parseReviewFile } from "./import-file";
+import { maxReviewImportBytes, maxReviewsPerImport } from "./import-limits";
 
 const now = new Date("2026-11-22T12:00:00.000Z");
 const body = "Una reseña con algo de sustancia sobre la historia. ".repeat(12);

@@ -7,12 +7,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import Library from "./library";
 import { resources } from "~/locales";
+import { libraryQuerySchema } from "~server/library/schema";
 import {
-  libraryQuerySchema,
   sectionOrder,
   type LibraryStatus,
   type LibraryView,
-} from "~server/library/schema";
+} from "~server/library/values";
 
 // The loader is tested in its own file; here only the page is drawn.
 vi.mock("~server/runtime-env", () => ({}));

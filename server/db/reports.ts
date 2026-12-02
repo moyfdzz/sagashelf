@@ -4,7 +4,7 @@ import {
   hidingReason,
   type ReportKind,
   type ReportReason,
-} from "../account/report-schema";
+} from "../account/report-values";
 import type { SqlExecutor } from "./clerk-sync";
 
 /** More than anybody reports by hand, and it limits how many pictures one account can hide. */

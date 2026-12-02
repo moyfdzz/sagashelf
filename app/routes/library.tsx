@@ -17,15 +17,15 @@ import { getInstance, getLocale } from "~/middleware/i18next";
 import { requireUser } from "~server/auth/require";
 import { listLibrary } from "~server/db/library";
 import { imageSrc } from "~server/images/sources";
+import { libraryQuerySchema } from "~server/library/schema";
 import {
-  libraryQuerySchema,
   libraryTypes,
   libraryViews,
   searchMaxLength,
   visibilityLevels,
   sortOptions,
   type LibrarySectionKey,
-} from "~server/library/schema";
+} from "~server/library/values";
 import {
   chooseView,
   readViewCookie,

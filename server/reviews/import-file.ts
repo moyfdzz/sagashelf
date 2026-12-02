@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { storableInstant } from "../db/storable-dates";
 import { cleanLine } from "../http/form-text";
+import { maxReviewImportBytes, maxReviewsPerImport } from "./import-limits";
 import { bodyProblem, normalizeReviewBody, type BodyProblem } from "./rules";
 
 /**
@@ -9,15 +10,6 @@ import { bodyProblem, normalizeReviewBody, type BodyProblem } from "./rules";
  * full copy, of which only `reviews` is read. Only the SagaShelf format is accepted; another
  * service gets its own ticket after its terms are read.
  */
-
-/** The most bytes of a file, the same as the import of the library: the full copy fits. */
-export const maxReviewImportBytes = 5 * 1024 * 1024;
-
-/** The most reviews one import writes (ADR-063). A file with more is refused whole. */
-export const maxReviewsPerImport = 200;
-
-/** One import of reviews a day: the hours between two (ADR-063). */
-export const reviewImportHours = 24;
 
 /** Why a review of the file is left out. Each code has its text under settings.importReviews.reasons. */
 export type ReviewSkipReason =

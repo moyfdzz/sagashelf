@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 
-import { hidingReason } from "../account/report-schema";
+import { hidingReason } from "../account/report-values";
 import type { SqlExecutor } from "./clerk-sync";
 import { spoilerAskWaitingSql } from "./reviews";
 import { sharedTitleSql } from "./titles";

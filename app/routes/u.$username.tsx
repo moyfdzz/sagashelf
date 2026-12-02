@@ -48,7 +48,7 @@ import { posterCard } from "~server/media/poster-card";
 import { rateLimit } from "~server/rate-limit";
 import { getDb, getWriteLimiter } from "~server/runtime-env";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
-import { usernameShape } from "~server/account/profile-schema";
+import { usernameShape } from "~server/account/profile-values";
 import { checkWrite } from "~server/http/write-guard";
 
 // The form has one word. Anything bigger is not from this page.

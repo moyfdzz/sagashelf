@@ -1,19 +1,21 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  asListNotice,
   createListSchema,
   addToListSchema,
   deleteListSchema,
-  maxItemNote,
-  maxListDescription,
-  maxListItems,
-  maxListTitle,
   moveItemSchema,
   noteItemSchema,
   removeItemSchema,
   saveListSchema,
 } from "./schema";
+import {
+  asListNotice,
+  maxItemNote,
+  maxListDescription,
+  maxListItems,
+  maxListTitle,
+} from "./values";
 
 const create = (overrides: Record<string, unknown> = {}) => ({
   intent: "create",

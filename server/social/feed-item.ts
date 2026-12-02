@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { FeedEvent } from "../db/feed";
 import { personCard } from "../db/person";
 import { imageSrc } from "../images/sources";
-import { progressUnits } from "../library/schema";
+import { progressUnits } from "../library/values";
 import { isMediaKind, mediaPath } from "../media/slug";
 import type { Locale } from "../providers/types";
 import { splitExcerpt } from "../reviews/rules";

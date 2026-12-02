@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { maxImportEntries, parseImportFile } from "./import-file";
+import { parseImportFile } from "./import-file";
+import { maxImportEntries } from "./import-limits";
 
 // Made-up titles and ids: a real backup never goes in the repository.
 const show = (overrides: Record<string, unknown> = {}, ids = {}) => ({

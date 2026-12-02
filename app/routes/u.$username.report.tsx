@@ -6,16 +6,16 @@ import { noindexMeta } from "~/lib/meta";
 import { BackLink } from "~/components/BackLink";
 import { dangerButtonClass, inputClass, primaryButtonClass } from "~/lib/ui";
 import { getInstance } from "~/middleware/i18next";
+import { reportFormSchema } from "~server/account/report-schema";
 import {
   canCancelReport,
   isProfileReportKind,
   maxReportDetails,
   maxReportFormBytes,
   reasonsOf,
-  reportFormSchema,
   type ReportReason,
-} from "~server/account/report-schema";
-import { usernameShape } from "~server/account/profile-schema";
+} from "~server/account/report-values";
+import { usernameShape } from "~server/account/profile-values";
 import { requireUser } from "~server/auth/require";
 import { findProfile } from "~server/db/profile-lookup";
 import { cancelReport, createReport, findMyReports } from "~server/db/reports";

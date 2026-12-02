@@ -1,4 +1,64 @@
-import { entryPath, libraryBackPath } from "./path";
+import { z } from "zod";
+
+import { libraryPath } from "./path";
+import { libraryQuerySchema } from "./schema";
+
+/**
+ * The address of the library as the person left it, read from the `Referer` of the entry page, or
+ * null when they did not come from the library. Only the library of this site counts (same
+ * origin, and the path is exactly `/library`). The tab, the search, the filters, the sort, the
+ * view and the page of each section are read with the schema of the library page itself and the
+ * address is built again with `libraryPath`, so whatever the `Referer` held, the result can only be
+ * `/library` and the parameters the page knows.
+ */
+export function libraryBackPath(
+  referer: string | null,
+  origin: string,
+): string | null {
+  if (!referer) return null;
+
+  let from: URL;
+  try {
+    from = new URL(referer);
+  } catch {
+    return null;
+  }
+  if (from.origin !== origin || from.pathname !== "/library") return null;
+
+  const query = libraryQuerySchema.parse(Object.fromEntries(from.searchParams));
+  return libraryPath(query, query.pages, { keepPages: true });
+}
+
+const entryId = z.uuid();
+
+/**
+ * The address of the entry a person came from, read from the `Referer` of a title page, or null
+ * when they did not come from an entry. Only `/library/<id>` of this site counts, with an id that
+ * is a UUID; the address is built again from the id, in lowercase, and nothing else is kept.
+ */
+export function entryBackPath(
+  referer: string | null,
+  origin: string,
+): string | null {
+  if (!referer) return null;
+
+  let from: URL;
+  try {
+    from = new URL(referer);
+  } catch {
+    return null;
+  }
+  if (from.origin !== origin) return null;
+
+  const match = /^\/library\/([^/]+)$/.exec(from.pathname);
+  return entryPath(match?.[1]);
+}
+
+/** The address of the entry of `id`, in lowercase, or null when `id` is not a UUID. */
+export function entryPath(id: unknown): `/library/${string}` | null {
+  const parsed = entryId.safeParse(id);
+  return parsed.success ? `/library/${parsed.data.toLowerCase()}` : null;
+}
 
 /**
  * The entry page of a title, or the library when the address does not hold an id. A real page, to

@@ -1,6 +1,6 @@
 import type { z } from "zod";
 
-import { isReportReason, reasonsOf } from "../account/report-schema";
+import { isReportReason, reasonsOf } from "../account/report-values";
 import {
   findReportedPerson,
   findRestrictedAccount,

@@ -50,16 +50,16 @@ import {
   locateProgress,
   timesWatched,
 } from "~server/library/rules";
+import { libraryActionSchema } from "~server/library/schema";
 import {
-  libraryActionSchema,
   libraryStatuses,
   maxEntryFormBytes,
   notesMaxLength,
   progressUnitsFor,
   viewingNotesMaxLength,
   visibilityLevels,
-} from "~server/library/schema";
-import { libraryBackPath } from "~server/library/path";
+} from "~server/library/values";
+import { libraryBackPath } from "~server/library/back";
 import { mediaPath } from "~server/media/slug";
 import { rateLimit } from "~server/rate-limit";
 import { getClerkKeys, getDb, getWriteLimiter } from "~server/runtime-env";

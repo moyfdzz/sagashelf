@@ -1,7 +1,7 @@
 import {
   queryMaxLength,
   queryMinLength,
-  searchTypeSchema,
+  searchTypeOf,
   type SearchType,
 } from "./normalize";
 
@@ -40,6 +40,5 @@ export function searchBackPath(
   // A search that would not run (too short or too long) has no results to go back to.
   if (length < queryMinLength || length > queryMaxLength) return null;
 
-  const type = searchTypeSchema.safeParse(from.searchParams.get("type"));
-  return searchPath(q, type.success ? type.data : undefined);
+  return searchPath(q, searchTypeOf(from.searchParams.get("type")));
 }

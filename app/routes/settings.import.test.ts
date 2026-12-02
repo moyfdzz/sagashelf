@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Route } from "./+types/settings.import";
 import { action, headers, loader } from "./settings.import";
-import { maxImportBytes } from "~server/library/import-file";
+import { maxImportBytes } from "~server/library/import-limits";
 
 const mocks = vi.hoisted(() => ({
   claim: vi.fn<() => Promise<"ok" | "limit" | "gone">>(),

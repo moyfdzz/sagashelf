@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Route } from "./+types/settings.profile";
 import { action, headers, loader } from "./settings.profile";
 import { localeCookie } from "~/middleware/i18next";
-import { bioMaxLength } from "~server/account/profile-schema";
+import { bioMaxLength } from "~server/account/profile-values";
 
 const mocks = vi.hoisted(() => ({
   requireUser: vi.fn(),

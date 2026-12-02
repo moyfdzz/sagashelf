@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import type { Locale } from "../providers/types";
-import { maxListItems } from "../lists/schema";
+import { maxListItems } from "../lists/values";
 import type { SqlExecutor } from "./clerk-sync";
 import { adultShownSql, localizedTitleSql, sharedTitleSql } from "./titles";
 

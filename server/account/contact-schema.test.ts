@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { contactFormError, contactFormSchema } from "./contact-schema";
 import {
   contactCreatedType,
-  contactFormError,
-  contactFormSchema,
   contactKinds,
   contactNotice,
   contactTrapField,
@@ -11,7 +10,7 @@ import {
   dailyVisitorCap,
   isContactKind,
   maxContactBody,
-} from "./contact-schema";
+} from "./contact-values";
 
 describe("contact-schema (SAG-110)", () => {
   it("knows the three kinds and nothing else", () => {

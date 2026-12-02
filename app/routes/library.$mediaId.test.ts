@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { maxEntryFormBytes } from "~server/library/schema";
+import { maxEntryFormBytes } from "~server/library/values";
 import { contentLengthOf, emoji } from "~server/testing/form-size";
 import type { Route } from "./+types/library.$mediaId";
 import { action, loader } from "./library.$mediaId";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { isItemIntent, itemIntents } from "./item-actions";
-import { isListItemError, listItemErrors } from "./schema";
+import { isListItemError, listItemErrors } from "./values";
 
 describe("the intents of the titles of a list (SAG-163)", () => {
   it("are the forms of the titles, read from the schema", () => {

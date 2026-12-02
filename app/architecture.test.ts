@@ -153,10 +153,10 @@ describe("the design rules of ADR-033", () => {
     expect(result).toEqual({ unlisted: [], stale: [] });
   });
 
-  it("writes the shape of a username once, in server/account/profile-schema.ts", () => {
+  it("writes the shape of a username once, in server/account/profile-values.ts", () => {
     const result = checkRule(
       (path) =>
-        path !== "server/account/profile-schema.ts" &&
+        path !== "server/account/profile-values.ts" &&
         /(function|const) usernameShape\b/.test(read(path)),
       [],
     );

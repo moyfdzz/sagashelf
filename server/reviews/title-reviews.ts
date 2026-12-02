@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getOwnReview, isReviewable, readReviews } from "../db/reviews";
 import type { SqlExecutor } from "../db/clerk-sync";
 import { personCard } from "../db/person";
-import type { LibraryStatus } from "../library/schema";
+import type { LibraryStatus } from "../library/values";
 import { splitExcerpt } from "./rules";
 
 /**

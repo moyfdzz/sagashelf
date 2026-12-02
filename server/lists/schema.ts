@@ -1,38 +1,15 @@
 import { z } from "zod";
 
+import { cleanLine, cleanLongText, countCharacters } from "../http/form-text";
 import {
-  cleanLine,
-  cleanLongText,
-  countCharacters,
-  formBytesFor,
-} from "../http/form-text";
+  listVisibilities,
+  maxItemNote,
+  maxListDescription,
+  maxListTitle,
+} from "./values";
 
-/**
- * The lists of a person (SAG-113, ADR-045). What a form of the lists may carry, and the limits. The
- * lengths are the ones of the table (`lists_title_length_check`, `lists_description_length_check`),
- * counted in characters like the database does: an emoji is one.
- */
-
-/** How many lists a person may have. Checked in the same statement that creates one. */
-export const maxLists = 50;
-export const maxListTitle = 100;
-export const maxListDescription = 500;
-/** How many titles a list may hold, checked in the statement that adds one. */
-export const maxListItems = 200;
-export const maxItemNote = 500;
-
-/** Who may see a list, from the widest to the narrowest. The profile can only narrow it further. */
-export const listVisibilities = ["public", "friends", "private"] as const;
-export type ListVisibility = (typeof listVisibilities)[number];
-
-/**
- * The longest title and description in emoji, and room for the intent and the visibility. A note of
- * a title is as long as the description, so it fits too (SAG-299).
- */
-export const maxListsFormBytes = formBytesFor(
-  maxListTitle + maxListDescription,
-  512,
-);
+// The schemas of the forms of the lists. The limits and the words the pages draw are in
+// `values.ts`, without Zod, so the pages do not carry it (SAG-314).
 
 const title = z
   .string()
@@ -101,41 +78,3 @@ export const addToListSchema = z.strictObject({
   listId: z.uuid(),
   mediaId,
 });
-
-export type ListFields = {
-  title: string;
-  description: string | null;
-  visibility: ListVisibility;
-};
-
-/** What the page says after an action. Anything else in the address is ignored. */
-export const listNotices = [
-  "created",
-  "saved",
-  "deleted",
-  "removed",
-  "moved",
-  "note_saved",
-] as const;
-export type ListNotice = (typeof listNotices)[number];
-
-export const asListNotice = (value: string | null): ListNotice | null =>
-  listNotices.find((notice) => notice === value) ?? null;
-
-/** Why a form did not do what it asked. The first two are the person's to fix. */
-export type ListError = "invalid_request" | "duplicate" | "limit" | "not_found";
-
-/**
- * Why a form of the titles inside a list did not do what it asked. These belong above the titles, and
- * none of them is a `ListError`: the page tells the two apart with `isListItemError`, so a refusal of
- * a title is never written above the form that edits the list.
- */
-export const listItemErrors = [
-  "invalid_item_request",
-  "invalid_note",
-  "item_not_found",
-] as const;
-export type ListItemError = (typeof listItemErrors)[number];
-
-export const isListItemError = (value: unknown): value is ListItemError =>
-  listItemErrors.some((error) => error === value);

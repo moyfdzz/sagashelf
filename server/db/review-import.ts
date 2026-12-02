@@ -4,7 +4,7 @@ import type { SqlExecutor } from "./clerk-sync";
 import { importedPayload } from "./feed";
 import { sameTextSql, startedEntrySql } from "./reviews";
 import { adultShownSql, sharedTitleSql } from "./titles";
-import { reviewImportHours } from "../reviews/import-file";
+import { reviewImportHours } from "../reviews/import-limits";
 
 /**
  * The import of reviews from a file (SAG-270, ADR-063). Every rule of a written review that needs

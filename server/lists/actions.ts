@@ -3,12 +3,8 @@ import { z } from "zod";
 import type { SqlExecutor } from "../db/clerk-sync";
 import { createList, deleteList, updateList } from "../db/lists";
 import { withNewLines } from "../http/form-text";
-import {
-  createListSchema,
-  deleteListSchema,
-  saveListSchema,
-  type ListError,
-} from "./schema";
+import { createListSchema, deleteListSchema, saveListSchema } from "./schema";
+import { type ListError } from "./values";
 
 /** What the form had, as text, so a form that was refused comes back with what the person wrote. */
 export type ListFormValues = {
