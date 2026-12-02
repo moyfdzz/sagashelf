@@ -8,7 +8,7 @@ import { PosterGrid } from "~/components/PosterGrid";
 import { ProfilePagination } from "~/components/ProfilePagination";
 import { tabClass } from "~/lib/ui";
 import { getInstance, localeOf } from "~/middleware/i18next";
-import { usernameShape } from "~server/account/profile-schema";
+import { usernameShape } from "~server/account/profile-values";
 import { getOptionalUser } from "~server/auth/require";
 import {
   getProfileSectionPage,
@@ -19,7 +19,7 @@ import {
 import { findViewableProfile } from "~server/db/profile-lookup";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { pageParam } from "~server/http/page-param";
-import { libraryTypes, type LibraryType } from "~server/library/schema";
+import { libraryTypes, type LibraryType } from "~server/library/values";
 import { posterCard } from "~server/media/poster-card";
 import { getDb } from "~server/runtime-env";
 

@@ -15,7 +15,7 @@ import { requireUser } from "~server/auth/require";
 import { listOwnLists } from "~server/db/lists";
 import { mergePrivateHeaders } from "~server/http/cache";
 import { asListId } from "~server/lists/actions";
-import { asListNotice, maxLists } from "~server/lists/schema";
+import { asListNotice, maxLists } from "~server/lists/values";
 import { getClerkKeys, getDb } from "~server/runtime-env";
 
 export async function loader(args: Route.LoaderArgs) {

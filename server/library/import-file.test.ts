@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  maxImportBytes,
   matchEntrySchema,
-  maxImportEntries,
   normalizeImported,
   parseImportFile,
   type ImportEntry,
 } from "./import-file";
+import { maxImportBytes, maxImportEntries } from "./import-limits";
 
 const entry = (overrides: Record<string, unknown> = {}) => ({
   title: "Interestelar",

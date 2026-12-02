@@ -12,8 +12,8 @@ import {
   moveItemSchema,
   noteItemSchema,
   removeItemSchema,
-  type ListItemError,
 } from "./schema";
+import { type ListItemError } from "./values";
 
 /**
  * What a form of the titles inside a list (SAG-113) does. Like `actions.ts`, the person is the one of

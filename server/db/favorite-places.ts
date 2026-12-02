@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 
 import type { SqlExecutor } from "./clerk-sync";
-import { pinnedFavoritesLimit } from "../library/schema";
+import { pinnedFavoritesLimit } from "../library/values";
 import { adultShownSql, localizedTitleSql } from "./titles";
 import type { Locale } from "../providers/types";
 

@@ -6,7 +6,7 @@ import {
   contactRetentionDays,
   dailyMemberCap,
   dailyVisitorCap,
-} from "../server/account/contact-schema";
+} from "../server/account/contact-values";
 import {
   createContactMessage,
   deleteContactMessage,

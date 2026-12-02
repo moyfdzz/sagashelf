@@ -9,7 +9,7 @@ import { ClerkSession } from "~/components/ClerkSession";
 import { StatusRegion } from "~/components/StatusRegion";
 import { MessageCard } from "~/components/contact/MessageCard";
 import { getInstance } from "~/middleware/i18next";
-import { isContactKind } from "~server/account/contact-schema";
+import { isContactKind } from "~server/account/contact-values";
 import { readAdminWrite } from "~server/auth/admin-write";
 import { requireRole } from "~server/auth/require";
 import { listContactMessages } from "~server/db/contact-messages";

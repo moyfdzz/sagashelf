@@ -17,7 +17,7 @@ import { linkClass, smallButtonClass, tabClass } from "~/lib/ui";
 import { getInstance, localeOf } from "~/middleware/i18next";
 import { getOptionalUser, getOptionalUserQuietly } from "~server/auth/require";
 import { getEntryStatuses } from "~server/db/library";
-import type { LibraryStatus } from "~server/library/schema";
+import type { LibraryStatus } from "~server/library/values";
 import { getBookFallback, getMediaProviders } from "~server/runtime-env";
 import { getDb, getSearchCache, getSearchLimiter } from "~server/runtime-env";
 import { searchLocal } from "~server/db/search-local";
@@ -25,7 +25,7 @@ import { rateLimit } from "~server/rate-limit";
 import {
   queryMaxLength,
   queryMinLength,
-  searchTypeSchema,
+  searchTypeOf,
   searchTypes,
   type SearchType,
 } from "~server/search/normalize";
@@ -44,10 +44,7 @@ export async function loader(args: Route.LoaderArgs) {
   const url = new URL(request.url);
   const q = (url.searchParams.get("q") ?? "").trim();
   // A type that is not one of ours means "all".
-  const typeResult = searchTypeSchema.safeParse(url.searchParams.get("type"));
-  const type: SearchType | undefined = typeResult.success
-    ? typeResult.data
-    : undefined;
+  const type = searchTypeOf(url.searchParams.get("type"));
   // The session is read first: a suspended or banned person is sent to the page that says why on the
   // empty page too, not only after a search (SAG-150). The suggestions of the search box are read in
   // the background, where a redirect would only break the box, so there a restricted person is

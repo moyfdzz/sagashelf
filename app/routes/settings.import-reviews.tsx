@@ -16,12 +16,14 @@ import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 import { rateLimit } from "~server/rate-limit";
 import {
-  maxReviewImportBytes,
-  maxReviewsPerImport,
   parseReviewFile,
   type ReviewParseError,
   type SkippedReview,
 } from "~server/reviews/import-file";
+import {
+  maxReviewImportBytes,
+  maxReviewsPerImport,
+} from "~server/reviews/import-limits";
 import { previewReviewImport, runReviewImport } from "~server/reviews/import";
 import { getClerkKeys, getDb, getWriteLimiter } from "~server/runtime-env";
 

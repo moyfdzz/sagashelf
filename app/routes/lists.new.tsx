@@ -21,7 +21,7 @@ import {
   maxLists,
   maxListsFormBytes,
   maxListTitle,
-} from "~server/lists/schema";
+} from "~server/lists/values";
 import { rateLimit } from "~server/rate-limit";
 import { getClerkKeys, getDb, getWriteLimiter } from "~server/runtime-env";
 

@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { SqlExecutor } from "./clerk-sync";
 import { sectionOrderSql, sectionsOfEntrySql } from "./favorites";
 import { adultShownSql, localizedTitleSql, titleShownSql } from "./titles";
-import { libraryTypes, type LibraryType } from "../library/schema";
+import { libraryTypes, type LibraryType } from "../library/values";
 import type { Locale } from "../providers/types";
 import {
   visibleLevels,

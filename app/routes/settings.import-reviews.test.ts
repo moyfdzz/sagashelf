@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Route } from "./+types/settings.import-reviews";
 import { action, headers, loader } from "./settings.import-reviews";
-import { maxReviewImportBytes } from "~server/reviews/import-file";
+import { maxReviewImportBytes } from "~server/reviews/import-limits";
 
 const mocks = vi.hoisted(() => ({
   requireUser: vi.fn(),

@@ -36,7 +36,7 @@ import {
   reviewModerationNotice,
   warningNotice,
   warningType,
-} from "~server/account/report-schema";
+} from "~server/account/report-values";
 import {
   reviewRemovedType,
   reviewSpoilerType,
@@ -45,7 +45,7 @@ import { reportCreatedType } from "~server/db/reports";
 import {
   contactCreatedType,
   contactNotice,
-} from "~server/account/contact-schema";
+} from "~server/account/contact-values";
 import {
   importFinishedNotice,
   importFinishedType,

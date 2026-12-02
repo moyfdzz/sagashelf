@@ -1,4 +1,4 @@
-import type { LibraryStatus } from "./schema";
+import type { LibraryStatus } from "./values";
 
 /**
  * Reads a Simkl JSON backup (`SimklBackup.json`: the lists `shows`, `anime` and `movies`) and turns

@@ -20,7 +20,7 @@ import { RestrictedAccounts } from "~/components/moderation/RestrictedAccounts";
 import { useFormatters } from "~/lib/format";
 import { linkClass } from "~/lib/ui";
 import { getInstance, localeOf } from "~/middleware/i18next";
-import { isReportReason, reasonsOf } from "~server/account/report-schema";
+import { isReportReason, reasonsOf } from "~server/account/report-values";
 import { readAdminWrite } from "~server/auth/admin-write";
 import { requireRole } from "~server/auth/require";
 import {

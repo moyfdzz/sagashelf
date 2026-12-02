@@ -15,7 +15,7 @@ People can upload a profile picture (ADR-037), and the automatic check makes mis
 
 **Rules.** The community rules forbid any sexual content and say that content that sexualizes minors is not tolerated, including drawings, anime and AI images.
 
-**What can be reported.** From a profile, with a session, a person can report the picture or the person, each with a category and a reason. The categories are in `server/account/report-schema.ts`. The reason is required only for "Other". A person can report whoever's card they may see, and never themselves. Anything else answers the same 404 as a profile that does not exist. The address of the picture comes from the server, never from the form.
+**What can be reported.** From a profile, with a session, a person can report the picture or the person, each with a category and a reason. The categories are in `server/account/report-values.ts`. The reason is required only for "Other". A person can report whoever's card they may see, and never themselves. Anything else answers the same 404 as a profile that does not exist. The address of the picture comes from the server, never from the form.
 
 **What the reporter can do afterwards.** The link becomes "You already reported this picture" or "...this user", which only the reporter sees. A report of a picture belongs to that picture, so a new picture can be reported. A report can be cancelled while its status is `open`. It is marked with `cancelled_at` and never deleted, and the person can report again. A report cannot be edited: it records what was said, and cancelling and sending another corrects it.
 

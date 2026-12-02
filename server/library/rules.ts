@@ -1,10 +1,6 @@
-import { progressUnitsFor } from "./schema";
-import type {
-  LibraryStatus,
-  ProgressUnit,
-  SaveInput,
-  Visibility,
-} from "./schema";
+import { progressUnitsFor } from "./values";
+import type { SaveInput } from "./schema";
+import type { LibraryStatus, ProgressUnit, Visibility } from "./values";
 
 /** What the library keeps for one title, in the shape the rules work on. */
 export type EntryState = {

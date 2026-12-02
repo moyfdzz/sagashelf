@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import { profileUpdateSchema, usernameSchema } from "./profile-schema";
 import {
   bioMaxLength,
   displayNameMaxLength,
-  profileUpdateSchema,
   usernameMaxLength,
   usernameMinLength,
-  usernameSchema,
   usernameShape,
-} from "./profile-schema";
+} from "./profile-values";
 
 const parse = (input: unknown) => profileUpdateSchema.safeParse(input);
 

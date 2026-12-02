@@ -155,6 +155,23 @@ if (largestCss > budgets.cssKb) {
   failures.push(`CSS: ${largestCss.toFixed(1)} KB, over ${budgets.cssKb} KB`);
 }
 
+// Zod validates on the server only: no page reads a form with it in the browser, and it weighed
+// 24 KB gzipped on twelve pages (SAG-314). It comes back when a page imports a value from a file
+// that also builds a schema at module level, since the bundler keeps a call it cannot prove free
+// of side effects. The names of its classes stay as text after minifying (`ZodError`, `$ZodType`).
+const zodName = /[`"']\$?Zod[A-Z]\w*[`"']/;
+const withZod = clientAssets.filter(
+  (name) =>
+    name.endsWith(".js") &&
+    zodName.test(readFileSync(join(clientDir, "assets", name), "utf8")),
+);
+for (const name of withZod) {
+  failures.push(
+    `${name} holds Zod: a page imports a value from a file that builds a schema. Move the value to a file without Zod (the \`values.ts\` next to \`schema.ts\`, SAG-314)`,
+  );
+}
+if (withZod.length === 0) console.log("No Zod in the browser.");
+
 if (failures.length > 0) {
   console.error(`\n${failures.length} budget problem(s):`);
   for (const failure of failures) console.error(`- ${failure}`);

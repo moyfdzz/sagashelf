@@ -14,15 +14,15 @@ import {
 } from "./titles";
 import type { Locale } from "../providers/types";
 import type { EntryState, SeasonCount } from "../library/rules";
+import { type LibraryQuery } from "../library/schema";
 import {
   librarySections,
   pageSize,
-  type LibraryQuery,
   type LibrarySectionKey,
   type LibraryStatus,
   type LibraryType,
   type Visibility,
-} from "../library/schema";
+} from "../library/values";
 import { maxViewings } from "./viewings";
 
 // Neon (HTTP) and `pg` both answer a raw statement with `{ rows }`; the type of the shared

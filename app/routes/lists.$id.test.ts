@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { maxListsFormBytes } from "~server/lists/schema";
+import { maxListsFormBytes } from "~server/lists/values";
 import { contentLengthOf, emoji } from "~server/testing/form-size";
 import type { Route } from "./+types/lists.$id";
 import { action, loader } from "./lists.$id";

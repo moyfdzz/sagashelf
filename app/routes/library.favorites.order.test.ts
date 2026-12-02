@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Route } from "./+types/library.favorites.order";
 import { action, loader } from "./library.favorites.order";
 import { resources } from "~/locales";
-import { pinnedFavoritesLimit } from "~server/library/schema";
+import { pinnedFavoritesLimit } from "~server/library/values";
 
 /** The page that orders the pinned favorites (SAG-275): what it reads and what its forms do. */
 

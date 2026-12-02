@@ -6,7 +6,7 @@ import { noindexMeta } from "~/lib/meta";
 import { BackLink } from "~/components/BackLink";
 import { linkClass, secondaryLinkClass } from "~/lib/ui";
 import { getInstance, getLocale } from "~/middleware/i18next";
-import { usernameShape } from "~server/account/profile-schema";
+import { usernameShape } from "~server/account/profile-values";
 import { getOptionalUser } from "~server/auth/require";
 import { findViewableProfile } from "~server/db/profile-lookup";
 import { getViewableList, listViewableItems } from "~server/db/profile-lists";

@@ -23,12 +23,14 @@ import { maxPage } from "~server/db/people-lists";
 import { pageParam } from "~server/http/page-param";
 import { previewImport, runImport } from "~server/library/import";
 import {
-  maxImportBytes,
-  maxImportEntries,
   parseImportFile,
   type ParseError,
   type Skipped,
 } from "~server/library/import-file";
+import {
+  maxImportBytes,
+  maxImportEntries,
+} from "~server/library/import-limits";
 import { titleFetchesPerDay } from "~server/db/title-budget";
 import { rateLimit } from "~server/rate-limit";
 import {

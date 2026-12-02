@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { usernameShape } from "../account/profile-schema";
+import { usernameShape } from "../account/profile-values";
 import {
   cleanLongText,
   countCharacters,

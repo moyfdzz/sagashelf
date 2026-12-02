@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import type { MediaKind } from "../providers/types";
 
 export const queryMinLength = 2;
@@ -142,7 +140,13 @@ export function localQueryForms(query: string): string[] {
   return [...new Set(forms)].filter((form) => form !== "");
 }
 
-export const searchTypeSchema = z.enum(searchTypes);
+/**
+ * The search type a text names, or undefined for anything else ("all"). Plain code, not a Zod
+ * schema: the search page imports this file, and a schema built here would put Zod in its
+ * JavaScript (SAG-314).
+ */
+export const searchTypeOf = (value: string | null): SearchType | undefined =>
+  searchTypes.find((type) => type === value);
 
 /**
  * Trigram similarity between 0 and 1, the same idea as `pg_trgm`: the share of three-letter

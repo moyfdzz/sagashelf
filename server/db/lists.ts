@@ -4,7 +4,7 @@ import {
   maxLists,
   type ListFields,
   type ListVisibility,
-} from "../lists/schema";
+} from "../lists/values";
 import type { SqlExecutor } from "./clerk-sync";
 import { asDate } from "./dates";
 import { adultShownSql } from "./titles";

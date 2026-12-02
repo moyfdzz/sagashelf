@@ -29,7 +29,7 @@ import {
   maxListItems,
   maxListsFormBytes,
   maxListTitle,
-} from "~server/lists/schema";
+} from "~server/lists/values";
 import { listTitleView } from "~server/lists/title-view";
 import { rateLimit } from "~server/rate-limit";
 import { getClerkKeys, getDb, getWriteLimiter } from "~server/runtime-env";

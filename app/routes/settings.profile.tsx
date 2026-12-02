@@ -22,11 +22,11 @@ import {
   linkClass,
 } from "~/lib/ui";
 import { getInstance, localeCookie } from "~/middleware/i18next";
+import { profileUpdateSchema } from "~server/account/profile-schema";
 import {
   bioMaxLength,
   displayNameMaxLength,
-  profileUpdateSchema,
-} from "~server/account/profile-schema";
+} from "~server/account/profile-values";
 import { timeZoneNames } from "~server/account/time-zone";
 import { usernameAvailableAt } from "~server/account/username-schema";
 import { requireUser } from "~server/auth/require";

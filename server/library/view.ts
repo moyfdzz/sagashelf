@@ -3,7 +3,7 @@ import {
   libraryViewCookie,
   libraryViews,
   type LibraryView,
-} from "./schema";
+} from "./values";
 
 /** The way the person drew the library the last time, from the Cookie header. */
 export function readViewCookie(request: Request): LibraryView | undefined {

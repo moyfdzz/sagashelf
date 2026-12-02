@@ -8,14 +8,14 @@ import { BackLink } from "~/components/BackLink";
 import { StatusRegion } from "~/components/StatusRegion";
 import { dangerButtonClass, inputClass, primaryButtonClass } from "~/lib/ui";
 import { getInstance, localeOf } from "~/middleware/i18next";
+import { reviewReportFormSchema } from "~server/account/report-schema";
 import {
   canCancelReport,
   maxReportDetails,
   maxReportFormBytes,
   reasonsOf,
-  reviewReportFormSchema,
   type ReportReason,
-} from "~server/account/report-schema";
+} from "~server/account/report-values";
 import { requireUser } from "~server/auth/require";
 import { cancelReport, createReport } from "~server/db/reports";
 import {

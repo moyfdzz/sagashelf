@@ -2,13 +2,16 @@ import { z } from "zod";
 
 import { reservedUsernames } from "../auth/clerk-user";
 import { cleanLine, cleanLongText, countCharacters } from "../http/form-text";
+import {
+  bioMaxLength,
+  displayNameMaxLength,
+  usernameMaxLength,
+  usernameMinLength,
+} from "./profile-values";
 import { canonicalTimeZone, isTimeZone } from "./time-zone";
 
-// The limits match the `users` table (bio <= 500 characters, username 3 to 30, two languages).
-export const displayNameMaxLength = 50;
-export const bioMaxLength = 500;
-export const usernameMinLength = 3;
-export const usernameMaxLength = 30;
+// The schemas of the profile forms, for the actions only: the limits and the shape of a username
+// are in `profile-values.ts`, without Zod, so the pages do not carry it (SAG-314).
 
 /** A name to show: one line, spaces collapsed, no control characters. Empty means "none". */
 const displayName = z
@@ -68,13 +71,6 @@ export const usernameSchema = z
   .refine((value) => !reservedUsernames.has(value.toLowerCase()), {
     message: "username_reserved",
   });
-
-/**
- * Whether a path segment has the shape of a username: a length the rules allow and no space or
- * character that would break a path. The database decides if the name exists; this only keeps a
- * path that cannot be one from reaching it (SAG-119, one copy for every page of a profile).
- */
-export const usernameShape = /^[^\s/?#%\\]{3,30}$/;
 
 /**
  * What the profile form may change. `strict` makes any other key an error, so a request that

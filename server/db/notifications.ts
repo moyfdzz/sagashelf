@@ -2,7 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 
 import type { SqlExecutor } from "./clerk-sync";
 import { asDate } from "./dates";
-import { contactCreatedType } from "../account/contact-schema";
+import { contactCreatedType } from "../account/contact-values";
 import { followNoticeTypes } from "../social/follow-notice";
 import { likeReceivedType, type LikeFacts } from "../social/like-notice";
 import type { Locale } from "../providers/types";

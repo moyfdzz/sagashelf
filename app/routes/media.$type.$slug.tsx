@@ -34,7 +34,7 @@ import { importMedia, isMissingLanguage, isStale } from "~server/media/import";
 import { buildJsonLd, shortDescription } from "~server/media/json-ld";
 import { groupRelated } from "~server/media/related";
 import { idFromSlug, isMediaKind, mediaPath } from "~server/media/slug";
-import { entryBackPath } from "~server/library/path";
+import { entryBackPath } from "~server/library/back";
 import { searchBackPath } from "~server/search/path";
 import { getDb, getMediaProviders, runInBackground } from "~server/runtime-env";
 import { pickTitle } from "~server/db/titles";

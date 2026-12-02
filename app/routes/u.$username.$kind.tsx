@@ -14,7 +14,7 @@ import { findViewableProfile } from "~server/db/profile-lookup";
 import { getDb } from "~server/runtime-env";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { pageParam } from "~server/http/page-param";
-import { usernameShape } from "~server/account/profile-schema";
+import { usernameShape } from "~server/account/profile-values";
 
 const kinds = ["followers", "following", "friends"] as const;
 type Kind = (typeof kinds)[number];

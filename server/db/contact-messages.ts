@@ -6,7 +6,7 @@ import {
   dailyMemberCap,
   dailyVisitorCap,
   type ContactKind,
-} from "../account/contact-schema";
+} from "../account/contact-values";
 import type { SqlExecutor } from "./clerk-sync";
 import { asDate } from "./dates";
 
