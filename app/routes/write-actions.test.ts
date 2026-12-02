@@ -30,6 +30,8 @@ vi.mock("~server/auth/require", () => ({
   requireUser: mocks.requireUser,
   requireRole: mocks.requireRole,
   getOptionalUser: mocks.getOptionalUser,
+  // The language switch reads the session quietly (SAG-215); a visitor here.
+  getOptionalUserQuietly: async () => null,
 }));
 vi.mock("@clerk/react-router/server", () => ({ getAuth: mocks.getAuth }));
 vi.mock("~server/runtime-env", () => ({

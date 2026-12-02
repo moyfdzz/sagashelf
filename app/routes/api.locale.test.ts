@@ -10,11 +10,30 @@ const limiter = vi.hoisted(() => ({
     async () => ({ success: true }),
   ),
 }));
-vi.mock("~server/runtime-env", () => ({ getWriteLimiter: () => limiter }));
+const account = vi.hoisted(() => ({
+  db: { name: "the database" },
+  getOptionalUserQuietly: vi.fn(),
+  setLocale: vi.fn(),
+  logUnhandled: vi.fn(),
+}));
+vi.mock("~server/runtime-env", () => ({
+  getWriteLimiter: () => limiter,
+  getDb: async () => account.db,
+}));
+vi.mock("~server/auth/require", () => ({
+  getOptionalUserQuietly: account.getOptionalUserQuietly,
+}));
+vi.mock("~server/db/profile", () => ({ setLocale: account.setLocale }));
+vi.mock("~server/http/error-log", () => ({
+  logUnhandled: account.logUnhandled,
+}));
 
 beforeEach(() => {
   limiter.limit.mockClear();
   limiter.limit.mockResolvedValue({ success: true });
+  account.getOptionalUserQuietly.mockReset().mockResolvedValue(null);
+  account.setLocale.mockReset().mockResolvedValue(true);
+  account.logUnhandled.mockReset();
 });
 
 function post(fields: Record<string, string>, origin = "http://localhost") {
@@ -117,6 +136,68 @@ describe("POST /api/locale", () => {
     expect(response.headers.get("Location")).toBe("/");
     const cookie = response.headers.get("Set-Cookie") ?? "";
     expect(await localeCookie.parse(cookie)).toBe("es");
+  });
+});
+
+describe("the language of the account (SAG-215)", () => {
+  it("saves it for a signed-in person, and still sets the cookie", async () => {
+    account.getOptionalUserQuietly.mockResolvedValue({ id: "user-1" });
+
+    const response = await post({ locale: "en", redirectTo: "/library" });
+
+    expect(account.setLocale).toHaveBeenCalledExactlyOnceWith(
+      account.db,
+      "user-1",
+      "en",
+    );
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Location")).toBe("/library");
+    const cookie = response.headers.get("Set-Cookie") ?? "";
+    expect(await localeCookie.parse(cookie)).toBe("en");
+  });
+
+  it("writes nothing for a visitor, or for a suspended person read as one", async () => {
+    const response = await post({ locale: "en", redirectTo: "/" });
+
+    expect(account.getOptionalUserQuietly).toHaveBeenCalledOnce();
+    expect(account.setLocale).not.toHaveBeenCalled();
+    expect(response.status).toBe(303);
+  });
+
+  it.each([
+    [
+      "the session",
+      () => account.getOptionalUserQuietly.mockRejectedValue(new Error("down")),
+    ],
+    [
+      "the database",
+      () => {
+        account.getOptionalUserQuietly.mockResolvedValue({ id: "user-1" });
+        account.setLocale.mockRejectedValue(new Error("down"));
+      },
+    ],
+  ])(
+    "still changes the page's language when %s fails, and logs it",
+    async (_, fail) => {
+      fail();
+
+      const response = await post({ locale: "en", redirectTo: "/" });
+
+      expect(response.status).toBe(303);
+      const cookie = response.headers.get("Set-Cookie") ?? "";
+      expect(await localeCookie.parse(cookie)).toBe("en");
+      expect(account.logUnhandled).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("reads no session for a refused request", async () => {
+    await post({ locale: "fr", redirectTo: "/" });
+    await post({ locale: "en", redirectTo: "/" }, "https://evil.example");
+    limiter.limit.mockResolvedValue({ success: false });
+    await post({ locale: "en", redirectTo: "/" });
+
+    expect(account.getOptionalUserQuietly).not.toHaveBeenCalled();
+    expect(account.setLocale).not.toHaveBeenCalled();
   });
 });
 

@@ -3,7 +3,7 @@
 - **Status:** Accepted. The fixed UTC time zone of the formats is superseded by [ADR-068](068-viewer-time-zone.md), and "URLs do not change" by [ADR-075](075-one-address-per-language.md); the rest stands.
 - **Date:** 2026-10-20
 - **Implementation:** Done (SAG-8). The profile language is set in the settings page (SAG-12); titles and synopses are kept per language (SAG-47, ADR-016).
-- **Tickets:** SAG-8, SAG-12, SAG-31
+- **Tickets:** SAG-8, SAG-12, SAG-31, SAG-215
 
 ## Context
 
@@ -17,7 +17,7 @@ Adding a language later is expensive, and adding it at the start is cheap. The a
 - **Library:** `remix-i18next` 8 with `i18next` and `react-i18next`. The server renders with the same i18next instance the middleware created, and the browser hydrates with the language the server wrote in `<html lang>`.
 - **Messages:** `app/locales/es.json` is the source of truth and `en.json` must have exactly the same keys. Keys are typed, so an unknown key fails `npm run typecheck`. A test fails if a key, a `{{placeholder}}` or a language is missing or empty.
 - **No hard-coded UI text.** An ESLint rule rejects literal text in components, including `aria-label`, `placeholder`, `alt` and `title`.
-- **Selector:** a plain form in the header (no JavaScript needed) that posts to `/api/locale`. The route validates the language with Zod, accepts redirects only to paths inside the site, rejects requests from another origin, saves the cookie (one year, `SameSite=Lax`, `HttpOnly`, a preference cookie and not analytics), and returns to the same page. Changing the language reloads the page on purpose, so the server and the browser always agree.
+- **Selector:** a plain form in the header (no JavaScript needed) that posts to `/api/locale`. The route validates the language with Zod, accepts redirects only to paths inside the site, rejects requests from another origin, saves the cookie (one year, `SameSite=Lax`, `HttpOnly`, a preference cookie and not analytics), and returns to the same page. Changing the language reloads the page on purpose, so the server and the browser always agree. **Since 2026-12-02 (SAG-215):** for a signed-in person it also saves the language of the account (`users.locale`), which the episode alerts and the Discord messages use, so the switch and the field of the profile always agree. A visitor and a suspended or banned person only get the cookie, and a failure of the session or the database is logged without stopping the change of language. A session the server cannot read (a token that ran out on a page left open) is also a visitor, so then only the cookie changes and the profile field still decides the alerts.
 - **Formats:** dates, numbers and relative times go through `Intl` helpers in `app/lib/format.ts`, with a fixed UTC time zone so the server and the browser print the same text while hydrating. **Superseded by ADR-068 (SAG-281):** calendar days stay in UTC; moments are written in the zone of the person.
 - **Caching:** HTML responses send `Vary: Cookie, Accept-Language`, so a shared cache keeps one copy per language.
 

@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 import type { ProfileUpdate } from "../account/profile-schema";
@@ -90,4 +90,22 @@ export async function updateProfile(
     .where(isActive(userId))
     .returning(profileColumns);
   return row ? asProfile(row) : null;
+}
+
+/**
+ * Saves the language that the header switch chose as the language of the account, the one of the
+ * episode alerts and the Discord messages (SAG-215). Only an active account, and only when the
+ * language changes, so a click on the language already chosen writes nothing. True when it changed.
+ */
+export async function setLocale(
+  db: ProfileDb,
+  userId: string,
+  locale: Profile["locale"],
+): Promise<boolean> {
+  const rows = await db
+    .update(users)
+    .set({ locale })
+    .where(and(isActive(userId), ne(users.locale, locale)))
+    .returning({ id: users.id });
+  return rows.length > 0;
 }
