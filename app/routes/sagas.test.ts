@@ -131,12 +131,29 @@ describe("the loader of the list of sagas (SAG-245)", () => {
   it("points the canonical address at the list, whatever was searched, in its language (SAG-311)", async () => {
     mocks.locale = "en";
     const data = await call("/sagas?q=naruto");
+    const tags = meta({ loaderData: data } as unknown as Route.MetaArgs);
 
-    expect(
-      meta({ loaderData: data } as unknown as Route.MetaArgs),
-    ).toContainEqual({
+    expect(tags).toContainEqual({
       tagName: "link",
       rel: "canonical",
+      href: "https://sagashelf.app/sagas",
+    });
+    expect(tags).toContainEqual({
+      tagName: "link",
+      rel: "alternate",
+      hrefLang: "es",
+      href: "https://sagashelf.app/es/sagas",
+    });
+    expect(tags).toContainEqual({
+      tagName: "link",
+      rel: "alternate",
+      hrefLang: "en",
+      href: "https://sagashelf.app/sagas",
+    });
+    expect(tags).toContainEqual({
+      tagName: "link",
+      rel: "alternate",
+      hrefLang: "x-default",
       href: "https://sagashelf.app/sagas",
     });
   });

@@ -11,7 +11,7 @@ import { signInPath } from "~server/auth/sign-in-url";
 import { getSagaBySlug, getSagaProgress } from "~server/db/sagas";
 import { getDb } from "~server/runtime-env";
 import { absoluteUrl } from "~server/host";
-import { sagaPath } from "~server/locale-path";
+import { pageAddresses, sagaPath } from "~server/locale-path";
 import { imageSrc } from "~server/images/sources";
 import { sagaJsonLd } from "~server/seo/json-ld";
 import {
@@ -67,7 +67,10 @@ export async function loader(args: Route.LoaderArgs) {
 
   const { t } = getInstance(context);
   const title = saga.titles[locale] || saga.title;
-  const canonicalUrl = absoluteUrl(sagaPath(saga.slug, locale));
+  const { canonicalUrl, languageUrls } = pageAddresses(
+    (other) => sagaPath(saga.slug, other),
+    locale,
+  );
   const description = t("saga.description", { count: ordered.length, title });
   // The card of a shared link shows the cover of the first work, through our image proxy.
   const cover = imageSrc(sagaCover(saga.members), "w500");
@@ -80,6 +83,7 @@ export async function loader(args: Route.LoaderArgs) {
     pageTitle: t("app.pageTitle", { title }),
     description,
     canonicalUrl,
+    languageUrls,
     shareImageUrl,
     jsonLd: sagaJsonLd({
       name: title,
@@ -123,6 +127,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
       title: loaderData.title,
       description: loaderData.description,
       canonicalUrl: loaderData.canonicalUrl,
+      languageUrls: loaderData.languageUrls,
       imageUrl: loaderData.shareImageUrl,
     }),
     // A data block, not a script that runs, so the page's CSP does not need to allow it.

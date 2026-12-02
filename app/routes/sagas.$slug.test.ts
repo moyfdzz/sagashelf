@@ -219,6 +219,24 @@ describe("the saga page loader (SAG-25)", () => {
       property: "og:url",
       content: "https://sagashelf.app/es/sagas/attack-on-titan",
     });
+    expect(tags).toContainEqual({
+      tagName: "link",
+      rel: "alternate",
+      hrefLang: "es",
+      href: "https://sagashelf.app/es/sagas/attack-on-titan",
+    });
+    expect(tags).toContainEqual({
+      tagName: "link",
+      rel: "alternate",
+      hrefLang: "en",
+      href: "https://sagashelf.app/sagas/attack-on-titan",
+    });
+    expect(tags).toContainEqual({
+      tagName: "link",
+      rel: "alternate",
+      hrefLang: "x-default",
+      href: "https://sagashelf.app/sagas/attack-on-titan",
+    });
     expect(tags.some((tag) => "title" in tag && tag.title)).toBe(true);
     expect(
       tags.some((tag) => "name" in tag && tag.name === "description"),

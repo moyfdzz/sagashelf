@@ -5,11 +5,12 @@ import { PosterGrid, type PosterGridEntry } from "~/components/PosterGrid";
 import { TrendingFilters } from "~/components/trending/TrendingFilters";
 import { useFormatters } from "~/lib/format";
 import { getInstance, getLocale } from "~/middleware/i18next";
+import { languageAlternates } from "~/lib/meta";
 import type { Route } from "./+types/trending";
 import { minPeople, type FavoriteTitle } from "~server/db/site-favorites";
 import type { Locale, MediaKind } from "~server/providers/types";
 import { privateRouteHeaders } from "~server/http/cache";
-import { absoluteUrl } from "~server/host";
+import { pageAddresses } from "~server/locale-path";
 import { imageSrc } from "~server/images/sources";
 import { mediaPath, openPath } from "~server/media/slug";
 import {
@@ -56,7 +57,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     pageTitle: t("app.pageTitle", { title: t("trending.title") }),
     description: t("trending.description"),
     // A made-up value in the address shows the usual page, and this points search engines at it.
-    canonicalUrl: absoluteUrl(trendingPath(view, locale)),
+    ...pageAddresses((other) => trendingPath(view, other), locale),
     view,
     pastYears: pastYears(now),
     minPeople,
@@ -94,6 +95,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { title: loaderData.pageTitle },
     { name: "description", content: loaderData.description },
     { tagName: "link", rel: "canonical", href: loaderData.canonicalUrl },
+    ...languageAlternates(loaderData.languageUrls),
   ];
 }
 

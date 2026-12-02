@@ -9,10 +9,14 @@ describe("shareMeta (SAG-236)", () => {
     pageTitle: "Dune | SagaShelf",
     title: "Dune",
     description: "Una saga en 3 obras.",
-    canonicalUrl: "https://sagashelf.app/sagas/dune",
+    canonicalUrl: "https://sagashelf.app/es/sagas/dune",
+    languageUrls: {
+      en: "https://sagashelf.app/sagas/dune",
+      es: "https://sagashelf.app/es/sagas/dune",
+    },
   };
 
-  it("gives the title, the description, the canonical address and a small card without a picture", () => {
+  it("gives the title, the description, the canonical address, the other languages and a small card without a picture", () => {
     expect(shareMeta(card)).toEqual([
       { title: "Dune | SagaShelf" },
       { name: "description", content: "Una saga en 3 obras." },
@@ -20,11 +24,30 @@ describe("shareMeta (SAG-236)", () => {
       {
         tagName: "link",
         rel: "canonical",
+        href: "https://sagashelf.app/es/sagas/dune",
+      },
+      // Each version names every language, itself included; x-default is the English one (SAG-311).
+      {
+        tagName: "link",
+        rel: "alternate",
+        hrefLang: "es",
+        href: "https://sagashelf.app/es/sagas/dune",
+      },
+      {
+        tagName: "link",
+        rel: "alternate",
+        hrefLang: "en",
+        href: "https://sagashelf.app/sagas/dune",
+      },
+      {
+        tagName: "link",
+        rel: "alternate",
+        hrefLang: "x-default",
         href: "https://sagashelf.app/sagas/dune",
       },
       { property: "og:type", content: "website" },
       { property: "og:title", content: "Dune" },
-      { property: "og:url", content: "https://sagashelf.app/sagas/dune" },
+      { property: "og:url", content: "https://sagashelf.app/es/sagas/dune" },
       { name: "twitter:card", content: "summary" },
     ]);
   });

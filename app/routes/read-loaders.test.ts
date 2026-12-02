@@ -133,6 +133,9 @@ const rows: Row[] = [
   row("sagas.tsx", "public", "/sagas"),
   row("trending.tsx", "public", "/trending"),
   row("sitemap.xml.ts", "public", "/sitemap.xml"),
+  row("sitemap.$part.ts", "public", "/sitemap/pages.xml", {
+    part: "pages.xml",
+  }),
   row("privacy.tsx", "public", "/privacy"),
   row("terms.tsx", "public", "/terms"),
   row("sign-in.tsx", "public", "/sign-in"),

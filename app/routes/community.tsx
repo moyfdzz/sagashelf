@@ -8,8 +8,7 @@ import type { Route } from "./+types/community";
 import { LegalList, LegalPage, LegalSection } from "~/components/LegalPage";
 import { contactEmail } from "~/lib/legal";
 import { getInstance, localeOf } from "~/middleware/i18next";
-import { absoluteUrl } from "~server/host";
-import { inLanguage } from "~server/locale-path";
+import { inLanguage, pageAddresses } from "~server/locale-path";
 
 export function loader({ context }: Route.LoaderArgs) {
   const { t } = getInstance(context);
@@ -18,7 +17,10 @@ export function loader({ context }: Route.LoaderArgs) {
     pageTitle: t("app.pageTitle", { title }),
     title,
     description: t("community.description"),
-    canonicalUrl: absoluteUrl(inLanguage("/community", localeOf(context))),
+    ...pageAddresses(
+      (locale) => inLanguage("/community", locale),
+      localeOf(context),
+    ),
   };
 }
 

@@ -39,5 +39,5 @@ Google's page on locale-adaptive pages (read on 2026-12-01, https://developers.g
 - One canonical address per page, whatever host or language served it; the duplicates through `www.` and the previews are gone.
 - Search engines learn every title and saga page from the sitemap, not only by following links.
 - English searches land on Spanish pages until SAG-311.
-- The sitemap grows with the catalog. When the titles near the cut, split it into a sitemap index (a ticket then).
+- The sitemap grows with the catalog. When the titles near the cut, split it into a sitemap index (a ticket then). Done with both languages by [ADR-075](075-one-address-per-language.md) (SAG-311): there is no cut now.
 - The owner verifies the domain in Google Search Console and sends the sitemap; that is not code.

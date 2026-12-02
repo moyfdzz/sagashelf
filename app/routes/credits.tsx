@@ -8,8 +8,7 @@ import { textLinkClass } from "~/lib/ui";
 import type { Route } from "./+types/credits";
 import { LegalPage, LegalSection } from "~/components/LegalPage";
 import { getInstance, localeOf } from "~/middleware/i18next";
-import { absoluteUrl } from "~server/host";
-import { inLanguage } from "~server/locale-path";
+import { inLanguage, pageAddresses } from "~server/locale-path";
 
 export function loader({ context }: Route.LoaderArgs) {
   const { t } = getInstance(context);
@@ -18,7 +17,10 @@ export function loader({ context }: Route.LoaderArgs) {
     pageTitle: t("app.pageTitle", { title }),
     title,
     description: t("credits.description"),
-    canonicalUrl: absoluteUrl(inLanguage("/credits", localeOf(context))),
+    ...pageAddresses(
+      (locale) => inLanguage("/credits", locale),
+      localeOf(context),
+    ),
   };
 }
 

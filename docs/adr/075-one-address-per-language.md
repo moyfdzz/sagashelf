@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
-- **Implementation:** Partial (SAG-311). First PR: the addresses, the language read from them, the links, the language switch, the home that follows the person, and a canonical address per language. Second PR: `hreflang`, and the sitemap with both languages as a sitemap index.
+- **Implementation:** Done (SAG-311), in two PRs: the addresses, the language read from them, the links, the language switch, the home that follows the person, and a canonical address per language (#327); `hreflang` on every public page and the sitemap of both languages as a sitemap index (the second).
 - **Tickets:** SAG-311
 - **Supersedes:** the address part of [ADR-008](008-i18n-spanish-default.md) ("URLs do not change") and the "one address per title: the Spanish one" part of [ADR-074](074-search-engines-one-address.md). The slug that follows the language of the visit ([ADR-017](017-media-pages-and-image-proxy.md)) now follows the language of the address.
 - **Related:** [ADR-008](008-i18n-spanish-default.md), [ADR-017](017-media-pages-and-image-proxy.md), [ADR-074](074-search-engines-one-address.md)
@@ -36,7 +36,9 @@ Google's pages, read on 2026-12-02 (no date of change shown):
 
 **Canonical addresses.** Each language of each public page names itself (on the apex domain, [ADR-074](074-search-engines-one-address.md)), never the other language: the two are translations, not duplicates.
 
-**Sitemap and `hreflang` (second PR).** Every public page gets `rel="alternate" hreflang` for `es`, `en` and `x-default` (the English address), each version listing both. The sitemap lists both languages with `xhtml:link` alternates and becomes a sitemap index, since two addresses per title would pass the 50,000 addresses of one file. Until that PR, the sitemap lists the English addresses only.
+**`hreflang`.** Every public page gives `rel="alternate" hreflang` for `es`, `en` and `x-default` (the English address), so each version lists itself and the other, as Google asks. A loader builds the canonical address and both alternates with one call (`pageAddresses` of `server/locale-path.ts`, from the path of the page in a language), and `shareMeta` (or `languageAlternates` of `app/lib/meta.ts` for the two pages without a card) writes the tags. A title gives each language its own slug. A page that answered an error, and an adult title, give none. The `en` alternate of the home is `/`, which sends a Spanish browser to `/es`: accepted, since it is the one address Google lets adapt (`x-default`, "auto-redirecting home pages"), a crawler sends no language and gets English, and there is no other English home to name. The tags of a page and the alternates of the sitemap are written on both sides of the `app/lib`–`server/` line; `app/routes/site-paths.test.ts` keeps them equal.
+
+**Sitemap index.** `/sitemap.xml` (the address `robots.txt` names) is now an index of files: `/sitemap/pages.xml` (the fixed pages, the trending list of each type and each published saga) and `/sitemap/titles-N.xml`, 20,000 titles a file. Each page is two `url` entries, English first, each with the same three `xhtml:link` alternates as the page's tags; a title carries the name of each language in its address. Two addresses per title would pass the 50,000 addresses of one file at 25,000 titles; 20,000 a file keeps 40,000 addresses and 21.5 MB (29.5 MB if every name were 450 characters; a slug keeps 60), under the 50 MB a file may weigh: "no more than 50,000 URLs and must be no larger than 50MB (52,428,800 bytes)" (https://www.sitemaps.org/protocol.html, read on 2026-12-02). The catalog had 1,528 listed titles in production on 2026-12-02 (counted from the sitemap of that day), so one file of titles for now; the cut at 49,000 titles of [ADR-074](074-search-engines-one-address.md) is gone. The files of titles are counted by the same two rules as the titles listed, in the order of their ids (UUID v7, the order they were saved), so a title stays in its file while the popularity moves; a file past the last answers 404 after a `count`, before the query that would sort the catalog to skip to it, and the first always exists. Each file is cached for an hour, as before; the index costs one `count` of the catalog an hour. A title never saved in one language is listed there with the name it has; the first visit to that address fetches the provider ([ADR-017](017-media-pages-and-image-proxy.md)) and may answer a `301` to the right slug, and the next sitemap lists the new one. Accepted: it touches titles saved before SAG-295 and heals itself, while leaving them out of a language would hide them until someone opened them in it.
 
 **Each Spanish route is a route of its own** in `app/routes.ts`, with an id (`es/...`) and the same module, and a line in `performance-budgets.json` equal to its English twin.
 
@@ -53,10 +55,10 @@ Google's pages, read on 2026-12-02 (no date of change shown):
 - A search engine can index each language; a search in English can find English pages.
 - A shared link opens in its own language. The cookie now decides only the session pages and the bare home.
 - A person who chose Spanish and opens an English link reads it in English, and uses the switch to change; the site never moves them.
-- The sitemap doubles and needs a sitemap index (second PR).
+- The sitemap doubles, so it is an index of files. Search Console must be given `/sitemap.xml` (the index), not one of its files.
 - A visit in a language a title was never saved in waits for the provider once ([ADR-017](017-media-pages-and-image-proxy.md)); crawlers reaching both languages make that happen more often for titles saved before SAG-295.
 - A new public page must be added to `app/lib/site-paths.ts`, to `publicPages` in `app/routes.ts`, and to `performance-budgets.json` twice; its links go through `useLocalizedPath` or the server helpers.
 
 ## Open questions
 
-- Whether the sitemap index and the `hreflang` pairs are read as intended: Search Console will tell, once the owner adds the domain property and sends the sitemap after the second PR.
+- Whether the sitemap index and the `hreflang` pairs are read as intended: Search Console will tell, once the owner adds the domain property and sends `/sitemap.xml`.
