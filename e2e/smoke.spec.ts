@@ -26,4 +26,9 @@ test("unknown URL shows the 404 page", async ({ page }) => {
 
   expect(response?.status()).toBe(404);
   await expect(page.getByText("Page not found")).toBeVisible();
+  // Search engines leave it out (SAG-236): the boundary of the root draws it, with its meta.
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+    "content",
+    "noindex, nofollow",
+  );
 });

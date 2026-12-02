@@ -4,6 +4,7 @@ import { data, Form, useNavigation } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/settings.import";
+import { noindexMeta } from "~/lib/meta";
 import { BackLink } from "~/components/BackLink";
 import { ClerkSession } from "~/components/ClerkSession";
 import { MeterBar } from "~/components/Progress";
@@ -88,7 +89,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [
     { title: loaderData?.title },
     // A page about one person's account has nothing to show a search engine.
-    { name: "robots", content: "noindex, nofollow" },
+    noindexMeta,
   ];
 }
 

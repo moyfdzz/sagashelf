@@ -2,24 +2,27 @@ import type { ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
+import { shareMeta } from "~/lib/meta";
 import { textLinkClass } from "~/lib/ui";
 import type { Route } from "./+types/credits";
 import { LegalPage, LegalSection } from "~/components/LegalPage";
 import { getInstance } from "~/middleware/i18next";
+import { absoluteUrl } from "~server/host";
 
 export function loader({ context }: Route.LoaderArgs) {
   const { t } = getInstance(context);
+  const title = t("credits.title");
   return {
-    title: t("app.pageTitle", { title: t("credits.title") }),
+    pageTitle: t("app.pageTitle", { title }),
+    title,
     description: t("credits.description"),
+    canonicalUrl: absoluteUrl("/credits"),
   };
 }
 
+// The same for every visitor: a canonical address and the card of a shared link (SAG-236).
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [
-    { title: loaderData?.title },
-    { name: "description", content: loaderData?.description },
-  ];
+  return loaderData ? shareMeta(loaderData) : [];
 }
 
 function SourceLink({

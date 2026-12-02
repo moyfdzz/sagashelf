@@ -10,6 +10,7 @@ import {
   segmentedGroupClass,
   tabClass,
 } from "~/lib/ui";
+import { noindexMeta } from "~/lib/meta";
 import { FiltersForm } from "~/components/library-list/FiltersForm";
 import { Sections } from "~/components/library-list/Sections";
 import { getInstance, getLocale } from "~/middleware/i18next";
@@ -76,10 +77,7 @@ export async function loader(args: Route.LoaderArgs) {
 export const headers = mergePrivateHeaders;
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [
-    { title: loaderData?.title },
-    { name: "robots", content: "noindex, nofollow" },
-  ];
+  return [{ title: loaderData?.title }, noindexMeta];
 }
 
 /** What the page is given, for the pieces of the page that draw it. */

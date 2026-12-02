@@ -2,10 +2,12 @@ import type { ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import type { Route } from "./+types/privacy";
+import { shareMeta } from "~/lib/meta";
 import { LegalList, LegalPage, LegalSection } from "~/components/LegalPage";
 import { contactEmail } from "~/lib/legal";
 import { textLinkClass } from "~/lib/ui";
 import { getInstance } from "~/middleware/i18next";
+import { absoluteUrl } from "~server/host";
 
 /** A link to the section on usage statistics, inside the sentence of the list of data. */
 function SectionLink({ children }: { children?: ReactNode }) {
@@ -18,17 +20,18 @@ function SectionLink({ children }: { children?: ReactNode }) {
 
 export function loader({ context }: Route.LoaderArgs) {
   const { t } = getInstance(context);
+  const title = t("privacy.title");
   return {
-    title: t("app.pageTitle", { title: t("privacy.title") }),
+    pageTitle: t("app.pageTitle", { title }),
+    title,
     description: t("privacy.description"),
+    canonicalUrl: absoluteUrl("/privacy"),
   };
 }
 
+// The same for every visitor: a canonical address and the card of a shared link (SAG-236).
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [
-    { title: loaderData?.title },
-    { name: "description", content: loaderData?.description },
-  ];
+  return loaderData ? shareMeta(loaderData) : [];
 }
 
 export default function Privacy() {

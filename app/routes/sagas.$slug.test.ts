@@ -45,6 +45,7 @@ function saga(overrides: Partial<SagaPage> = {}): SagaPage {
         year: 2009,
         position: 0,
         media: null,
+        imageUrl: null,
       },
       {
         qid: "Q2",
@@ -58,6 +59,7 @@ function saga(overrides: Partial<SagaPage> = {}): SagaPage {
           title: "Attack on Titan",
           titles: {},
         },
+        imageUrl: null,
       },
     ],
     ...overrides,
@@ -161,6 +163,7 @@ describe("the saga page loader (SAG-25)", () => {
       year: 2020,
       position: -1,
       media: null,
+      imageUrl: null,
     });
     mocks.getSagaBySlug.mockResolvedValue(prequel);
 
@@ -212,5 +215,82 @@ describe("the saga page loader (SAG-25)", () => {
     expect(
       tags.some((tag) => "name" in tag && tag.name === "description"),
     ).toBe(true);
+  });
+});
+
+describe("the share card and structured data of a saga (SAG-236)", () => {
+  const work = (
+    qid: string,
+    year: number | null,
+    position: number,
+    imageUrl: string | null,
+  ) => ({
+    qid,
+    format: "anime" as const,
+    labels: { es: qid },
+    year,
+    position,
+    media: {
+      id: mediaId,
+      type: "anime" as const,
+      title: qid,
+      titles: {},
+    },
+    imageUrl,
+  });
+
+  it("shows the cover of the first work that came out and has one, through the proxy", async () => {
+    mocks.getSagaBySlug.mockResolvedValue(
+      saga({
+        members: [
+          // First in the story, but it came out later.
+          work(
+            "Q-prequel",
+            2020,
+            0,
+            "https://image.tmdb.org/t/p/w500/late.jpg",
+          ),
+          // The first to come out has no cover: the next one is taken.
+          { ...work("Q-first", 2009, 1, null), media: null },
+          work("Q-second", 2013, 2, "https://image.tmdb.org/t/p/w500/aot.jpg"),
+        ],
+      }),
+    );
+
+    const result = await load("attack-on-titan");
+
+    expect(result.shareImageUrl).toBe(
+      "https://sagashelf.app/img/tmdb/w500/aot.jpg",
+    );
+    expect(result.jsonLd).toEqual({
+      "@context": "https://schema.org",
+      "@type": "CreativeWorkSeries",
+      name: "Ataque a los Titanes",
+      url: "https://sagashelf.app/sagas/attack-on-titan",
+      description: result.description,
+      image: "https://sagashelf.app/img/tmdb/w500/aot.jpg",
+    });
+    const tags = meta({ loaderData: result } as unknown as Route.MetaArgs);
+    expect(tags).toContainEqual({
+      property: "og:image",
+      content: "https://sagashelf.app/img/tmdb/w500/aot.jpg",
+    });
+    expect(tags).toContainEqual({
+      name: "twitter:card",
+      content: "summary_large_image",
+    });
+    expect(tags).toContainEqual({ "script:ld+json": result.jsonLd });
+  });
+
+  it("keeps the small card and no image when no work has a cover", async () => {
+    const result = await load("attack-on-titan");
+
+    expect(result.shareImageUrl).toBeNull();
+    expect(result.jsonLd).not.toHaveProperty("image");
+    const tags = meta({ loaderData: result } as unknown as Route.MetaArgs);
+    expect(tags).toContainEqual({ name: "twitter:card", content: "summary" });
+    expect(
+      tags.some((tag) => "property" in tag && tag.property === "og:image"),
+    ).toBe(false);
   });
 });

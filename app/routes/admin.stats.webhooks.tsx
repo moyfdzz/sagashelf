@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { data } from "react-router";
 
 import type { Route } from "./+types/admin.stats.webhooks";
+import { noindexMeta } from "~/lib/meta";
 import { AdminNav } from "~/components/AdminNav";
 import { ClerkSession } from "~/components/ClerkSession";
 import { StatsNav } from "~/components/admin/StatsNav";
@@ -44,10 +45,7 @@ export async function loader(args: Route.LoaderArgs) {
 export const headers = privateRouteHeaders;
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [
-    { title: loaderData?.title },
-    { name: "robots", content: "noindex, nofollow" },
-  ];
+  return [{ title: loaderData?.title }, noindexMeta];
 }
 
 export default function AdminStatsWebhooks({

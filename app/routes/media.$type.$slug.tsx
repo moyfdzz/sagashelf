@@ -6,6 +6,7 @@ import {
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
 
+import { noindexMeta, shareMeta } from "~/lib/meta";
 import { externalLinkClass, linkClass, textLinkClass } from "~/lib/ui";
 import type { Route } from "./+types/media.$type.$slug";
 import { AddToList } from "~/components/lists/AddToList";
@@ -288,29 +289,17 @@ export function meta({ loaderData }: Route.MetaArgs) {
   // An adult title (SAG-70) is seen only by a person who turned it on: nothing for a search engine,
   // and no card or data block that would show it where the link is shared.
   if (loaderData.adult) {
-    return [
-      { title: loaderData.pageTitle },
-      { name: "robots", content: "noindex, nofollow" },
-    ];
+    return [{ title: loaderData.pageTitle }, noindexMeta];
   }
   return [
-    { title: loaderData.pageTitle },
-    ...(loaderData.description
-      ? [{ name: "description", content: loaderData.description }]
-      : []),
-    { tagName: "link", rel: "canonical", href: loaderData.canonicalUrl },
-    { property: "og:type", content: openGraphType[loaderData.type] },
-    { property: "og:title", content: loaderData.title },
-    { property: "og:url", content: loaderData.canonicalUrl },
-    ...(loaderData.description
-      ? [{ property: "og:description", content: loaderData.description }]
-      : []),
-    ...(loaderData.shareImageUrl
-      ? [
-          { property: "og:image", content: loaderData.shareImageUrl },
-          { name: "twitter:card", content: "summary_large_image" },
-        ]
-      : [{ name: "twitter:card", content: "summary" }]),
+    ...shareMeta({
+      pageTitle: loaderData.pageTitle,
+      title: loaderData.title,
+      description: loaderData.description,
+      canonicalUrl: loaderData.canonicalUrl,
+      imageUrl: loaderData.shareImageUrl,
+      ogType: openGraphType[loaderData.type],
+    }),
     // A data block, not a script that runs, so the page's CSP does not need to allow it.
     { "script:ld+json": loaderData.jsonLd },
   ];

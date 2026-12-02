@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import type { Route } from "./+types/account-restricted";
+import { noindexMeta } from "~/lib/meta";
 import { contactEmail } from "~/lib/legal";
 import { linkClass, secondaryLinkClass, textLinkClass } from "~/lib/ui";
 import { getInstance } from "~/middleware/i18next";
@@ -17,10 +18,7 @@ export function loader({ context }: Route.LoaderArgs) {
 export const headers = privateRouteHeaders;
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [
-    { title: loaderData?.title },
-    { name: "robots", content: "noindex, nofollow" },
-  ];
+  return [{ title: loaderData?.title }, noindexMeta];
 }
 
 /**

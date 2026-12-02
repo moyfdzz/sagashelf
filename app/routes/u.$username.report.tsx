@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { data, Form, redirect } from "react-router";
 
 import type { Route } from "./+types/u.$username.report";
+import { noindexMeta } from "~/lib/meta";
 import { BackLink } from "~/components/BackLink";
 import { dangerButtonClass, inputClass, primaryButtonClass } from "~/lib/ui";
 import { getInstance } from "~/middleware/i18next";
@@ -90,10 +91,7 @@ export async function loader(args: Route.LoaderArgs) {
 export const headers = mergePrivateHeaders;
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [
-    { title: loaderData?.title },
-    { name: "robots", content: "noindex, nofollow" },
-  ];
+  return [{ title: loaderData?.title }, noindexMeta];
 }
 
 export async function action(args: Route.ActionArgs) {

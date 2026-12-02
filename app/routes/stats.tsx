@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import type { Route } from "./+types/stats";
+import { noindexMeta } from "~/lib/meta";
 import { GenrePanels } from "~/components/stats/GenrePanels";
 import { LibraryPanels } from "~/components/stats/LibraryPanels";
 import { OverviewPanels } from "~/components/stats/OverviewPanels";
@@ -39,10 +40,7 @@ export async function loader(args: Route.LoaderArgs) {
 export const headers = privateRouteHeaders;
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [
-    { title: loaderData?.title },
-    { name: "robots", content: "noindex, nofollow" },
-  ];
+  return [{ title: loaderData?.title }, noindexMeta];
 }
 
 /** What the page is given, for the pieces of the page that draw it. */

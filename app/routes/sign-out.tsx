@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { data } from "react-router";
 
 import type { Route } from "./+types/sign-out";
+import { noindexFollowMeta } from "~/lib/meta";
 import { ClerkSession } from "~/components/ClerkSession";
 import { getInstance } from "~/middleware/i18next";
 import { getClerkKeys } from "~server/runtime-env";
@@ -25,7 +26,7 @@ export async function loader(args: Route.LoaderArgs) {
 export const headers = privateRouteHeaders;
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [{ title: loaderData?.title }, { name: "robots", content: "noindex" }];
+  return [{ title: loaderData?.title }, noindexFollowMeta];
 }
 
 // Clerk ends the session from its script, so this page loads it (as the settings pages do), asks

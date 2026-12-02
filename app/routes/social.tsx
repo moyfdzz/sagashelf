@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Form, Link, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/social";
+import { noindexMeta } from "~/lib/meta";
 import { FeedEntry } from "~/components/FeedEntry";
 import { PersonRow } from "~/components/PersonRow";
 import { inputClass, linkClass, primaryButtonClass, tabClass } from "~/lib/ui";
@@ -117,10 +118,7 @@ export function action(args: Route.ActionArgs) {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [
-    { title: loaderData?.title },
-    { name: "robots", content: "noindex, nofollow" },
-  ];
+  return [{ title: loaderData?.title }, noindexMeta];
 }
 
 export default function Social({ loaderData }: Route.ComponentProps) {

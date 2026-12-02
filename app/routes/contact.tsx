@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { data, Form, Link, redirect } from "react-router";
 
 import type { Route } from "./+types/contact";
+import { noindexMeta } from "~/lib/meta";
 import { contactEmail } from "~/lib/legal";
 import { inputClass, linkClass, primaryButtonClass } from "~/lib/ui";
 import { getInstance } from "~/middleware/i18next";
@@ -111,7 +112,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [
     { title: loaderData?.title },
     { name: "description", content: loaderData?.description },
-    { name: "robots", content: "noindex, nofollow" },
+    noindexMeta,
   ];
 }
 

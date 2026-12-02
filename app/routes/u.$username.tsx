@@ -3,6 +3,7 @@ import { data, Form, Link, redirect } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/u.$username";
+import { noindexMeta } from "~/lib/meta";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { ProfileLists } from "~/components/lists/ProfileLists";
 import { ProfileSection } from "~/components/ProfileSection";
@@ -228,11 +229,8 @@ export async function loader(args: Route.LoaderArgs) {
 export const headers = mergePrivateHeaders;
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [
-    { title: loaderData?.title },
-    // The page of a person is not for a search engine, whatever level it has.
-    { name: "robots", content: "noindex, nofollow" },
-  ];
+  // The page of a person is not for a search engine, whatever level it has.
+  return [{ title: loaderData?.title }, noindexMeta];
 }
 
 /**

@@ -4,6 +4,7 @@ import { data, Form, useNavigation } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/notifications";
+import { noindexMeta } from "~/lib/meta";
 import { ClerkSession } from "~/components/ClerkSession";
 import { StatusRegion } from "~/components/StatusRegion";
 import { useFormatters } from "~/lib/format";
@@ -282,7 +283,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [
     { title: loaderData?.title },
     // A page about one person's account has nothing to show a search engine.
-    { name: "robots", content: "noindex, nofollow" },
+    noindexMeta,
   ];
 }
 

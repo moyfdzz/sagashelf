@@ -263,6 +263,10 @@ describe("getSagaBySlug and getSagasOfMedia", () => {
 
   it("lists the works in the order of the story, matching the ones the catalog holds", async () => {
     const { animeId, mangaMediaId } = await setUp();
+    const cover = "https://image.tmdb.org/t/p/w500/manga.jpg";
+    await db.execute(
+      sql`UPDATE media_items SET image_url = ${cover} WHERE id = ${mangaMediaId}::uuid`,
+    );
 
     const page = await getSagaBySlug(db, "attack-on-titan", null);
 
@@ -276,31 +280,51 @@ describe("getSagaBySlug and getSagasOfMedia", () => {
       "Q2",
       "Q3",
     ]);
+    // With the cover of its title, for the share card of the saga (SAG-236).
     expect(page?.members[0]).toMatchObject({
       format: "manga",
       year: 2009,
       media: { id: mangaMediaId, type: "manga" },
+      imageUrl: cover,
     });
     expect(page?.members[1]?.media).toMatchObject({
       id: animeId,
       type: "anime",
     });
-    expect(page?.members[2]).toMatchObject({ format: "game", media: null });
+    expect(page?.members[2]).toMatchObject({
+      format: "game",
+      media: null,
+      imageUrl: null,
+    });
   });
 
   it("links an adult work only for a person who turned adult titles on (SAG-70)", async () => {
+    const cover = "https://image.tmdb.org/t/p/w500/adult.jpg";
     const { animeId } = await setUp();
     await db.execute(
-      sql`UPDATE media_items SET adult = true WHERE id = ${animeId}::uuid`,
+      sql`UPDATE media_items SET adult = true, image_url = ${cover} WHERE id = ${animeId}::uuid`,
     );
     const on = await newUser({ adultContentAt: new Date() });
     const off = await newUser();
     const anime = async (viewerId: string | null) =>
       (await getSagaBySlug(db, "attack-on-titan", viewerId))?.members[1];
 
-    expect(await anime(null)).toMatchObject({ qid: "Q2", media: null });
-    expect(await anime(off.id)).toMatchObject({ qid: "Q2", media: null });
-    expect((await anime(on.id))?.media).toMatchObject({ id: animeId });
+    // Nor its cover, which the share card of the saga would show (SAG-236).
+    expect(await anime(null)).toMatchObject({
+      qid: "Q2",
+      media: null,
+      imageUrl: null,
+    });
+    expect(await anime(off.id)).toMatchObject({
+      qid: "Q2",
+      media: null,
+      imageUrl: null,
+    });
+    // Linked for that person, but its cover never goes on the share card of the saga.
+    expect(await anime(on.id)).toMatchObject({
+      media: { id: animeId },
+      imageUrl: null,
+    });
   });
 
   it("leaves out a work that has not been described yet, and is null when none has", async () => {

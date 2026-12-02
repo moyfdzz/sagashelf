@@ -22,7 +22,7 @@ vi.mock("~/middleware/i18next", () => ({
 import type { Route } from "./+types/root";
 import { fallbackTimeZone } from "~/lib/format";
 import { fallbackTimeZone as serverFallbackTimeZone } from "~server/account/time-zone";
-import { loader } from "./root";
+import { loader, meta } from "./root";
 
 beforeEach(() => {
   mocks.isSignedIn.mockReset().mockResolvedValue(true);
@@ -174,5 +174,19 @@ describe("the loader of the root: the tracker of the analytics (SAG-24)", () => 
     });
 
     expect(await load()).toMatchObject({ analytics: false });
+  });
+});
+
+describe("the meta of a page that answered an error (SAG-236)", () => {
+  it("asks search engines to leave out a page drawn by the error boundary", () => {
+    const error = new Response("Not Found", { status: 404 });
+
+    expect(meta({ error } as unknown as Route.MetaArgs)).toEqual([
+      { name: "robots", content: "noindex, nofollow" },
+    ]);
+  });
+
+  it("adds nothing to a page that answered well", () => {
+    expect(meta({ error: undefined } as unknown as Route.MetaArgs)).toEqual([]);
   });
 });

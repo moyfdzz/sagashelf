@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useRouteLoaderData } from "react-router";
 
 import type { Route } from "./+types/home";
+import { shareMeta } from "~/lib/meta";
 import { HeroCovers } from "~/components/home/HeroCovers";
 import { HomeSection } from "~/components/home/HomeSection";
 import { SagaStory } from "~/components/home/SagaStory";
@@ -12,16 +13,29 @@ import { SearchBox } from "~/components/SearchBox";
 import { primaryButtonClass, wrappingSecondaryLinkClass } from "~/lib/ui";
 import { getInstance } from "~/middleware/i18next";
 import type { loader as rootLoader } from "~/root";
+import { absoluteUrl } from "~server/host";
+import { websiteJsonLd } from "~server/seo/json-ld";
 
 export function loader({ context }: Route.LoaderArgs) {
   const { t } = getInstance(context);
-  return { title: t("app.name"), description: t("home.description") };
+  const name = t("app.name");
+  return {
+    pageTitle: name,
+    title: name,
+    description: t("home.description"),
+    canonicalUrl: absoluteUrl("/"),
+    jsonLd: websiteJsonLd(name),
+  };
 }
 
+// The same for every visitor: a canonical address, the card of a shared link and the site's
+// structured data (SAG-236). No picture: the card stays the small one.
 export function meta({ loaderData }: Route.MetaArgs) {
+  if (!loaderData) return [];
   return [
-    { title: loaderData?.title },
-    { name: "description", content: loaderData?.description },
+    ...shareMeta(loaderData),
+    // A data block, not a script that runs, so the page's CSP does not need to allow it.
+    { "script:ld+json": loaderData.jsonLd },
   ];
 }
 

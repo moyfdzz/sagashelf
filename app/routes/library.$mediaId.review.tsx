@@ -4,6 +4,7 @@ import { data, redirect } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/library.$mediaId.review";
+import { noindexMeta } from "~/lib/meta";
 import { BackLink } from "~/components/BackLink";
 import { ClerkSession } from "~/components/ClerkSession";
 import { ReviewForm } from "~/components/reviews/ReviewForm";
@@ -125,10 +126,7 @@ export async function loader(args: Route.LoaderArgs) {
 export const headers = mergePrivateHeaders;
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [
-    { title: loaderData?.title },
-    { name: "robots", content: "noindex, nofollow" },
-  ];
+  return [{ title: loaderData?.title }, noindexMeta];
 }
 
 /**

@@ -19,6 +19,7 @@ import { SkipLink } from "~/components/SkipLink";
 import { Navbar } from "~/components/Navbar";
 import { authMiddleware } from "~/middleware/clerk";
 import { fallbackTimeZone, ViewerTimeZone } from "~/lib/format";
+import { noindexMeta } from "~/lib/meta";
 import { contentId } from "~/lib/skip";
 import { useLanguageOf } from "~/locales/load";
 import { readTheme } from "~/lib/theme";
@@ -37,6 +38,16 @@ export const links: Route.LinksFunction = () => [
   { rel: "icon", href: "/favicon.svg", type: "image/svg+xml", sizes: "any" },
   { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
 ];
+
+/**
+ * A page that answered an error (a 404 of any route, a 429, a 500) is drawn by the boundary of this
+ * route, and then this is the only `meta` that runs: the router files the error under the route
+ * that draws it, not the one that threw it (SAG-236). Search engines leave such a page out. On any
+ * other page a route's own `meta` replaces this one, and a route without one gets nothing from it.
+ */
+export function meta({ error }: Route.MetaArgs) {
+  return error ? [noindexMeta] : [];
+}
 
 export async function loader(args: Route.LoaderArgs) {
   const { context, request } = args;

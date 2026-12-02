@@ -3,6 +3,7 @@ import { data, Form, redirect } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/reviews.$reviewId.report";
+import { noindexMeta } from "~/lib/meta";
 import { BackLink } from "~/components/BackLink";
 import { StatusRegion } from "~/components/StatusRegion";
 import { dangerButtonClass, inputClass, primaryButtonClass } from "~/lib/ui";
@@ -87,10 +88,7 @@ export async function loader(args: Route.LoaderArgs) {
 export const headers = mergePrivateHeaders;
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [
-    { title: loaderData?.title },
-    { name: "robots", content: "noindex, nofollow" },
-  ];
+  return [{ title: loaderData?.title }, noindexMeta];
 }
 
 export async function action(args: Route.ActionArgs) {

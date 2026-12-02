@@ -1,6 +1,7 @@
 import { Trans, useTranslation } from "react-i18next";
 import { data, Link } from "react-router";
 
+import { shareMeta } from "~/lib/meta";
 import { linkClass } from "~/lib/ui";
 import type { Route } from "./+types/sagas.$slug";
 import { WikidataLink } from "~/components/WikidataLink";
@@ -10,11 +11,14 @@ import { signInPath } from "~server/auth/sign-in-url";
 import { getSagaBySlug, getSagaProgress } from "~server/db/sagas";
 import { getDb } from "~server/runtime-env";
 import { absoluteUrl } from "~server/host";
+import { imageSrc } from "~server/images/sources";
+import { sagaJsonLd } from "~server/seo/json-ld";
 import {
   groupMembers,
   memberLabel,
   orderMembers,
   ordersDiffer,
+  sagaCover,
   sagaTotals,
   startHint,
   type SagaOrder,
@@ -63,14 +67,25 @@ export async function loader(args: Route.LoaderArgs) {
   const { t } = getInstance(context);
   const title = saga.titles[locale] || saga.title;
   const canonicalUrl = absoluteUrl(`/sagas/${saga.slug}`);
+  const description = t("saga.description", { count: ordered.length, title });
+  // The card of a shared link shows the cover of the first work, through our image proxy.
+  const cover = imageSrc(sagaCover(saga.members), "w500");
+  const shareImageUrl = cover ? absoluteUrl(cover) : null;
   const hintLabel = hint ? memberLabel(hint.member, locale) : null;
 
   return {
     slug: saga.slug,
     title,
     pageTitle: t("app.pageTitle", { title }),
-    description: t("saga.description", { count: ordered.length, title }),
+    description,
     canonicalUrl,
+    shareImageUrl,
+    jsonLd: sagaJsonLd({
+      name: title,
+      description,
+      url: canonicalUrl,
+      image: shareImageUrl,
+    }),
     count: ordered.length,
     order,
     canChooseOrder,
@@ -101,14 +116,15 @@ export const headers = privateRouteHeaders;
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [];
   return [
-    { title: loaderData.pageTitle },
-    { name: "description", content: loaderData.description },
-    { tagName: "link", rel: "canonical", href: loaderData.canonicalUrl },
-    { property: "og:type", content: "website" },
-    { property: "og:title", content: loaderData.title },
-    { property: "og:description", content: loaderData.description },
-    { property: "og:url", content: loaderData.canonicalUrl },
-    { name: "twitter:card", content: "summary" },
+    ...shareMeta({
+      pageTitle: loaderData.pageTitle,
+      title: loaderData.title,
+      description: loaderData.description,
+      canonicalUrl: loaderData.canonicalUrl,
+      imageUrl: loaderData.shareImageUrl,
+    }),
+    // A data block, not a script that runs, so the page's CSP does not need to allow it.
+    { "script:ld+json": loaderData.jsonLd },
   ];
 }
 

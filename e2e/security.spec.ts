@@ -75,22 +75,33 @@ test.describe("security headers", () => {
       expect(csp).toContain("frame-ancestors 'none'");
       expect(csp).not.toContain("unsafe-inline");
       expect(csp).not.toContain("unsafe-eval");
-      // Every script in the HTML carries this response's nonce.
+      // Every script that runs carries this response's nonce. A data block
+      // (`application/ld+json`, SAG-236) never runs, so the CSP does not apply to it.
       // The HTML is read with a real parser (not a regular expression), in an inert
       // document, where the browser does not hide the nonce attribute.
       const html = await first.text();
       await page.goto("about:blank");
-      const nonces = await page.evaluate(
+      const scripts = await page.evaluate(
         (source) =>
           Array.from(
             new DOMParser()
               .parseFromString(source, "text/html")
               .querySelectorAll("script"),
-          ).map((script) => script.getAttribute("nonce")),
+          ).map((script) => ({
+            type: script.getAttribute("type"),
+            nonce: script.getAttribute("nonce"),
+          })),
         html,
       );
+      const dataBlocks = scripts.filter(
+        (script) => script.type === "application/ld+json",
+      );
+      const nonces = scripts
+        .filter((script) => script.type !== "application/ld+json")
+        .map((script) => script.nonce);
       expect(nonces.length).toBeGreaterThan(0);
       expect(nonces.every((nonce) => nonce === firstNonce)).toBe(true);
+      expect(dataBlocks).toHaveLength(1);
     });
 
     test("the home page keeps the strict CSP, with Clerk only for the profile pictures", async ({

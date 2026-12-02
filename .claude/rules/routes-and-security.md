@@ -45,6 +45,7 @@ paths:
 ## Pages
 
 - The profile page `/u/:username` is public, `private, no-store`, `noindex`, not a session page; its buttons are plain forms with `reloadDocument` posting to its own `action` and ending in a redirect with `?notice=<a known word>`. Lists of people: 50 a page, `?page=` up to 100.
+- **What a page tells search engines is written once** (`app/lib/meta.ts`, SAG-236, ADR-074): a public page builds its tags with `shareMeta` and an absolute address from `absoluteUrl` (`server/host.ts`), never from the host of the request; a page that must stay out uses `noindexMeta` (or `noindexFollowMeta`), never its own robots tag (`app/lib/meta.test.ts` fails on one). **A page that answered an error runs only the `meta` of `app/root.tsx`**, the route whose boundary draws it (the router files the error there, not under the route that threw it), and that one returns `noindexMeta`; a `meta` of the route that threw never runs, so it cannot fix that page. A data block (`script:ld+json`) carries no nonce and needs none: it never runs.
 - **A new route with a view needs a line in `performance-budgets.json`** (its size plus 3 KB, rounded up, since SAG-306), or `check:budgets` fails. Raise a limit only in the PR that adds the weight, and say why.
 - **A new admin statistics page also needs:** a row in `read-loaders.test.ts`, its table in `db/constraints.integration.test.ts`, and `max-w-3xl` like the other admin pages (a wider one makes the tabs jump).
 
