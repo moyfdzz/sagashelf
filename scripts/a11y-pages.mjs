@@ -1,5 +1,5 @@
-// Checks with axe the HTML that the render tests draw (SAG-249), and that none of those pages
-// scrolls sideways on a phone (SAG-213). The pages that read the database cannot be opened by the
+// Checks with axe the HTML that the render tests draw (SAG-249), that none of those pages
+// scrolls sideways on a phone (SAG-213), and that every control is at least 40 px high (SAG-222). The pages that read the database cannot be opened by the
 // E2E job (it has no database, and the app talks to Neon over HTTPS), so the pages are checked as
 // the render tests draw them, with their synthetic data and the CSS of the production build. The
 // page is not hydrated and none of its JavaScript runs, so menus and dialogs are not open here,
@@ -11,6 +11,8 @@ import { chromium } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+
+import { minTargetHeight, smallTargets } from "../e2e/small-targets.ts";
 
 const fragments = process.env.A11Y_OUT ?? ".a11y-fragments";
 const assets = "build/client/assets";
@@ -99,7 +101,7 @@ async function checkPage(page, next) {
     await page.setContent(
       `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>a11y</title><style>${css}</style></head><body>${next.html}</body></html>`,
     );
-    // The theme changes no width, so one measure for each page is enough.
+    // The theme changes no size, so one measure for each page is enough.
     if (config.colorScheme === "light") {
       const wide = await page.evaluate(sidewaysScroll);
       if (wide) {
@@ -108,6 +110,17 @@ async function checkPage(page, next) {
           config: config.name,
           rule: "sideways-scroll",
           target: wide,
+        });
+      }
+      for (const control of await page.evaluate(
+        smallTargets,
+        minTargetHeight,
+      )) {
+        failures.push({
+          page: next.name,
+          config: config.name,
+          rule: "target-under-40px",
+          target: control,
         });
       }
     }
@@ -159,4 +172,6 @@ if (failures.length > 0) {
   }
   process.exit(1);
 }
-console.log("No accessibility violations and no sideways scroll.");
+console.log(
+  "No accessibility violations, no sideways scroll and no control under 40 px.",
+);

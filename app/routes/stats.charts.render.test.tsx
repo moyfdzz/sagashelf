@@ -8,6 +8,7 @@ import { ColumnChart } from "~/components/charts/ColumnChart";
 import { HeatMap } from "~/components/charts/HeatMap";
 import { ProportionBar } from "~/components/charts/ProportionBar";
 import { RowBars } from "~/components/charts/RowBars";
+import { linkClass } from "~/lib/ui";
 
 const n = (value: number) => String(value);
 
@@ -285,7 +286,8 @@ describe("ChartTable", () => {
         headers={["Genre", "Titles"]}
         rows={[
           [
-            <a key="a" href="/library?genre=action">
+            // A link that stands alone in its cell is 40 px like any control (SAG-222).
+            <a key="a" href="/library?genre=action" className={linkClass}>
               {action}
             </a>,
             "4",
@@ -295,7 +297,9 @@ describe("ChartTable", () => {
       />,
     );
 
-    expect(html).toContain('<a href="/library?genre=action">Action</a>');
+    expect(html).toContain(
+      `<a href="/library?genre=action" class="${linkClass}">Action</a>`,
+    );
     expect(html).toContain(">Drama<");
     expect(html.match(/<tr/g)).toHaveLength(3);
   });
