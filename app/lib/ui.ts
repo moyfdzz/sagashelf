@@ -100,6 +100,9 @@ export const segmentClass = (selected: boolean) =>
 export const segmentedGroupClass =
   "border-border inline-flex flex-wrap overflow-hidden rounded-md border";
 
-/** A text field of a form: the same edge as the buttons, with the label above it. */
+/**
+ * A text field or a select of a form: the same edge as the buttons, with the label above it. At
+ * least 40 px like every control: a select's own height is the system's, 37 px on Linux (SAG-222).
+ */
 export const inputClass =
-  "border-input-edge bg-surface text-fg focus-visible:outline-accent mt-1 block w-full rounded-md border px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2";
+  "border-input-edge bg-surface text-fg focus-visible:outline-accent mt-1 block min-h-10 w-full rounded-md border px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2";
