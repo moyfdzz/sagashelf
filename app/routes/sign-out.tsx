@@ -1,4 +1,4 @@
-import { useClerk } from "@clerk/react-router";
+import { ClerkProvider, useClerk } from "@clerk/react-router";
 import { rootAuthLoader } from "@clerk/react-router/server";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,7 +6,6 @@ import { data } from "react-router";
 
 import type { Route } from "./+types/sign-out";
 import { noindexFollowMeta } from "~/lib/meta";
-import { ClerkSession } from "~/components/ClerkSession";
 import { getInstance } from "~/middleware/i18next";
 import { getClerkKeys } from "~server/runtime-env";
 import { privateRouteHeaders } from "~server/http/cache";
@@ -30,7 +29,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 // Clerk ends the session from its script, so this page loads it (as the settings pages do), asks
-// it to sign out and sends the person home. Someone already signed out just goes home.
+// it to sign out and sends the person home. Someone already signed out just goes home. It calls
+// `useClerk`, so Clerk's provider wraps the page from the first render, not after it as
+// `ClerkSession` does (SAG-315).
 function SignOut() {
   const { t } = useTranslation();
   const { signOut } = useClerk();
@@ -54,11 +55,13 @@ function SignOut() {
 
 export default function SignOutPage({ loaderData }: Route.ComponentProps) {
   return (
-    <ClerkSession
-      clerkState={loaderData}
+    <ClerkProvider
+      loaderData={loaderData}
       publishableKey={loaderData.publishableKey}
+      signInUrl="/sign-in"
+      signUpUrl="/sign-up"
     >
       <SignOut />
-    </ClerkSession>
+    </ClerkProvider>
   );
 }
