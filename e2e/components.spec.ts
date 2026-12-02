@@ -243,7 +243,7 @@ test.describe("the header of a signed-in person (SAG-263)", () => {
   const room = (page: Page) =>
     page.evaluate(() => {
       const logo = document
-        .querySelector('header a[href="/"]')
+        .querySelector('header a[href="/es"], header a[href="/"]')
         ?.getBoundingClientRect();
       const nav = document.querySelector("header nav")?.getBoundingClientRect();
       const row = document

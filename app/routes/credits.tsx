@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useLocalizedPath } from "~/lib/use-localized-path";
 import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
@@ -6,8 +7,9 @@ import { shareMeta } from "~/lib/meta";
 import { textLinkClass } from "~/lib/ui";
 import type { Route } from "./+types/credits";
 import { LegalPage, LegalSection } from "~/components/LegalPage";
-import { getInstance } from "~/middleware/i18next";
+import { getInstance, localeOf } from "~/middleware/i18next";
 import { absoluteUrl } from "~server/host";
+import { inLanguage } from "~server/locale-path";
 
 export function loader({ context }: Route.LoaderArgs) {
   const { t } = getInstance(context);
@@ -16,7 +18,7 @@ export function loader({ context }: Route.LoaderArgs) {
     pageTitle: t("app.pageTitle", { title }),
     title,
     description: t("credits.description"),
-    canonicalUrl: absoluteUrl("/credits"),
+    canonicalUrl: absoluteUrl(inLanguage("/credits", localeOf(context))),
   };
 }
 
@@ -41,6 +43,7 @@ function SourceLink({
 
 export default function Credits() {
   const { t } = useTranslation();
+  const lp = useLocalizedPath();
 
   return (
     <LegalPage title={t("credits.title")} intro={t("credits.intro")}>
@@ -127,7 +130,9 @@ export default function Credits() {
           <Trans
             i18nKey="credits.cookies.body"
             components={{
-              site: <Link to="/privacy#cookies" className={textLinkClass} />,
+              site: (
+                <Link to={lp("/privacy#cookies")} className={textLinkClass} />
+              ),
             }}
           />
         </p>

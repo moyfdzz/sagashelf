@@ -148,7 +148,7 @@ export function groupMembers(
       label,
       year: member.year,
       href: member.media
-        ? mediaPath(member.media.type, label, member.media.id)
+        ? mediaPath(member.media.type, label, member.media.id, locale)
         : null,
       entry: held
         ? {

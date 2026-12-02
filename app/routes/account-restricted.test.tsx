@@ -35,7 +35,7 @@ describe("the page of a restricted account (SAG-148)", () => {
     expect(html).toContain("Tu cuenta está restringida");
     expect(html).toContain("suspendió o baneó tu cuenta");
     expect(html).toContain(`href="mailto:${contactEmail}"`);
-    expect(html).toMatch(/<a [^>]*href="\/community"/);
+    expect(html).toMatch(/<a [^>]*href="\/es\/community"/);
   });
 
   it("lets the person sign out, with a plain anchor like every link to a session page", async () => {

@@ -36,6 +36,7 @@ vi.mock("~server/runtime-env", () => ({
 vi.mock("~/middleware/i18next", () => ({
   getInstance: () => ({ t: (key: string) => key }),
   getLocale: () => "es",
+  localeOf: () => "es",
 }));
 
 beforeEach(() => {
@@ -159,7 +160,8 @@ describe("the search page loader", () => {
       ),
     ).toEqual([false, true]);
     expect(result.results.map((entry) => entry.href)).toEqual([
-      "/media/movie/dune-0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e6f",
+      // In the language of the person (SAG-311); the search has one address.
+      "/es/media/movie/dune-0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e6f",
       "/media/open?provider=tmdb&id=movie%2F438631",
     ]);
     // The poster goes through our proxy; a result kept in the cache before posters has none.

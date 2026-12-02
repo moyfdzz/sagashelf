@@ -100,11 +100,12 @@ describe("the navigation of the header (SAG-96)", () => {
   it("lists home, search, sagas, trending, library, social, alerts and recommendations for a signed-in person", async () => {
     const html = await render(<Navbar savedTheme={null} signedIn />);
 
+    // The public pages keep the language of the page (SAG-311); this one is Spanish.
     expect(navHrefs(html)).toEqual([
-      "/",
+      "/es",
       "/search",
-      "/sagas",
-      "/trending",
+      "/es/sagas",
+      "/es/trending",
       "/library",
       "/social",
       "/notifications",
@@ -115,7 +116,12 @@ describe("the navigation of the header (SAG-96)", () => {
   it("lists only home, search, sagas and trending for a visitor, who has no session links anywhere", async () => {
     const html = await render(<Navbar savedTheme={null} signedIn={false} />);
 
-    expect(navHrefs(html)).toEqual(["/", "/search", "/sagas", "/trending"]);
+    expect(navHrefs(html)).toEqual([
+      "/es",
+      "/search",
+      "/es/sagas",
+      "/es/trending",
+    ]);
     for (const path of [
       "/library",
       "/notifications",
@@ -126,6 +132,38 @@ describe("the navigation of the header (SAG-96)", () => {
       expect(html).not.toContain(`href="${path}`);
   });
 
+  it("marks only the page shown as current, never the home of the language too (SAG-311)", async () => {
+    const at = async (path: string, locale: "es" | "en") => {
+      const i18n = createInstance();
+      await i18n.use(initReactI18next).init({
+        resources,
+        lng: locale,
+        fallbackLng: "es",
+        interpolation: { escapeValue: false },
+      });
+      const router = createMemoryRouter(
+        [{ path: "*", element: <Navbar savedTheme={null} signedIn /> }],
+        { initialEntries: [path] },
+      );
+      const html = renderToString(
+        <I18nextProvider i18n={i18n}>
+          <RouterProvider router={router} />
+        </I18nextProvider>,
+      );
+      const nav = html.match(/<nav [\s\S]*?<\/nav>/)?.[0] ?? "";
+      return [
+        ...nav.matchAll(
+          /<a [^>]*aria-current="page"[^>]*href="([^"]+)"|<a [^>]*href="([^"]+)"[^>]*aria-current="page"/g,
+        ),
+      ].map((match) => match[1] ?? match[2]);
+    };
+
+    expect(await at("/es/sagas", "es")).toEqual(["/es/sagas"]);
+    expect(await at("/es", "es")).toEqual(["/es"]);
+    expect(await at("/sagas", "en")).toEqual(["/sagas"]);
+    expect(await at("/", "en")).toEqual(["/"]);
+  });
+
   it("keeps the library and the alerts plain anchors, and the other pages the router's", async () => {
     const html = await render(<Navbar savedTheme={null} signedIn />);
     const anchor = (path: string) =>
@@ -133,7 +171,7 @@ describe("the navigation of the header (SAG-96)", () => {
 
     expect(anchor("/library")).not.toContain("data-discover");
     expect(anchor("/notifications")).not.toContain("data-discover");
-    expect(anchor("/trending")).toContain("data-discover");
+    expect(anchor("/es/trending")).toContain("data-discover");
     expect(anchor("/recommendations")).toContain("data-discover");
   });
 
@@ -252,6 +290,72 @@ describe("the language switch (SAG-104)", () => {
   });
 });
 
+describe("where the language switch goes (SAG-311)", () => {
+  // The switch drawn at an address, with the data a page gave (a title gives its `alternates`).
+  async function at(
+    address: string,
+    data?: unknown,
+    locale: "es" | "en" = "es",
+  ) {
+    const i18n = createInstance();
+    await i18n.use(initReactI18next).init({
+      resources,
+      lng: locale,
+      fallbackLng: "es",
+      interpolation: { escapeValue: false },
+    });
+    const router = createMemoryRouter(
+      [{ id: "page", path: "*", element: <LanguageSwitcher /> }],
+      {
+        initialEntries: [address],
+        hydrationData: { loaderData: { page: data ?? null } },
+      },
+    );
+    const html = renderToString(
+      <I18nextProvider i18n={i18n}>
+        <RouterProvider router={router} />
+      </I18nextProvider>,
+    );
+    // Each language has a form of its own, with the way back before its button.
+    const target = (language: string) =>
+      new RegExp(
+        `name="redirectTo" value="([^"]*)"/><button [^>]*value="${language}"`,
+      ).exec(html)?.[1];
+    return { es: target("es"), en: target("en") };
+  }
+
+  it("moves a public page to its address in the other language, with its query", async () => {
+    expect(await at("/es/trending?type=anime")).toEqual({
+      es: "/es/trending?type=anime",
+      en: "/trending?type=anime",
+    });
+    expect(await at("/privacy", undefined, "en")).toEqual({
+      es: "/es/privacy",
+      en: "/privacy",
+    });
+    expect(await at("/es")).toEqual({ es: "/es", en: "/" });
+  });
+
+  it("moves a title to the address the page gave, whose words change with the language", async () => {
+    const alternates = {
+      en: "/media/movie/the-matrix-1",
+      es: "/es/media/movie/matrix-1",
+    };
+
+    expect(await at("/es/media/movie/matrix-1", { alternates })).toEqual(
+      alternates,
+    );
+  });
+
+  it("keeps a page with one address where it is, since that page reads the cookie", async () => {
+    expect(await at("/search?q=dune")).toEqual({
+      es: "/search?q=dune",
+      en: "/search?q=dune",
+    });
+    expect(await at("/library")).toEqual({ es: "/library", en: "/library" });
+  });
+});
+
 describe("the header on a phone (SAG-104)", () => {
   const tag = (html: string, pattern: RegExp) => html.match(pattern)?.[0] ?? "";
   const classesOf = (element: string) =>
@@ -269,7 +373,7 @@ describe("the header on a phone (SAG-104)", () => {
 
   it("never gives the logo an order of its own on a phone, or the switches would be drawn before it", async () => {
     const html = await render(<Navbar savedTheme={null} signedIn />);
-    const logo = classesOf(tag(html, /<a [^>]*href="\/"[^>]*>/));
+    const logo = classesOf(tag(html, /<a [^>]*href="\/es"[^>]*>/));
 
     expect(logo.filter((name) => /^order-/.test(name))).toEqual([]);
     expect(logo).toContain("xl:order-1");
@@ -326,7 +430,10 @@ describe("the header on a phone (SAG-104)", () => {
     );
     const nav = classesOf(tag(html, /<nav [^>]*>/));
     const switches = classesOf(
-      tag(html, /<div class="[^"]*">(?=<form [^>]*\/api\/locale)/),
+      tag(
+        html,
+        /<div class="[^"]*">(?=<div role="group"[^>]*><form [^>]*\/api\/locale)/,
+      ),
     );
     const account = classesOf(
       tag(html, /<div class="hidden[^"]*xl:(?:block|flex)[^"]*">/),
@@ -342,7 +449,10 @@ describe("the header on a phone (SAG-104)", () => {
   it("keeps the row whole from 360 px, and puts the switches on a second row below it", async () => {
     const html = await render(<Navbar savedTheme={null} signedIn />);
     const switches = classesOf(
-      tag(html, /<div class="[^"]*">(?=<form [^>]*\/api\/locale)/),
+      tag(
+        html,
+        /<div class="[^"]*">(?=<div role="group"[^>]*><form [^>]*\/api\/locale)/,
+      ),
     );
     const box = classesOf(tag(html, /<div class="relative[^"]*">/));
 

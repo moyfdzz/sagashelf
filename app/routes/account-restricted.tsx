@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { useLocalizedPath } from "~/lib/use-localized-path";
 import { Link } from "react-router";
 
 import type { Route } from "./+types/account-restricted";
@@ -27,6 +28,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
  */
 export default function AccountRestricted() {
   const { t } = useTranslation();
+  const lp = useLocalizedPath();
 
   return (
     <main className="container mx-auto max-w-2xl px-4 py-12">
@@ -39,7 +41,7 @@ export default function AccountRestricted() {
         </a>
       </p>
       <p className="mt-4">
-        <Link to="/community" className={linkClass}>
+        <Link to={lp("/community")} className={linkClass}>
           {t("restricted.rules")}
         </Link>
       </p>

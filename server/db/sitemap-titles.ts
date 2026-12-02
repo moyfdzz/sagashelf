@@ -15,15 +15,15 @@ export type SitemapTitle = { id: string; type: MediaKind; title: string };
 /**
  * The titles whose page a visitor may open, for the sitemap (SAG-236): the same two rules as the
  * page itself (`getMediaDetail`), so a title listed here never answers 404. A custom title has no
- * page, and an adult one is hidden from a visitor. The name is the Spanish one, as the canonical
- * address (ADR-074). The most popular first, so a cut leaves out the least known.
+ * page, and an adult one is hidden from a visitor. The name is the English one, as the address
+ * listed (SAG-311). The most popular first, so a cut leaves out the least known.
  */
 export async function listSitemapTitles(
   db: SqlExecutor,
   limit: number = sitemapTitleLimit,
 ): Promise<SitemapTitle[]> {
   const { rows } = await db.execute(sql`
-    SELECT m.id, m.type, ${localizedTitleSql("m", "es")} AS title
+    SELECT m.id, m.type, ${localizedTitleSql("m", "en")} AS title
     FROM media_items m
     WHERE ${sharedTitleSql("m")} AND ${adultShownSql("m", null)}
     ORDER BY m.popularity DESC, m.id

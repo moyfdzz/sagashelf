@@ -30,9 +30,14 @@ test.describe("language detection", () => {
   test.describe("browser in an unsupported language", () => {
     test.use({ locale: "fr-FR" });
 
-    test("falls back to Spanish", async ({ page }) => {
+    test("gets the English home, and Spanish on a page with one address", async ({
+      page,
+    }) => {
       await page.goto("/");
+      await expect(page).toHaveURL(/\/$/);
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
 
+      await page.goto("/search");
       await expect(page.locator("html")).toHaveAttribute("lang", "es");
     });
   });
@@ -104,6 +109,72 @@ test.describe("text loaded by the browser", () => {
       });
     });
   }
+});
+
+test.describe("one address per language (SAG-311)", () => {
+  test.describe("browser in Mexican Spanish", () => {
+    test.use({ locale: "es-MX" });
+
+    test("goes from the bare home to /es", async ({ page }) => {
+      await page.goto("/");
+
+      await expect(page).toHaveURL(/\/es$/);
+      await expect(page.locator("html")).toHaveAttribute("lang", "es");
+    });
+
+    test("reads an English address in English, and is never sent away", async ({
+      page,
+    }) => {
+      await page.goto("/privacy");
+
+      await expect(page).toHaveURL(/\/privacy$/);
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    });
+
+    test("keeps the language of the page in its links", async ({ page }) => {
+      await page.goto("/es/privacy");
+      await page
+        .getByRole("contentinfo")
+        .getByRole("link", { name: "Términos de uso" })
+        .click();
+
+      await expect(page).toHaveURL(/\/es\/terms$/);
+      await expect(page.locator("html")).toHaveAttribute("lang", "es");
+    });
+
+    test("moves a public page to the address of the other language", async ({
+      page,
+    }) => {
+      await page.goto("/es/privacy");
+      await page.getByRole("button", { name: "English" }).click();
+
+      await expect(page).toHaveURL(/\/privacy$/);
+      await expect(page).not.toHaveURL(/\/es\//);
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    });
+  });
+
+  test.describe("browser in British English", () => {
+    test.use({ locale: "en-GB" });
+
+    test("reads a Spanish address in Spanish", async ({ page }) => {
+      await page.goto("/es/privacy");
+
+      await expect(page.locator("html")).toHaveAttribute("lang", "es");
+    });
+  });
+
+  test("a search engine, with no language, gets the English home with no redirect", async ({
+    request,
+  }) => {
+    const response = await request.get("/", {
+      headers: { "Accept-Language": "" },
+      maxRedirects: 0,
+    });
+
+    expect(response.status()).toBe(200);
+    expect(await response.text()).toContain('lang="en"');
+  });
 });
 
 test.describe("language selector", () => {

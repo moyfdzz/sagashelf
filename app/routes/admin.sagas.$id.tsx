@@ -1,4 +1,5 @@
 import { rootAuthLoader } from "@clerk/react-router/server";
+import { useLocalizedPath } from "~/lib/use-localized-path";
 import { useTranslation } from "react-i18next";
 import { data, Form, redirect } from "react-router";
 import { z } from "zod";
@@ -157,6 +158,7 @@ function ChangeForm({
 
 export default function AdminSaga({ loaderData }: Route.ComponentProps) {
   const { t, i18n } = useTranslation();
+  const lp = useLocalizedPath();
   const lang = i18n.language.startsWith("en") ? "en" : "es";
   const other = lang === "en" ? "es" : "en";
   const { saga, members } = loaderData;
@@ -218,7 +220,7 @@ export default function AdminSaga({ loaderData }: Route.ComponentProps) {
             {published ? (
               // A plain link: the public page has a policy of its own, which only a new document
               // gets.
-              <a href={`/sagas/${saga.slug}`} className={linkClass}>
+              <a href={lp(`/sagas/${saga.slug}`)} className={linkClass}>
                 {t("admin.sagas.edit.viewPublic")}
               </a>
             ) : null}

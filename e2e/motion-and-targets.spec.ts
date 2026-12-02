@@ -20,7 +20,7 @@ test.describe("reduced motion", () => {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/privacy");
+    await page.goto("/es/privacy");
 
     expect(seconds(await transitionOfSwitch(page))).toBeLessThanOrEqual(0.001);
   });
@@ -29,7 +29,7 @@ test.describe("reduced motion", () => {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.goto("/privacy");
+    await page.goto("/es/privacy");
 
     expect(seconds(await transitionOfSwitch(page))).toBeGreaterThanOrEqual(0.1);
   });
@@ -58,7 +58,7 @@ test.describe("reduced motion", () => {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.goto("/privacy");
+    await page.goto("/es/privacy");
     const normal = await measure(page);
     // What the test measures is there without the setting: 5 s, 2 s of delay, forever, smooth.
     expect(seconds(normal.duration)).toBe(5);
@@ -80,7 +80,7 @@ test.describe("the switches of the header", () => {
   test("are at least 40 px high, and the dark mode switch 40 px wide too", async ({
     page,
   }) => {
-    await page.goto("/privacy");
+    await page.goto("/es/privacy");
     await page.waitForLoadState("networkidle");
 
     const theme = await page
@@ -122,7 +122,7 @@ test("a link with a very long word does not widen the page at 320 px", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto("/privacy");
+  await page.goto("/es/privacy");
   await page.waitForLoadState("networkidle");
 
   const overflow = await page.evaluate((className) => {

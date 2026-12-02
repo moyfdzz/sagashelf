@@ -69,7 +69,7 @@ export async function loader(args: Route.LoaderArgs) {
       items: list.items,
     },
     titles: items.map((item) => ({
-      ...listTitleView(item),
+      ...listTitleView(item, locale),
       note: item.note,
     })),
     maxTitle: maxListTitle,

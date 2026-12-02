@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { useLocalizedPath } from "~/lib/use-localized-path";
 import { Link } from "react-router";
 
 import { FormatCard, type SagaFormat } from "~/components/home/FormatCard";
@@ -20,6 +21,7 @@ type Shelf = {
  */
 export function SagaStory() {
   const { t } = useTranslation();
+  const lp = useLocalizedPath();
   const shelves: Shelf[] = [
     {
       name: t("home.saga.naruto.name"),
@@ -70,7 +72,7 @@ export function SagaStory() {
             ))}
           </ul>
           <div className="mt-8 flex justify-center">
-            <Link to="/sagas" className={forwardLinkClass}>
+            <Link to={lp("/sagas")} className={forwardLinkClass}>
               {t("home.saga.explore")}
             </Link>
           </div>

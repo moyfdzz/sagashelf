@@ -7,7 +7,7 @@ import { BackLink } from "~/components/BackLink";
 import { PosterGrid } from "~/components/PosterGrid";
 import { ProfilePagination } from "~/components/ProfilePagination";
 import { tabClass } from "~/lib/ui";
-import { getInstance, getLocale } from "~/middleware/i18next";
+import { getInstance, localeOf } from "~/middleware/i18next";
 import { usernameShape } from "~server/account/profile-schema";
 import { getOptionalUser } from "~server/auth/require";
 import {
@@ -57,6 +57,7 @@ export async function loader(args: Route.LoaderArgs) {
   const { owner, relationship } = found;
 
   const page = pageParam(request, maxSectionPage);
+  const locale = localeOf(context);
   const section = await getProfileSectionPage(
     db,
     owner.id,
@@ -67,7 +68,7 @@ export async function loader(args: Route.LoaderArgs) {
       status,
       type,
       page,
-      locale: getLocale(context) === "en" ? "en" : "es",
+      locale,
     },
   );
 
@@ -88,7 +89,7 @@ export async function loader(args: Route.LoaderArgs) {
       type: tab,
       count: section.counts[tab ?? "all"],
     })),
-    entries: section.entries.map(posterCard),
+    entries: section.entries.map((entry) => posterCard(entry, locale)),
   };
 }
 

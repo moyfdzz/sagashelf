@@ -7,7 +7,7 @@ import { noindexMeta } from "~/lib/meta";
 import { BackLink } from "~/components/BackLink";
 import { StatusRegion } from "~/components/StatusRegion";
 import { dangerButtonClass, inputClass, primaryButtonClass } from "~/lib/ui";
-import { getInstance } from "~/middleware/i18next";
+import { getInstance, localeOf } from "~/middleware/i18next";
 import {
   canCancelReport,
   maxReportDetails,
@@ -65,12 +65,13 @@ export async function loader(args: Route.LoaderArgs) {
   if (!review || !isMediaKind(review.media.type)) throw notFound();
 
   const { t } = getInstance(context);
+  const locale = localeOf(context);
   const name = review.author.displayName ?? review.author.username;
   return {
     title: t("app.pageTitle", { title: t("report.title.review", { name }) }),
     name,
     mediaTitle: review.media.title,
-    back: `${mediaPath(review.media.type, review.media.title, review.media.id)}#reviews`,
+    back: `${mediaPath(review.media.type, review.media.title, review.media.id, locale)}#reviews`,
     reasons: reasonsOf("review"),
     notice: asNotice(new URL(request.url).searchParams.get("notice")),
     existing: existing

@@ -28,13 +28,14 @@ export type GenreItem = {
 /** The titles by genre as the page lists them, each with a link and the reason it was offered. */
 export function viewGenreItems(
   items: readonly GenreRecommendation[],
+  locale: Locale,
 ): GenreItem[] {
   return items.map((item) => ({
     mediaId: item.mediaId,
     type: item.type,
     title: item.title,
     year: item.year,
-    href: mediaPath(item.type, item.title, item.mediaId),
+    href: mediaPath(item.type, item.title, item.mediaId, locale),
     because: item.because.slice(0, becauseShown),
   }));
 }
@@ -83,7 +84,7 @@ export function viewSagaSuggestions(
                 format,
                 year: work.year,
                 href: work.media
-                  ? mediaPath(work.media.type, label, work.media.id)
+                  ? mediaPath(work.media.type, label, work.media.id, locale)
                   : null,
               },
             ]

@@ -1,6 +1,6 @@
 # ADR-074: Search engines get one address per page, on the apex domain, and every public page in the sitemap
 
-- **Status:** Accepted
+- **Status:** Accepted. "One address per title: the Spanish one" and "No `hreflang`" are superseded by [ADR-075](075-one-address-per-language.md) (SAG-311); the rest stands.
 - **Date:** 2026-12-01
 - **Implementation:** Done (SAG-236), in two PRs: the public origin, the Spanish canonical address of a title and the full sitemap (#324); the share tags of every public page, one `noindex`, and the structured data and share image of a saga (the second).
 - **Tickets:** SAG-236, SAG-311

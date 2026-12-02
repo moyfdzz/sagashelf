@@ -22,7 +22,7 @@ vi.mock("~/middleware/i18next", () => ({
 import type { Route } from "./+types/root";
 import { fallbackTimeZone } from "~/lib/format";
 import { fallbackTimeZone as serverFallbackTimeZone } from "~server/account/time-zone";
-import { loader, meta } from "./root";
+import { loader, meta, shouldRevalidate } from "./root";
 
 beforeEach(() => {
   mocks.isSignedIn.mockReset().mockResolvedValue(true);
@@ -188,5 +188,29 @@ describe("the meta of a page that answered an error (SAG-236)", () => {
 
   it("adds nothing to a page that answered well", () => {
     expect(meta({ error: undefined } as unknown as Route.MetaArgs)).toEqual([]);
+  });
+});
+
+describe("asking the root again on a move inside the site (SAG-311)", () => {
+  const move = (from: string, to: string, defaultShouldRevalidate = false) =>
+    shouldRevalidate({
+      currentUrl: new URL(`https://sagashelf.app${from}`),
+      nextUrl: new URL(`https://sagashelf.app${to}`),
+      defaultShouldRevalidate,
+    } as never);
+
+  it("asks again when the language may change: between /es and the bare address, or to a page of the person", () => {
+    expect(move("/es/privacy", "/search")).toBe(true);
+    expect(move("/search", "/es/privacy")).toBe(true);
+    expect(move("/privacy", "/library")).toBe(true);
+    expect(move("/privacy", "/es/privacy")).toBe(true);
+    expect(move("/es", "/")).toBe(true);
+  });
+
+  it("leaves it to the router when the language cannot change", () => {
+    expect(move("/es/privacy", "/es/terms")).toBe(false);
+    expect(move("/privacy", "/trending")).toBe(false);
+    expect(move("/search", "/library")).toBe(false);
+    expect(move("/search", "/library", true)).toBe(true);
   });
 });

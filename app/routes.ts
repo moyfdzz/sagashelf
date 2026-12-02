@@ -1,20 +1,45 @@
-import { type RouteConfig, index, route } from "@react-router/dev/routes";
+import {
+  type RouteConfig,
+  type RouteConfigEntry,
+  index,
+  route,
+} from "@react-router/dev/routes";
+
+/**
+ * The public pages, at one address per language (SAG-311, ADR-075): English at the bare path,
+ * Spanish under `/es`. Both use the same module; the language comes from the address
+ * (`app/lib/site-paths.ts`). Each Spanish route needs an id of its own.
+ */
+const publicPages: readonly (readonly [path: string, file: string])[] = [
+  ["privacy", "routes/privacy.tsx"],
+  ["terms", "routes/terms.tsx"],
+  ["community", "routes/community.tsx"],
+  ["credits", "routes/credits.tsx"],
+  ["media/:type/:slug", "routes/media.$type.$slug.tsx"],
+  ["trending", "routes/trending.tsx"],
+  ["sagas", "routes/sagas.tsx"],
+  ["sagas/:slug", "routes/sagas.$slug.tsx"],
+];
+
+const spanishPages: RouteConfigEntry[] = [
+  route("es", "routes/home.tsx", { id: "es/home" }),
+  ...publicPages.map(([path, file]) =>
+    route(`es/${path}`, file, { id: `es/${path}` }),
+  ),
+];
 
 export default [
   index("routes/home.tsx"),
+  ...publicPages.map(([path, file]) => route(path, file)),
+  ...spanishPages,
   route("sign-in/*", "routes/sign-in.tsx"),
   route("sign-up/*", "routes/sign-up.tsx"),
   route("search", "routes/search.tsx"),
   route("media/open", "routes/media.open.ts"),
-  route("media/:type/:slug", "routes/media.$type.$slug.tsx"),
   route("img/:provider/:size/:file", "routes/img.ts"),
   route("sign-out", "routes/sign-out.tsx"),
-  route("privacy", "routes/privacy.tsx"),
-  route("terms", "routes/terms.tsx"),
-  route("community", "routes/community.tsx"),
   route("contact", "routes/contact.tsx"),
   route("account-restricted", "routes/account-restricted.tsx"),
-  route("credits", "routes/credits.tsx"),
   route("u/:username", "routes/u.$username.tsx"),
   route("u/:username/report", "routes/u.$username.report.tsx"),
   route("reviews/:reviewId/report", "routes/reviews.$reviewId.report.tsx"),
@@ -40,9 +65,6 @@ export default [
   route("admin/messages", "routes/admin.messages.tsx"),
   route("admin/sagas", "routes/admin.sagas.tsx"),
   route("admin/sagas/:id", "routes/admin.sagas.$id.tsx"),
-  route("trending", "routes/trending.tsx"),
-  route("sagas", "routes/sagas.tsx"),
-  route("sagas/:slug", "routes/sagas.$slug.tsx"),
   route("sitemap.xml", "routes/sitemap.xml.ts"),
   route("library/add", "routes/library.add.ts"),
   route("library/add-external", "routes/library.add-external.ts"),

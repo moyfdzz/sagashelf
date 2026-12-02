@@ -286,7 +286,7 @@ describe("links inside a sentence and links on their own", () => {
   it("keeps a thin underline on the link to the credits, which is in a sentence", async () => {
     const html = await render("es", <MediaDetail {...props(null)} />);
 
-    const credits = classOf(html, "/credits");
+    const credits = classOf(html, "/es/credits");
     expect(credits).toMatch(/(^| )underline( |$)/);
     expect(credits).toContain("underline-offset-4");
     expect(credits).toContain("hover:text-link-hover");
@@ -370,7 +370,7 @@ describe("the saga badge (SAG-25)", () => {
     );
 
     expect(es).toMatch(
-      /Parte de la saga <a [^>]*href="\/sagas\/attack-on-titan"[^>]*>Ataque a los Titanes<\/a>/,
+      /Parte de la saga <a [^>]*href="\/es\/sagas\/attack-on-titan"[^>]*>Ataque a los Titanes<\/a>/,
     );
     expect(en).toMatch(
       /Part of the <a [^>]*href="\/sagas\/attack-on-titan"[^>]*>Attack on Titan<\/a> saga/,
@@ -405,7 +405,7 @@ describe("the link to the saga above the other formats (SAG-94)", () => {
     );
 
     expect(html).toMatch(
-      /<a [^>]*href="\/sagas\/star-wars"[^>]*>Ver toda la saga Star Wars<\/a>/,
+      /<a [^>]*href="\/es\/sagas\/star-wars"[^>]*>Ver toda la saga Star Wars<\/a>/,
     );
     // It comes before the list, so it is the first thing under the heading.
     expect(html.indexOf("Ver toda la saga")).toBeGreaterThan(

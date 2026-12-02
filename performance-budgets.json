@@ -53,7 +53,16 @@
     "routes/u.$username.library.$status": 182,
     "routes/u.$username.lists.$id": 181,
     "routes/reviews.$reviewId.report": 207,
-    "routes/u.$username.report": 206
+    "routes/u.$username.report": 206,
+    "es/home": 186,
+    "es/privacy": 186,
+    "es/terms": 186,
+    "es/community": 186,
+    "es/credits": 186,
+    "es/media/:type/:slug": 193,
+    "es/trending": 182,
+    "es/sagas": 205,
+    "es/sagas/:slug": 186
   },
   "cssKb": 10
 }

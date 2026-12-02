@@ -19,7 +19,7 @@ import {
 import { RestrictedAccounts } from "~/components/moderation/RestrictedAccounts";
 import { useFormatters } from "~/lib/format";
 import { linkClass } from "~/lib/ui";
-import { getInstance } from "~/middleware/i18next";
+import { getInstance, localeOf } from "~/middleware/i18next";
 import { isReportReason, reasonsOf } from "~server/account/report-schema";
 import { readAdminWrite } from "~server/auth/admin-write";
 import { requireRole } from "~server/auth/require";
@@ -58,6 +58,7 @@ export async function loader(args: Route.LoaderArgs) {
   if (!keys) throw data({ error: "auth_not_configured" }, { status: 503 });
 
   const { t } = getInstance(args.context);
+  const locale = localeOf(args.context);
   const params = new URL(args.request.url).searchParams;
   const view = asReportId(params.get("view"));
   const confirmId = asReportId(params.get("confirm"));
@@ -141,6 +142,7 @@ export async function loader(args: Route.LoaderArgs) {
                     report.review.media.type,
                     report.review.media.title,
                     report.review.media.id,
+                    locale,
                   ),
                 },
               }

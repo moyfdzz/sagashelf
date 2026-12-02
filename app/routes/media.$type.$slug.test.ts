@@ -108,7 +108,9 @@ const load = (
 ) =>
   loader({
     params: { type, slug },
-    request: new Request(`${origin}/media/${type}/${slug}${suffix}`),
+    request: new Request(
+      `${origin}${mocks.locale === "es" ? "/es" : ""}/media/${type}/${slug}${suffix}`,
+    ),
     context: {},
   } as unknown as Route.LoaderArgs);
 
@@ -174,7 +176,7 @@ describe("the other formats of a story (SAG-16)", () => {
           {
             qid: "Q2",
             label: "Película Titán",
-            href: "/media/movie/pelicula-titan-0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e70",
+            href: "/es/media/movie/pelicula-titan-0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e70",
           },
         ],
       },
@@ -250,7 +252,7 @@ describe("the detail page loader", () => {
       synopsisLocale: "es",
       poster: "/img/tmdb/w342/matrix.jpg",
       shareImageUrl: "https://sagashelf.app/img/tmdb/w500/matrix.jpg",
-      canonicalUrl: `https://sagashelf.app/media/movie/matrix-${id}`,
+      canonicalUrl: `https://sagashelf.app/es/media/movie/matrix-${id}`,
       source: {
         name: "tmdb",
         url: "https://www.themoviedb.org/movie/603",
@@ -271,18 +273,18 @@ describe("the detail page loader", () => {
       >;
 
       expect(result.canonicalUrl, origin).toBe(
-        `https://sagashelf.app/media/movie/matrix-${id}`,
+        `https://sagashelf.app/es/media/movie/matrix-${id}`,
       );
       expect(result.shareImageUrl, origin).toBe(
         "https://sagashelf.app/img/tmdb/w500/matrix.jpg",
       );
       expect(result.jsonLd, origin).toMatchObject({
-        url: `https://sagashelf.app/media/movie/matrix-${id}`,
+        url: `https://sagashelf.app/es/media/movie/matrix-${id}`,
       });
     }
   });
 
-  it("points the English page at the Spanish address, the one canonical address of a title (ADR-074)", async () => {
+  it("gives each language its own address, and both to the language switch (SAG-311)", async () => {
     mocks.locale = "en";
 
     const result = (await load("movie", `the-matrix-${id}`)) as Record<
@@ -290,10 +292,24 @@ describe("the detail page loader", () => {
       unknown
     >;
 
-    // The page itself is in English, at its English address; search engines get one address.
     expect(result.title).toBe("The Matrix");
     expect(result.canonicalUrl).toBe(
-      `https://sagashelf.app/media/movie/matrix-${id}`,
+      `https://sagashelf.app/media/movie/the-matrix-${id}`,
+    );
+    expect(result.alternates).toEqual({
+      en: `/media/movie/the-matrix-${id}`,
+      es: `/es/media/movie/matrix-${id}`,
+    });
+  });
+
+  it("sends the Spanish words at the English address to the English words, not to Spanish (SAG-311)", async () => {
+    mocks.locale = "en";
+
+    const response = (await load("movie", `matrix-${id}`)) as Response;
+
+    expect(response.status).toBe(301);
+    expect(response.headers.get("Location")).toBe(
+      `/media/movie/the-matrix-${id}`,
     );
   });
 
@@ -385,7 +401,7 @@ describe("the detail page loader", () => {
     expect(result).toMatchObject({
       library: {
         signedIn: false,
-        signInPath: `/sign-in?redirectTo=${encodeURIComponent(`/media/movie/matrix-${id}`)}`,
+        signInPath: `/sign-in?redirectTo=${encodeURIComponent(`/es/media/movie/matrix-${id}`)}`,
       },
     });
     expect(mocks.getEntry).not.toHaveBeenCalled();
@@ -664,7 +680,7 @@ describe("the detail page loader", () => {
 
     expect(response.status).toBe(301);
     expect(response.headers.get("Location")).toBe(
-      `/media/book/zlot-mlodych-w-lodzi-${id}`,
+      `/es/media/book/zlot-mlodych-w-lodzi-${id}`,
     );
   });
 
@@ -711,7 +727,9 @@ describe("the detail page loader", () => {
     )) as Response;
 
     expect(response.status).toBe(301);
-    expect(response.headers.get("Location")).toBe(`/media/movie/matrix-${id}`);
+    expect(response.headers.get("Location")).toBe(
+      `/es/media/movie/matrix-${id}`,
+    );
   });
 
   describe("the link back to the search", () => {
@@ -790,7 +808,7 @@ describe("the detail page loader", () => {
 
       expect(response.status).toBe(301);
       expect(response.headers.get("Location")).toBe(
-        `/media/movie/matrix-${id}`,
+        `/es/media/movie/matrix-${id}`,
       );
     }
   });
@@ -828,7 +846,7 @@ describe("the detail page meta", () => {
         {
           tagName: "link",
           rel: "canonical",
-          href: `https://sagashelf.app/media/movie/matrix-${id}`,
+          href: `https://sagashelf.app/es/media/movie/matrix-${id}`,
         },
         { property: "og:type", content: "video.movie" },
         { property: "og:title", content: "Matrix" },

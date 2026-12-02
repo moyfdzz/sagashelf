@@ -1,7 +1,7 @@
 import { data, redirect, redirectDocument } from "react-router";
 
 import type { Route } from "./+types/library.add-external";
-import { getLocale } from "~/middleware/i18next";
+import { localeOf } from "~/middleware/i18next";
 import { recordFunnelEvent } from "~server/analytics/funnel";
 import { getOptionalUser } from "~server/auth/require";
 import { signInPath } from "~server/auth/sign-in-url";
@@ -107,7 +107,7 @@ export async function action(args: Route.ActionArgs) {
         { db, providers: getMediaProviders() },
         parsed.data.provider,
         parsed.data.id,
-        getLocale(args.context) === "en" ? "en" : "es",
+        localeOf(args.context),
       );
     } catch (error) {
       if (error instanceof ProviderError) {
@@ -139,7 +139,12 @@ export async function action(args: Route.ActionArgs) {
           ok: true as const,
           mediaId: title.id,
           // Where the title page is, so the result can link to it now that it is saved.
-          href: mediaPath(title.type, title.title, title.id),
+          href: mediaPath(
+            title.type,
+            title.title,
+            title.id,
+            localeOf(args.context),
+          ),
         },
         { headers: privateHeaders },
       )

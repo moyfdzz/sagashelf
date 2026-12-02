@@ -23,7 +23,8 @@ const base: FeedEvent = {
   review: null,
 };
 
-const one = (event: Partial<FeedEvent>) => feedItems([{ ...base, ...event }]);
+const one = (event: Partial<FeedEvent>) =>
+  feedItems([{ ...base, ...event }], "en");
 
 describe("feedItems (SAG-22)", () => {
   it("draws an event with its author, its title page and its likes", () => {

@@ -1,4 +1,5 @@
 import { ClerkProvider } from "@clerk/react-router";
+import { useLocalizedPath } from "~/lib/use-localized-path";
 import { textLinkClass } from "~/lib/ui";
 import type { ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -18,6 +19,7 @@ type Props = {
  */
 export function ClerkAuthPage({ clerkState, publishableKey, children }: Props) {
   const { i18n } = useTranslation();
+  const lp = useLocalizedPath();
 
   return (
     <ClerkProvider
@@ -33,9 +35,11 @@ export function ClerkAuthPage({ clerkState, publishableKey, children }: Props) {
           <Trans
             i18nKey="legal.consent"
             components={{
-              terms: <Link to="/terms" className={textLinkClass} />,
-              privacy: <Link to="/privacy" className={textLinkClass} />,
-              community: <Link to="/community" className={textLinkClass} />,
+              terms: <Link to={lp("/terms")} className={textLinkClass} />,
+              privacy: <Link to={lp("/privacy")} className={textLinkClass} />,
+              community: (
+                <Link to={lp("/community")} className={textLinkClass} />
+              ),
             }}
           />
         </p>

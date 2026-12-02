@@ -1,4 +1,5 @@
-import type { MediaKind } from "../providers/types";
+import { inLanguage } from "../locale-path";
+import type { Locale, MediaKind } from "../providers/types";
 
 export const mediaKinds = [
   "anime",
@@ -61,9 +62,18 @@ export function slugify(title: string): string {
   return slug || "title";
 }
 
-/** The canonical address of a title: `/media/movie/matrix-<id>`. */
-export function mediaPath(type: MediaKind, title: string, id: string): string {
-  return `/media/${type}/${slugify(title)}-${id}`;
+/**
+ * The address of a title in a language: `/media/movie/matrix-<id>` in English,
+ * `/es/media/movie/matrix-<id>` in Spanish (SAG-311). The title is the one of that language, so the
+ * slug follows it.
+ */
+export function mediaPath(
+  type: MediaKind,
+  title: string,
+  id: string,
+  locale: Locale,
+): string {
+  return inLanguage(`/media/${type}/${slugify(title)}-${id}`, locale);
 }
 
 /** The id at the end of the last part of the address, or null. The words before it are for people. */

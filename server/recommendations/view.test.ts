@@ -42,7 +42,7 @@ describe("viewGenreItems (SAG-87)", () => {
   };
 
   it("gives each title its page, and the first genres as the reason", () => {
-    const [view] = viewGenreItems([item]);
+    const [view] = viewGenreItems([item], "en");
 
     expect(view).toEqual({
       mediaId: item.mediaId,
@@ -62,11 +62,10 @@ describe("viewGenreItems (SAG-87)", () => {
       title: "B",
     };
 
-    expect(viewGenreItems([item, other]).map((view) => view.title)).toEqual([
-      "Attack on Titan",
-      "B",
-    ]);
-    expect(viewGenreItems([])).toEqual([]);
+    expect(
+      viewGenreItems([item, other], "en").map((view) => view.title),
+    ).toEqual(["Attack on Titan", "B"]);
+    expect(viewGenreItems([], "en")).toEqual([]);
   });
 });
 
@@ -102,7 +101,7 @@ describe("viewSagaSuggestions (SAG-87)", () => {
             label: "Ataque a los Titanes",
             format: "manga",
             year: 2000,
-            href: "/media/manga/ataque-a-los-titanes-0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e6f",
+            href: "/es/media/manga/ataque-a-los-titanes-0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e6f",
           },
           {
             qid: "Q2",

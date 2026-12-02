@@ -55,9 +55,10 @@ sequenceDiagram
   participant M as i18next middleware
   participant R as Route loader
 
-  B->>W: GET / with Cookie and Accept-Language
+  B->>W: GET /es/trending with Cookie and Accept-Language
   W->>M: root middleware runs first
-  M->>M: language is the cookie, else Accept-Language, else Spanish
+  M->>M: a public page takes the language of its address (bare is English, /es is Spanish)
+  M->>M: any other page takes the cookie, else Accept-Language, else Spanish
   M->>R: continue with the language and an i18next instance in context
   R-->>W: loader data with translated title and description
   W-->>B: HTML with lang set and Vary on Cookie and Accept-Language
@@ -65,10 +66,10 @@ sequenceDiagram
 
   B->>W: POST /api/locale with language and redirectTo
   W->>W: check Origin, validate with Zod, allow only paths on this site
-  W-->>B: 303 back to the same page with Set-Cookie locale
+  W-->>B: 303 to the page in that language (a public page) or the same page, with Set-Cookie locale
 ```
 
-See [ADR-008](adr/008-i18n-spanish-default.md) for the language rules and [ADR-006](adr/006-security-model.md) for the checks applied to every state-changing route.
+See [ADR-008](adr/008-i18n-spanish-default.md) and [ADR-075](adr/075-one-address-per-language.md) (one address per language for the public pages; the bare home sends a person who chose or asks for Spanish to `/es`) for the language rules and [ADR-006](adr/006-security-model.md) for the checks applied to every state-changing route.
 
 ## 3. Search pipeline (built for TMDB, see [ADR-004](adr/004-search-strategy.md))
 

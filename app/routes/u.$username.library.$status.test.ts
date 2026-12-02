@@ -28,6 +28,7 @@ vi.mock("~/middleware/i18next", () => ({
       options ? `${key}:${JSON.stringify(options)}` : key,
   }),
   getLocale: () => "en",
+  localeOf: () => "en",
 }));
 
 const db = { fake: "database" };

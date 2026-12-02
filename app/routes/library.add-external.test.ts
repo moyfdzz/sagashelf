@@ -40,6 +40,7 @@ vi.mock("~server/db/title-budget", () => ({
 }));
 vi.mock("~/middleware/i18next", () => ({
   getLocale: () => mocks.locale,
+  localeOf: () => mocks.locale,
 }));
 
 const savedId = "0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e6f";
@@ -151,7 +152,7 @@ describe("adding a title that a search found", () => {
       data: {
         ok: true,
         mediaId: savedId,
-        href: `/media/series/the-pitt-${savedId}`,
+        href: `/es/media/series/the-pitt-${savedId}`,
       },
     });
   });

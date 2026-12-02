@@ -16,6 +16,7 @@ vi.mock("~/middleware/i18next", () => ({
       options?.title ? `${key}:${options.title}` : key,
   }),
   getLocale: () => mocks.locale,
+  localeOf: () => mocks.locale,
 }));
 
 const saga = (overrides: Partial<SagaListItem> = {}): SagaListItem => ({
@@ -120,14 +121,15 @@ describe("the loader of the list of sagas (SAG-245)", () => {
 
   it("gives search engines the apex address whatever host served the page (SAG-236)", async () => {
     const data = await call(
-      "/sagas",
+      "/es/sagas",
       "https://sagashelf-staging.example.workers.dev",
     );
 
-    expect(data.canonicalUrl).toBe("https://sagashelf.app/sagas");
+    expect(data.canonicalUrl).toBe("https://sagashelf.app/es/sagas");
   });
 
-  it("points the canonical address at the list, whatever was searched", async () => {
+  it("points the canonical address at the list, whatever was searched, in its language (SAG-311)", async () => {
+    mocks.locale = "en";
     const data = await call("/sagas?q=naruto");
 
     expect(

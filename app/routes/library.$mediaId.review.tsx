@@ -109,6 +109,7 @@ export async function loader(args: Route.LoaderArgs) {
         entry.type as Parameters<typeof mediaPath>[0],
         entry.title,
         entry.mediaId,
+        locale,
       ),
     },
     // A review needs a started title; one already written stays editable (ADR-053), unless a
@@ -167,6 +168,7 @@ export async function action(args: Route.ActionArgs) {
     entry.type as Parameters<typeof mediaPath>[0],
     entry.title,
     entry.mediaId,
+    locale,
   )}#reviews`;
 
   if (parsed.data.intent === "delete") {

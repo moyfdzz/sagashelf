@@ -76,7 +76,9 @@ beforeEach(() => {
 const load = (slug: string, search = "", origin = "https://sagashelf.app") =>
   loader({
     params: { slug },
-    request: new Request(`${origin}/sagas/${slug}${search}`),
+    request: new Request(
+      `${origin}${mocks.locale === "es" ? "/es" : ""}/sagas/${slug}${search}`,
+    ),
     context: {},
   } as unknown as Route.LoaderArgs);
 
@@ -101,7 +103,7 @@ describe("the saga page loader (SAG-25)", () => {
     expect(result).toMatchObject({
       title: "Ataque a los Titanes",
       count: 2,
-      canonicalUrl: "https://sagashelf.app/sagas/attack-on-titan",
+      canonicalUrl: "https://sagashelf.app/es/sagas/attack-on-titan",
       signedIn: false,
     });
     expect(result.groups.map((group) => group.format)).toEqual([
@@ -178,7 +180,13 @@ describe("the saga page loader (SAG-25)", () => {
   it("names the saga in English for an English visitor", async () => {
     mocks.locale = "en";
 
-    expect((await load("attack-on-titan")).title).toBe("Attack on Titan");
+    const result = await load("attack-on-titan");
+
+    expect(result.title).toBe("Attack on Titan");
+    // Its own address, the English one (SAG-311).
+    expect(result.canonicalUrl).toBe(
+      "https://sagashelf.app/sagas/attack-on-titan",
+    );
   });
 
   it("is private, because it shows what the person has done", () => {
@@ -193,7 +201,7 @@ describe("the saga page loader (SAG-25)", () => {
     );
 
     expect(result.canonicalUrl).toBe(
-      "https://sagashelf.app/sagas/attack-on-titan",
+      "https://sagashelf.app/es/sagas/attack-on-titan",
     );
   });
 
@@ -205,11 +213,11 @@ describe("the saga page loader (SAG-25)", () => {
     expect(tags).toContainEqual({
       tagName: "link",
       rel: "canonical",
-      href: "https://sagashelf.app/sagas/attack-on-titan",
+      href: "https://sagashelf.app/es/sagas/attack-on-titan",
     });
     expect(tags).toContainEqual({
       property: "og:url",
-      content: "https://sagashelf.app/sagas/attack-on-titan",
+      content: "https://sagashelf.app/es/sagas/attack-on-titan",
     });
     expect(tags.some((tag) => "title" in tag && tag.title)).toBe(true);
     expect(
@@ -266,7 +274,7 @@ describe("the share card and structured data of a saga (SAG-236)", () => {
       "@context": "https://schema.org",
       "@type": "CreativeWorkSeries",
       name: "Ataque a los Titanes",
-      url: "https://sagashelf.app/sagas/attack-on-titan",
+      url: "https://sagashelf.app/es/sagas/attack-on-titan",
       description: result.description,
       image: "https://sagashelf.app/img/tmdb/w500/aot.jpg",
     });

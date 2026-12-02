@@ -1,4 +1,5 @@
 import { isMediaKind, mediaPath } from "../media/slug";
+import type { Locale } from "../providers/types";
 
 /**
  * The notice of the likes on one event of a person (SAG-271, ADR-061). One row per event, written
@@ -71,11 +72,17 @@ function kindOf(facts: LikeFacts): LikedKind | null {
 export function likeNotice(
   type: string,
   facts: LikeFacts | null,
+  locale: Locale,
 ): LikeNotice | null {
   if (type !== likeReceivedType || !facts || facts.count < 1) return null;
   const kind = kindOf(facts);
   if (!kind || !isMediaKind(facts.mediaType)) return null;
-  const page = mediaPath(facts.mediaType, facts.mediaTitle, facts.mediaId);
+  const page = mediaPath(
+    facts.mediaType,
+    facts.mediaTitle,
+    facts.mediaId,
+    locale,
+  );
   const username = facts.username || null;
   return {
     kind,

@@ -1,12 +1,14 @@
 import { useTranslation } from "react-i18next";
+import { useLocalizedPath } from "~/lib/use-localized-path";
 import { Form, Link } from "react-router";
 
 import { inputClass, linkClass, primaryButtonClass } from "~/lib/ui";
 import type { Route } from "./+types/sagas";
-import { getInstance, getLocale } from "~/middleware/i18next";
+import { getInstance, getLocale, localeOf } from "~/middleware/i18next";
 import { listSagas } from "~server/db/sagas";
 import { getDb } from "~server/runtime-env";
 import { absoluteUrl } from "~server/host";
+import { inLanguage } from "~server/locale-path";
 import { normalizeQuery, queryMaxLength } from "~server/search/normalize";
 import { privateRouteHeaders } from "~server/http/cache";
 
@@ -28,7 +30,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     searching: normalizeQuery(q) !== "",
     pageTitle: t("app.pageTitle", { title }),
     description: t("sagas.description"),
-    canonicalUrl: absoluteUrl("/sagas"),
+    canonicalUrl: absoluteUrl(inLanguage("/sagas", localeOf(context))),
     sagas: sagas.map((saga) => ({
       slug: saga.slug,
       title: saga.titles[locale] || saga.title,
@@ -54,6 +56,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 export default function SagasPage({ loaderData }: Route.ComponentProps) {
   const { t } = useTranslation();
+  const lp = useLocalizedPath();
   const { q, searching, sagas } = loaderData;
 
   return (
@@ -64,7 +67,7 @@ export default function SagasPage({ loaderData }: Route.ComponentProps) {
       {/* A plain GET form: it works without JavaScript, and with it the router does the move. */}
       <Form
         method="get"
-        action="/sagas"
+        action={lp("/sagas")}
         role="search"
         className="mt-6 flex items-end gap-2"
       >
@@ -101,7 +104,7 @@ export default function SagasPage({ loaderData }: Route.ComponentProps) {
         <p className="mt-4">
           {searching ? t("sagas.noResults") : t("sagas.empty")}{" "}
           {searching ? (
-            <Link to="/sagas" className={linkClass}>
+            <Link to={lp("/sagas")} className={linkClass}>
               {t("sagas.showAll")}
             </Link>
           ) : null}
@@ -114,7 +117,7 @@ export default function SagasPage({ loaderData }: Route.ComponentProps) {
               className="border-border bg-surface-raised rounded-md border px-4 py-2"
             >
               <Link
-                to={`/sagas/${saga.slug}`}
+                to={lp(`/sagas/${saga.slug}`)}
                 className={`${linkClass} text-lg break-words`}
               >
                 {saga.title}

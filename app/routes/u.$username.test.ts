@@ -346,7 +346,7 @@ describe("the profile page: what it asks and what it answers (SAG-107)", () => {
         total: 14,
         entries: [
           {
-            href: `/media/series/severance-${mediaId}`,
+            href: `/es/media/series/severance-${mediaId}`,
             title: "Severance",
             year: 2022,
             score: 9,

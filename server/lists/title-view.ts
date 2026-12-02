@@ -1,4 +1,4 @@
-import type { MediaKind } from "../providers/types";
+import type { Locale, MediaKind } from "../providers/types";
 import { isMediaKind, mediaPath } from "../media/slug";
 
 /**
@@ -17,18 +17,21 @@ export type ListTitleView = {
   href: string | null;
 };
 
-export function listTitleView(item: {
-  mediaId: string;
-  type: string;
-  title: string;
-  year: number | null;
-}): ListTitleView {
+export function listTitleView(
+  item: {
+    mediaId: string;
+    type: string;
+    title: string;
+    year: number | null;
+  },
+  locale: Locale,
+): ListTitleView {
   const kind = isMediaKind(item.type) ? item.type : null;
   return {
     mediaId: item.mediaId,
     title: item.title,
     year: item.year,
     type: kind,
-    href: kind ? mediaPath(kind, item.title, item.mediaId) : null,
+    href: kind ? mediaPath(kind, item.title, item.mediaId, locale) : null,
   };
 }

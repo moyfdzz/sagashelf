@@ -1,12 +1,13 @@
 import { useTranslation } from "react-i18next";
 
+import { useLocalizedPath } from "~/lib/use-localized-path";
 import { PosterGrid, type PosterGridEntry } from "~/components/PosterGrid";
 import { TrendingFilters } from "~/components/trending/TrendingFilters";
 import { useFormatters } from "~/lib/format";
 import { getInstance, getLocale } from "~/middleware/i18next";
 import type { Route } from "./+types/trending";
 import { minPeople, type FavoriteTitle } from "~server/db/site-favorites";
-import type { MediaKind } from "~server/providers/types";
+import type { Locale, MediaKind } from "~server/providers/types";
 import { privateRouteHeaders } from "~server/http/cache";
 import { absoluteUrl } from "~server/host";
 import { imageSrc } from "~server/images/sources";
@@ -26,8 +27,8 @@ import {
 } from "~server/trending/query";
 
 /** A title of the lists of the site, as the page draws it. */
-const siteCard = (item: FavoriteTitle) => ({
-  href: mediaPath(item.type as MediaKind, item.title, item.mediaId),
+const siteCard = (locale: Locale) => (item: FavoriteTitle) => ({
+  href: mediaPath(item.type as MediaKind, item.title, item.mediaId, locale),
   title: item.title,
   poster: imageSrc(item.imageUrl, "w185"),
   people: item.people,
@@ -35,7 +36,7 @@ const siteCard = (item: FavoriteTitle) => ({
 });
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const locale = getLocale(context) === "en" ? "en" : "es";
+  const locale: Locale = getLocale(context) === "en" ? "en" : "es";
   const { t } = getInstance(context);
   const now = new Date();
   const view = parseTrendingView(new URL(request.url).searchParams, now);
@@ -55,14 +56,14 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     pageTitle: t("app.pageTitle", { title: t("trending.title") }),
     description: t("trending.description"),
     // A made-up value in the address shows the usual page, and this points search engines at it.
-    canonicalUrl: absoluteUrl(trendingPath(view)),
+    canonicalUrl: absoluteUrl(trendingPath(view, locale)),
     view,
     pastYears: pastYears(now),
     minPeople,
     site: {
-      mostAdded: favorites.mostAdded.map(siteCard),
-      mostCompleted: favorites.mostCompleted.map(siteCard),
-      bestRated: favorites.bestRated.map(siteCard),
+      mostAdded: favorites.mostAdded.map(siteCard(locale)),
+      mostCompleted: favorites.mostCompleted.map(siteCard(locale)),
+      bestRated: favorites.bestRated.map(siteCard(locale)),
     },
     worldwide:
       worldwide.status === "ok"
@@ -96,13 +97,14 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-const pathFor = (view: { type: string; period: string }) =>
-  trendingPath(view as TrendingView);
-
 export default function TrendingPage({ loaderData }: Route.ComponentProps) {
   const { t } = useTranslation();
+  const lp = useLocalizedPath();
   const { formatNumber } = useFormatters();
   const { view, site, worldwide } = loaderData;
+  // The address of another view, in the language of this page (SAG-311).
+  const pathFor = (other: { type: string; period: string }) =>
+    lp(trendingPath(other as TrendingView, "en"));
 
   const entries = (
     items: (typeof site)["mostAdded"],

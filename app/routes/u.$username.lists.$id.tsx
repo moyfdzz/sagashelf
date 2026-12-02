@@ -67,7 +67,7 @@ export async function loader(args: Route.LoaderArgs) {
       description: list.description,
       items: list.items,
     },
-    titles: items.map(listTitleView),
+    titles: items.map((item) => listTitleView(item, locale)),
   };
 }
 

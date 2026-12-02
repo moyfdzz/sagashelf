@@ -1,4 +1,5 @@
 import { Trans, useTranslation } from "react-i18next";
+import { useLocalizedPath } from "~/lib/use-localized-path";
 import {
   data,
   Link,
@@ -7,6 +8,7 @@ import {
 } from "react-router";
 
 import { noindexMeta, shareMeta } from "~/lib/meta";
+import { localizePath } from "~/lib/site-paths";
 import { externalLinkClass, linkClass, textLinkClass } from "~/lib/ui";
 import type { Route } from "./+types/media.$type.$slug";
 import { AddToList } from "~/components/lists/AddToList";
@@ -110,14 +112,19 @@ export async function loader(args: Route.LoaderArgs) {
     );
   }
 
-  // The words in the address are for people. A wrong or old one goes to the right one. The
-  // address is compared through the params and not `url.pathname`: when a person moves here from
-  // another page, the request is for the data of the page (`<address>.data`), which never equals
-  // the path and would send the browser to the same address again and again.
+  // The words in the address are for people. A wrong or old one goes to the right one, in the
+  // language of the address (SAG-311): the bare address is English, `/es` Spanish. The address is
+  // compared through the params and not `url.pathname`: when a person moves here from another
+  // page, the request is for the data of the page (`<address>.data`), which never equals the path
+  // and would send the browser to the same address again and again.
   const title = pickTitle(detail, locale);
   const url = new URL(request.url);
-  const path = mediaPath(detail.type, title, detail.id);
-  if (`/media/${params.type}/${params.slug}` !== path) {
+  const alternates = {
+    en: mediaPath(detail.type, pickTitle(detail, "en"), detail.id, "en"),
+    es: mediaPath(detail.type, pickTitle(detail, "es"), detail.id, "es"),
+  };
+  const path = alternates[locale];
+  if (localizePath(`/media/${params.type}/${params.slug}`, locale) !== path) {
     return redirect(path, 301);
   }
 
@@ -207,15 +214,15 @@ export async function loader(args: Route.LoaderArgs) {
   const description = shortDescription(synopsis);
   const poster = imageSrc(detail.imageUrl, "w342");
   const shareImage = imageSrc(detail.imageUrl, "w500");
-  // One address per title for search engines and shared links: the Spanish one, on the apex
-  // domain, whatever language this visit reads and whatever host served it (ADR-074).
-  const canonicalUrl = absoluteUrl(
-    mediaPath(detail.type, pickTitle(detail, "es"), detail.id),
-  );
+  // Each language of a title is a page of its own (SAG-311, ADR-075), on the apex domain whatever
+  // host served it (ADR-074).
+  const canonicalUrl = absoluteUrl(path);
   const shareImageUrl = shareImage ? absoluteUrl(shareImage) : null;
 
   return {
     id: detail.id,
+    // The address of this title in each language, for the language switch.
+    alternates,
     // The results the person came from, when they came from the search. The page is private, so
     // it can depend on where the visit started.
     backToSearch: searchBackPath(request.headers.get("Referer"), url.origin),
@@ -311,6 +318,7 @@ function utcDayStart(value: string): number {
 
 export default function MediaDetail({ loaderData }: Route.ComponentProps) {
   const { t } = useTranslation();
+  const lp = useLocalizedPath();
   const { formatDate } = useFormatters();
   const item = loaderData;
 
@@ -393,7 +401,7 @@ export default function MediaDetail({ loaderData }: Route.ComponentProps) {
                     components={{
                       saga: (
                         <Link
-                          to={`/sagas/${saga.slug}`}
+                          to={lp(`/sagas/${saga.slug}`)}
                           className={textLinkClass}
                         />
                       ),
@@ -523,7 +531,7 @@ export default function MediaDetail({ loaderData }: Route.ComponentProps) {
               {item.sagas.map((saga) => (
                 <Link
                   key={saga.slug}
-                  to={`/sagas/${saga.slug}`}
+                  to={lp(`/sagas/${saga.slug}`)}
                   className={linkClass}
                 >
                   {t("media.seeSaga", { title: saga.title })}
@@ -571,7 +579,7 @@ export default function MediaDetail({ loaderData }: Route.ComponentProps) {
             source: item.source?.label ?? "TMDB",
           }}
           components={{
-            credits: <Link to="/credits" className={textLinkClass} />,
+            credits: <Link to={lp("/credits")} className={textLinkClass} />,
           }}
         />
       </p>
