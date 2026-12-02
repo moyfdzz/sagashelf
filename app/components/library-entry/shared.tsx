@@ -7,9 +7,6 @@ import type { LibraryEntryData } from "~/routes/library.$mediaId";
  * What the pieces of the entry page share (SAG-121): the look of a field, the codes of its errors
  * and the helpers that draw them, so each piece does not write them again.
  */
-export const inputClass =
-  "border-input-edge bg-surface text-fg focus-visible:outline-accent mt-1 block w-full rounded-md border px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2";
-
 // Each code has its text in app/locales, under library.errors.
 export type ErrorCode =
   | "invalid"

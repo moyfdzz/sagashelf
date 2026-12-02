@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { Route } from "./+types/settings.import-reviews";
 import { BackLink } from "~/components/BackLink";
 import { ClerkSession } from "~/components/ClerkSession";
-import { primaryButtonClass } from "~/lib/ui";
+import { inputClass, primaryButtonClass } from "~/lib/ui";
 import { getInstance } from "~/middleware/i18next";
 import { requireUser } from "~server/auth/require";
 import { nextReviewImportAt } from "~server/db/review-import";
@@ -350,7 +350,7 @@ export default function SettingsImportReviews({
               accept="application/json,.json"
               required
               aria-describedby="file-hint"
-              className="border-input-edge bg-surface text-fg focus-visible:outline-accent mt-1 block w-full rounded-md border px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+              className={inputClass}
             />
             <p id="file-hint" className="text-fg-muted mt-1 text-sm">
               {t("settings.importReviews.fileHint", {

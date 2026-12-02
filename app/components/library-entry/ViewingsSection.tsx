@@ -4,8 +4,8 @@ import { Form } from "react-router";
 import { CountedTextarea } from "~/components/CountedTextarea";
 import { useFormatters } from "~/lib/format";
 import type { LibraryEntryData } from "~/routes/library.$mediaId";
-import { primaryButtonClass, secondaryButtonClass } from "~/lib/ui";
-import { inputClass, type EntryErrors, type EntryLimits } from "./shared";
+import { inputClass, primaryButtonClass, secondaryButtonClass } from "~/lib/ui";
+import { type EntryErrors, type EntryLimits } from "./shared";
 
 type Props = {
   entry: LibraryEntryData["entry"];

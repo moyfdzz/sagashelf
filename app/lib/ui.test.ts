@@ -6,6 +6,7 @@ import {
   dangerButtonClass,
   externalLinkClass,
   forwardLinkClass,
+  inputClass,
   linkClass,
   primaryButtonClass,
   secondaryButtonClass,
@@ -185,6 +186,39 @@ describe("the button that deletes, in the pages (SAG-99)", () => {
         '<p role="alert" className="border-danger-edge bg-danger-bg text-danger-fg">',
       ),
     ).toBe(false);
+  });
+});
+
+describe("the fields of the forms (SAG-222)", () => {
+  const sources = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) return sources(path);
+      return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)
+        ? [path]
+        : [];
+    });
+
+  // Five copies of the class missed the 40 px of `inputClass`, and their selects were 37 px in CI.
+  const handWritten =
+    /border-input-edge bg-surface text-fg\b[^"`]*\bmt-1 block/;
+
+  it("all use inputClass, and none writes its look by hand", () => {
+    const own = sources(join(__dirname, ".."))
+      .filter((path) => !path.endsWith(join("lib", "ui.ts")))
+      .filter((path) => handWritten.test(readFileSync(path, "utf8")));
+
+    expect(own).toEqual([]);
+    expect(inputClass).toContain("min-h-10");
+  });
+
+  it("would notice one that does", () => {
+    expect(
+      handWritten.test(
+        'className="border-input-edge bg-surface text-fg placeholder:text-fg-muted focus-visible:outline-accent mt-1 block w-full"',
+      ),
+    ).toBe(true);
+    expect(handWritten.test("className={inputClass}")).toBe(false);
   });
 });
 
