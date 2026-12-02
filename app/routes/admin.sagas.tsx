@@ -1,23 +1,33 @@
 import { rootAuthLoader } from "@clerk/react-router/server";
 import { useTranslation } from "react-i18next";
-import { data, Form, Link, redirect } from "react-router";
+import { data, Form, redirect } from "react-router";
 
 import type { Route } from "./+types/admin.sagas";
 import { noindexMeta } from "~/lib/meta";
 import { AdminNav } from "~/components/AdminNav";
 import { ClerkSession } from "~/components/ClerkSession";
+import { SagaAdminRow } from "~/components/SagaAdminRow";
+import { StatusRegion } from "~/components/StatusRegion";
 import { getInstance } from "~/middleware/i18next";
 import { readAdminWrite } from "~server/auth/admin-write";
 import { requireRole } from "~server/auth/require";
-import { createSaga, listSagasForAdmin } from "~server/db/sagas-admin";
+import {
+  createSaga,
+  deleteSaga,
+  listSagasForAdmin,
+  setSagaStatus,
+} from "~server/db/sagas-admin";
 import { slugify } from "~server/media/slug";
 import {
   asAdminError,
-  createSagaSchema,
+  asAdminNotice,
+  asSagaId,
+  asSagaRowAction,
   maxAdminFormBytes,
+  sagaListActionSchema,
 } from "~server/sagas/admin-schema";
 import { getClerkKeys, getDb } from "~server/runtime-env";
-import { inputClass, primaryButtonClass, linkClass } from "~/lib/ui";
+import { inputClass, primaryButtonClass } from "~/lib/ui";
 import { privateRouteHeaders } from "~server/http/cache";
 
 export async function loader(args: Route.LoaderArgs) {
@@ -26,36 +36,66 @@ export async function loader(args: Route.LoaderArgs) {
   if (!keys) throw data({ error: "auth_not_configured" }, { status: 503 });
 
   const { t } = getInstance(args.context);
-  const error = asAdminError(
-    new URL(args.request.url).searchParams.get("error"),
-  );
+  const params = new URL(args.request.url).searchParams;
   const sagas = await listSagasForAdmin(await getDb());
+  // The row action being confirmed (SAG-312): only for a saga of the list, and publishing only for
+  // a draft, so an old address does not offer to publish a published saga again.
+  const confirmId = asSagaId(params.get("confirm"));
+  const confirmAction = asSagaRowAction(params.get("do"));
+  const confirmed = sagas.find((saga) => saga.id === confirmId);
+  const confirm =
+    confirmed &&
+    confirmAction &&
+    (confirmAction === "delete" || confirmed.status === "draft")
+      ? { id: confirmed.id, action: confirmAction }
+      : null;
   // Adds Clerk's state for this page, so Clerk's script can renew the session (ClerkSession).
   return rootAuthLoader(args, () => ({
     title: t("app.pageTitle", { title: t("admin.sagas.title") }),
     publishableKey: keys.publishableKey,
-    error,
+    error: asAdminError(params.get("error")),
+    notice: asAdminNotice(params.get("notice")),
+    confirm,
     sagas,
   }));
 }
 
-// Creates a draft that only an administrator sees, and opens it to add its works.
+const back = (query: string) =>
+  redirect(`/admin/sagas?${query}`, { status: 303 });
+
+/**
+ * Creates a draft that only an administrator sees and opens it to add its works, or publishes or
+ * deletes the saga of a row after its confirmation (SAG-312) and goes back to the list saying how it
+ * went. The person is the administrator of the session.
+ */
 export async function action(args: Route.ActionArgs) {
   const { user, form } = await readAdminWrite(args, "sagas", maxAdminFormBytes);
-  const parsed = createSagaSchema.safeParse(form);
-  if (!parsed.success) {
-    return redirect("/admin/sagas?error=invalid_request", { status: 303 });
+  const parsed = sagaListActionSchema.safeParse(form);
+  if (!parsed.success) return back("error=invalid_request");
+  const db = await getDb();
+  if (parsed.data.intent === "publish") {
+    const published = await setSagaStatus(
+      db,
+      parsed.data.id,
+      "published",
+      user.id,
+    );
+    return back(published ? "notice=published" : "error=not_found");
+  }
+  if (parsed.data.intent === "delete") {
+    const deleted = await deleteSaga(db, parsed.data.id, user.id);
+    return back(deleted ? "notice=deleted" : "error=not_found");
   }
   const { titleEs, titleEn } = parsed.data;
-  const id = await createSaga(await getDb(), {
+  const id = await createSaga(db, {
     // The address comes from the English name and does not change afterwards.
     slug: slugify(titleEn),
     titles: { es: titleEs, en: titleEn },
     actorId: user.id,
   });
-  return redirect(id ? `/admin/sagas/${id}` : "/admin/sagas?error=slug_taken", {
-    status: 303,
-  });
+  return id
+    ? redirect(`/admin/sagas/${id}`, { status: 303 })
+    : back("error=slug_taken");
 }
 
 // A page with an administrator's work is never kept by a shared cache, and not indexed.
@@ -78,6 +118,14 @@ export default function AdminSagas({ loaderData }: Route.ComponentProps) {
         <AdminNav current="sagas" />
         <h1 className="text-3xl font-bold">{t("admin.sagas.title")}</h1>
         <p className="text-fg-muted mt-2">{t("admin.sagas.description")}</p>
+
+        <StatusRegion
+          message={
+            loaderData.notice
+              ? t(`admin.sagas.notices.${loaderData.notice}`)
+              : null
+          }
+        />
 
         {loaderData.error ? (
           <p
@@ -136,35 +184,16 @@ export default function AdminSagas({ loaderData }: Route.ComponentProps) {
           ) : (
             <ul className="mt-3 space-y-3">
               {loaderData.sagas.map((saga) => (
-                <li
+                <SagaAdminRow
                   key={saga.id}
-                  className="border-border bg-surface-raised rounded-md border p-4"
-                >
-                  <p className="font-semibold">
-                    <Link to={`/admin/sagas/${saga.id}`} className={linkClass}>
-                      {saga.titles[lang] || saga.title}
-                    </Link>
-                  </p>
-                  <p className="text-fg-muted mt-1 text-sm">
-                    <span className="font-semibold">
-                      {t(`admin.sagas.status.${saga.status}`)}
-                    </span>
-                    <span className="ml-2">
-                      {t(`admin.sagas.origin.${saga.origin}`)}
-                    </span>
-                    <span className="ml-2">
-                      {t("admin.sagas.list.works", { count: saga.members })}
-                    </span>
-                    {saga.described < saga.members ? (
-                      <span className="ml-2">
-                        {t("admin.sagas.list.described", {
-                          described: saga.described,
-                          total: saga.members,
-                        })}
-                      </span>
-                    ) : null}
-                  </p>
-                </li>
+                  saga={saga}
+                  lang={lang}
+                  confirming={
+                    loaderData.confirm?.id === saga.id
+                      ? loaderData.confirm.action
+                      : null
+                  }
+                />
               ))}
             </ul>
           )}

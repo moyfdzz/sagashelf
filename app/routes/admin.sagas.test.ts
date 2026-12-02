@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   readAdminWrite: vi.fn(),
   listSagasForAdmin: vi.fn(),
   createSaga: vi.fn(),
+  setSagaStatus: vi.fn(),
+  deleteSaga: vi.fn(),
   getClerkKeys: vi.fn(),
 }));
 
@@ -21,6 +23,8 @@ vi.mock("~server/auth/admin-write", () => ({
 vi.mock("~server/db/sagas-admin", () => ({
   listSagasForAdmin: mocks.listSagasForAdmin,
   createSaga: mocks.createSaga,
+  setSagaStatus: mocks.setSagaStatus,
+  deleteSaga: mocks.deleteSaga,
 }));
 vi.mock("~server/runtime-env", () => ({
   getDb: async () => ({ fake: "database" }),
@@ -30,10 +34,17 @@ vi.mock("~/middleware/i18next", () => ({
   getInstance: () => ({ t: (key: string) => key }),
 }));
 
+const id = "0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e6f";
+
 beforeEach(() => {
   mocks.requireRole.mockReset().mockResolvedValue({ id: "admin-1" });
   mocks.getClerkKeys.mockReset().mockReturnValue({ publishableKey: "pk" });
-  mocks.listSagasForAdmin.mockReset().mockResolvedValue([{ id: "s1" }]);
+  mocks.listSagasForAdmin.mockReset().mockResolvedValue([
+    { id: "s1", status: "published" },
+    { id, status: "draft" },
+  ]);
+  mocks.setSagaStatus.mockReset().mockResolvedValue(true);
+  mocks.deleteSaga.mockReset().mockResolvedValue(true);
   mocks.createSaga.mockReset().mockResolvedValue("new-id");
   mocks.readAdminWrite.mockReset().mockResolvedValue({
     user: { id: "admin-1" },
@@ -73,8 +84,13 @@ describe("the list of sagas of the administration (SAG-92)", () => {
     expect(mocks.requireRole).toHaveBeenCalledWith(expect.anything(), "admin");
     expect(result).toMatchObject({
       publishableKey: "pk",
-      sagas: [{ id: "s1" }],
+      sagas: [
+        { id: "s1", status: "published" },
+        { id, status: "draft" },
+      ],
       error: null,
+      notice: null,
+      confirm: null,
     });
   });
 
@@ -181,5 +197,117 @@ describe("creating a saga (SAG-92)", () => {
 
     expect(await refusal(submit())).toBe(refused);
     expect(mocks.createSaga).not.toHaveBeenCalled();
+  });
+});
+
+describe("the quick actions of the list (SAG-312)", () => {
+  const as = (form: Record<string, unknown>) =>
+    mocks.readAdminWrite.mockResolvedValue({ user: { id: "admin-1" }, form });
+
+  it("opens the confirmation of a saga of the list, only with an action it knows", async () => {
+    expect(await load(`?confirm=${id}&do=delete`)).toMatchObject({
+      confirm: { id, action: "delete" },
+    });
+    expect(await load(`?confirm=${id}&do=publish`)).toMatchObject({
+      confirm: { id, action: "publish" },
+    });
+    expect(await load(`?confirm=${id}&do=drop`)).toMatchObject({
+      confirm: null,
+    });
+    expect(await load(`?confirm=${id}`)).toMatchObject({ confirm: null });
+    expect(await load("?confirm=s1&do=delete")).toMatchObject({
+      confirm: null,
+    });
+  });
+
+  it("offers to publish only a draft, and to delete a published saga too", async () => {
+    mocks.listSagasForAdmin.mockResolvedValue([{ id, status: "published" }]);
+
+    expect(await load(`?confirm=${id}&do=publish`)).toMatchObject({
+      confirm: null,
+    });
+    expect(await load(`?confirm=${id}&do=delete`)).toMatchObject({
+      confirm: { id, action: "delete" },
+    });
+  });
+
+  it("opens no confirmation for a saga that is not on the list", async () => {
+    mocks.listSagasForAdmin.mockResolvedValue([{ id: "s1", status: "draft" }]);
+
+    expect(await load(`?confirm=${id}&do=delete`)).toMatchObject({
+      confirm: null,
+    });
+  });
+
+  it("says what was done, only with a notice it knows", async () => {
+    expect(await load("?notice=deleted")).toMatchObject({ notice: "deleted" });
+    expect(await load("?notice=published")).toMatchObject({
+      notice: "published",
+    });
+    expect(await load("?notice=%3Cb%3E")).toMatchObject({ notice: null });
+  });
+
+  it("publishes the saga of the form as the administrator of the session, and says so", async () => {
+    as({ intent: "publish", id });
+
+    const response = (await submit()) as Response;
+
+    expect(mocks.setSagaStatus).toHaveBeenCalledWith(
+      { fake: "database" },
+      id,
+      "published",
+      "admin-1",
+    );
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Location")).toBe(
+      "/admin/sagas?notice=published",
+    );
+  });
+
+  it("deletes the saga of the form as the administrator of the session, and says so", async () => {
+    as({ intent: "delete", id });
+
+    const response = (await submit()) as Response;
+
+    expect(mocks.deleteSaga).toHaveBeenCalledWith(
+      { fake: "database" },
+      id,
+      "admin-1",
+    );
+    expect(response.headers.get("Location")).toBe(
+      "/admin/sagas?notice=deleted",
+    );
+  });
+
+  it("says it was not found when the saga is gone", async () => {
+    mocks.deleteSaga.mockResolvedValue(false);
+    mocks.setSagaStatus.mockResolvedValue(false);
+
+    for (const intent of ["delete", "publish"]) {
+      as({ intent, id });
+      const response = (await submit()) as Response;
+      expect(response.headers.get("Location")).toBe(
+        "/admin/sagas?error=not_found",
+      );
+    }
+  });
+
+  it("changes nothing for an id that is not a saga's, or a field more", async () => {
+    for (const form of [
+      { intent: "delete", id: "1 OR 1=1" },
+      { intent: "delete" },
+      { intent: "publish", id, status: "draft" },
+      { intent: "unpublish", id },
+    ]) {
+      as(form);
+
+      const response = (await submit()) as Response;
+
+      expect(response.headers.get("Location")).toBe(
+        "/admin/sagas?error=invalid_request",
+      );
+    }
+    expect(mocks.deleteSaga).not.toHaveBeenCalled();
+    expect(mocks.setSagaStatus).not.toHaveBeenCalled();
   });
 });

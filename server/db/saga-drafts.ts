@@ -12,7 +12,7 @@ export const draftMembersLimit = 60;
 /**
  * Proposes a draft saga for each media franchise of Wikidata that has at least two titles in our
  * catalog (the titles the Wikidata job matched), when none of its works is in a saga already and
- * no saga came from it before (SAG-92, ADR-026). A draft is never visible to a visitor: only an
+ * no saga came from it before, not even one an administrator deleted (SAG-92, SAG-312, ADR-026). A draft is never visible to a visitor: only an
  * administrator publishes it. It starts with the franchise's main works (the main formats, the
  * oldest first), is named from the franchise's name in Wikidata, and gets an address from its
  * English name (the franchise's code is added when that address is taken). One statement, and no
@@ -43,6 +43,14 @@ export async function proposeSagaDrafts(
       JOIN wikidata_items fi ON fi.qid = c.fqid
       WHERE coalesce(fi.labels->>'en', fi.labels->>'es') IS NOT NULL
         AND NOT EXISTS (SELECT 1 FROM sagas s WHERE s.franchise_qid = c.fqid)
+        -- An administrator deleted the draft of this franchise, or a saga with one of its works:
+        -- it is not proposed again (SAG-312).
+        AND NOT EXISTS (SELECT 1 FROM deleted_sagas d WHERE d.franchise_qid = c.fqid)
+        AND NOT EXISTS (
+          SELECT 1 FROM wikidata_links member
+          JOIN deleted_sagas d ON member.from_qid = ANY (d.member_qids)
+          WHERE member.to_qid = c.fqid AND member.relation = 'franchise'
+        )
         AND NOT EXISTS (
           SELECT 1 FROM wikidata_links member
           JOIN saga_wikidata_members sm ON sm.qid = member.from_qid

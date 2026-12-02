@@ -46,6 +46,8 @@ const listProps = (extra: Record<string, unknown> = {}) =>
       title: "Sagas",
       publishableKey: "pk_test_x",
       error: null,
+      notice: null,
+      confirm: null,
       sagas: [
         {
           id: "id-draft",
@@ -125,6 +127,82 @@ describe("the list of sagas of the administration (SAG-92)", () => {
     const html = await render(<AdminSagas {...listProps({ sagas: [] })} />);
 
     expect(html).toContain("Todavía no hay sagas.");
+  });
+});
+
+describe("the quick actions of the list of sagas (SAG-312)", () => {
+  const confirm = (id: string, action: "publish" | "delete") =>
+    listProps({ confirm: { id, action } });
+
+  it("links every saga to its page with an edit link named after it, published ones too", async () => {
+    const html = await render(<AdminSagas {...listProps()} />);
+
+    expect(html).toMatch(
+      /<a [^>]*aria-label="Editar Dune ES"[^>]*href="\/admin\/sagas\/id-draft"/,
+    );
+    expect(html).toMatch(
+      /<a [^>]*aria-label="Editar Ataque a los Titanes"[^>]*href="\/admin\/sagas\/id-pub"/,
+    );
+  });
+
+  it("offers to publish only a draft, and to delete any saga, each through a confirmation in the address", async () => {
+    const html = await render(<AdminSagas {...listProps()} />);
+
+    expect(html).toContain(
+      'href="/admin/sagas?confirm=id-draft&amp;do=publish"',
+    );
+    expect(html).not.toContain("confirm=id-pub&amp;do=publish");
+    expect(html).toContain(
+      'href="/admin/sagas?confirm=id-draft&amp;do=delete"',
+    );
+    expect(html).toContain('href="/admin/sagas?confirm=id-pub&amp;do=delete"');
+    expect(html).not.toContain("<dialog");
+    expect(html).not.toContain('name="intent" value="delete"');
+  });
+
+  it("asks before publishing, naming the saga, with a POST of its id", async () => {
+    const html = await render(
+      <AdminSagas {...confirm("id-draft", "publish")} />,
+    );
+
+    expect(html).toContain("<dialog");
+    expect(html).toContain("¿Publicar «Dune ES»?");
+    expect(html).toContain('name="intent" value="publish"');
+    expect(html).toContain('name="id" value="id-draft"');
+    expect(html).toMatch(/<a [^>]*href="\/admin\/sagas"[^>]*>Cancelar<\/a>/);
+  });
+
+  it("asks before deleting, says it does not come back, and warns when the saga is published", async () => {
+    const draft = await render(
+      <AdminSagas {...confirm("id-draft", "delete")} />,
+    );
+    const published = await render(
+      <AdminSagas {...confirm("id-pub", "delete")} />,
+    );
+
+    expect(draft).toContain("¿Borrar «Dune ES»?");
+    expect(draft).toContain("no vuelve sola");
+    expect(draft).not.toContain("Está publicada: desaparece");
+    expect(published).toContain("¿Borrar «Ataque a los Titanes»?");
+    expect(published).toContain("Está publicada: desaparece");
+    expect(published).toContain('name="intent" value="delete"');
+    expect(published).toContain('name="id" value="id-pub"');
+  });
+
+  it("opens one dialog only, for the saga in the address", async () => {
+    const html = await render(<AdminSagas {...confirm("id-pub", "delete")} />);
+
+    expect(html.split("<dialog").length - 1).toBe(1);
+    expect(html).not.toContain('name="id" value="id-draft"');
+  });
+
+  it("says in English what was done", async () => {
+    const html = await render(
+      <AdminSagas {...listProps({ notice: "deleted" })} />,
+      "en",
+    );
+
+    expect(html).toMatch(/role="status"[^>]*>.*The saga was deleted\./s);
   });
 });
 

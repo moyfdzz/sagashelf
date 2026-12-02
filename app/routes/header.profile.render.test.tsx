@@ -60,7 +60,7 @@ describe("the link Perfil of the account menu (SAG-114)", () => {
       "/lists",
       "/stats",
       "/settings/profile",
-      "/admin/sagas",
+      "/admin/stats",
       "/sign-out",
     ]);
   });

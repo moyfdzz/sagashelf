@@ -166,6 +166,51 @@ export async function setSagaStatus(
   return Number(rows[0]?.changed) > 0;
 }
 
+/**
+ * Deletes a saga and its works, and remembers in `deleted_sagas` its address, who owned it, its
+ * franchise and its works, so neither the sync of the curated file nor the drafts of Wikidata bring
+ * it back (SAG-312). False when there is no such saga.
+ */
+export async function deleteSaga(
+  db: SqlExecutor,
+  id: string,
+  actorId: string,
+): Promise<boolean> {
+  const { rows } = await db.execute(sql`
+    WITH members AS (
+      -- Read before the delete: the statement sees the rows as they were when it started.
+      SELECT coalesce(array_agg(qid ORDER BY qid), '{}'::text[]) AS qids
+      FROM saga_wikidata_members WHERE saga_id = ${id}::uuid
+    ),
+    removed AS (
+      DELETE FROM sagas WHERE id = ${id}::uuid
+      RETURNING id, slug, origin, franchise_qid
+    ),
+    remembered AS (
+      INSERT INTO deleted_sagas (slug, origin, franchise_qid, member_qids)
+      SELECT r.slug, r.origin, r.franchise_qid, m.qids FROM removed r CROSS JOIN members m
+      ON CONFLICT (slug) DO UPDATE SET
+        -- A saga of the file or of the screen keeps the file from saving the address again.
+        origin = CASE WHEN deleted_sagas.origin = 'wikidata' THEN EXCLUDED.origin
+                      ELSE deleted_sagas.origin END,
+        franchise_qid = coalesce(EXCLUDED.franchise_qid, deleted_sagas.franchise_qid),
+        member_qids = ARRAY(
+          SELECT DISTINCT q FROM unnest(deleted_sagas.member_qids || EXCLUDED.member_qids) AS q
+          ORDER BY q
+        ),
+        deleted_at = now()
+    ),
+    logged AS (
+      INSERT INTO audit_log (actor_id, action, target_type, target_id, metadata)
+      SELECT ${actorId}::uuid, 'saga.delete', 'saga', id,
+             jsonb_strip_nulls(jsonb_build_object('slug', slug, 'franchise', franchise_qid))
+      FROM removed
+    )
+    SELECT count(*)::int AS removed FROM removed
+  `);
+  return Number(rows[0]?.removed) > 0;
+}
+
 /** Changes the names of a saga, never its address. False when there is no such saga. */
 export async function renameSaga(
   db: SqlExecutor,
