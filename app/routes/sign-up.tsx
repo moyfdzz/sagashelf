@@ -3,6 +3,7 @@ import { rootAuthLoader } from "@clerk/react-router/server";
 import { data } from "react-router";
 
 import type { Route } from "./+types/sign-up";
+import { noindexFollowMeta } from "~/lib/meta";
 import { ClerkAuthPage } from "~/components/ClerkAuthPage";
 import { getInstance } from "~/middleware/i18next";
 import { safeRedirectPath } from "~server/http/redirect-path";
@@ -24,7 +25,7 @@ export async function loader(args: Route.LoaderArgs) {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [{ title: loaderData?.title }, { name: "robots", content: "noindex" }];
+  return [{ title: loaderData?.title }, noindexFollowMeta];
 }
 
 export default function SignUpPage({ loaderData }: Route.ComponentProps) {

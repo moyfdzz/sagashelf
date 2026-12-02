@@ -121,12 +121,18 @@ export type SagaMember = {
   } | null;
 };
 
+/** A member of the saga page, with the cover of its title for the share card (SAG-236). */
+export type SagaPageMember = SagaMember & {
+  /** The cover as its source gave it; null without a title of ours, a cover, or for an adult one. */
+  imageUrl: string | null;
+};
+
 export type SagaPage = {
   id: string;
   slug: string;
   title: string;
   titles: LocalizedText;
-  members: SagaMember[];
+  members: SagaPageMember[];
 };
 
 /**
@@ -144,12 +150,15 @@ export async function getSagaBySlug(
     SELECT s.id AS saga_id, s.slug, s.title AS saga_title, s.titles AS saga_titles,
            i.qid, i.format, i.labels, i.year, m.position,
            matched.id AS media_id, matched.type AS media_type, matched.title AS media_title,
-           matched.titles AS media_titles
+           matched.titles AS media_titles, matched.image_url AS media_image_url
     FROM sagas s
     JOIN saga_wikidata_members m ON m.saga_id = s.id
     JOIN wikidata_items i ON i.qid = m.qid AND i.details_at IS NOT NULL
     LEFT JOIN LATERAL (
-      SELECT m.id, m.type::text AS type, m.title, m.titles
+      -- Never the cover of an adult title, even for a person who sees it: the share card of the
+      -- saga is for anyone the link reaches, like the page of an adult title, which has none.
+      SELECT m.id, m.type::text AS type, m.title, m.titles,
+             CASE WHEN m.adult THEN NULL ELSE m.image_url END AS image_url
       FROM media_items m
       WHERE ${sharedTitleSql("m")} AND ${adultShownSql("m", viewerId)} AND ${mediaMatchesItem}
       ORDER BY m.id
@@ -179,6 +188,8 @@ export async function getSagaBySlug(
             titles: (row.media_titles as LocalizedText | null) ?? {},
           }
         : null,
+      imageUrl:
+        typeof row.media_image_url === "string" ? row.media_image_url : null,
     })),
   };
 }

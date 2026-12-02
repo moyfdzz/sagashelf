@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import type { Route } from "./+types/recommendations";
+import { noindexMeta } from "~/lib/meta";
 import { useFormatters } from "~/lib/format";
 import { forwardLinkClass, tabClass, linkClass } from "~/lib/ui";
 import { getInstance, getLocale } from "~/middleware/i18next";
@@ -45,10 +46,7 @@ export async function loader(args: Route.LoaderArgs) {
 export const headers = privateRouteHeaders;
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [
-    { title: loaderData?.title },
-    { name: "robots", content: "noindex, nofollow" },
-  ];
+  return [{ title: loaderData?.title }, noindexMeta];
 }
 
 // The kinds that have a name of their own in the texts; a game or another format has none.

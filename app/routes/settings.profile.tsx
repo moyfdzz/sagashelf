@@ -6,6 +6,7 @@ import { rootAuthLoader } from "@clerk/react-router/server";
 
 import type { Route } from "./+types/settings.profile";
 import type { action as usernameAction } from "./settings.username";
+import { noindexMeta } from "~/lib/meta";
 import { AvatarField } from "~/components/AvatarField";
 import { ClerkSession } from "~/components/ClerkSession";
 import { DeleteAccountSection } from "~/components/DeleteAccountSection";
@@ -130,7 +131,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [
     { title: loaderData?.title },
     // A page about one person's account has nothing to show a search engine.
-    { name: "robots", content: "noindex, nofollow" },
+    noindexMeta,
   ];
 }
 

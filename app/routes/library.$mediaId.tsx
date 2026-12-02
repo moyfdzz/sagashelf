@@ -5,6 +5,7 @@ import { data, redirect, useNavigation } from "react-router";
 import type { ZodError } from "zod";
 
 import type { Route } from "./+types/library.$mediaId";
+import { noindexMeta } from "~/lib/meta";
 import { ClerkSession } from "~/components/ClerkSession";
 import { linkClass } from "~/lib/ui";
 import { AddToList } from "~/components/lists/AddToList";
@@ -182,7 +183,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [
     { title: loaderData?.title },
     // A page about one person's entries has nothing to show a search engine.
-    { name: "robots", content: "noindex, nofollow" },
+    noindexMeta,
   ];
 }
 

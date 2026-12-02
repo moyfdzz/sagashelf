@@ -7,10 +7,10 @@ import { mediaPath } from "../media/slug";
 export type SagaOrder = "release" | "story";
 
 /** The members in the order asked for. Release order: by year, then as curated; no year goes last. */
-export function orderMembers(
-  members: readonly SagaMember[],
+export function orderMembers<Member extends SagaMember>(
+  members: readonly Member[],
   order: SagaOrder,
-): SagaMember[] {
+): Member[] {
   return [...members].sort((a, b) => {
     if (order === "release") {
       const byYear = (a.year ?? 9999) - (b.year ?? 9999);
@@ -163,4 +163,17 @@ export function groupMembers(
     const items = groups.get(format);
     return items ? [{ format, items }] : [];
   });
+}
+
+/**
+ * The cover of a saga's share card (SAG-236): that of its first work, in the order the works came
+ * out, that has a title of ours with a cover. Null when none has one.
+ */
+export function sagaCover(
+  members: readonly (SagaMember & { imageUrl: string | null })[],
+): string | null {
+  return (
+    orderMembers(members, "release").find((member) => member.imageUrl)
+      ?.imageUrl ?? null
+  );
 }

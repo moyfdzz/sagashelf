@@ -10,6 +10,7 @@ import {
   GoogleBooksResults,
   type GoogleBookRow,
 } from "~/components/GoogleBooksResults";
+import { noindexFollowMeta } from "~/lib/meta";
 import { OtherTitle } from "~/components/OtherTitle";
 import { SearchBox } from "~/components/SearchBox";
 import { linkClass, smallButtonClass, tabClass } from "~/lib/ui";
@@ -189,7 +190,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [
     { title: loaderData?.title },
     // Result pages are endless and add nothing to a search engine.
-    { name: "robots", content: "noindex, follow" },
+    noindexFollowMeta,
   ];
 }
 

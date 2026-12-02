@@ -4,6 +4,7 @@ import { data, Form, redirect } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/admin.sagas.$id";
+import { noindexMeta } from "~/lib/meta";
 import { BackLink } from "~/components/BackLink";
 import { ClerkSession } from "~/components/ClerkSession";
 import {
@@ -121,10 +122,7 @@ export async function action(args: Route.ActionArgs) {
 export const headers = privateRouteHeaders;
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [
-    { title: loaderData?.title },
-    { name: "robots", content: "noindex, nofollow" },
-  ];
+  return [{ title: loaderData?.title }, noindexMeta];
 }
 
 /** A small form with one button, for a change that needs no field of its own. */
