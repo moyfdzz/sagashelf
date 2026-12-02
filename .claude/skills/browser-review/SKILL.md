@@ -30,7 +30,7 @@ The `locale` cookie is a react-router cookie: a raw `locale=es` set from outside
 
 ## Traps of the tools
 
-In Chrome's device mode the clicks sent over CDP hang: measure with scripts. Dark Reader recolors the page and adds hydration errors: turn it off for `localhost`. A window-resize tool can report success and leave the viewport unchanged: check `innerWidth`. A classic scrollbar takes 15 px, so a 320 px window has 305 px of layout.
+In Chrome's device mode the clicks sent over CDP hang: measure with scripts. Dark Reader recolors the page and adds hydration errors: turn it off for `localhost`. A window-resize tool can report success and leave the viewport unchanged: check `innerWidth`. A classic scrollbar takes 15 px, so a 320 px window has 305 px of layout. Before reading the console of the dev server, load one page to warm Vite: the first load can answer 504 "Outdated Optimize Dep" and not hydrate at all. React Router removes its dev-only critical CSS `<link>` after hydrating, so look for it in the server HTML, not in the DOM (SAG-229). On Windows, stopping a background `vite preview` or `npm run dev` from the agent's shell can leave its `node` listening: a new preview then refuses the port while the old build keeps answering (SAG-310 read the old headers that way). Check the port with `netstat -ano` and stop only the `node` whose command line you started.
 
 ## What to measure
 

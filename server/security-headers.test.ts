@@ -310,6 +310,16 @@ describe("applySecurityHeaders", () => {
   });
 });
 
+describe("Permissions-Policy", () => {
+  it("turns off the device features and names no retired one", () => {
+    // Topics (browsing-topics) left Chromium with the Privacy Sandbox; naming it logs a
+    // warning on every page (SAG-310).
+    expect(baseSecurityHeaders["Permissions-Policy"]).toBe(
+      "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    );
+  });
+});
+
 describe("public/_headers", () => {
   it("lists exactly the same security headers as the Worker", () => {
     const fromFile = Object.fromEntries(
