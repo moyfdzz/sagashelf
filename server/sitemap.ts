@@ -29,7 +29,7 @@ export const sitemapPages = [
 /**
  * The sitemap of the public pages (SAG-245, SAG-236): the fixed pages, the trending list of each
  * type (each has its own canonical address), each published saga and each title a visitor may
- * open, by its Spanish address (ADR-074). Every address is on the apex domain, never on `www.` or a
+ * open, at its English address (SAG-311; the Spanish ones come with their `hreflang`). Every address is on the apex domain, never on `www.` or a
  * preview host, so a search engine is given one address for each page. A slug is lower case
  * letters, digits and hyphens, but everything is escaped anyway.
  */
@@ -39,9 +39,13 @@ export function sitemapXml(
 ): string {
   const paths = [
     ...sitemapPages,
-    ...statsTypes.map((type) => trendingPath({ type, period: defaultPeriod })),
+    ...statsTypes.map((type) =>
+      trendingPath({ type, period: defaultPeriod }, "en"),
+    ),
     ...sagas.map((saga) => `/sagas/${saga.slug}`),
-    ...titles.map((title) => mediaPath(title.type, title.title, title.id)),
+    ...titles.map((title) =>
+      mediaPath(title.type, title.title, title.id, "en"),
+    ),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

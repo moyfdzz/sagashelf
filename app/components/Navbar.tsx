@@ -11,6 +11,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { useLocalizedPath } from "~/lib/use-localized-path";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, useLocation } from "react-router";
@@ -149,6 +150,7 @@ export function Navbar({
   unread?: number;
 }) {
   const { t } = useTranslation();
+  const lp = useLocalizedPath();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   // The route the panel was last looked at on: another route closes it.
@@ -198,10 +200,10 @@ export function Navbar({
   // 99 is the most the header counts to; one more says "99+".
   const shown = cappedCount(unread);
   const navItems: NavItem[] = [
-    { icon: House, label: t("nav.home"), to: "/" },
+    { icon: House, label: t("nav.home"), to: lp("/") },
     { icon: Search, label: t("nav.search"), to: "/search" },
-    { icon: Layers, label: t("nav.sagas"), to: "/sagas" },
-    { icon: TrendingUp, label: t("nav.trending"), to: "/trending" },
+    { icon: Layers, label: t("nav.sagas"), to: lp("/sagas") },
+    { icon: TrendingUp, label: t("nav.trending"), to: lp("/trending") },
     ...(signedIn
       ? [
           {
@@ -232,7 +234,7 @@ export function Navbar({
     <header data-chrome className="bg-surface-raised border-border border-b">
       <div className="container mx-auto flex flex-wrap items-center gap-x-2 gap-y-2 px-4 py-3 xl:gap-x-4">
         <Link
-          to="/"
+          to={lp("/")}
           className="text-accent mr-auto flex min-h-10 items-center gap-2 text-xl font-bold sm:text-2xl xl:order-1 xl:mr-0"
         >
           <LogoMark className="h-8 w-8 shrink-0" />

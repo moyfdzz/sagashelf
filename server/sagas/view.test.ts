@@ -206,7 +206,7 @@ describe("groupMembers", () => {
 
     expect(anime).toMatchObject({
       label: "El anime",
-      href: "/media/anime/el-anime-m-anime",
+      href: "/es/media/anime/el-anime-m-anime",
       entry: { status: "in_progress", percent: 50 },
     });
     expect(game).toMatchObject({ label: "The game", href: null, entry: null });

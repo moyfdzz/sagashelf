@@ -13,7 +13,7 @@ import { requireRole } from "~server/auth/require";
 import { minPeople, type FavoriteTitle } from "~server/db/site-favorites";
 import { privateRouteHeaders } from "~server/http/cache";
 import { mediaPath } from "~server/media/slug";
-import type { MediaKind } from "~server/providers/types";
+import type { Locale, MediaKind } from "~server/providers/types";
 import {
   getClerkKeys,
   getDb,
@@ -24,9 +24,9 @@ import { loadTrendingPage } from "~server/trending/page";
 import { parseTrendingView, pastYears, periodOf } from "~server/trending/query";
 
 /** A title of the lists of the site, as the panel draws it. */
-const siteRow = (item: FavoriteTitle) => ({
+const siteRow = (locale: Locale) => (item: FavoriteTitle) => ({
   key: item.mediaId,
-  href: mediaPath(item.type as MediaKind, item.title, item.mediaId),
+  href: mediaPath(item.type as MediaKind, item.title, item.mediaId, locale),
   title: item.title,
   people: item.people,
   average: item.average,
@@ -64,9 +64,9 @@ export async function loader(args: Route.LoaderArgs) {
     pastYears: pastYears(now),
     minPeople,
     site: {
-      mostAdded: favorites.mostAdded.map(siteRow),
-      mostCompleted: favorites.mostCompleted.map(siteRow),
-      bestRated: favorites.bestRated.map(siteRow),
+      mostAdded: favorites.mostAdded.map(siteRow(locale)),
+      mostCompleted: favorites.mostCompleted.map(siteRow(locale)),
+      bestRated: favorites.bestRated.map(siteRow(locale)),
     },
     worldwide:
       worldwide.status === "ok"

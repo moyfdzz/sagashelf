@@ -7,6 +7,7 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  type ShouldRevalidateFunctionArgs,
   useRouteLoaderData,
 } from "react-router";
 
@@ -20,6 +21,7 @@ import { Navbar } from "~/components/Navbar";
 import { authMiddleware } from "~/middleware/clerk";
 import { fallbackTimeZone, ViewerTimeZone } from "~/lib/format";
 import { noindexMeta } from "~/lib/meta";
+import { localeOfPath } from "~/lib/site-paths";
 import { contentId } from "~/lib/skip";
 import { useLanguageOf } from "~/locales/load";
 import { readTheme } from "~/lib/theme";
@@ -47,6 +49,23 @@ export const links: Route.LinksFunction = () => [
  */
 export function meta({ error }: Route.MetaArgs) {
   return error ? [noindexMeta] : [];
+}
+
+/**
+ * The language of the page lives in this loader. A public page takes it from its address and every
+ * other page from the person (SAG-311), so a move inside the site between the two kinds, or between
+ * `/es` and the bare address, may change it: ask again then, or the page keeps the old language
+ * while its own data comes in the new one. The router would not, since the root has no params.
+ */
+export function shouldRevalidate({
+  currentUrl,
+  nextUrl,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  if (localeOfPath(currentUrl.pathname) !== localeOfPath(nextUrl.pathname)) {
+    return true;
+  }
+  return defaultShouldRevalidate;
 }
 
 export async function loader(args: Route.LoaderArgs) {

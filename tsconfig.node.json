@@ -128,6 +128,7 @@
     "server/library/schema.ts",
     "server/library/update-entry.ts",
     "server/lists/schema.ts",
+    "server/locale-path.ts",
     "server/media/import.ts",
     "server/media/slug.ts",
     "server/migrations/database-target.ts",

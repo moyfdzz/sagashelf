@@ -60,12 +60,12 @@ describe("the list of sagas (SAG-245)", () => {
 
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toContain(">Sagas<");
-    expect(html).toMatch(/<form [^>]*action="\/sagas"[^>]*method="get"/);
+    expect(html).toMatch(/<form [^>]*action="\/es\/sagas"[^>]*method="get"/);
     expect(html).toContain('role="search"');
     expect(html).toMatch(/<label [^>]*for="sagas-q"/);
     expect(html).toMatch(/<input [^>]*name="q"/);
-    expect(html).toContain('href="/sagas/attack-on-titan"');
-    expect(html).toContain('href="/sagas/berserk"');
+    expect(html).toContain('href="/es/sagas/attack-on-titan"');
+    expect(html).toContain('href="/es/sagas/berserk"');
     expect(html).toContain("13 obras · Anime, Manga");
     expect(html).toContain("1 obra · Manga");
     expect(html).toContain("2 sagas");
@@ -76,6 +76,9 @@ describe("the list of sagas (SAG-245)", () => {
 
     expect(html).toContain("Search for a saga");
     expect(html).toContain("13 works · Anime, Manga");
+    // In English the public pages are at their bare address (SAG-311).
+    expect(html).toContain('href="/sagas/attack-on-titan"');
+    expect(html).toMatch(/<form [^>]*action="\/sagas"[^>]*method="get"/);
   });
 
   it("keeps what was searched in the field and says how many sagas matched", async () => {
@@ -108,7 +111,7 @@ describe("the list of sagas (SAG-245)", () => {
     );
 
     expect(html).toContain("No encontramos ninguna saga con ese nombre.");
-    expect(html).toContain('href="/sagas"');
+    expect(html).toContain('href="/es/sagas"');
     expect(html).toContain("0 sagas para «zzz»");
     expect(html).not.toContain("<ul");
   });

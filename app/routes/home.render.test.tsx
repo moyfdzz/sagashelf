@@ -208,7 +208,8 @@ describe("the home page", () => {
   it("links to the public pages through the router", async () => {
     const html = await render("es", false);
 
-    expect(anchor(html, "/trending")).toContain('data-discover="true"');
-    expect(anchor(html, "/sagas")).toContain('data-discover="true"');
+    // In the language of the page (SAG-311).
+    expect(anchor(html, "/es/trending")).toContain('data-discover="true"');
+    expect(anchor(html, "/es/sagas")).toContain('data-discover="true"');
   });
 });

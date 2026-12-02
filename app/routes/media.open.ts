@@ -1,7 +1,7 @@
 import { data, redirect, redirectDocument } from "react-router";
 
 import type { Route } from "./+types/media.open";
-import { getLocale } from "~/middleware/i18next";
+import { localeOf } from "~/middleware/i18next";
 import { getOptionalUser } from "~server/auth/require";
 import { signInPath } from "~server/auth/sign-in-url";
 import { externalTitleSchema } from "~server/library/schema";
@@ -32,10 +32,11 @@ export async function loader(args: Route.LoaderArgs) {
   if (!query.success) throw data(null, { status: 400 });
 
   const db = await getDb();
+  const locale = localeOf(context);
   const find = (viewerId: string | null) =>
     findMediaByExternalId(db, query.data.provider, query.data.id, viewerId);
   const open = (title: { id: string; type: MediaKind; title: string }) =>
-    redirect(mediaPath(title.type, title.title, title.id), 302);
+    redirect(mediaPath(title.type, title.title, title.id, locale), 302);
   // A title we hold opens without reading the session. Only an adult title is hidden from a
   // visitor, and then the session decides (SAG-70).
   let held = await find(null);
@@ -65,13 +66,13 @@ export async function loader(args: Route.LoaderArgs) {
       { db, providers: getMediaProviders() },
       query.data.provider,
       query.data.id,
-      getLocale(context) === "en" ? "en" : "es",
+      locale,
     );
     // An adult title for a person who has the setting off is kept, hidden, and not found (SAG-70).
     if (!saved || (saved.adult && !user.adultContent)) {
       throw data(null, { status: 404 });
     }
-    return redirect(mediaPath(saved.type, saved.title, saved.id), 302);
+    return redirect(mediaPath(saved.type, saved.title, saved.id, locale), 302);
   } catch (error) {
     if (error instanceof ProviderError) {
       // The provider did not answer: that is not the person's doing, so the unit is given back.

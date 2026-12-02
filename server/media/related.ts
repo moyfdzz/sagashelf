@@ -53,7 +53,7 @@ export function groupRelated(
       qid: entry.qid,
       label,
       href: entry.media
-        ? mediaPath(entry.media.type, label, entry.media.id)
+        ? mediaPath(entry.media.type, label, entry.media.id, locale)
         : null,
     });
     groups.set(placed, items);

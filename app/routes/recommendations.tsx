@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { useLocalizedPath } from "~/lib/use-localized-path";
 import { Link } from "react-router";
 
 import type { Route } from "./+types/recommendations";
@@ -37,7 +38,7 @@ export async function loader(args: Route.LoaderArgs) {
     title: t("app.pageTitle", { title: t("recommendations.title") }),
     type: type ?? null,
     likedGenres: genres.likedGenres,
-    genres: viewGenreItems(genres.items),
+    genres: viewGenreItems(genres.items, locale),
     sagas: viewSagaSuggestions(sagas, locale, type),
   };
 }
@@ -87,6 +88,7 @@ function RecommendationTabs({ type }: { type: (typeof tabTypes)[number] }) {
 
 export default function Recommendations({ loaderData }: Route.ComponentProps) {
   const { t } = useTranslation();
+  const lp = useLocalizedPath();
   const { formatList } = useFormatters();
   const { genres, sagas, likedGenres, type } = loaderData;
 
@@ -167,7 +169,7 @@ export default function Recommendations({ loaderData }: Route.ComponentProps) {
                 className="border-border bg-surface-raised rounded-md border p-4"
               >
                 <p className="font-semibold">
-                  <Link to={`/sagas/${saga.slug}`} className={linkClass}>
+                  <Link to={lp(`/sagas/${saga.slug}`)} className={linkClass}>
                     {saga.title}
                   </Link>
                 </p>

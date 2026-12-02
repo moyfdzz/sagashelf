@@ -219,7 +219,9 @@ export async function loader(args: Route.LoaderArgs) {
     sections: profileSectionKeys.map((status) => ({
       status,
       total: sections[status].total,
-      entries: sections[status].entries.map(posterCard),
+      entries: sections[status].entries.map((entry) =>
+        posterCard(entry, locale),
+      ),
     })),
   };
 }

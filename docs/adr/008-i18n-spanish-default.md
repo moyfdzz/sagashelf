@@ -1,6 +1,6 @@
 # ADR-008: Spanish by default, English selectable
 
-- **Status:** Accepted. The fixed UTC time zone of the formats is superseded by [ADR-068](068-viewer-time-zone.md); the rest stands.
+- **Status:** Accepted. The fixed UTC time zone of the formats is superseded by [ADR-068](068-viewer-time-zone.md), and "URLs do not change" by [ADR-075](075-one-address-per-language.md); the rest stands.
 - **Date:** 2026-10-20
 - **Implementation:** Done (SAG-8). The profile language is set in the settings page (SAG-12); titles and synopses are kept per language (SAG-47, ADR-016).
 - **Tickets:** SAG-8, SAG-12, SAG-31
@@ -13,7 +13,7 @@ Adding a language later is expensive, and adding it at the start is cheap. The a
 
 - **Languages:** Spanish (`es`, neutral Latin American Spanish, written to sound natural in Mexico) and English (`en`). The language code is `es`, so browsers asking for `es-MX`, `es-419` or `es-ES` are all recognized.
 - **How the language is chosen, per request:** the `locale` cookie, then the browser's `Accept-Language`, then Spanish. A browser that asks for English gets English; Spanish is the final fallback for everything else. The user's saved profile language will go first once profiles exist (SAG-9, SAG-12); the place for it is marked in `app/middleware/i18next.ts`. A `?lng=` parameter in the URL is deliberately not used.
-- **URLs do not change.** There is no `/es/` prefix, so there is nothing to localize in routes, and `hreflang` is not needed. **Changed on 2026-12-01 (SAG-236):** search engines get one address per page, the Spanish one, and still no `hreflang` ([ADR-074](074-search-engines-one-address.md)); addresses per language are SAG-311.
+- **URLs do not change.** There is no `/es/` prefix, so there is nothing to localize in routes, and `hreflang` is not needed. **Changed on 2026-12-01 (SAG-236):** search engines get one address per page, the Spanish one, and still no `hreflang` ([ADR-074](074-search-engines-one-address.md)); addresses per language are SAG-311. **Superseded on 2026-12-02 by [ADR-075](075-one-address-per-language.md) (SAG-311):** every public page has one address per language, English bare and Spanish under `/es`, and the address decides its language; the cookie, then `Accept-Language`, then Spanish still decide every other page.
 - **Library:** `remix-i18next` 8 with `i18next` and `react-i18next`. The server renders with the same i18next instance the middleware created, and the browser hydrates with the language the server wrote in `<html lang>`.
 - **Messages:** `app/locales/es.json` is the source of truth and `en.json` must have exactly the same keys. Keys are typed, so an unknown key fails `npm run typecheck`. A test fails if a key, a `{{placeholder}}` or a language is missing or empty.
 - **No hard-coded UI text.** An ESLint rule rejects literal text in components, including `aria-label`, `placeholder`, `alt` and `title`.

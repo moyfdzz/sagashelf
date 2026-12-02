@@ -165,6 +165,7 @@ export async function loader(args: Route.LoaderArgs) {
             entry.type as Parameters<typeof mediaPath>[0],
             entry.title,
             entry.mediaId,
+            locale,
           ),
     },
     viewings,

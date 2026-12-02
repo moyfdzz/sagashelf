@@ -14,7 +14,7 @@ import { noindexFollowMeta } from "~/lib/meta";
 import { OtherTitle } from "~/components/OtherTitle";
 import { SearchBox } from "~/components/SearchBox";
 import { linkClass, smallButtonClass, tabClass } from "~/lib/ui";
-import { getInstance, getLocale } from "~/middleware/i18next";
+import { getInstance, localeOf } from "~/middleware/i18next";
 import { getOptionalUser, getOptionalUserQuietly } from "~server/auth/require";
 import { getEntryStatuses } from "~server/db/library";
 import type { LibraryStatus } from "~server/library/schema";
@@ -40,6 +40,7 @@ import { privateRouteHeaders } from "~server/http/cache";
 export async function loader(args: Route.LoaderArgs) {
   const { request, context } = args;
   const { t } = getInstance(context);
+  const locale = localeOf(context);
   const url = new URL(request.url);
   const q = (url.searchParams.get("q") ?? "").trim();
   // A type that is not one of ours means "all".
@@ -110,7 +111,7 @@ export async function loader(args: Route.LoaderArgs) {
     {
       query: q,
       type,
-      locale: getLocale(context) === "en" ? "en" : "es",
+      locale,
       includeAdult: user?.adultContent === true,
     },
   );
@@ -138,7 +139,7 @@ export async function loader(args: Route.LoaderArgs) {
     results: response.results.map((result) => ({
       ...result,
       href: result.id
-        ? mediaPath(result.type, result.title, result.id)
+        ? mediaPath(result.type, result.title, result.id, locale)
         : openPath(result.provider, result.externalId),
       // `/media/open` saves the title and redirects: it has no page of its own, so a move
       // inside the page (which asks for the data of a page) cannot follow it.

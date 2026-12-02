@@ -1,4 +1,5 @@
 import { Trans, useTranslation } from "react-i18next";
+import { useLocalizedPath } from "~/lib/use-localized-path";
 import { Link } from "react-router";
 
 import { shareMeta } from "~/lib/meta";
@@ -6,8 +7,9 @@ import { textLinkClass } from "~/lib/ui";
 import type { Route } from "./+types/community";
 import { LegalList, LegalPage, LegalSection } from "~/components/LegalPage";
 import { contactEmail } from "~/lib/legal";
-import { getInstance } from "~/middleware/i18next";
+import { getInstance, localeOf } from "~/middleware/i18next";
 import { absoluteUrl } from "~server/host";
+import { inLanguage } from "~server/locale-path";
 
 export function loader({ context }: Route.LoaderArgs) {
   const { t } = getInstance(context);
@@ -16,7 +18,7 @@ export function loader({ context }: Route.LoaderArgs) {
     pageTitle: t("app.pageTitle", { title }),
     title,
     description: t("community.description"),
-    canonicalUrl: absoluteUrl("/community"),
+    canonicalUrl: absoluteUrl(inLanguage("/community", localeOf(context))),
   };
 }
 
@@ -27,6 +29,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 export default function Community() {
   const { t } = useTranslation();
+  const lp = useLocalizedPath();
   const email = contactEmail;
 
   return (
@@ -36,7 +39,7 @@ export default function Community() {
         <Trans
           i18nKey="community.intro"
           components={{
-            terms: <Link to="/terms" className={textLinkClass} />,
+            terms: <Link to={lp("/terms")} className={textLinkClass} />,
           }}
         />
       }

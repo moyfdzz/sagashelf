@@ -87,7 +87,7 @@ export async function loader(args: Route.LoaderArgs) {
     feed: {
       tab,
       tabs: feedTabs.map((key) => ({ key, href: feedPath(key, null) })),
-      items: feedItems(feed.events),
+      items: feedItems(feed.events, locale),
       // Not the first page: the page offers a way back to the newest of the same tab.
       newest: before === null ? null : feedPath(tab, null),
       older: feed.next ? feedPath(tab, feed.next) : null,

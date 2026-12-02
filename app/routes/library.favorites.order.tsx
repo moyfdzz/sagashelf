@@ -61,7 +61,7 @@ export async function loader(args: Route.LoaderArgs) {
             year: null,
             href: null,
           }
-        : { ...listTitleView(item), href: `/library/${item.mediaId}` },
+        : { ...listTitleView(item, locale), href: `/library/${item.mediaId}` },
     ),
   }));
 }

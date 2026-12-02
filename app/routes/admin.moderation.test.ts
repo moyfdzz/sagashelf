@@ -43,6 +43,8 @@ vi.mock("~server/runtime-env", () => ({
 }));
 vi.mock("~/middleware/i18next", () => ({
   getInstance: () => ({ t: (key: string) => key }),
+  getLocale: () => "en",
+  localeOf: () => "en",
 }));
 
 const reportId = "0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e6f";

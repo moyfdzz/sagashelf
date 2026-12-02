@@ -123,9 +123,9 @@ describe("the trending page (SAG-23)", () => {
     expect(html.match(/aria-current="page"/g)).toHaveLength(2);
     expect(html).toMatch(/aria-current="page"[^>]*>Anime</);
     expect(html).toMatch(/aria-current="page"[^>]*>Último mes</);
-    expect(html).toContain('href="/trending?type=anime"');
-    expect(html).toContain('href="/trending?type=anime&amp;period=year"');
-    expect(html).toContain('href="/trending?period=month"');
+    expect(html).toContain('href="/es/trending?type=anime"');
+    expect(html).toContain('href="/es/trending?type=anime&amp;period=year"');
+    expect(html).toContain('href="/es/trending?period=month"');
   });
 
   it("offers each past year as a link, and none when there is none", async () => {
@@ -141,7 +141,7 @@ describe("the trending page (SAG-23)", () => {
         })}
       />,
     );
-    expect(html).toContain('href="/trending?period=2026"');
+    expect(html).toContain('href="/es/trending?period=2026"');
     expect(html).toMatch(/aria-current="page"[^>]*>2027</);
   });
 

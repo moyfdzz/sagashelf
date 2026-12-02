@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 
+import { useLocalizedPath } from "~/lib/use-localized-path";
 import { BackLink } from "~/components/BackLink";
 
 type ErrorPageProps = {
@@ -10,6 +11,7 @@ type ErrorPageProps = {
 
 export function ErrorPage({ status, title, message }: ErrorPageProps) {
   const { t } = useTranslation();
+  const lp = useLocalizedPath();
 
   return (
     <main className="container mx-auto px-4 py-24 text-center">
@@ -18,7 +20,7 @@ export function ErrorPage({ status, title, message }: ErrorPageProps) {
       <h1 className="mt-4 text-2xl font-semibold">{title}</h1>
       <p className="text-fg-muted mt-2">{message}</p>
       <p className="mt-8">
-        <BackLink to="/" router>
+        <BackLink to={lp("/")} router>
           {t("errors.backHome")}
         </BackLink>
       </p>

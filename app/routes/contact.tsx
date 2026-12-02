@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { useLocalizedPath } from "~/lib/use-localized-path";
 import { data, Form, Link, redirect } from "react-router";
 
 import type { Route } from "./+types/contact";
@@ -121,6 +122,7 @@ export default function Contact({
   actionData,
 }: Route.ComponentProps) {
   const { t } = useTranslation();
+  const lp = useLocalizedPath();
   const { signedIn, sent } = loaderData;
   const error = actionData && "error" in actionData ? actionData.error : null;
   const values =
@@ -238,7 +240,7 @@ export default function Contact({
 
       <p className="text-fg-muted mt-8 text-sm">
         {t("contact.alternative", { email: contactEmail })}{" "}
-        <Link to="/privacy" className={linkClass}>
+        <Link to={lp("/privacy")} className={linkClass}>
           {t("contact.privacy")}
         </Link>
       </p>

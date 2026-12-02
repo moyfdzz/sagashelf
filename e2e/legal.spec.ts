@@ -34,12 +34,15 @@ for (const [locale, key] of [
 ] as const) {
   test.describe(`legal pages in ${locale}`, () => {
     test.use({ locale });
+    // A public page is in the language of its address (SAG-311); /contact has one address.
+    const at = (path: string) =>
+      key === "es" && path !== "/contact" ? `/es${path}` : path;
 
     for (const page of pages) {
       test(`${page.path} answers 200 with its heading and the contact address`, async ({
         page: browserPage,
       }) => {
-        const response = await browserPage.goto(page.path);
+        const response = await browserPage.goto(at(page.path));
 
         expect(response?.status()).toBe(200);
         await expect(
@@ -70,7 +73,7 @@ for (const [locale, key] of [
     test("the privacy policy names the title sources and the library", async ({
       page,
     }) => {
-      await page.goto("/privacy");
+      await page.goto(at("/privacy"));
 
       const main = page.getByRole("main");
       await expect(main.getByText("TMDB, Open Library")).toBeVisible();
@@ -80,7 +83,7 @@ for (const [locale, key] of [
     test("the privacy policy says who can find a profile and how long the backups last", async ({
       page,
     }) => {
-      await page.goto("/privacy");
+      await page.goto(at("/privacy"));
 
       const main = page.getByRole("main");
       await expect(main.getByText(/^(Privado|Private): /)).toContainText(
@@ -96,7 +99,7 @@ for (const [locale, key] of [
     test("the terms link to the credits for the title data", async ({
       page,
     }) => {
-      await page.goto("/terms");
+      await page.goto(at("/terms"));
 
       await page
         .getByRole("main")
@@ -108,7 +111,7 @@ for (const [locale, key] of [
     test("the credits page credits MangaDex with a link back", async ({
       page,
     }) => {
-      await page.goto("/credits");
+      await page.goto(at("/credits"));
 
       await expect(
         page.getByRole("main").getByRole("link", { name: "MangaDex" }),
@@ -118,7 +121,7 @@ for (const [locale, key] of [
     test("the credits page names Wikidata with a link back", async ({
       page,
     }) => {
-      await page.goto("/credits");
+      await page.goto(at("/credits"));
 
       await expect(
         page.getByRole("main").getByRole("link", { name: "Wikidata" }),
@@ -131,7 +134,7 @@ for (const [locale, key] of [
     test("the credits page credits TVmaze with a link back and its license", async ({
       page,
     }) => {
-      await page.goto("/credits");
+      await page.goto(at("/credits"));
 
       await expect(
         page.getByRole("main").getByRole("link", { name: "TVmaze" }),
@@ -144,7 +147,7 @@ for (const [locale, key] of [
     test("the credits page credits Open Library with a link back", async ({
       page,
     }) => {
-      await page.goto("/credits");
+      await page.goto(at("/credits"));
 
       await expect(
         page.getByRole("main").getByRole("link", { name: "Open Library" }),
@@ -154,7 +157,7 @@ for (const [locale, key] of [
     test("the credits page shows the TMDB logo, its notice and the cookies link", async ({
       page,
     }) => {
-      await page.goto("/credits");
+      await page.goto(at("/credits"));
 
       await expect(
         page.getByRole("img", { name: "The Movie Database (TMDB)" }),

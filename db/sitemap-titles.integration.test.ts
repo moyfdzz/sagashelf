@@ -5,7 +5,8 @@ import { listSitemapTitles } from "../server/db/sitemap-titles";
 import { createTestDb } from "./test-database";
 import { factories } from "./test-helpers";
 
-// SAG-236, ADR-074: the sitemap lists the titles a visitor may open, by their Spanish name. Never a
+// SAG-236, ADR-074: the sitemap lists the titles a visitor may open, by their English name, the one
+// of the bare address (SAG-311, ADR-075). Never a
 // title a person made for themselves (SAG-196) and never an adult one (ADR-058), the two rules of
 // the page itself, so no address in the sitemap answers 404.
 
@@ -21,25 +22,25 @@ beforeEach(async () => {
 });
 
 describe("listSitemapTitles", () => {
-  it("lists the catalog titles by their Spanish name, the most popular first, and never a custom or adult one", async () => {
+  it("lists the catalog titles by their English name, the most popular first, and never a custom or adult one", async () => {
     const matrix = await newMedia({
       type: "movie",
       title: "The Matrix",
       titles: { es: "Matrix", en: "The Matrix" },
       popularity: 50,
     });
-    // No Spanish name yet: the one saved last, as the page does.
+    // No English name yet: the one saved last, as the page does.
     const dune = await newMedia({
       type: "book",
-      title: "Dune",
-      titles: { en: "Dune" },
+      title: "Duna",
+      titles: { es: "Duna" },
       popularity: 80,
     });
-    // An empty Spanish name counts as missing.
+    // An empty English name counts as missing.
     const frieren = await newMedia({
       type: "anime",
-      title: "Frieren",
-      titles: { es: "", en: "Frieren" },
+      title: "Sousou no Frieren",
+      titles: { es: "Frieren", en: "" },
       popularity: 10,
     });
     await newMedia({ type: "custom", title: "Mi fanzine", popularity: 99 });
@@ -51,9 +52,9 @@ describe("listSitemapTitles", () => {
     });
 
     expect(await listSitemapTitles(db)).toEqual([
-      { id: dune.id, type: "book", title: "Dune" },
-      { id: matrix.id, type: "movie", title: "Matrix" },
-      { id: frieren.id, type: "anime", title: "Frieren" },
+      { id: dune.id, type: "book", title: "Duna" },
+      { id: matrix.id, type: "movie", title: "The Matrix" },
+      { id: frieren.id, type: "anime", title: "Sousou no Frieren" },
     ]);
   });
 

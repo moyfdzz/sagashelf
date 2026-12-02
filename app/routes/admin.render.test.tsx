@@ -266,8 +266,8 @@ describe("the page of a saga of the administration (SAG-92)", () => {
       <AdminSaga {...sagaProps({ status: "published" })} />,
     );
 
-    expect(draft).not.toContain('href="/sagas/dune"');
-    const link = published.match(/<a [^>]*href="\/sagas\/dune"[^>]*>/)?.[0];
+    expect(draft).not.toContain('href="/es/sagas/dune"');
+    const link = published.match(/<a [^>]*href="\/es\/sagas\/dune"[^>]*>/)?.[0];
     expect(link).toBeDefined();
     expect(link).not.toContain("data-discover");
   });

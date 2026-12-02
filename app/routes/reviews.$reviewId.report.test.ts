@@ -29,6 +29,8 @@ vi.mock("~server/db/review-reports", () => ({
 }));
 vi.mock("~/middleware/i18next", () => ({
   getInstance: () => ({ t: (key: string) => key }),
+  getLocale: () => "en",
+  localeOf: () => "en",
 }));
 
 const db = { fake: "database" };

@@ -40,7 +40,7 @@ test.describe("opening a title", () => {
   }
 
   test("answers 404 for an address that holds no id", async ({ page }) => {
-    const response = await page.goto("/media/movie/matrix");
+    const response = await page.goto("/es/media/movie/matrix");
 
     expect(response?.status()).toBe(404);
     await expect(
@@ -51,7 +51,7 @@ test.describe("opening a title", () => {
   test("answers 404 for a saga address that is not a slug, before it reads the database (SAG-25)", async ({
     page,
   }) => {
-    const response = await page.goto("/sagas/Not_A_Slug");
+    const response = await page.goto("/es/sagas/Not_A_Slug");
 
     expect(response?.status()).toBe(404);
     await expect(

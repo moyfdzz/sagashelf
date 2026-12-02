@@ -40,6 +40,8 @@ paths:
 ## Links
 
 - **Links to a session page** (`/library`, `/settings`, `/sign-out`, `/admin`, `/notifications`) from any other page are plain `<a href>`, never the router's `Link` (ADR-018); also a link **from** a session page to `/u/...`. `/u/...`, `/social`, `/stats`, `/recommendations` and `/sagas` are not session pages.
+- **A link to a public page keeps the language of the page it is on** (SAG-311, ADR-075): English bare, Spanish under `/es`. A component writes it with `useLocalizedPath()` (`lp("/privacy")`), the server with `mediaPath`, `sagaPath`, `trendingPath` or `inLanguage`, which take the `Locale`. A literal `to="/sagas"` sends a Spanish reader to the English page, and the language switches on the next page. A new public page goes in `isPublicPage` (`app/lib/site-paths.ts`), in `publicPages` of `app/routes.ts` (which also makes its `es/...` route) and twice in `performance-budgets.json`.
+- **A loader that compares its address must not compare `url.pathname`** of a public page: the Spanish one has `/es` in front, and a move inside the site asks for `<path>.data`. Compare the params through `localizePath` (the title page does).
 - **A link to `/media/open` is a plain `<a href>`** (it only redirects). `PosterGrid` has `wholePage` for that; in a render test only a `Link` carries `data-discover="true"`.
 
 ## Pages

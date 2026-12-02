@@ -115,7 +115,9 @@ describe("the recommendations page (SAG-87)", () => {
     const html = await render(<Recommendations {...props()} />);
 
     expect(html).toContain("Te falta de tus sagas");
-    expect(html).toMatch(/<a [^>]*href="\/sagas\/berserk"[^>]*>Berserk<\/a>/);
+    expect(html).toMatch(
+      /<a [^>]*href="\/es\/sagas\/berserk"[^>]*>Berserk<\/a>/,
+    );
     expect(html).toMatch(
       /<a [^>]*href="\/media\/manga\/berserk-m3"[^>]*>Berserk \(manga\)<\/a>/,
     );

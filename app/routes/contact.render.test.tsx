@@ -178,7 +178,7 @@ describe("the contact page (SAG-110)", () => {
     const html = await render(<Contact {...props()} />);
 
     expect(html).toContain("contact@sagashelf.app");
-    expect(html).toMatch(/<a [^>]*href="\/privacy"/);
+    expect(html).toMatch(/<a [^>]*href="\/es\/privacy"/);
   });
 
   it("is written in English too", async () => {

@@ -58,7 +58,7 @@ describe("groupRelated", () => {
         {
           qid: "Q1",
           label: "Berserk ES",
-          href: `/media/manga/berserk-es-${id}`,
+          href: `/es/media/manga/berserk-es-${id}`,
         },
       ],
     });

@@ -61,10 +61,16 @@ describe("slugify", () => {
 
 describe("mediaPath and idFromSlug", () => {
   it("puts the type and the title before the id, and reads the id back", () => {
-    const path = mediaPath("anime", "Ataque a los Titanes", id);
+    const path = mediaPath("anime", "Ataque a los Titanes", id, "en");
 
     expect(path).toBe(`/media/anime/ataque-a-los-titanes-${id}`);
     expect(idFromSlug(path.split("/").pop() ?? "")).toBe(id);
+  });
+
+  it("puts a Spanish address under /es (SAG-311)", () => {
+    expect(mediaPath("anime", "Ataque a los Titanes", id, "es")).toBe(
+      `/es/media/anime/ataque-a-los-titanes-${id}`,
+    );
   });
 
   it("reads an id with any words before it, in capitals too", () => {

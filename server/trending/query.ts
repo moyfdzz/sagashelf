@@ -5,6 +5,8 @@ import {
   type Period,
 } from "../db/site-favorites";
 import { isStatsType, type StatsType } from "../db/stats";
+import { inLanguage } from "../locale-path";
+import type { Locale } from "../providers/types";
 
 /**
  * What the `/trending` page asks for, read from its address (SAG-23). Anything that is not one of
@@ -60,11 +62,12 @@ export const periodOf = (choice: PeriodChoice, now: Date): Period =>
     ? recentPeriod(choice, now)
     : calendarYear(Number(choice));
 
-/** The address of a view: the default one is the bare `/trending`. */
-export function trendingPath(view: TrendingView): string {
+/** The address of a view in a language: the default one is the bare `/trending` (or `/es/trending`). */
+export function trendingPath(view: TrendingView, locale: Locale): string {
   const params = new URLSearchParams();
   if (view.type !== defaultType) params.set("type", view.type);
   if (view.period !== defaultPeriod) params.set("period", view.period);
   const query = params.toString();
-  return query ? `/trending?${query}` : "/trending";
+  const path = inLanguage("/trending", locale);
+  return query ? `${path}?${query}` : path;
 }

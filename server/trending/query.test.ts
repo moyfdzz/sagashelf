@@ -87,15 +87,26 @@ describe("the view asked of the trending page (SAG-23)", () => {
   });
 
   it("writes the address of a view, the usual one being the bare page", () => {
-    expect(trendingPath({ type: "movie", period: "week" })).toBe("/trending");
-    expect(trendingPath({ type: "anime", period: "week" })).toBe(
+    expect(trendingPath({ type: "movie", period: "week" }, "en")).toBe(
+      "/trending",
+    );
+    expect(trendingPath({ type: "anime", period: "week" }, "en")).toBe(
       "/trending?type=anime",
     );
-    expect(trendingPath({ type: "movie", period: "2026" })).toBe(
+    expect(trendingPath({ type: "movie", period: "2026" }, "en")).toBe(
       "/trending?period=2026",
     );
-    expect(trendingPath({ type: "book", period: "month" })).toBe(
+    expect(trendingPath({ type: "book", period: "month" }, "en")).toBe(
       "/trending?type=book&period=month",
+    );
+  });
+
+  it("writes the Spanish address under /es (SAG-311)", () => {
+    expect(trendingPath({ type: "movie", period: "week" }, "es")).toBe(
+      "/es/trending",
+    );
+    expect(trendingPath({ type: "anime", period: "week" }, "es")).toBe(
+      "/es/trending?type=anime",
     );
   });
 });

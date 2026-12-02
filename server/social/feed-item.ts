@@ -5,6 +5,7 @@ import { personCard } from "../db/person";
 import { imageSrc } from "../images/sources";
 import { progressUnits } from "../library/schema";
 import { isMediaKind, mediaPath } from "../media/slug";
+import type { Locale } from "../providers/types";
 import { splitExcerpt } from "../reviews/rules";
 
 /**
@@ -114,7 +115,10 @@ function detailsOf(event: FeedEvent): Details | null {
 }
 
 /** The events of a page of the feed as the page draws them, in the same order. */
-export function feedItems(events: readonly FeedEvent[]): FeedItem[] {
+export function feedItems(
+  events: readonly FeedEvent[],
+  locale: Locale,
+): FeedItem[] {
   return events.flatMap((event) => {
     const details = detailsOf(event);
     // The feed never reads a custom title, so every title has a page of its own.
@@ -128,7 +132,12 @@ export function feedItems(events: readonly FeedEvent[]): FeedItem[] {
         mine: event.mine,
         actor: personCard(event.actor),
         media: {
-          href: mediaPath(event.media.type, event.media.title, event.media.id),
+          href: mediaPath(
+            event.media.type,
+            event.media.title,
+            event.media.id,
+            locale,
+          ),
           title: event.media.title,
           poster: imageSrc(event.media.imageUrl, "w185"),
         },

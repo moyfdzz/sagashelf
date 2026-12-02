@@ -92,7 +92,7 @@ describe("the recommendations loader (SAG-87)", () => {
         type: "anime",
         title: "Attack on Titan",
         year: 2013,
-        href: `/media/anime/attack-on-titan-${mediaId}`,
+        href: `/es/media/anime/attack-on-titan-${mediaId}`,
         because: ["action", "drama", "mystery"],
       },
     ]);

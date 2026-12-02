@@ -235,13 +235,13 @@ describe("the inbox of notifications (SAG-102)", () => {
           id: notificationId,
           title: "report.warning.picture",
           which: "report.reasons.violent",
-          href: "/community",
+          href: "/es/community",
           read: false,
         }),
         expect.objectContaining({
           title: "report.warning.user",
           which: "report.reasons.harassment",
-          href: "/community",
+          href: "/es/community",
         }),
       ]);
     });
@@ -406,15 +406,15 @@ describe("the inbox of notifications (SAG-102)", () => {
         expect.objectContaining({
           title: "notifications.like.many.reviewed",
           which: null,
-          href: `/media/anime/frieren-${mediaId}#reviews`,
+          href: `/es/media/anime/frieren-${mediaId}#reviews`,
         }),
         expect.objectContaining({
           title: "notifications.like.one.completed",
-          href: `/media/anime/frieren-${mediaId}`,
+          href: `/es/media/anime/frieren-${mediaId}`,
         }),
         expect.objectContaining({
           title: "notifications.like.unnamed.started",
-          href: `/media/anime/frieren-${mediaId}`,
+          href: `/es/media/anime/frieren-${mediaId}`,
         }),
       ]);
       // The ids of the people who liked never reach the page.

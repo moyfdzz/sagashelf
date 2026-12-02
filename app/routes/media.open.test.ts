@@ -28,7 +28,7 @@ vi.mock("~server/db/title-budget", () => ({
   claimTitleFetch: async () => "ok",
   refundTitleFetches: mocks.refund,
 }));
-vi.mock("~/middleware/i18next", () => ({ getLocale: () => "es" }));
+vi.mock("~/middleware/i18next", () => ({ localeOf: () => "es" }));
 
 const id = "0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e6f";
 
@@ -65,7 +65,9 @@ describe("opening a title from a search result", () => {
     const response = (await open("?provider=tmdb&id=movie%2F603")) as Response;
 
     expect(response.status).toBe(302);
-    expect(response.headers.get("Location")).toBe(`/media/movie/matrix-${id}`);
+    expect(response.headers.get("Location")).toBe(
+      `/es/media/movie/matrix-${id}`,
+    );
     expect(mocks.importMedia).toHaveBeenCalledWith(
       expect.anything(),
       "tmdb",
@@ -86,7 +88,7 @@ describe("opening a title from a search result", () => {
     const response = (await open("?provider=tmdb&id=tv%2F1429")) as Response;
 
     expect(response.headers.get("Location")).toBe(
-      `/media/anime/ataque-a-los-titanes-${id}`,
+      `/es/media/anime/ataque-a-los-titanes-${id}`,
     );
     expect(mocks.getOptionalUser).not.toHaveBeenCalled();
     expect(mocks.importMedia).not.toHaveBeenCalled();
@@ -114,7 +116,7 @@ describe("opening a title from a search result", () => {
     const response = (await open("?provider=tmdb&id=tv%2F1429")) as Response;
 
     expect(response.headers.get("Location")).toBe(
-      `/media/anime/ataque-a-los-titanes-${id}`,
+      `/es/media/anime/ataque-a-los-titanes-${id}`,
     );
     expect(mocks.findMediaByExternalId).toHaveBeenCalledTimes(2);
     expect(mocks.importMedia).not.toHaveBeenCalled();

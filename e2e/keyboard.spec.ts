@@ -116,7 +116,7 @@ test.describe("the switches of the header, with the keyboard", () => {
   test("the dark mode switch changes with Enter and with Space, and says so", async ({
     page,
   }) => {
-    await page.goto("/privacy");
+    await page.goto("/es/privacy");
     await page.waitForLoadState("networkidle");
     const toggle = page.getByRole("switch", { name: "Modo oscuro" });
     await toggle.focus();
@@ -135,7 +135,7 @@ test.describe("the switches of the header, with the keyboard", () => {
   test("a language is chosen with Enter, and the page says its language", async ({
     page,
   }) => {
-    await page.goto("/privacy");
+    await page.goto("/es/privacy");
     await page.waitForLoadState("networkidle");
     const english = page.getByRole("button", { name: "English" });
     await english.focus();

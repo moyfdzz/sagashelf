@@ -33,7 +33,8 @@ for (const [locale, text] of [
     test("is readable when it shows: no accessibility violation with the focus on it", async ({
       page,
     }) => {
-      await page.goto("/privacy");
+      // A public page is in the language of its address (SAG-311).
+      await page.goto(locale === "es-MX" ? "/es/privacy" : "/privacy");
       await page.waitForLoadState("networkidle");
       await page.keyboard.press("Tab");
       await expect(page.getByRole("link", { name: text })).toBeFocused();
@@ -100,7 +101,7 @@ test.describe("using it", () => {
       locale: "es-MX",
     });
     const page = await context.newPage();
-    await page.goto("/privacy");
+    await page.goto("/es/privacy");
     // The link is for the keyboard: it is hidden until it has the focus, so it is pressed with it.
     await page.keyboard.press("Tab");
     await expect(

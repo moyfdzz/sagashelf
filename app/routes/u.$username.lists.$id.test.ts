@@ -102,7 +102,7 @@ describe("the page of a list of somebody else (SAG-113, ADR-045)", () => {
         title: "Arrival",
         type: "movie",
         year: 2016,
-        href: `/media/movie/arrival-${mediaId}`,
+        href: `/es/media/movie/arrival-${mediaId}`,
       },
     ]);
     expect(result.isOwner).toBe(false);

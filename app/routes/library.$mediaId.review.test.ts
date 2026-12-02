@@ -46,7 +46,7 @@ vi.mock("~/middleware/i18next", () => ({
 }));
 
 const mediaId = "0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e6f";
-const titlePage = `/media/anime/frieren-${mediaId}#reviews`;
+const titlePage = `/es/media/anime/frieren-${mediaId}#reviews`;
 
 const entry = {
   mediaId,
@@ -120,7 +120,7 @@ describe("the page of a review", () => {
       review: null,
       defaultVisibility: "friends",
       entry: { score: 8, visibility: "public" },
-      media: { id: mediaId, path: `/media/anime/frieren-${mediaId}` },
+      media: { id: mediaId, path: `/es/media/anime/frieren-${mediaId}` },
     });
   });
 

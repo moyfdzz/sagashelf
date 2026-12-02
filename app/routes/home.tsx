@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { Link, useRouteLoaderData } from "react-router";
+import { useLocalizedPath } from "~/lib/use-localized-path";
+import { Link, redirect, useRouteLoaderData } from "react-router";
 
 import type { Route } from "./+types/home";
 import { shareMeta } from "~/lib/meta";
@@ -11,19 +12,38 @@ import { StepsTimeline } from "~/components/home/StepsTimeline";
 import { useRevealOnView } from "~/components/home/useRevealOnView";
 import { SearchBox } from "~/components/SearchBox";
 import { primaryButtonClass, wrappingSecondaryLinkClass } from "~/lib/ui";
-import { getInstance } from "~/middleware/i18next";
+import { acceptedLocale, spanishPrefix } from "~/lib/site-paths";
+import { chosenLocale, getInstance, localeOf } from "~/middleware/i18next";
 import type { loader as rootLoader } from "~/root";
 import { absoluteUrl } from "~server/host";
+import { privateHeaders } from "~server/http/cache";
+import { inLanguage } from "~server/locale-path";
 import { websiteJsonLd } from "~server/seo/json-ld";
 
-export function loader({ context }: Route.LoaderArgs) {
+export async function loader({ context, request }: Route.LoaderArgs) {
+  // The bare home is English and the address search engines are given first (`x-default`). It is
+  // the one page that follows the person (SAG-311, ADR-075): who chose Spanish, or whose browser
+  // asks for it, goes to `/es`. Only the document is sent on; a move inside the site (`.data`)
+  // already went to the home of its own language.
+  const url = new URL(request.url);
+  if (url.pathname === "/") {
+    const chosen =
+      (await chosenLocale(request)) ??
+      acceptedLocale(request.headers.get("Accept-Language"));
+    if (chosen === "es") {
+      throw redirect(`${spanishPrefix}${url.search}`, {
+        status: 302,
+        headers: { ...privateHeaders, Vary: "Cookie, Accept-Language" },
+      });
+    }
+  }
   const { t } = getInstance(context);
   const name = t("app.name");
   return {
     pageTitle: name,
     title: name,
     description: t("home.description"),
-    canonicalUrl: absoluteUrl("/"),
+    canonicalUrl: absoluteUrl(inLanguage("/", localeOf(context))),
     jsonLd: websiteJsonLd(name),
   };
 }
@@ -50,6 +70,7 @@ const primaryLinkClass = `${primaryButtonClass} inline-block`;
  */
 export default function Home() {
   const { t } = useTranslation();
+  const lp = useLocalizedPath();
   const signedIn =
     useRouteLoaderData<typeof rootLoader>("root")?.signedIn ?? false;
   const [closing, closingReveal] = useRevealOnView<HTMLDivElement>();
@@ -78,7 +99,7 @@ export default function Home() {
           <SearchBox initialQuery="" type={undefined} />
           <div className="mt-6 flex flex-wrap gap-3">
             {mainAction}
-            <Link to="/trending" className={wrappingSecondaryLinkClass}>
+            <Link to={lp("/trending")} className={wrappingSecondaryLinkClass}>
               {t("home.hero.explore")}
             </Link>
           </div>
@@ -115,7 +136,7 @@ export default function Home() {
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
                 {mainAction}
-                <Link to="/sagas" className={wrappingSecondaryLinkClass}>
+                <Link to={lp("/sagas")} className={wrappingSecondaryLinkClass}>
                   {t("home.saga.explore")}
                 </Link>
               </div>

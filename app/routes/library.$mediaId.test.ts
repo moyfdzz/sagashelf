@@ -196,7 +196,7 @@ describe("the entry page loader", () => {
       media: {
         title: "Ataque a los Titanes",
         poster: "/img/tmdb/w185/aot.jpg",
-        detailPath: `/media/anime/ataque-a-los-titanes-${mediaId}`,
+        detailPath: `/es/media/anime/ataque-a-los-titanes-${mediaId}`,
       },
       totalEpisodes: 4,
       progressAt: { season: 1, episode: 2 },

@@ -15,6 +15,7 @@ import {
   secondaryLinkClass,
 } from "~/lib/ui";
 import { getInstance, getLocale } from "~/middleware/i18next";
+import { inLanguage } from "~server/locale-path";
 import { requireUser } from "~server/auth/require";
 import {
   acceptRequest,
@@ -151,7 +152,7 @@ export async function loader(args: Route.LoaderArgs) {
             id: row.id,
             title: t(`report.warning.${warning.kind}`),
             which: t(`report.reasons.${warning.reason}`),
-            href: "/community",
+            href: inLanguage("/community", locale),
             createdAt: row.createdAt.toISOString(),
             read: row.readAt !== null,
           },
@@ -227,7 +228,7 @@ export async function loader(args: Route.LoaderArgs) {
       }
       // Likes on an event of this person (SAG-271): the newest person who may be named and how many
       // more, read now. The database already left out a like that may not be shown.
-      const like = likeNotice(row.type, row.like);
+      const like = likeNotice(row.type, row.like, locale);
       if (like) {
         return [
           {

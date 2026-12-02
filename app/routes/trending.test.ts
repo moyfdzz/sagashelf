@@ -124,14 +124,16 @@ describe("the loader of the trending page (SAG-23)", () => {
       "https://sagashelf-staging.example.workers.dev",
     );
 
-    expect(data.canonicalUrl).toBe("https://sagashelf.app/trending?type=book");
+    expect(data.canonicalUrl).toBe(
+      "https://sagashelf.app/es/trending?type=book",
+    );
   });
 
   it("shows the usual page, and points at it, for values it does not know", async () => {
     const data = await call("/trending?type=%27%3B--&period=9999&x=1");
 
     expect(data.view).toEqual({ type: "movie", period: "week" });
-    expect(data.canonicalUrl).toBe("https://sagashelf.app/trending");
+    expect(data.canonicalUrl).toBe("https://sagashelf.app/es/trending");
     expect(mocks.loadTrendingPage).toHaveBeenCalledWith(
       expect.objectContaining({ type: "movie" }),
     );
@@ -142,7 +144,7 @@ describe("the loader of the trending page (SAG-23)", () => {
 
     expect(data.site.mostAdded).toEqual([
       {
-        href: `/media/movie/dune-${mediaId}`,
+        href: `/es/media/movie/dune-${mediaId}`,
         title: "Dune",
         poster: "/img/tmdb/w185/dune.jpg",
         people: 4,
@@ -206,7 +208,7 @@ describe("the loader of the trending page (SAG-23)", () => {
       {
         tagName: "link",
         rel: "canonical",
-        href: "https://sagashelf.app/trending",
+        href: "https://sagashelf.app/es/trending",
       },
     ]);
     expect(JSON.stringify(tags)).not.toContain("noindex");
