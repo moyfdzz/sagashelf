@@ -16,6 +16,22 @@ export const noindexFollowMeta = {
   content: "noindex, follow",
 } as const satisfies MetaDescriptor;
 
+/** The absolute address of a public page in each language (`pageAddresses` of the server). */
+export type LanguageUrls = { en: string; es: string };
+
+/**
+ * The other languages of a public page (SAG-311, ADR-075): one `alternate` per language and
+ * `x-default` on the English address, the one a person whose language the site lacks reads. Every
+ * version lists all of them, itself included, as Google asks.
+ */
+export function languageAlternates(urls: LanguageUrls): MetaDescriptor[] {
+  return [
+    { tagName: "link", rel: "alternate", hrefLang: "es", href: urls.es },
+    { tagName: "link", rel: "alternate", hrefLang: "en", href: urls.en },
+    { tagName: "link", rel: "alternate", hrefLang: "x-default", href: urls.en },
+  ];
+}
+
 /** What a public page tells search engines and the sites where its link is shared. */
 export type ShareCard = {
   /** The text of `<title>`, with the name of the site. */
@@ -25,6 +41,8 @@ export type ShareCard = {
   description: string | null;
   /** Absolute, on the apex domain (`absoluteUrl` of `server/host.ts`, ADR-074). */
   canonicalUrl: string;
+  /** The page in each language, for `hreflang`. */
+  languageUrls: LanguageUrls;
   /** Absolute; without one the card is the small one. */
   imageUrl?: string | null;
   /** Open Graph type: `website` unless the page is one work. */
@@ -32,7 +50,7 @@ export type ShareCard = {
 };
 
 /**
- * The title, the description, the canonical address and the Open Graph and Twitter tags of a
+ * The title, the description, the canonical address, the other languages and the Open Graph and Twitter tags of a
  * public page (SAG-236). A large card only when there is a picture.
  */
 export function shareMeta(card: ShareCard): MetaDescriptor[] {
@@ -46,6 +64,7 @@ export function shareMeta(card: ShareCard): MetaDescriptor[] {
     { title: card.pageTitle },
     ...description,
     { tagName: "link", rel: "canonical", href: card.canonicalUrl },
+    ...languageAlternates(card.languageUrls),
     { property: "og:type", content: card.ogType ?? "website" },
     { property: "og:title", content: card.title },
     { property: "og:url", content: card.canonicalUrl },

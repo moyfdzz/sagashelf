@@ -15,9 +15,8 @@ import { primaryButtonClass, wrappingSecondaryLinkClass } from "~/lib/ui";
 import { acceptedLocale, spanishPrefix } from "~/lib/site-paths";
 import { chosenLocale, getInstance, localeOf } from "~/middleware/i18next";
 import type { loader as rootLoader } from "~/root";
-import { absoluteUrl } from "~server/host";
 import { privateHeaders } from "~server/http/cache";
-import { inLanguage } from "~server/locale-path";
+import { inLanguage, pageAddresses } from "~server/locale-path";
 import { websiteJsonLd } from "~server/seo/json-ld";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
@@ -43,7 +42,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     pageTitle: name,
     title: name,
     description: t("home.description"),
-    canonicalUrl: absoluteUrl(inLanguage("/", localeOf(context))),
+    ...pageAddresses((locale) => inLanguage("/", locale), localeOf(context)),
     jsonLd: websiteJsonLd(name),
   };
 }

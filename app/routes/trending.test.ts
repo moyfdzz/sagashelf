@@ -210,6 +210,25 @@ describe("the loader of the trending page (SAG-23)", () => {
         rel: "canonical",
         href: "https://sagashelf.app/es/trending",
       },
+      // The same view in each language (SAG-311).
+      {
+        tagName: "link",
+        rel: "alternate",
+        hrefLang: "es",
+        href: "https://sagashelf.app/es/trending",
+      },
+      {
+        tagName: "link",
+        rel: "alternate",
+        hrefLang: "en",
+        href: "https://sagashelf.app/trending",
+      },
+      {
+        tagName: "link",
+        rel: "alternate",
+        hrefLang: "x-default",
+        href: "https://sagashelf.app/trending",
+      },
     ]);
     expect(JSON.stringify(tags)).not.toContain("noindex");
   });

@@ -25,6 +25,7 @@ import { listsForTitle } from "~server/db/list-items";
 import { getEntry } from "~server/db/library";
 import { getMediaDetail } from "~server/db/media-detail";
 import { absoluteUrl } from "~server/host";
+import { pageAddresses } from "~server/locale-path";
 import { getNextEpisode } from "~server/db/next-episodes";
 import { getSagasOfMedia } from "~server/db/sagas";
 import { getRelatedFormats } from "~server/db/wikidata-store";
@@ -216,13 +217,17 @@ export async function loader(args: Route.LoaderArgs) {
   const shareImage = imageSrc(detail.imageUrl, "w500");
   // Each language of a title is a page of its own (SAG-311, ADR-075), on the apex domain whatever
   // host served it (ADR-074).
-  const canonicalUrl = absoluteUrl(path);
+  const { canonicalUrl, languageUrls } = pageAddresses(
+    (other) => alternates[other],
+    locale,
+  );
   const shareImageUrl = shareImage ? absoluteUrl(shareImage) : null;
 
   return {
     id: detail.id,
     // The address of this title in each language, for the language switch.
     alternates,
+    languageUrls,
     // The results the person came from, when they came from the search. The page is private, so
     // it can depend on where the visit started.
     backToSearch: searchBackPath(request.headers.get("Referer"), url.origin),
@@ -304,6 +309,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
       title: loaderData.title,
       description: loaderData.description,
       canonicalUrl: loaderData.canonicalUrl,
+      languageUrls: loaderData.languageUrls,
       imageUrl: loaderData.shareImageUrl,
       ogType: openGraphType[loaderData.type],
     }),

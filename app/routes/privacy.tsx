@@ -7,8 +7,7 @@ import { LegalList, LegalPage, LegalSection } from "~/components/LegalPage";
 import { contactEmail } from "~/lib/legal";
 import { textLinkClass } from "~/lib/ui";
 import { getInstance, localeOf } from "~/middleware/i18next";
-import { absoluteUrl } from "~server/host";
-import { inLanguage } from "~server/locale-path";
+import { inLanguage, pageAddresses } from "~server/locale-path";
 
 /** A link to the section on usage statistics, inside the sentence of the list of data. */
 function SectionLink({ children }: { children?: ReactNode }) {
@@ -26,7 +25,10 @@ export function loader({ context }: Route.LoaderArgs) {
     pageTitle: t("app.pageTitle", { title }),
     title,
     description: t("privacy.description"),
-    canonicalUrl: absoluteUrl(inLanguage("/privacy", localeOf(context))),
+    ...pageAddresses(
+      (locale) => inLanguage("/privacy", locale),
+      localeOf(context),
+    ),
   };
 }
 

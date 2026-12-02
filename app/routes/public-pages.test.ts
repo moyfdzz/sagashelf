@@ -99,6 +99,25 @@ describe("the static pages", () => {
         rel: "canonical",
         href: `https://sagashelf.app/es/${path}`,
       });
+      // Both languages, the same from either one.
+      expect(tags).toContainEqual({
+        tagName: "link",
+        rel: "alternate",
+        hrefLang: "es",
+        href: `https://sagashelf.app/es/${path}`,
+      });
+      expect(tags).toContainEqual({
+        tagName: "link",
+        rel: "alternate",
+        hrefLang: "en",
+        href: `https://sagashelf.app/${path}`,
+      });
+      expect(tags).toContainEqual({
+        tagName: "link",
+        rel: "alternate",
+        hrefLang: "x-default",
+        href: `https://sagashelf.app/${path}`,
+      });
     },
   );
 });
@@ -134,6 +153,10 @@ describe("the home", () => {
     } as never);
 
     expect(loaderData.canonicalUrl).toBe("https://sagashelf.app/es");
+    expect(loaderData.languageUrls).toEqual({
+      en: "https://sagashelf.app/",
+      es: "https://sagashelf.app/es",
+    });
   });
 });
 

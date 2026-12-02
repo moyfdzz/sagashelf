@@ -66,6 +66,7 @@ export default [
   route("admin/sagas", "routes/admin.sagas.tsx"),
   route("admin/sagas/:id", "routes/admin.sagas.$id.tsx"),
   route("sitemap.xml", "routes/sitemap.xml.ts"),
+  route("sitemap/:part", "routes/sitemap.$part.ts"),
   route("library/add", "routes/library.add.ts"),
   route("library/add-external", "routes/library.add-external.ts"),
   route("library/favorites/order", "routes/library.favorites.order.tsx"),

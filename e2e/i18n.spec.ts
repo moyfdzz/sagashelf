@@ -164,6 +164,29 @@ test.describe("one address per language (SAG-311)", () => {
     });
   });
 
+  test("each language of a public page names both for search engines", async ({
+    page,
+  }) => {
+    for (const path of ["/privacy", "/es/privacy"]) {
+      await page.goto(path);
+      const alternate = (lang: string) =>
+        page.locator(`link[rel="alternate"][hreflang="${lang}"]`);
+
+      await expect(alternate("es")).toHaveAttribute(
+        "href",
+        "https://sagashelf.app/es/privacy",
+      );
+      await expect(alternate("en")).toHaveAttribute(
+        "href",
+        "https://sagashelf.app/privacy",
+      );
+      await expect(alternate("x-default")).toHaveAttribute(
+        "href",
+        "https://sagashelf.app/privacy",
+      );
+    }
+  });
+
   test("a search engine, with no language, gets the English home with no redirect", async ({
     request,
   }) => {

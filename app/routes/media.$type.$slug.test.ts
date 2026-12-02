@@ -300,6 +300,26 @@ describe("the detail page loader", () => {
       en: `/media/movie/the-matrix-${id}`,
       es: `/es/media/movie/matrix-${id}`,
     });
+    // Each language has its own words in the address, and hreflang names both.
+    const tags = meta({ loaderData: result } as unknown as Route.MetaArgs);
+    expect(tags).toContainEqual({
+      tagName: "link",
+      rel: "alternate",
+      hrefLang: "es",
+      href: `https://sagashelf.app/es/media/movie/matrix-${id}`,
+    });
+    expect(tags).toContainEqual({
+      tagName: "link",
+      rel: "alternate",
+      hrefLang: "en",
+      href: `https://sagashelf.app/media/movie/the-matrix-${id}`,
+    });
+    expect(tags).toContainEqual({
+      tagName: "link",
+      rel: "alternate",
+      hrefLang: "x-default",
+      href: `https://sagashelf.app/media/movie/the-matrix-${id}`,
+    });
   });
 
   it("sends the Spanish words at the English address to the English words, not to Spanish (SAG-311)", async () => {
