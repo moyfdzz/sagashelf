@@ -1857,7 +1857,7 @@
     },
     "sagas": {
       "title": "Sagas",
-      "description": "Crea, edita y publica las sagas. Un borrador solo lo ves tú; los visitantes ven las publicadas.",
+      "description": "Crea, edita, publica y borra las sagas. Un borrador solo lo ves tú; los visitantes ven las publicadas.",
       "create": {
         "title": "Crear una saga",
         "titleEs": "Nombre en español",
@@ -1870,7 +1870,13 @@
         "empty": "Todavía no hay sagas.",
         "works_one": "{{count}} obra",
         "works_other": "{{count}} obras",
-        "described": "{{described}} de {{total}} descritas"
+        "described": "{{described}} de {{total}} descritas",
+        "edit": "Editar",
+        "editLabel": "Editar {{name}}",
+        "publish": "Publicar",
+        "publishLabel": "Publicar {{name}}",
+        "delete": "Borrar",
+        "deleteLabel": "Borrar {{name}}"
       },
       "status": {
         "draft": "Borrador",
@@ -1909,6 +1915,20 @@
           "hint": "Pega el código o la dirección de la obra en Wikidata. Aparece en la página cuando Wikidata la describa.",
           "submit": "Agregar"
         }
+      },
+      "confirm": {
+        "publishTitle": "¿Publicar «{{name}}»?",
+        "publishBody": "Cualquiera podrá verla en su página y en las páginas de sus títulos. Las obras que Wikidata aún no describe aparecen cuando las describa.",
+        "publishYes": "Publicar",
+        "deleteTitle": "¿Borrar «{{name}}»?",
+        "deleteBody": "Se borran la saga y su lista de obras, y no vuelve sola: ni el archivo de sagas ni Wikidata la proponen otra vez. No se puede deshacer.",
+        "deletePublished": "Está publicada: desaparece de su página y de las páginas de sus títulos.",
+        "deleteYes": "Borrar",
+        "no": "Cancelar"
+      },
+      "notices": {
+        "published": "Se publicó la saga.",
+        "deleted": "Se borró la saga."
       }
     },
     "errors": {

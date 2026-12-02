@@ -47,5 +47,6 @@
   "0045_library_favorite_rank.sql": "a01466a4ab133dba8fafa0bdd6dc0c34d787198ec627749bde0c1ec3f645bb18",
   "0046_library_favorite_rank_unique.sql": "5e256214427c22b140a4906ab06d0737fa3e320ad90ea8ed67456d5b16eda4cc",
   "0047_custom_entry_kind.sql": "42a9406cdbdda32debb010129357cbeac0a58122775e19966b426cb88ab75344",
-  "0048_search_titles_by_language.sql": "ef9ea324e66082104fc2fbc1e660eb3e865fcd59faba4a7df1ba4f257a158f8a"
+  "0048_search_titles_by_language.sql": "ef9ea324e66082104fc2fbc1e660eb3e865fcd59faba4a7df1ba4f257a158f8a",
+  "0049_deleted_sagas.sql": "adeac660759c50e18adfd96abdb528bebbe4ad045215fb161071bbfc41191c09"
 }

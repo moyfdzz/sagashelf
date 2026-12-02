@@ -35,15 +35,15 @@ const hrefs = (html: string) =>
   [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map((match) => match[1]);
 
 describe("the link to the administration in the account menu (SAG-95)", () => {
-  it("is in the menu of an administrator, as a plain link to the curation screen", async () => {
+  it("is in the menu of an administrator, as a plain link to its first tab, the statistics (SAG-312)", async () => {
     const html = await render(<AccountMenu isAdmin />);
 
     expect(html).toMatch(
-      /<a [^>]*href="\/admin\/sagas"[^>]*>.*Administración<\/span><\/a>/,
+      /<a [^>]*href="\/admin\/stats"[^>]*>.*Administración<\/span><\/a>/,
     );
     // A plain anchor: the administration has a security policy of its own, which only a new
     // document gets, and a link of the router carries `data-discover`.
-    const link = html.match(/<a [^>]*href="\/admin\/sagas"[^>]*>/)?.[0];
+    const link = html.match(/<a [^>]*href="\/admin\/stats"[^>]*>/)?.[0];
     expect(link).not.toContain("data-discover");
   });
 
@@ -71,7 +71,7 @@ describe("the link to the administration in the account menu (SAG-95)", () => {
       "/lists",
       "/stats",
       "/settings/profile",
-      "/admin/sagas",
+      "/admin/stats",
       "/sign-out",
     ]);
   });
@@ -80,13 +80,13 @@ describe("the link to the administration in the account menu (SAG-95)", () => {
     const html = await render(<AccountMenu isAdmin />, "en");
 
     expect(html).toMatch(
-      /<a [^>]*href="\/admin\/sagas"[^>]*>.*Administration<\/span><\/a>/,
+      /<a [^>]*href="\/admin\/stats"[^>]*>.*Administration<\/span><\/a>/,
     );
   });
 
   it("is a link a keyboard reaches, named by its own text", async () => {
     const html = await render(<AccountMenu isAdmin />);
-    const link = html.match(/<a [^>]*href="\/admin\/sagas"[^>]*>/)?.[0] ?? "";
+    const link = html.match(/<a [^>]*href="\/admin\/stats"[^>]*>/)?.[0] ?? "";
 
     expect(link).not.toContain("tabindex");
     expect(link).not.toContain("aria-hidden");
@@ -158,7 +158,7 @@ describe("the navigation of the header (SAG-96)", () => {
     for (const path of [
       "/stats",
       "/settings/profile",
-      "/admin/sagas",
+      "/admin/stats",
       "/sign-out",
     ])
       expect(count(path)).toBe(2);
@@ -195,7 +195,7 @@ describe("the header and the administration (SAG-95)", () => {
   it("shows the account menu with the link to an administrator", async () => {
     const html = await render(<Navbar savedTheme={null} signedIn isAdmin />);
 
-    expect(html).toContain('href="/admin/sagas"');
+    expect(html).toContain('href="/admin/stats"');
     expect(html).toContain("Cuenta");
   });
 

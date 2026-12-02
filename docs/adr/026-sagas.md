@@ -2,8 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-31
-- **Implementation:** Partial. The page, the badge and the 21 curated sagas are done (SAG-25), and so are the curation screen and the drafts that Wikidata suggests (SAG-92) and its link in the account menu (SAG-95). The list and search of sagas and their sitemap are done (SAG-245). The suggestions of missing works by people are not (SAG-93).
-- **Tickets:** SAG-25, SAG-92, SAG-93, SAG-95, SAG-245, SAG-16, SAG-87
+- **Implementation:** Partial. The page, the badge and the 21 curated sagas are done (SAG-25), and so are the curation screen and the drafts that Wikidata suggests (SAG-92) and its link in the account menu (SAG-95). The list and search of sagas and their sitemap are done (SAG-245). The quick actions of the list (publish and delete) are done (SAG-312). The suggestions of missing works by people are not (SAG-93).
+- **Tickets:** SAG-25, SAG-92, SAG-93, SAG-95, SAG-245, SAG-312, SAG-16, SAG-87
 - **Related:** [ADR-025](025-wikidata.md), [ADR-007](007-background-work-cron-and-outbox.md), [ADR-018](018-personal-library.md)
 
 ## Context
@@ -57,6 +57,12 @@ A saga used to be reached only from the badge on the page of a title, so a title
 - **Navigation:** "Sagas" is in the header for visitors and for signed-in people.
 - **Not measured, not tried:** the page with real data in production. The CI has no database, so there is no end-to-end test of `/sagas`; it is covered by tests of the query on the real Postgres (`db/sagas-list.integration.test.ts`), of the loader and of the render.
 - **Left out on purpose:** searching sagas from the search of titles, and paging (a ceiling of 500 is far above the 21 published sagas).
+
+## Quick actions and deleting a saga (SAG-312)
+
+Decided with the owner on 2026-12-02. Each row of `/admin/sagas` has a link to edit the saga (published ones too), a button to publish a draft and one to delete any saga, published or not. Both ask first in the shared modal (`ConfirmDialog`, SAG-125) that names the saga; the address opens it (`?confirm=<id>&do=publish|delete`), so it works without JavaScript, and the form posts and comes back with a notice. Publishing keeps the rule of the page of a saga: a draft whose works Wikidata has not described yet can be published, and the public page shows once one is. The link "Administration" of the account menu now opens the first tab, `/admin/stats`.
+
+**A delete is final and does not come back by itself.** One statement deletes the saga (its works go with it by the foreign keys), writes a row to `deleted_sagas` (migration `0049`: the address, who owned the saga, the franchise of a draft and the Wikidata items of its works) and its row to `audit_log` (`saga.delete`, with the address and the franchise). Without that row a saga would come back: the sync of the curated file creates any address it does not find, and `proposeSagaDrafts` remembered a refused franchise only through `sagas.franchise_qid` and the works in a saga, which go with the saga. So the sync skips the address of a deleted saga of the file or of the screen (in the query that finds the changes and again in the save), and the drafts skip the franchise of a deleted draft and every franchise of the works a deleted saga had, the same ones those works kept out while it existed. The address of a deleted draft of Wikidata does not block the file, which never had it; the review of the ticket found both gaps (a deleted saga of the file let Wikidata propose its franchise, and a deleted draft would have hidden a later entry of the file with no message). There is no undo: an administrator creates the saga again by hand, and such a saga is the screen's (`origin = 'admin'`), which the file never saves over. The row of `deleted_sagas` stays, and a second delete of the same address keeps what the first remembered (the works of both, the franchise, and the file or the screen as the owner over a draft). To let the file bring back a saga it lost, delete its row of `deleted_sagas` by hand. The alternatives were refusing to delete a saga of the file (it would need a pull request to the file, and a draft of Wikidata could never be deleted) and a `deleted` status on `sagas` (every reader of sagas would need to skip it).
 
 ## What is not in this ticket, and why
 

@@ -1857,7 +1857,7 @@
     },
     "sagas": {
       "title": "Sagas",
-      "description": "Create, edit and publish the sagas. Only you see a draft; visitors see the published ones.",
+      "description": "Create, edit, publish and delete the sagas. Only you see a draft; visitors see the published ones.",
       "create": {
         "title": "Create a saga",
         "titleEs": "Name in Spanish",
@@ -1870,7 +1870,13 @@
         "empty": "There are no sagas yet.",
         "works_one": "{{count}} work",
         "works_other": "{{count}} works",
-        "described": "{{described}} of {{total}} described"
+        "described": "{{described}} of {{total}} described",
+        "edit": "Edit",
+        "editLabel": "Edit {{name}}",
+        "publish": "Publish",
+        "publishLabel": "Publish {{name}}",
+        "delete": "Delete",
+        "deleteLabel": "Delete {{name}}"
       },
       "status": {
         "draft": "Draft",
@@ -1909,6 +1915,20 @@
           "hint": "Paste the code or the address of the work in Wikidata. It shows on the page once Wikidata has described it.",
           "submit": "Add"
         }
+      },
+      "confirm": {
+        "publishTitle": "Publish “{{name}}”?",
+        "publishBody": "Anyone will see it on its page and on the pages of its titles. The works Wikidata has not described yet appear once it does.",
+        "publishYes": "Publish",
+        "deleteTitle": "Delete “{{name}}”?",
+        "deleteBody": "The saga and its list of works are deleted, and it does not come back by itself: neither the saga file nor Wikidata proposes it again. This cannot be undone.",
+        "deletePublished": "It is published: it disappears from its page and from the pages of its titles.",
+        "deleteYes": "Delete",
+        "no": "Cancel"
+      },
+      "notices": {
+        "published": "The saga was published.",
+        "deleted": "The saga was deleted."
       }
     },
     "errors": {

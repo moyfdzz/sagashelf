@@ -43,7 +43,7 @@ export function AccountItemLabel({
 /**
  * The links of the account of a signed-in person, as list items: the profile (SAG-114), the lists, the
  * statistics (SAG-261: they left the row of the header to make room for "Trending"), settings, the
- * administration (only for an administrator, SAG-95) and sign-out, each with an icon (SAG-157). The account menu of a wide screen and the panel of the
+ * administration (only for an administrator, SAG-95; it opens the first tab, the statistics, SAG-312) and sign-out, each with an icon (SAG-157). The account menu of a wide screen and the panel of the
  * menu of a phone (SAG-96) both show them, so they are written once. Each one is a plain anchor, so
  * it loads a whole new page: these pages have a security policy of their own, which only a new
  * document gets (ADR-018).
@@ -112,7 +112,7 @@ export function AccountLinks({
       </li>
       {isAdmin ? (
         <li>
-          <a href="/admin/sagas" className={itemClass}>
+          <a href="/admin/stats" className={itemClass}>
             <AccountItemLabel icon={ShieldCheck}>
               {t("nav.admin")}
             </AccountItemLabel>

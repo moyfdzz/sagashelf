@@ -18,7 +18,7 @@ export type SagaSyncWork = { changedSlugs: string[]; missingQids: string[] };
  * The curated sagas whose entry changed since they were saved, and the items of their members
  * that the members query has not described yet (no year). One query, so a run with nothing to do
  * costs one subrequest. A saga that an administrator edited, or that Wikidata suggested, belongs to
- * the screen (SAG-92): the file never saves it again. The works to describe are those of every
+ * the screen (SAG-92): the file never saves it again, nor one an administrator deleted (SAG-312). The works to describe are those of every
  * saga, so one an administrator added by hand is described too.
  */
 export async function findSagaSyncWork(
@@ -31,6 +31,10 @@ export async function findSagaSyncWork(
     FROM jsonb_to_recordset(${JSON.stringify(sagas)}::jsonb) AS x(slug text, hash text)
     LEFT JOIN sagas s ON s.slug = x.slug
     WHERE (s.id IS NULL OR s.origin = 'file') AND s.source_hash IS DISTINCT FROM x.hash
+      -- A saga an administrator deleted does not come back from the file (SAG-312).
+      AND NOT EXISTS (
+        SELECT 1 FROM deleted_sagas d WHERE d.slug = x.slug AND d.origin <> 'wikidata'
+      )
     UNION ALL
     SELECT 'item', q.qid
     FROM (
@@ -80,6 +84,9 @@ export async function saveSagas(
     saved AS (
       INSERT INTO sagas (slug, title, titles, source_hash)
       SELECT slug, title, titles, hash FROM input
+      WHERE NOT EXISTS (
+        SELECT 1 FROM deleted_sagas d WHERE d.slug = input.slug AND d.origin <> 'wikidata'
+      )
       ON CONFLICT (slug) DO UPDATE SET
         title = EXCLUDED.title, titles = EXCLUDED.titles,
         source_hash = EXCLUDED.source_hash, updated_at = now()

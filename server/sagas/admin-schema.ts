@@ -34,6 +34,36 @@ export const createSagaSchema = z.strictObject({
   titleEn: name,
 });
 
+/**
+ * What the list of sagas does: create a draft, or publish or delete a saga of a row, each after a
+ * confirmation (SAG-312). The id is the one of the saga.
+ */
+export const sagaListActionSchema = z.discriminatedUnion("intent", [
+  createSagaSchema,
+  z.strictObject({ intent: z.literal("publish"), id: z.uuid() }),
+  z.strictObject({ intent: z.literal("delete"), id: z.uuid() }),
+]);
+
+/** The row actions of the list that ask first, as the address names them (`?confirm=<id>&do=`). */
+export const sagaRowActions = ["publish", "delete"] as const;
+export type SagaRowAction = (typeof sagaRowActions)[number];
+
+export const asSagaRowAction = (value: string | null): SagaRowAction | null =>
+  sagaRowActions.find((action) => action === value) ?? null;
+
+/** A saga id taken from the address (the one whose action is being confirmed), or null. */
+export const asSagaId = (value: string | null): string | null => {
+  const parsed = z.uuid().safeParse(value);
+  return parsed.success ? parsed.data : null;
+};
+
+/** What the list says after a row action. Anything else in the address is ignored. */
+export const adminNotices = ["published", "deleted"] as const;
+export type AdminNotice = (typeof adminNotices)[number];
+
+export const asAdminNotice = (value: string | null): AdminNotice | null =>
+  adminNotices.find((notice) => notice === value) ?? null;
+
 /** What a person can do on the page of one saga. */
 export const sagaActionSchema = z.discriminatedUnion("intent", [
   z.strictObject({ intent: z.literal("publish") }),

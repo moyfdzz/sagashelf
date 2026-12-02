@@ -51,7 +51,7 @@ test.describe("the administration of the sagas without a session", () => {
     for (const path of ["/", "/search", "/credits"]) {
       const body = await (await request.get(path)).text();
 
-      expect(body, path).not.toContain("/admin/sagas");
+      expect(body, path).not.toContain('href="/admin');
       expect(body, path).not.toContain("Administración");
       expect(body, path).not.toContain("Administration");
     }

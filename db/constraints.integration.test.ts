@@ -45,6 +45,7 @@ describe("migrations", () => {
       "blocks",
       "contact_messages",
       "custom_entries",
+      "deleted_sagas",
       "follow_requests",
       "follows",
       "import_jobs",

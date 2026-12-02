@@ -7,6 +7,7 @@ import {
   pgTable,
   primaryKey,
   text,
+  timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -92,5 +93,48 @@ export const sagaWikidataMembers = pgTable(
     primaryKey({ columns: [t.sagaId, t.qid] }),
     check("saga_wikidata_members_qid_check", sql`${t.qid} ~ '^Q[0-9]{1,12}$'`),
     index("saga_wikidata_members_qid_idx").on(t.qid),
+  ],
+);
+
+/**
+ * The sagas an administrator deleted (SAG-312, ADR-026), so they do not come back by themselves.
+ * The sync of the curated file skips the address of a deleted saga of the file or of the screen, and
+ * the drafts of Wikidata skip the franchise a deleted draft came from and every franchise of the
+ * works the deleted saga had, the same ones its works kept out while it existed. A saga an
+ * administrator creates again with the same address is the screen's, which the file never saves
+ * over, so the row stays. Who deleted it is in `audit_log`.
+ */
+export const deletedSagas = pgTable(
+  "deleted_sagas",
+  {
+    slug: text("slug").primaryKey(),
+    // Who owned the saga when it was deleted: only `file` and `admin` keep the file from saving the
+    // address again (a draft of Wikidata never came from the file).
+    origin: text("origin").notNull(),
+    // The franchise a draft of Wikidata was proposed from.
+    franchiseQid: text("franchise_qid"),
+    // The works the saga had, as Wikidata items.
+    memberQids: text("member_qids")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    deletedAt: timestamp("deleted_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    check(
+      "deleted_sagas_origin_check",
+      sql`${t.origin} in ('file', 'admin', 'wikidata')`,
+    ),
+    check(
+      "deleted_sagas_franchise_qid_check",
+      sql`${t.franchiseQid} ~ '^Q[0-9]{1,12}$'`,
+    ),
+    check(
+      "deleted_sagas_member_qids_check",
+      sql`array_to_string(${t.memberQids}, ',') ~ '^(Q[0-9]{1,12}(,Q[0-9]{1,12})*)?$'`,
+    ),
+    index("deleted_sagas_franchise_qid_idx").on(t.franchiseQid),
   ],
 );
