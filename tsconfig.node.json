@@ -103,6 +103,7 @@
     "server/db/search-local.ts",
     "server/db/session-user.ts",
     "server/db/site-favorites.ts",
+    "server/db/sitemap-titles.ts",
     "server/db/stats-window.ts",
     "server/db/stats.ts",
     "server/db/storable-dates.ts",

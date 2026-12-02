@@ -9,6 +9,7 @@ import { getOptionalUser } from "~server/auth/require";
 import { signInPath } from "~server/auth/sign-in-url";
 import { getSagaBySlug, getSagaProgress } from "~server/db/sagas";
 import { getDb } from "~server/runtime-env";
+import { absoluteUrl } from "~server/host";
 import {
   groupMembers,
   memberLabel,
@@ -61,7 +62,7 @@ export async function loader(args: Route.LoaderArgs) {
 
   const { t } = getInstance(context);
   const title = saga.titles[locale] || saga.title;
-  const canonicalUrl = `${url.origin}/sagas/${saga.slug}`;
+  const canonicalUrl = absoluteUrl(`/sagas/${saga.slug}`);
   const hintLabel = hint ? memberLabel(hint.member, locale) : null;
 
   return {

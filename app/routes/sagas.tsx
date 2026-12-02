@@ -6,6 +6,7 @@ import type { Route } from "./+types/sagas";
 import { getInstance, getLocale } from "~/middleware/i18next";
 import { listSagas } from "~server/db/sagas";
 import { getDb } from "~server/runtime-env";
+import { absoluteUrl } from "~server/host";
 import { normalizeQuery, queryMaxLength } from "~server/search/normalize";
 import { privateRouteHeaders } from "~server/http/cache";
 
@@ -27,7 +28,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     searching: normalizeQuery(q) !== "",
     pageTitle: t("app.pageTitle", { title }),
     description: t("sagas.description"),
-    canonicalUrl: `${new URL(request.url).origin}/sagas`,
+    canonicalUrl: absoluteUrl("/sagas"),
     sagas: sagas.map((saga) => ({
       slug: saga.slug,
       title: saga.titles[locale] || saga.title,

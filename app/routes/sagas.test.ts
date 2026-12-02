@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Route } from "./+types/sagas";
-import { loader as sitemapLoader } from "./sitemap.xml";
 import { headers, loader, meta } from "./sagas";
 import type { SagaListItem } from "~server/db/sagas";
 
@@ -28,9 +27,9 @@ const saga = (overrides: Partial<SagaListItem> = {}): SagaListItem => ({
   ...overrides,
 });
 
-const call = (path: string) =>
+const call = (path: string, origin = "https://sagashelf.app") =>
   loader({
-    request: new Request(`https://sagashelf.app${path}`),
+    request: new Request(`${origin}${path}`),
     params: {},
     context: {},
   } as unknown as Route.LoaderArgs);
@@ -119,6 +118,15 @@ describe("the loader of the list of sagas (SAG-245)", () => {
     expect(headers()).toEqual({ "Cache-Control": "private, no-store" });
   });
 
+  it("gives search engines the apex address whatever host served the page (SAG-236)", async () => {
+    const data = await call(
+      "/sagas",
+      "https://sagashelf-staging.example.workers.dev",
+    );
+
+    expect(data.canonicalUrl).toBe("https://sagashelf.app/sagas");
+  });
+
   it("points the canonical address at the list, whatever was searched", async () => {
     const data = await call("/sagas?q=naruto");
 
@@ -128,26 +136,6 @@ describe("the loader of the list of sagas (SAG-245)", () => {
       tagName: "link",
       rel: "canonical",
       href: "https://sagashelf.app/sagas",
-    });
-  });
-});
-
-describe("the loader of the sitemap (SAG-245)", () => {
-  it("answers XML that a shared cache may keep, with the published sagas", async () => {
-    mocks.listSagas.mockResolvedValue([saga({ slug: "naruto" })]);
-
-    const response = await sitemapLoader();
-
-    expect(response.headers.get("Content-Type")).toBe(
-      "application/xml; charset=utf-8",
-    );
-    expect(response.headers.get("Cache-Control")).toBe("public, max-age=3600");
-    expect(await response.text()).toContain(
-      "<loc>https://sagashelf.app/sagas/naruto</loc>",
-    );
-    expect(mocks.listSagas.mock.calls[0]?.[1]).toEqual({
-      search: "",
-      locale: "es",
     });
   });
 });

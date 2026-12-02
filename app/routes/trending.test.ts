@@ -73,9 +73,9 @@ const page = (overrides: Partial<TrendingPage> = {}): TrendingPage => ({
   ...overrides,
 });
 
-const call = (path = "/trending") =>
+const call = (path = "/trending", origin = "https://sagashelf.app") =>
   loader({
-    request: new Request(`https://sagashelf.app${path}`),
+    request: new Request(`${origin}${path}`),
     params: {},
     context: {},
   } as unknown as Route.LoaderArgs);
@@ -116,6 +116,15 @@ describe("the loader of the trending page (SAG-23)", () => {
     expect(data.canonicalUrl).toBe(
       "https://sagashelf.app/trending?type=anime&period=month",
     );
+  });
+
+  it("gives search engines the apex address whatever host served the page (SAG-236)", async () => {
+    const data = await call(
+      "/trending?type=book",
+      "https://sagashelf-staging.example.workers.dev",
+    );
+
+    expect(data.canonicalUrl).toBe("https://sagashelf.app/trending?type=book");
   });
 
   it("shows the usual page, and points at it, for values it does not know", async () => {
