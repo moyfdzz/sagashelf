@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { linkClass } from "../app/lib/ui";
+import { minTargetHeight, smallTargets } from "./small-targets";
 
 // A person who asked for less motion gets none, and the controls of the header have a size to press
 // (SAG-252). The first test reads the computed style, so it holds for every element, now and later.
@@ -98,9 +99,8 @@ test.describe("the switches of the header", () => {
 });
 
 // Every control that stands on its own is at least 40 px high, the project minimum (SAG-258), on the
-// pages the E2E job can open. A link inside a sentence is left out (WCAG 2.2, 2.5.8 exempts it), and
-// so is the skip link, which is hidden until it has the focus. The pages that need a session are
-// measured from the HTML of the render tests with `npm run test:a11y`'s capture, not here.
+// pages the E2E job can open. The rule is in `small-targets.ts`; `npm run test:a11y` applies it to the
+// pages that need a session, from the HTML of the render tests.
 test.describe("the controls of the public pages", () => {
   for (const path of ["/", "/privacy", "/community", "/credits", "/search"]) {
     test(`${path} has no control under 40 px`, async ({ page }) => {
@@ -108,32 +108,7 @@ test.describe("the controls of the public pages", () => {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
 
-      const small = await page.evaluate(() => {
-        const found: string[] = [];
-        const selector =
-          "a[href], button, summary, input:not([type=hidden]), select, textarea, [role=switch]";
-        for (const el of Array.from(document.querySelectorAll(selector))) {
-          const box = el.getBoundingClientRect();
-          if (box.width <= 1 || box.height <= 1) continue; // hidden, or the skip link
-          if (getComputedStyle(el).visibility === "hidden") continue;
-          // In a sentence: the parent has words of its own around the element.
-          const inSentence = Array.from(
-            el.parentElement?.childNodes ?? [],
-          ).some(
-            (node) =>
-              node.nodeType === Node.TEXT_NODE &&
-              (node.textContent ?? "").trim().length > 3,
-          );
-          if (inSentence) continue;
-          if (box.height < 39.5) {
-            const name = el.getAttribute("aria-label") ?? el.textContent ?? "";
-            found.push(
-              `${el.tagName.toLowerCase()} "${name.trim().slice(0, 30)}" ${Math.round(box.height)} px`,
-            );
-          }
-        }
-        return found;
-      });
+      const small = await page.evaluate(smallTargets, minTargetHeight);
 
       expect(small).toEqual([]);
     });

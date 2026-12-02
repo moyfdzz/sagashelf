@@ -8,7 +8,12 @@ import { BackLink } from "~/components/BackLink";
 import { ClerkSession } from "~/components/ClerkSession";
 import { MeterBar } from "~/components/Progress";
 import { ProfilePagination } from "~/components/ProfilePagination";
-import { primaryButtonClass, linkClass, secondaryLinkClass } from "~/lib/ui";
+import {
+  inputClass,
+  primaryButtonClass,
+  linkClass,
+  secondaryLinkClass,
+} from "~/lib/ui";
 import { getInstance, getLocale } from "~/middleware/i18next";
 import { requireUser } from "~server/auth/require";
 import { readForm } from "~server/http/body";
@@ -156,8 +161,6 @@ export async function action(args: Route.ActionArgs) {
   );
 }
 
-const inputClass =
-  "border-input-edge bg-surface text-fg focus-visible:outline-accent mt-1 block w-full rounded-md border px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2";
 /** Up to this many titles left out are shown open; more fold up behind their count. */
 const skippedOpenUpTo = 10;
 

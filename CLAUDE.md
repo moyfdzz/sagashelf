@@ -19,7 +19,7 @@ TypeScript (strict), React Router v8 (framework mode, SSR) on Cloudflare Workers
 | `npm run typecheck`                  | `wrangler types`, route typegen, the file list of `tsconfig.node.json` and `tsc -b`                                       |
 | `npm run test`                       | Vitest unit tests                                                                                                         |
 | `npm run test:coverage`              | Vitest with coverage; `server/` must stay at 80% or more                                                                  |
-| `npm run test:a11y`                  | axe and no sideways scroll on the HTML of the render tests, at 320 px (run `npm run build` first; about 2 minutes)        |
+| `npm run test:a11y`                  | axe, no sideways scroll and controls of 40 px on the HTML of the render tests, at 320 px (`npm run build` first; ~2 min)  |
 | `npm run test:e2e`                   | Playwright on desktop, Pixel 7 and a tablet: axe and a no-sideways-scroll check (needs `npx playwright install chromium`) |
 | `npm run test:e2e:local`             | The e2e suite like CI (production build, 2 workers, `.dev.vars` moved aside); `-- --a11y` adds `test:a11y`                |
 | `npm run build`                      | Builds the Worker                                                                                                         |

@@ -2,7 +2,12 @@ import { useTranslation } from "react-i18next";
 import { Form, Link } from "react-router";
 
 import type { LibraryData, LibraryPathChange } from "~/routes/library";
-import { linkClass, primaryButtonClass, secondaryLinkClass } from "~/lib/ui";
+import {
+  inputClass,
+  linkClass,
+  primaryButtonClass,
+  secondaryLinkClass,
+} from "~/lib/ui";
 
 /**
  * The lists and limits that live in `server/`, which a component may not import: the route hands
@@ -13,9 +18,6 @@ export type FilterOptions = {
   visibilityLevels: readonly NonNullable<LibraryData["query"]["visibility"]>[];
   sortOptions: readonly LibraryData["query"]["sort"][];
 };
-
-const inputClass =
-  "border-input-edge bg-surface text-fg focus-visible:outline-accent mt-1 block w-full rounded-md border px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2";
 
 type Props = {
   query: LibraryData["query"];

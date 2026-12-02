@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Form, Link } from "react-router";
 
-import { linkClass, primaryButtonClass } from "~/lib/ui";
+import { inputClass, linkClass, primaryButtonClass } from "~/lib/ui";
 import type { Route } from "./+types/sagas";
 import { getInstance, getLocale } from "~/middleware/i18next";
 import { listSagas } from "~server/db/sagas";
@@ -79,7 +79,7 @@ export default function SagasPage({ loaderData }: Route.ComponentProps) {
             maxLength={queryMaxLength}
             autoComplete="off"
             placeholder={t("sagas.placeholder")}
-            className="border-input-edge bg-surface text-fg placeholder:text-fg-muted focus-visible:outline-accent mt-1 block w-full rounded-md border px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+            className={`${inputClass} placeholder:text-fg-muted`}
           />
         </div>
         <button type="submit" className={primaryButtonClass}>
