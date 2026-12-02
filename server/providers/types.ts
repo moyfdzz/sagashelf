@@ -156,7 +156,8 @@ export interface MediaProvider {
     /**
      * True when one answer of `getById` also carries the name and the synopsis of the other
      * language of the site (TMDB's `translations`, SAG-295). The refresh then asks once per title
-     * and asks the other language only when the answer lacks it (SAG-307).
+     * and asks the other language only when the answer lacks it (SAG-307). A title it does not know
+     * (null) is unknown in every language, so the other is not asked then either (SAG-309).
      */
     bothLanguagesById?: boolean;
   };

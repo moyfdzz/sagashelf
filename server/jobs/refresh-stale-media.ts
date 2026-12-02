@@ -73,8 +73,9 @@ const carries = (media: NormalizedMedia, locale: Locale) =>
  * Asks the provider about a title in the languages of the site. A provider whose answer carries
  * both (TMDB, SAG-307) is asked in Spanish, and in English only when that answer lacks it, could not
  * be read or was refused, so a title costs one request, not two. A failure that is not a refusal
- * stops there: the title fails either way. Any other provider is asked in both at once, as before.
- * A language left out was not asked.
+ * stops there: the title fails either way, and so does a title it does not know, since TMDB's 404 by
+ * id does not depend on the language (SAG-309). Any other provider is asked in both at once, as
+ * before. A language left out was not asked.
  */
 async function askLanguages(
   source: MediaProvider,
@@ -101,8 +102,7 @@ async function askLanguages(
   }
   if (
     first.status === "fulfilled" &&
-    first.value &&
-    carries(first.value, other)
+    (!first.value || carries(first.value, other))
   ) {
     return { [firstLocale]: first };
   }
@@ -145,8 +145,9 @@ const logFailure = (
  * it was. `saveMedia` keeps what it holds when the
  * provider sends nothing (a null original title never erases one). A request the provider refuses
  * counts like a title it does not know (SAG-302). A title known in one language only is saved in
- * that one (SAG-303; after a refusal, only past 180 days). One title that fails does not stop the
- * rest.
+ * that one (SAG-303; after a refusal, only past 180 days, unless TMDB's answer in the other
+ * language carried the refused one, SAG-309). A Spanish 404 of TMDB is a title gone (SAG-309). One
+ * title that fails does not stop the rest.
  */
 export async function refreshStaleMedia(
   deps: { db: SqlExecutor; providers: readonly MediaProvider[] },
@@ -209,11 +210,20 @@ export async function refreshStaleMedia(
       });
       const reason = refusal ? "refused" : "missing";
       const gone = media.every((item) => !item);
+      // Every refused language came, name and synopsis, in TMDB's answer in the other one (SAG-309).
+      const carried =
+        source.capabilities.bothLanguagesById === true &&
+        locales.every(
+          (locale) =>
+            answers[locale]?.status !== "rejected" ||
+            media.some((item) => item && carries(item, locale)),
+        );
       // The provider does not know the title (or refuses it) in either language. A miss in one
       // language only is not proof that it is gone: the other is saved below (SAG-303), but after a
       // refusal only past the 180 days, since a fault of our own request in one language would
-      // otherwise empty the synopsis of every title it reaches (SAG-302).
-      if (gone || (refusal && !row.expired)) {
+      // otherwise empty the synopsis of every title it reaches (SAG-302). A refused language that
+      // the other answer carries empties nothing, so it is saved at once (SAG-309).
+      if (gone || (refusal && !carried && !row.expired)) {
         statements += 1;
         // A 400 or 422 can also come from a fault of our own request, so a refusal removes only
         // data already past the 180 days TMDB allows; a "not found" does from 150 (SAG-302).

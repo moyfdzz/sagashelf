@@ -166,32 +166,33 @@ describe("refreshStaleMedia", () => {
         forget,
       ]);
 
-    it("saves the language TMDB knows, marks the title fresh and forgets the synopsis of the other", async () => {
-      mswServer.use(knownIn("en-US"), ...tmdbHandlers());
-      mocks.findMediaToRefresh.mockResolvedValue([
-        row("movie/700", "half", true, true),
-      ]);
+    // TMDB answers a 404 by id in every language (SAG-309), so a Spanish 404 is a title gone and
+    // only English can be the language it does not know.
+    it.each([
+      [true, true],
+      [false, false],
+    ])(
+      "saves the language TMDB knows, marks the title fresh and forgets the synopsis of the other (stale: %s)",
+      async (stale, expired) => {
+        mswServer.use(knownIn("es-MX"), ...tmdbHandlers());
+        mocks.findMediaToRefresh.mockResolvedValue([
+          row("movie/700", "half", stale, expired),
+        ]);
 
-      const summary = await refreshStaleMedia({ db, providers: [provider()] });
+        const summary = await refreshStaleMedia({
+          db,
+          providers: [provider()],
+        });
 
-      expect(summary).toEqual({ found: 1, refreshed: 1, failed: 0 });
-      expect(saved()).toEqual([["movie/700", "en", true, "es"]]);
-      expect(mocks.removeProviderData).not.toHaveBeenCalled();
-      expect(mocks.markRefreshAttempt).not.toHaveBeenCalled();
-      expect(console.log).toHaveBeenCalledWith(
-        '{"event":"media.refresh_one_language","provider":"tmdb","missing":"es","reason":"missing"}',
-      );
-    });
-
-    it("does the same when only Spanish answers, and in a title that is not stale", async () => {
-      mswServer.use(knownIn("es-MX"), ...tmdbHandlers());
-      mocks.findMediaToRefresh.mockResolvedValue([row("movie/700", "half")]);
-
-      const summary = await refreshStaleMedia({ db, providers: [provider()] });
-
-      expect(summary).toEqual({ found: 1, refreshed: 1, failed: 0 });
-      expect(saved()).toEqual([["movie/700", "es", true, "en"]]);
-    });
+        expect(summary).toEqual({ found: 1, refreshed: 1, failed: 0 });
+        expect(saved()).toEqual([["movie/700", "es", true, "en"]]);
+        expect(mocks.removeProviderData).not.toHaveBeenCalled();
+        expect(mocks.markRefreshAttempt).not.toHaveBeenCalled();
+        expect(console.log).toHaveBeenCalledWith(
+          '{"event":"media.refresh_one_language","provider":"tmdb","missing":"en","reason":"missing"}',
+        );
+      },
+    );
 
     it("saves the language another source knows and keeps the synopsis of the other", async () => {
       const media = { externalId: { provider: "tvmaze", id: "82" } };
@@ -389,9 +390,10 @@ describe("refreshStaleMedia", () => {
       );
     });
 
-    it("holds a title TMDB does not know in one language and refuses in the other to the 180 days of a refusal", async () => {
+    it("holds a title TMDB refuses in one language and does not know in the other to the 180 days of a refusal", async () => {
+      // A Spanish 404 is not followed by English (SAG-309), so only this order can happen.
       mswServer.use(
-        answering((language) => (language === "es-MX" ? 404 : 422)),
+        answering((language) => (language === "es-MX" ? 422 : 404)),
         ...tmdbHandlers(),
       );
       mocks.findMediaToRefresh.mockResolvedValue([
