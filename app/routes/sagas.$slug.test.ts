@@ -71,10 +71,10 @@ beforeEach(() => {
   mocks.getSagaProgress.mockReset().mockResolvedValue(new Map());
 });
 
-const load = (slug: string, search = "") =>
+const load = (slug: string, search = "", origin = "https://sagashelf.app") =>
   loader({
     params: { slug },
-    request: new Request(`https://sagashelf.app/sagas/${slug}${search}`),
+    request: new Request(`${origin}/sagas/${slug}${search}`),
     context: {},
   } as unknown as Route.LoaderArgs);
 
@@ -180,6 +180,18 @@ describe("the saga page loader (SAG-25)", () => {
 
   it("is private, because it shows what the person has done", () => {
     expect(headers()).toEqual({ "Cache-Control": "private, no-store" });
+  });
+
+  it("gives search engines the apex address whatever host served the page (SAG-236)", async () => {
+    const result = await load(
+      "attack-on-titan",
+      "",
+      "https://sagashelf-staging.example.workers.dev",
+    );
+
+    expect(result.canonicalUrl).toBe(
+      "https://sagashelf.app/sagas/attack-on-titan",
+    );
   });
 
   it("has a title, a description and a canonical address for the search engines", async () => {

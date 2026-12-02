@@ -259,6 +259,44 @@ describe("the detail page loader", () => {
     expect(result.jsonLd).toMatchObject({ "@type": "Movie", name: "Matrix" });
   });
 
+  it("gives search engines the apex address whatever host served the page (SAG-236)", async () => {
+    for (const origin of [
+      "https://www.sagashelf.app",
+      "https://sagashelf-staging.example.workers.dev",
+      "http://localhost:5173",
+    ]) {
+      const result = (await load("movie", `matrix-${id}`, origin)) as Record<
+        string,
+        unknown
+      >;
+
+      expect(result.canonicalUrl, origin).toBe(
+        `https://sagashelf.app/media/movie/matrix-${id}`,
+      );
+      expect(result.shareImageUrl, origin).toBe(
+        "https://sagashelf.app/img/tmdb/w500/matrix.jpg",
+      );
+      expect(result.jsonLd, origin).toMatchObject({
+        url: `https://sagashelf.app/media/movie/matrix-${id}`,
+      });
+    }
+  });
+
+  it("points the English page at the Spanish address, the one canonical address of a title (ADR-074)", async () => {
+    mocks.locale = "en";
+
+    const result = (await load("movie", `the-matrix-${id}`)) as Record<
+      string,
+      unknown
+    >;
+
+    // The page itself is in English, at its English address; search engines get one address.
+    expect(result.title).toBe("The Matrix");
+    expect(result.canonicalUrl).toBe(
+      `https://sagashelf.app/media/movie/matrix-${id}`,
+    );
+  });
+
   it("shows a book with its authors, its cover through the proxy and a link to Open Library", async () => {
     mocks.getMediaDetail.mockResolvedValue(
       detail({

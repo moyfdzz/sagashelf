@@ -77,6 +77,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [071](071-custom-titles.md)                      | A person adds titles no catalog has; others read one only once a moderator approves it       | Accepted | Done (SAG-19)                         |
 | [072](072-csv-import.md)                         | A CSV from another tracker is imported by name and year, through the same queue              | Accepted | Partial (SAG-52; books, SAG-297)      |
 | [073](073-google-books-fallback.md)              | Google Books answers a book search Open Library cannot; nothing of it is kept                | Accepted | Done (SAG-67)                         |
+| [074](074-search-engines-one-address.md)         | One canonical address per page, on the apex domain; every public page in the sitemap         | Accepted | Partial (SAG-236)                     |
 | [021](021-books-open-library.md)                 | Books through Open Library: authors column, covers by redirect, switched on by a variable    | Accepted | Done (SAG-14)                         |
 | [020](020-library-import.md)                     | Restoring the library from the data export (the CSV import is ADR-072)                       | Accepted | Done (SAG-41, SAG-52)                 |
 

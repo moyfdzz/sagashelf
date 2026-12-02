@@ -21,6 +21,7 @@ import { signInPath } from "~server/auth/sign-in-url";
 import { listsForTitle } from "~server/db/list-items";
 import { getEntry } from "~server/db/library";
 import { getMediaDetail } from "~server/db/media-detail";
+import { absoluteUrl } from "~server/host";
 import { getNextEpisode } from "~server/db/next-episodes";
 import { getSagasOfMedia } from "~server/db/sagas";
 import { getRelatedFormats } from "~server/db/wikidata-store";
@@ -205,8 +206,12 @@ export async function loader(args: Route.LoaderArgs) {
   const description = shortDescription(synopsis);
   const poster = imageSrc(detail.imageUrl, "w342");
   const shareImage = imageSrc(detail.imageUrl, "w500");
-  const canonicalUrl = `${url.origin}${path}`;
-  const shareImageUrl = shareImage ? `${url.origin}${shareImage}` : null;
+  // One address per title for search engines and shared links: the Spanish one, on the apex
+  // domain, whatever language this visit reads and whatever host served it (ADR-074).
+  const canonicalUrl = absoluteUrl(
+    mediaPath(detail.type, pickTitle(detail, "es"), detail.id),
+  );
+  const shareImageUrl = shareImage ? absoluteUrl(shareImage) : null;
 
   return {
     id: detail.id,

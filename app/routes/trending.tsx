@@ -8,6 +8,7 @@ import type { Route } from "./+types/trending";
 import { minPeople, type FavoriteTitle } from "~server/db/site-favorites";
 import type { MediaKind } from "~server/providers/types";
 import { privateRouteHeaders } from "~server/http/cache";
+import { absoluteUrl } from "~server/host";
 import { imageSrc } from "~server/images/sources";
 import { mediaPath, openPath } from "~server/media/slug";
 import {
@@ -54,7 +55,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     pageTitle: t("app.pageTitle", { title: t("trending.title") }),
     description: t("trending.description"),
     // A made-up value in the address shows the usual page, and this points search engines at it.
-    canonicalUrl: `${new URL(request.url).origin}${trendingPath(view)}`,
+    canonicalUrl: absoluteUrl(trendingPath(view)),
     view,
     pastYears: pastYears(now),
     minPeople,

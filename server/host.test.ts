@@ -1,6 +1,27 @@
 import { describe, expect, it } from "vitest";
 
-import { apexRedirectUrl, isIndexableHost } from "./host";
+import robots from "../public/robots.txt?raw";
+import {
+  absoluteUrl,
+  apexRedirectUrl,
+  isIndexableHost,
+  publicOrigin,
+} from "./host";
+
+describe("absoluteUrl (SAG-236)", () => {
+  it("puts a path on the apex domain over https, whatever host served the page", () => {
+    expect(publicOrigin).toBe("https://sagashelf.app");
+    expect(absoluteUrl("/sagas/dune")).toBe("https://sagashelf.app/sagas/dune");
+    expect(absoluteUrl("/")).toBe("https://sagashelf.app/");
+  });
+
+  it("is the origin robots.txt gives for the sitemap, so the two never drift apart", () => {
+    const sitemapLines = robots
+      .split("\n")
+      .filter((line) => line.startsWith("Sitemap:"));
+    expect(sitemapLines).toEqual([`Sitemap: ${absoluteUrl("/sitemap.xml")}`]);
+  });
+});
 
 describe("isIndexableHost", () => {
   it("keeps search engines out of every workers.dev host", () => {
