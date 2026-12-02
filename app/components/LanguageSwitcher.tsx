@@ -33,7 +33,8 @@ function useAlternates(): Alternates | null {
 
 /**
  * One plain form per language (no JavaScript needed): each posts to /api/locale, which saves the
- * choice in a cookie and goes to the page in that language (SAG-311). A public page has an address
+ * choice in a cookie (and, for a signed-in person, as the language of the account, SAG-215) and
+ * goes to the page in that language (SAG-311). A public page has an address
  * per language, so the way back is that address; any other page has one address and reads the
  * cookie, so the way back is the same page.
  */

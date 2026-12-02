@@ -66,6 +66,7 @@ sequenceDiagram
 
   B->>W: POST /api/locale with language and redirectTo
   W->>W: check Origin, validate with Zod, allow only paths on this site
+  W->>W: a signed-in person: also save the language of the account (SAG-215)
   W-->>B: 303 to the page in that language (a public page) or the same page, with Set-Cookie locale
 ```
 

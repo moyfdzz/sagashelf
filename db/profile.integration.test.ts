@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { profileUpdateSchema } from "../server/account/profile-schema";
-import { getProfile, updateProfile } from "../server/db/profile";
+import { getProfile, setLocale, updateProfile } from "../server/db/profile";
 import { users } from "../server/db/schema";
 import { createTestDb } from "./test-database";
 import { factories } from "./test-helpers";
@@ -198,5 +198,45 @@ describe("updateProfile", () => {
     expect(after?.updatedAt.getTime() ?? 0).toBeGreaterThan(
       before?.updatedAt.getTime() ?? Number.POSITIVE_INFINITY,
     );
+  });
+});
+
+describe("setLocale (the header switch, SAG-215)", () => {
+  const localeOf = async (id: string) =>
+    (await db.select().from(users).where(eq(users.id, id)))[0]?.locale;
+
+  it("saves the language of the account, and only of that account", async () => {
+    const ana = await newUser();
+    const ben = await newUser();
+
+    expect(await setLocale(db, ana.id, "en")).toBe(true);
+
+    expect(await localeOf(ana.id)).toBe("en");
+    expect(await localeOf(ben.id)).toBe("es");
+  });
+
+  it("writes nothing when the language is already that one", async () => {
+    const ana = await newUser();
+    const [before] = await db.select().from(users).where(eq(users.id, ana.id));
+
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(await setLocale(db, ana.id, "es")).toBe(false);
+
+    const [after] = await db.select().from(users).where(eq(users.id, ana.id));
+    expect(after?.updatedAt).toEqual(before?.updatedAt);
+  });
+
+  it("does not change a deleted account or an id that does not exist", async () => {
+    const ana = await newUser();
+    await db
+      .update(users)
+      .set({ deletedAt: new Date() })
+      .where(eq(users.id, ana.id));
+
+    expect(await setLocale(db, ana.id, "en")).toBe(false);
+    expect(await localeOf(ana.id)).toBe("es");
+    expect(
+      await setLocale(db, "00000000-0000-7000-8000-000000000000", "en"),
+    ).toBe(false);
   });
 });

@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Route } from "./+types/api.locale";
 import { supportedLanguages } from "~/locales";
 import { localeCookie } from "~/middleware/i18next";
+import { saveAccountLocale } from "~server/account/account-locale";
 import { rateLimit } from "~server/rate-limit";
 import { getWriteLimiter } from "~server/runtime-env";
 import { readForm } from "~server/http/body";
@@ -20,8 +21,10 @@ const formSchema = z.strictObject({
 // The form has two short fields; anything bigger is not from this site's form.
 const maxFormBytes = 4096;
 
-// Saves the language in a cookie and goes back to the page the visitor was on.
-export async function action({ request }: Route.ActionArgs) {
+// Saves the language in a cookie, and for a signed-in person in the account too (SAG-215), and
+// goes back to the page the person was on.
+export async function action(args: Route.ActionArgs) {
+  const { request } = args;
   // A page on another site must not be able to change the visitor's language.
   const unsafe = checkWrite(request, maxFormBytes);
   if (unsafe) {
@@ -37,6 +40,9 @@ export async function action({ request }: Route.ActionArgs) {
   if (!form.success) {
     return Response.json({ error: "invalid_locale" }, { status: 400 });
   }
+
+  // Never throws: a failure is logged and the page still changes language.
+  await saveAccountLocale(args, form.data.locale);
 
   return redirect(form.data.redirectTo, {
     status: 303,
