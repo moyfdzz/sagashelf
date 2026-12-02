@@ -64,3 +64,4 @@ Read before touching a query, the schema, a migration or an integration test. A 
 - **A race test with `Promise.all` proves little** (two statements through one local pool rarely overlap). Interleave on purpose: let the function run a write of its own between its read and its write (`db/library-concurrency.integration.test.ts`).
 - With `noUncheckedIndexedAccess` a destructured item may be undefined and the lint forbids `!`: use a helper that throws (`pick` in `db/list-items.integration.test.ts`).
 - `db/seed.ts` refuses a database that is not local and starts with a `TRUNCATE`: never work around it.
+- **`audit_log` is append-only** (SAG-203, ADR-076): a trigger refuses any `UPDATE` or `DELETE` of it, so code only inserts, and a test or a reset that empties it uses `TRUNCATE`. Deleting a `users` row still works: the key sets `actor_id` to `NULL`, the one change the trigger lets through.

@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-06
 - **Implementation:** Done (SAG-143): the panel with dismiss, restore and remove in the first PR, and warn, suspend and ban in the second ([ADR-040](040-warn-suspend-ban.md))
-- **Tickets:** SAG-143, SAG-145, SAG-142, SAG-141
+- **Tickets:** SAG-143, SAG-145, SAG-142, SAG-141, SAG-203
 - **Related:** [ADR-038](038-reports-and-picture-records.md), [ADR-037](037-profile-pictures.md), [ADR-033](033-design-rules.md)
 
 ## Context
@@ -27,6 +27,8 @@ Reports reached the administrator as notifications (ADR-038), and a picture repo
 If Clerk refuses, nothing changes here and the page says so. If Clerk deleted the picture and the local write fails, the `user.updated` that Clerk sends writes the generated image, and the reports stay open to be dismissed.
 
 **Audit rows** carry the kind and the reason, or the id of the report and how many reports were closed, and never an address or a username.
+
+**Since SAG-203 the log is append-only**, enforced by a trigger: see [ADR-076](076-append-only-audit-log.md).
 
 ## Alternatives considered
 

@@ -166,6 +166,79 @@ describe("publishing, renaming and the screen taking over", () => {
         origin: "admin",
       },
     ]);
+    // Both names, before and after, so the log can tell and undo a rename (SAG-203).
+    expect(await db.select().from(auditLog)).toMatchObject([
+      {
+        actorId: admin.id,
+        action: "saga.rename",
+        targetId: id,
+        metadata: {
+          slug: "attack-on-titan",
+          fromEs: "Ataque a los Titanes",
+          fromEn: "Attack on Titan",
+          toEs: "Titanes",
+          toEn: "Titans",
+        },
+      },
+    ]);
+  });
+
+  it("records the English name as the old name of a language the saga had no name in", async () => {
+    const admin = await newUser();
+    const id = await fileSaga();
+    await db.execute(
+      sql`UPDATE sagas SET titles = '{"en": "Attack on Titan", "es": ""}'::jsonb WHERE id = ${id}::uuid`,
+    );
+
+    await renameSaga(db, id, { es: "Titanes", en: "Titans" }, admin.id);
+
+    expect((await db.select().from(auditLog))[0]?.metadata).toMatchObject({
+      fromEs: "Attack on Titan",
+      fromEn: "Attack on Titan",
+    });
+  });
+
+  it("records as the old name the one a rename left while this one waited for it", async () => {
+    const admin = await newUser();
+    const id = await fileSaga();
+    // Another rename holds the row: it has written its names but not committed them yet.
+    const other = await pool.connect();
+    try {
+      await other.query("BEGIN");
+      await other.query(
+        `UPDATE sagas SET title = 'Middle', titles = '{"es": "Intermedio", "en": "Middle"}'::jsonb WHERE id = $1`,
+        [id],
+      );
+
+      const renamed = renameSaga(
+        db,
+        id,
+        { es: "Titanes", en: "Titans" },
+        admin.id,
+      );
+      // Wait until this rename is really waiting for the other one's lock.
+      for (let tries = 0; ; tries += 1) {
+        const { rows } = await db.execute(
+          sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()`,
+        );
+        if (Number(rows[0]?.waiting) > 0) break;
+        if (tries > 200)
+          throw new Error("The rename never waited for the lock");
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      await other.query("COMMIT");
+
+      expect(await renamed).toBe(true);
+    } finally {
+      other.release();
+    }
+
+    expect((await db.select().from(auditLog))[0]?.metadata).toMatchObject({
+      fromEs: "Intermedio",
+      fromEn: "Middle",
+      toEs: "Titanes",
+      toEn: "Titans",
+    });
   });
 
   it("takes a saga from the file once an administrator touches it: the sync never saves it over", async () => {

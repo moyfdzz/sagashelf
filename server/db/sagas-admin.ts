@@ -218,16 +218,32 @@ export async function renameSaga(
   titles: { es: string; en: string },
   actorId: string,
 ): Promise<boolean> {
+  // The audit row keeps both names, before and after, so a rename can be read and undone from the
+  // log (SAG-203). The old names are read with a lock: a rename running at the same moment waits,
+  // and this one then reads the name that rename left, not the one before it. An old name that was
+  // empty is recorded as the English name the saga showed in its place.
   const { rows } = await db.execute(sql`
-    WITH changed AS (
-      UPDATE sagas SET title = ${titles.en}, titles = ${JSON.stringify(titles)}::jsonb,
-                       origin = 'admin', updated_at = now()
-      WHERE id = ${id}::uuid
-      RETURNING id, slug
+    WITH old AS (
+      SELECT id, title, titles FROM sagas WHERE id = ${id}::uuid FOR UPDATE
+    ),
+    changed AS (
+      UPDATE sagas s SET title = ${titles.en}, titles = ${JSON.stringify(titles)}::jsonb,
+                         origin = 'admin', updated_at = now()
+      FROM old
+      WHERE s.id = old.id
+      RETURNING s.id, s.slug, s.titles AS new_titles, old.title AS old_title,
+                old.titles AS old_titles
     ),
     logged AS (
       INSERT INTO audit_log (actor_id, action, target_type, target_id, metadata)
-      SELECT ${actorId}::uuid, 'saga.rename', 'saga', id, jsonb_build_object('slug', slug)
+      SELECT ${actorId}::uuid, 'saga.rename', 'saga', id,
+             jsonb_build_object(
+               'slug', slug,
+               'fromEs', coalesce(nullif(old_titles ->> 'es', ''), old_title),
+               'fromEn', coalesce(nullif(old_titles ->> 'en', ''), old_title),
+               'toEs', new_titles ->> 'es',
+               'toEn', new_titles ->> 'en'
+             )
       FROM changed
     )
     SELECT count(*)::int AS changed FROM changed
