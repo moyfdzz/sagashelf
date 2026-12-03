@@ -17,7 +17,7 @@ import {
  * What the tables hold, so the numbers are read right:
  * - The log of deliveries is kept 30 days (`keepDays` of `webhooks.ts`), so the windows stop there.
  * - An incoming event that was a repeat, or that was older than what we hold, leaves no count of its
- *   own: `processed_webhooks` has one row for each event that was handled, once. Duplicates are not
+ *   own: `processed_webhooks` has one row for each event that was handled, once, kept 35 days. Duplicates are not
  *   measured, and the page says so.
  * - The window is whole days of UTC that end today (these tables are read as they are, with no
  *   rollup), so today is in it, partly.

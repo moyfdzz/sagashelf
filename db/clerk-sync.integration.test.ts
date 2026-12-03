@@ -6,7 +6,11 @@ import {
   type ClerkEventLike,
   type ClerkOperation,
 } from "../server/auth/clerk-user";
-import { applyClerkOperation } from "../server/db/clerk-sync";
+import {
+  applyClerkOperation,
+  keepEventIdDays,
+  pruneProcessedWebhooks,
+} from "../server/db/clerk-sync";
 import { outbox, processedWebhooks, users } from "../server/db/schema";
 import { createTestDb } from "./test-database";
 
@@ -426,5 +430,49 @@ describe("events that are not about users", () => {
 
     expect(result).toBe("ignored");
     expect(await db.select().from(processedWebhooks)).toHaveLength(0);
+  });
+});
+
+describe("pruneProcessedWebhooks (SAG-198)", () => {
+  const daysAgo = (days: number) =>
+    sql`now() - make_interval(days => ${days}::int)`;
+
+  it("forgets the ids of Clerk events handled more than 35 days ago and keeps the rest", async () => {
+    expect(keepEventIdDays).toBe(35);
+    await db.execute(sql`
+      INSERT INTO processed_webhooks (provider, event_id, processed_at) VALUES
+        ('clerk', 'msg_old', ${daysAgo(36)}),
+        ('clerk', 'msg_much_older', ${daysAgo(400)}),
+        ('clerk', 'msg_inside', ${daysAgo(34)}),
+        ('clerk', 'msg_today', now()),
+        ('stripe', 'evt_other_provider', ${daysAgo(36)})
+    `);
+
+    expect(await pruneProcessedWebhooks(db)).toBe(2);
+
+    const kept = await db
+      .select({
+        provider: processedWebhooks.provider,
+        eventId: processedWebhooks.eventId,
+      })
+      .from(processedWebhooks)
+      .orderBy(processedWebhooks.eventId);
+    expect(kept).toEqual([
+      { provider: "stripe", eventId: "evt_other_provider" },
+      { provider: "clerk", eventId: "msg_inside" },
+      { provider: "clerk", eventId: "msg_today" },
+    ]);
+    expect(await pruneProcessedWebhooks(db)).toBe(0);
+  });
+
+  it("lets an event whose id was forgotten be handled again, which a newer row ignores", async () => {
+    expect(await apply("msg_1", created())).toBe("applied");
+    await db.execute(
+      sql`UPDATE processed_webhooks SET processed_at = ${daysAgo(36)}`,
+    );
+    expect(await pruneProcessedWebhooks(db)).toBe(1);
+
+    expect(await apply("msg_1", created())).toBe("stale");
+    expect(await db.select().from(processedWebhooks)).toHaveLength(1);
   });
 });

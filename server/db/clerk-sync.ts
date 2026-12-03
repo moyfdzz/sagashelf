@@ -174,3 +174,29 @@ export async function applyClerkOperation(
       }
   }
 }
+
+/**
+ * How long the id of a Clerk event is remembered (SAG-198). Clerk lets a message be replayed by
+ * hand for 30 days after it was first sent (read 2026-12-03, clerk.com/docs/webhooks/overview), and
+ * Svix retries one on its own for about 28 hours (docs.svix.com/retries): 35 days still knows each of
+ * them as a repeat. The admin dashboard counts these rows in windows of up to 30 days (a test keeps
+ * it within this).
+ */
+export const keepEventIdDays = 35;
+
+/**
+ * Deletes the ids of Clerk events handled more than `keepEventIdDays` ago; another provider would
+ * keep its ids by its own replay window. Returns how many it deleted.
+ */
+export async function pruneProcessedWebhooks(db: SqlExecutor): Promise<number> {
+  const { rows } = await db.execute(sql`
+    WITH deleted AS (
+      DELETE FROM processed_webhooks
+      WHERE provider = 'clerk'
+        AND processed_at < now() - make_interval(days => ${keepEventIdDays}::int)
+      RETURNING 1
+    )
+    SELECT count(*)::int AS deleted FROM deleted
+  `);
+  return Number(rows[0]?.deleted ?? 0);
+}

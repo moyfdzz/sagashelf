@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   prunePictureUploads: vi.fn(),
   pruneContactMessages: vi.fn(),
   pruneImportJobs: vi.fn(),
+  pruneProcessedWebhooks: vi.fn(),
   rollUpAnalytics: vi.fn(),
   pruneAnalyticsEvents: vi.fn(),
   processImportBatch: vi.fn(),
@@ -50,6 +51,9 @@ vi.mock("../db/contact-messages", () => ({
 vi.mock("../db/analytics-rollup", () => ({
   rollUpAnalytics: mocks.rollUpAnalytics,
   pruneAnalyticsEvents: mocks.pruneAnalyticsEvents,
+}));
+vi.mock("../db/clerk-sync", () => ({
+  pruneProcessedWebhooks: mocks.pruneProcessedWebhooks,
 }));
 vi.mock("../db/import-queue", () => ({
   pruneImportJobs: mocks.pruneImportJobs,
@@ -399,6 +403,43 @@ describe("the second Cron Trigger (SAG-90)", () => {
     mocks.refreshNextEpisodes.mockClear();
     await expect(runTvmazeJobs()).resolves.toBeUndefined();
     expect(mocks.refreshNextEpisodes).toHaveBeenCalled();
+  });
+
+  it("deletes the ids of old Clerk events too, and goes on when that fails (SAG-198)", async () => {
+    const db = { execute: vi.fn() };
+    mocks.getTvmaze.mockReturnValue({});
+    mocks.getDb.mockResolvedValue(db);
+    mocks.prunePictureUploads.mockResolvedValue(0);
+    mocks.pruneContactMessages.mockResolvedValue(0);
+    mocks.pruneImportJobs.mockResolvedValue(0);
+    mocks.pruneProcessedWebhooks.mockResolvedValue(5);
+    mocks.refreshNextEpisodes.mockResolvedValue({});
+
+    await runTvmazeJobs();
+
+    expect(mocks.pruneProcessedWebhooks).toHaveBeenCalledWith(db);
+    expect(console.log).toHaveBeenCalledWith(
+      JSON.stringify({ event: "processed_webhooks.pruned", deleted: 5 }),
+    );
+
+    vi.mocked(console.log).mockClear();
+    mocks.pruneProcessedWebhooks.mockResolvedValue(0);
+    await runTvmazeJobs();
+    expect(console.log).not.toHaveBeenCalledWith(
+      expect.stringContaining("processed_webhooks.pruned"),
+    );
+
+    mocks.pruneProcessedWebhooks.mockRejectedValue(new TypeError("no table"));
+    mocks.refreshNextEpisodes.mockClear();
+    await expect(runTvmazeJobs()).resolves.toBeUndefined();
+    expect(mocks.refreshNextEpisodes).toHaveBeenCalled();
+    expect(console.log).toHaveBeenCalledWith(
+      JSON.stringify({
+        event: "job.failed",
+        job: "prune-processed-webhooks",
+        error: "TypeError",
+      }),
+    );
   });
 
   it("rolls up the analytics, and logs only when it did something (SAG-24)", async () => {
