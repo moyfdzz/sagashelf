@@ -372,6 +372,13 @@
       "when": 1796317357897,
       "tag": "0052_wikidata_text_length",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796330609997,
+      "tag": "0053_drop_unused_schema",
+      "breakpoints": true
     }
   ]
 }

@@ -9,7 +9,6 @@ import {
   mediaExternalIds,
   mediaItems,
   mediaParts,
-  sagaMembers,
   sagas,
   users,
 } from "../server/db/schema";
@@ -69,7 +68,6 @@ describe("migrations", () => {
       "provider_calls_daily",
       "reports",
       "reviews",
-      "saga_members",
       "saga_wikidata_members",
       "sagas",
       "users",
@@ -401,47 +399,6 @@ describe("sagas", () => {
       );
       expect(error.constraint).toBe("sagas_title_length_check");
     }
-  });
-
-  it("list a title once per saga, and keep it in other sagas", async () => {
-    const book = await newMedia({ type: "book", title: "Dune" });
-    const [dune, other] = await db
-      .insert(sagas)
-      .values([
-        { slug: "dune", title: "Dune" },
-        { slug: "best-of-sci-fi", title: "Best of sci-fi" },
-      ])
-      .returning();
-    await db
-      .insert(sagaMembers)
-      .values({ sagaId: dune.id, mediaId: book.id, role: "original" });
-
-    const error = await failsWith(
-      db.insert(sagaMembers).values({ sagaId: dune.id, mediaId: book.id }),
-    );
-    expect(error.code).toBe("23505");
-
-    await db.insert(sagaMembers).values({ sagaId: other.id, mediaId: book.id });
-    expect(await db.select().from(sagaMembers)).toHaveLength(2);
-  });
-
-  it("drop memberships when the saga or the title is deleted", async () => {
-    const book = await newMedia({ type: "book" });
-    const film = await newMedia({ type: "movie" });
-    const [saga] = await db
-      .insert(sagas)
-      .values({ slug: "s", title: "S" })
-      .returning();
-    await db.insert(sagaMembers).values([
-      { sagaId: saga.id, mediaId: book.id },
-      { sagaId: saga.id, mediaId: film.id, position: 1 },
-    ]);
-
-    await db.delete(mediaItems).where(eq(mediaItems.id, film.id));
-    expect(await db.select().from(sagaMembers)).toHaveLength(1);
-
-    await db.delete(sagas).where(eq(sagas.id, saga.id));
-    expect(await db.select().from(sagaMembers)).toHaveLength(0);
   });
 });
 
