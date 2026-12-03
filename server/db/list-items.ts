@@ -12,7 +12,7 @@ import { adultShownSql, localizedTitleSql, sharedTitleSql } from "./titles";
  * noted or removed by guessing its id.
  */
 
-export type ListItem = {
+type ListItem = {
   mediaId: string;
   type: string;
   title: string;
@@ -49,7 +49,7 @@ export async function listItemsOf(
   }));
 }
 
-export type TitleList = {
+type TitleList = {
   id: string;
   title: string;
   /** Whether the title is already in it. */
@@ -78,7 +78,7 @@ export async function listsForTitle(
   }));
 }
 
-export type AddItemResult = "added" | "already" | "limit" | "not_found";
+type AddItemResult = "added" | "already" | "limit" | "not_found";
 
 /**
  * Puts a title at the end of a list of the person. The ownership, the limit, the existence of the

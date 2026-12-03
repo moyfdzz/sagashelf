@@ -118,7 +118,7 @@ export function genresOfTags(tags: readonly MangadexTag[]): Genre[] {
   );
 }
 
-export const coverBase = "https://uploads.mangadex.org/covers";
+const coverBase = "https://uploads.mangadex.org/covers";
 
 /**
  * The ratings asked for everybody. `erotica` is asked for only when the person who searches turned

@@ -3,9 +3,9 @@ import { sql } from "drizzle-orm";
 import type { SqlExecutor } from "./clerk-sync";
 
 /** How long the record of each try is kept, also after the account is erased (ADR-038). */
-export const pictureUploadRetentionDays = 90;
+const pictureUploadRetentionDays = 90;
 
-export type PictureUploadRecord = {
+type PictureUploadRecord = {
   userId: string;
   sha256: string;
   result: "allowed" | "rejected" | "unavailable";

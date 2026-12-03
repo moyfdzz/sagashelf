@@ -12,6 +12,3 @@ import * as schema from "./schema";
 export function createDb(databaseUrl: string) {
   return drizzle({ client: neon(databaseUrl), schema });
 }
-
-export type Database = ReturnType<typeof createDb>;
-export { schema };

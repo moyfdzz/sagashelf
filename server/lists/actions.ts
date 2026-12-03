@@ -7,13 +7,13 @@ import { createListSchema, deleteListSchema, saveListSchema } from "./schema";
 import { type ListError } from "./values";
 
 /** What the form had, as text, so a form that was refused comes back with what the person wrote. */
-export type ListFormValues = {
+type ListFormValues = {
   title: string;
   description: string;
   visibility: string;
 };
 
-export type ListActionOutcome =
+type ListActionOutcome =
   | { ok: true; to: string }
   | { ok: false; status: number; error: ListError; values: ListFormValues };
 

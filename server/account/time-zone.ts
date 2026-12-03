@@ -8,7 +8,7 @@ export const fallbackTimeZone = "America/Mexico_City";
 
 // The same shape the `users_time_zone_check` constraint asks for: an IANA name such as
 // "America/Mexico_City", "Etc/GMT+6" or "UTC".
-export const timeZoneMaxLength = 64;
+const timeZoneMaxLength = 64;
 const timeZoneShape = /^[A-Za-z][A-Za-z0-9_+/-]*$/;
 
 /** Whether `value` is a zone name this runtime knows. A link (an old name) counts too. */

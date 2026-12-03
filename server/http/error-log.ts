@@ -10,7 +10,7 @@ import { isRouteErrorResponse } from "react-router";
  * stack without its message.
  */
 
-export type ErrorLine = {
+type ErrorLine = {
   event: "request.failed";
   error: string;
   status?: number;

@@ -1,5 +1,3 @@
-import type { MediaKind } from "../providers/types";
-
 export const queryMinLength = 2;
 export const queryMaxLength = 100;
 
@@ -12,10 +10,6 @@ export const searchTypes = [
   "manga",
 ] as const;
 export type SearchType = (typeof searchTypes)[number];
-
-// The kinds a provider-less search can still be asked for, for the database part.
-export const mediaKindsOf = (type: SearchType | undefined): MediaKind[] =>
-  type ? [type] : [...searchTypes];
 
 /** The controls that separate words or lines: each becomes a space. */
 // eslint-disable-next-line no-control-regex -- finding these controls is the point

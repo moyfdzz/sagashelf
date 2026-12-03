@@ -22,7 +22,7 @@ export function withoutActor(
   );
 }
 
-export type FollowNotice =
+type FollowNotice =
   | { kind: "created"; username: string }
   | { kind: "accepted"; username: string; followedBack: boolean };
 

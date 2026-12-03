@@ -1362,8 +1362,7 @@
       "description": "How many times you finished a title each month.",
       "less": "Less",
       "more": "More",
-      "month": "Month",
-      "none": "There are no finish dates yet."
+      "month": "Month"
     },
     "titlesLabel": "Titles",
     "days_one": "{{value}} day",

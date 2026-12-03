@@ -58,7 +58,6 @@ export const asFavoriteOrderNotice = (
   favoriteOrderNotices.find((notice) => notice === value) ?? null;
 
 export const sortOptions = ["recent", "title", "score", "year"] as const;
-export type LibrarySort = (typeof sortOptions)[number];
 
 /** How many entries one section of the library shows on a page. */
 export const pageSize = 12;

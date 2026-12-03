@@ -23,7 +23,7 @@ const retryAfterMs = 24 * 60 * 60 * 1000;
 
 const showTimeoutMs = 15_000;
 
-export type NextEpisodeSummary = {
+type NextEpisodeSummary = {
   found: number;
   saved: number;
   withNext: number;

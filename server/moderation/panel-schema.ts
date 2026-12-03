@@ -85,13 +85,8 @@ export const moderationActionSchema = z.discriminatedUnion("intent", [
 ]);
 
 /** The actions that ask to be confirmed in a modal first, because they cannot be taken back here. */
-export const confirmedActions = [
-  "remove",
-  "remove_review",
-  "suspend",
-  "ban",
-] as const;
-export type ConfirmedAction = (typeof confirmedActions)[number];
+const confirmedActions = ["remove", "remove_review", "suspend", "ban"] as const;
+type ConfirmedAction = (typeof confirmedActions)[number];
 
 export const asConfirmedAction = (
   value: string | null,
@@ -107,7 +102,7 @@ export const asPersonConfirm = (
 };
 
 /** What the page says after an action. Anything else in the address is ignored. */
-export const moderationNotices = [
+const moderationNotices = [
   "dismissed",
   "restored",
   "removed",
@@ -121,7 +116,7 @@ export const moderationNotices = [
   "spoiler_asked",
   "review_closed",
 ] as const;
-export type ModerationNotice = (typeof moderationNotices)[number];
+type ModerationNotice = (typeof moderationNotices)[number];
 
 /**
  * Why an action did not happen: the report was answered already or is not what the action needs
@@ -130,7 +125,7 @@ export type ModerationNotice = (typeof moderationNotices)[number];
  * restored or removed before a warning (`picture_hidden`), Clerk refused (`failed`), or Clerk banned
  * the account and the write here found nothing to change (`clerk_changed`, SAG-169).
  */
-export const moderationErrors = [
+const moderationErrors = [
   "invalid_request",
   "not_found",
   "outdated",
@@ -139,7 +134,7 @@ export const moderationErrors = [
   "failed",
   "clerk_changed",
 ] as const;
-export type ModerationError = (typeof moderationErrors)[number];
+type ModerationError = (typeof moderationErrors)[number];
 
 export const asModerationNotice = (
   value: string | null,

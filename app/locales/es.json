@@ -1362,8 +1362,7 @@
       "description": "Cuántas veces terminaste un título cada mes.",
       "less": "Menos",
       "more": "Más",
-      "month": "Mes",
-      "none": "Aún no hay fechas de término."
+      "month": "Mes"
     },
     "titlesLabel": "Títulos",
     "days_one": "{{value}} día",

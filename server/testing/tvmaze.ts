@@ -6,7 +6,7 @@ import { http, HttpResponse } from "msw";
  * episode, and for Attack on Titan, id 919, which is over), cut down to the fields the adapter
  * reads (the id of the episode is made up). `tvmazeHandlers()` goes into `mswServer.use(...)`.
  */
-export const tvmazeBase = "https://api.tvmaze.com";
+const tvmazeBase = "https://api.tvmaze.com";
 
 export const simpsonsId = 83;
 export const titanId = 919;

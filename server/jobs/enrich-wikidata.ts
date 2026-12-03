@@ -9,11 +9,11 @@ import type { WikidataItem } from "../providers/wikidata/map";
  * list query, one lookup and one members query to Wikidata, and one save. The 20 only keeps the
  * queries short.
  */
-export const wikidataBatchSize = 20;
+const wikidataBatchSize = 20;
 
 const runTimeoutMs = 50_000;
 
-export type WikidataSummary = {
+type WikidataSummary = {
   found: number;
   matched: number;
   unknown: number;

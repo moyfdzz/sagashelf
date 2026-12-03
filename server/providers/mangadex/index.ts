@@ -39,7 +39,7 @@ function params(extra: Record<string, string> = {}): URLSearchParams {
  * proxy (a hotlinked image gets a different one). `removed` is the list of titles that must not be
  * shown (ADR-022).
  */
-export function createMangadexProvider(
+function createMangadexProvider(
   http: HttpClient,
   removed?: ReadonlySet<string>,
 ): MediaProvider {

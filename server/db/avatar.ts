@@ -6,7 +6,7 @@ import { claimDailyUnit, type DailyClaim } from "./daily-counter";
 /** Each try costs a check by the moderation service, which has a monthly limit (ADR-037). */
 export const avatarUploadsPerDay = 5;
 
-export type AvatarClaim = DailyClaim;
+type AvatarClaim = DailyClaim;
 
 /**
  * Takes one of the uploads the person has today, before the moderation service is asked. It is one

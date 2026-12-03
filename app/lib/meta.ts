@@ -17,7 +17,7 @@ export const noindexFollowMeta = {
 } as const satisfies MetaDescriptor;
 
 /** The absolute address of a public page in each language (`pageAddresses` of the server). */
-export type LanguageUrls = { en: string; es: string };
+type LanguageUrls = { en: string; es: string };
 
 /**
  * The other languages of a public page (SAG-311, ADR-075): one `alternate` per language and
@@ -33,7 +33,7 @@ export function languageAlternates(urls: LanguageUrls): MetaDescriptor[] {
 }
 
 /** What a public page tells search engines and the sites where its link is shared. */
-export type ShareCard = {
+type ShareCard = {
   /** The text of `<title>`, with the name of the site. */
   pageTitle: string;
   /** The name of the page alone, for the card of a shared link. */

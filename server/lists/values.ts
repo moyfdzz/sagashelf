@@ -34,7 +34,7 @@ export type ListFields = {
 };
 
 /** What the page says after an action. Anything else in the address is ignored. */
-export const listNotices = [
+const listNotices = [
   "created",
   "saved",
   "deleted",
@@ -42,7 +42,7 @@ export const listNotices = [
   "moved",
   "note_saved",
 ] as const;
-export type ListNotice = (typeof listNotices)[number];
+type ListNotice = (typeof listNotices)[number];
 
 export const asListNotice = (value: string | null): ListNotice | null =>
   listNotices.find((notice) => notice === value) ?? null;

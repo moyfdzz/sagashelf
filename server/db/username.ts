@@ -4,7 +4,7 @@ import type { SqlExecutor } from "./clerk-sync";
 import { usernameCooldownDays } from "../account/username-schema";
 
 /** The change was claimed. `previous` is what to put back if Clerk refuses it. */
-export type Claim =
+type Claim =
   | { ok: true; previous: Date | null }
   | { ok: false; reason: "cooldown" | "gone" };
 

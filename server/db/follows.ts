@@ -16,7 +16,7 @@ import { followCreatedType } from "../social/follow-notice";
 /** New follows one person may make in an hour (anti-spam). A person who is over it gets `too_many`. */
 export const followsPerHour = 60;
 
-export type FollowResult = "followed" | "unavailable" | "too_many";
+type FollowResult = "followed" | "unavailable" | "too_many";
 
 /**
  * Follows a person by username. Allowed only when the person exists, is not erased, is not the

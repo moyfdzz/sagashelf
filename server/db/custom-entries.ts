@@ -24,9 +24,9 @@ import { asDate } from "./dates";
  */
 
 /** How the moderation of a custom title stands, as the owner and the moderators see it. */
-export type CustomState = "private" | "pending" | "approved" | "rejected";
+type CustomState = "private" | "pending" | "approved" | "rejected";
 
-export type OwnCustomEntry = {
+type OwnCustomEntry = {
   mediaId: string;
   title: string;
   kind: CustomKind;
@@ -142,7 +142,7 @@ function libraryParts(fields: CustomFields) {
   };
 }
 
-export type CreateCustomResult =
+type CreateCustomResult =
   { outcome: "created"; mediaId: string } | { outcome: "limit" };
 
 /**

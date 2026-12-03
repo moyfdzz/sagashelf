@@ -10,7 +10,7 @@ import {
   secondaryLinkClass,
 } from "~/lib/ui";
 
-export type SagaRow = {
+type SagaRow = {
   id: string;
   title: string;
   titles: { es?: string; en?: string };

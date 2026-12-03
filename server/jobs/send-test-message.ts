@@ -2,7 +2,7 @@ import type { SqlExecutor } from "../db/clerk-sync";
 import { claimEvent, queueTestEvent } from "../db/webhooks";
 import { deliverEvent } from "./deliver-outbox";
 
-export type TestMessageResult =
+type TestMessageResult =
   | { found: false }
   | {
       found: true;

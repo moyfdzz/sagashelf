@@ -19,7 +19,7 @@ import { canView, type Level } from "../social/can-view";
  */
 
 /** The library statuses that allow a review: the title was started (ADR-053). */
-export const reviewableStatuses = [
+const reviewableStatuses = [
   "in_progress",
   "paused",
   "completed",
@@ -137,9 +137,9 @@ export function reviewShown(viewerId: string | null): SQL {
     )`;
 }
 
-export type ReviewOrder = "relevant" | "recent";
+type ReviewOrder = "relevant" | "recent";
 
-export type TitleReview = {
+type TitleReview = {
   id: string;
   /** The event that carries the likes of the review; null only for a review written before it. */
   activityId: string | null;
@@ -163,7 +163,7 @@ export type TitleReview = {
   liked: boolean;
 };
 
-export type ReviewPage = { reviews: TitleReview[]; more: boolean };
+type ReviewPage = { reviews: TitleReview[]; more: boolean };
 
 const orders: Record<ReviewOrder, SQL> = {
   relevant: sql`likes DESC, r.created_at DESC, r.id DESC`,
@@ -225,7 +225,7 @@ export async function readReviews(
   return { reviews, more: rows.length > reviewPageSize };
 }
 
-export type OwnReview = {
+type OwnReview = {
   body: string;
   spoiler: boolean;
   visibility: Level;
@@ -292,7 +292,7 @@ export type ReviewInput = {
  * time by another request; reading the page again is enough. `removed`: a moderator removed the
  * review, so it can only be deleted (ADR-057).
  */
-export type SaveReviewResult =
+type SaveReviewResult =
   | "created"
   | "updated"
   | "not_started"

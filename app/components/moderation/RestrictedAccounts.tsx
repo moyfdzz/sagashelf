@@ -5,7 +5,7 @@ import { ActionButton } from "~/components/moderation/ActionButton";
 import { useFormatters } from "~/lib/format";
 import { linkClass, secondaryButtonClass } from "~/lib/ui";
 
-export type PanelAccount = {
+type PanelAccount = {
   id: string;
   username: string;
   state: "suspended" | "banned";

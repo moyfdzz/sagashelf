@@ -10,7 +10,7 @@ import { firstCharacters, providerLineOrNull } from "../../http/form-text";
 export type WikidataScheme =
   "tmdb_movie" | "tmdb_tv" | "mal_manga" | "anilist_manga" | "open_library";
 
-export const schemes: readonly WikidataScheme[] = [
+const schemes: readonly WikidataScheme[] = [
   "tmdb_movie",
   "tmdb_tv",
   "mal_manga",
@@ -272,7 +272,7 @@ function labelsOf(row: Record<string, { value?: string } | undefined>) {
 }
 
 /** The most items one query about franchises brings back. */
-export const membersLimit = 400;
+const membersLimit = 400;
 
 /**
  * One query for the members of the franchises and the items some titles are based on: their

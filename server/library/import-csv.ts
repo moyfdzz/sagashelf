@@ -127,7 +127,7 @@ const typeOf: Record<
   manga: "manga",
 };
 
-export type CsvError = "invalid_file" | "csv_columns" | "too_many";
+type CsvError = "invalid_file" | "csv_columns" | "too_many";
 
 /**
  * Whether the text is a CSV and not JSON: the first character that is not a space or a byte order

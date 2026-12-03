@@ -45,7 +45,7 @@ const editionsLimit = 100;
  * (the search is cached by the pipeline, and a work is fetched only when somebody opens it).
  * Covers are never fetched here: the page asks our image proxy (ADR-017). Terms read 2026-10-28.
  */
-export function createOpenLibraryProvider(http: HttpClient): MediaProvider {
+function createOpenLibraryProvider(http: HttpClient): MediaProvider {
   async function searchDocs(
     q: string,
     lang: string | null,

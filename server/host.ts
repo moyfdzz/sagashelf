@@ -1,4 +1,4 @@
-export const apexHost = "sagashelf.app";
+const apexHost = "sagashelf.app";
 
 /**
  * The one origin that search engines and shared links are given (SAG-236, ADR-074): the canonical

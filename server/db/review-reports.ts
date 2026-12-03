@@ -19,7 +19,7 @@ export const reviewRemovedType = "moderation.review_removed";
 /** The notification the author gets when a moderator asks them to mark their review as a spoiler. */
 export const reviewSpoilerType = "moderation.review_spoiler";
 
-export type ReportableReview = {
+type ReportableReview = {
   id: string;
   authorId: string;
   author: { username: string; displayName: string | null };

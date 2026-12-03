@@ -16,7 +16,7 @@ import {
 } from "./schema";
 
 /** What the form had, as text, so a form that was refused comes back with what the person wrote. */
-export type CustomFormValues = {
+type CustomFormValues = {
   title: string;
   kind: string;
   year: string;
@@ -24,9 +24,9 @@ export type CustomFormValues = {
   suggest: boolean;
 };
 
-export type CustomError = "invalid_request" | "limit" | "not_found";
+type CustomError = "invalid_request" | "limit" | "not_found";
 
-export type CustomActionOutcome =
+type CustomActionOutcome =
   | { ok: true; to: string }
   | { ok: false; status: number; error: CustomError; values: CustomFormValues };
 
@@ -61,7 +61,7 @@ export const asMediaId = (value: string | null | undefined): string | null => {
 };
 
 /** The page of the owner's custom titles, saying what just happened. */
-export const customListPath = (notice: CustomNotice) =>
+const customListPath = (notice: CustomNotice) =>
   `/library/custom?notice=${notice}`;
 
 /** Creates a custom title of the person of the session, in their library as "planned". */

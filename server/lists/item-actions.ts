@@ -22,7 +22,7 @@ import { type ListItemError } from "./values";
  * back no values: the form of the list on the same page keeps the saved ones.
  */
 
-export type ItemActionOutcome =
+type ItemActionOutcome =
   | { ok: true; to: string }
   | { ok: false; status: number; error: ListItemError };
 
@@ -36,7 +36,7 @@ const itemSchema = z.discriminatedUnion("intent", [
 export const itemIntents = itemSchema.options.map(
   (option) => option.shape.intent.value,
 );
-export type ItemIntent = (typeof itemIntents)[number];
+type ItemIntent = (typeof itemIntents)[number];
 
 /** So the route knows which module a form is for. */
 export const isItemIntent = (value: unknown): value is ItemIntent =>
@@ -91,7 +91,7 @@ export async function runItemAction(
     : refused("item_not_found", 404);
 }
 
-export type AddToListOutcome =
+type AddToListOutcome =
   | { ok: true; result: "added" | "already" }
   | {
       ok: false;

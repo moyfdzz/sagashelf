@@ -25,7 +25,7 @@ export type NewReport = {
   reviewId?: string | null;
 };
 
-export type ReportOutcome = "reported" | "duplicate" | "limit";
+type ReportOutcome = "reported" | "duplicate" | "limit";
 
 /**
  * Records a report, tells the administrators and, for a report of minors, stops showing the picture

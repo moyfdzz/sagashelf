@@ -43,14 +43,14 @@ const bio = z
   })
   .transform((value) => (value === "" ? null : value));
 
-export const localeSchema = z.enum(["es", "en"]);
-export const privacySchema = z.enum(["public", "friends", "private"]);
+const localeSchema = z.enum(["es", "en"]);
+const privacySchema = z.enum(["public", "friends", "private"]);
 
 /**
  * A zone name the runtime knows (SAG-214), stored as the runtime spells it. Empty means "none",
  * which uses the fallback zone.
  */
-export const timeZoneSchema = z
+const timeZoneSchema = z
   .string()
   .trim()
   .refine((value) => value === "" || isTimeZone(value), {

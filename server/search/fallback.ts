@@ -7,7 +7,7 @@ import { ProviderError } from "../providers/http";
 import type { MediaProvider } from "../providers/types";
 
 /** The longest the search waits for Google Books, and then for Open Library to read its ISBNs. */
-export const fallbackDeadlineMs = 1500;
+const fallbackDeadlineMs = 1500;
 
 /**
  * A book only Google Books found, and what opens when it is chosen: the same book on Open Library,
@@ -19,7 +19,7 @@ export type FallbackBook = GoogleBook & {
     | { none: "no_isbn" | "not_in_open_library" | "open_library_down" };
 };
 
-export type FallbackAnswer = {
+type FallbackAnswer = {
   books: FallbackBook[];
   /** Google Books was asked and did not answer. */
   failed: boolean;

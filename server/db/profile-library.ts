@@ -56,9 +56,9 @@ export type ProfileEntry = {
   score: number | null;
 };
 
-export type ProfileSection = { total: number; entries: ProfileEntry[] };
+type ProfileSection = { total: number; entries: ProfileEntry[] };
 
-export type ProfileSections = Record<ProfileSectionKey, ProfileSection>;
+type ProfileSections = Record<ProfileSectionKey, ProfileSection>;
 
 const empty = (): ProfileSections => ({
   favorites: { total: 0, entries: [] },
@@ -142,9 +142,9 @@ export const entriesPerPage = 24;
 /** The last page of a section that can be asked for, the same limit as the lists of people. */
 export const maxSectionPage = 100;
 
-export type ProfileSectionCounts = Record<"all" | LibraryType, number>;
+type ProfileSectionCounts = Record<"all" | LibraryType, number>;
 
-export type ProfileSectionPage = {
+type ProfileSectionPage = {
   entries: ProfileEntry[];
   hasMore: boolean;
   /** How many titles of the section the viewer may see, in all and of each type. */

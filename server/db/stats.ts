@@ -113,8 +113,8 @@ export type Stats = {
   withoutGenre: number;
 };
 
-export const bestCount = 10;
-export const shortListCount = 5;
+const bestCount = 10;
+const shortListCount = 5;
 
 // What the numbers of one person are made of: each entry with the times it was watched and the
 // episodes seen. A finished run counts every episode of the title, as the entry editor does.

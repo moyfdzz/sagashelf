@@ -27,7 +27,7 @@ export const matrixOverviewEn =
  * 2026-12-01): one entry per language and region, an empty name where it is the original title,
  * and the synopsis of each language, the original one included (SAG-295).
  */
-export const matrixTranslations = {
+const matrixTranslations = {
   translations: [
     {
       iso_3166_1: "US",
@@ -114,7 +114,7 @@ export const attackDetails = {
   ],
 };
 
-export const seasonDetails = {
+const seasonDetails = {
   "season/0": {
     season_number: 0,
     name: "Especiales",

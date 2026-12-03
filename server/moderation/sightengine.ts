@@ -4,7 +4,7 @@ import type { PictureType } from "../account/picture-file";
 
 export type ModerationKeys = { apiUser: string; apiSecret: string };
 
-export type ModerationAnswer = {
+type ModerationAnswer = {
   verdict: "allowed" | "rejected" | "unavailable";
   /** The scores that decided, kept with the record of the upload. Null with no answer. */
   scores: Record<string, number> | null;

@@ -11,7 +11,7 @@ import { sharedTitleSql } from "./titles";
  */
 
 /** A suggested title waiting for a moderator, as the queue shows it. */
-export type PendingCustomEntry = {
+type PendingCustomEntry = {
   mediaId: string;
   title: string;
   kind: CustomKind;
@@ -60,7 +60,7 @@ export async function listPendingCustomEntries(
   }));
 }
 
-export type CustomDecision = "approve" | "reject";
+type CustomDecision = "approve" | "reject";
 
 // Each decision as SQL words (never a bound boolean): its state, what it does to the visibility
 // (a rejected title is private again, agreed with the owner), and the name in the audit log.

@@ -8,7 +8,7 @@ import { dangerButtonClass, inputClass, secondaryButtonClass } from "~/lib/ui";
  * What the actions are about: the person of an open report, or a person named by username with no
  * report (SAG-146). The second sends the username, which the server resolves, and a short note.
  */
-export type PersonTarget =
+type PersonTarget =
   { kind: "report"; id: string } | { kind: "person"; username: string };
 
 export type AccountStatus = "active" | "suspended" | "banned";

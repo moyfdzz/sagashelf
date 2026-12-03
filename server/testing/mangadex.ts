@@ -111,7 +111,7 @@ export const vrmmo: MangadexManga = {
 };
 
 /** Rated `erotica`: shown only to a person who turned adult material on (SAG-70). */
-export const erotic: MangadexManga = {
+const erotic: MangadexManga = {
   id: eroticId,
   type: "manga",
   attributes: {

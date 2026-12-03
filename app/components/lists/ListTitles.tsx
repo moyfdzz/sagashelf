@@ -13,7 +13,7 @@ import {
  * The kind and the address are null for a title with no page of its own (one the person made for
  * themselves): it is drawn as plain text with no kind beside it.
  */
-export type ListTitle = {
+type ListTitle = {
   mediaId: string;
   title: string;
   href: string | null;

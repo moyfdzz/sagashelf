@@ -8,7 +8,7 @@ export const maxImageBytes = 2 * 1024 * 1024;
 const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 /** A day in the browser and in the edge cache, far inside the 6 months TMDB allows (ADR-017). */
-export const imageCacheSeconds = 24 * 60 * 60;
+const imageCacheSeconds = 24 * 60 * 60;
 /** A name the provider does not know is remembered this long, so a loop of them makes one call (SAG-186). */
 export const missCacheSeconds = 5 * 60;
 const upstreamTimeoutMs = 3000;
@@ -79,7 +79,7 @@ export function allowedKeeping(header: string | null): {
   };
 }
 
-export type ImageProxyDeps = {
+type ImageProxyDeps = {
   cache: Cache | null;
   /** Counts one request against the limit and says whether it may go on. */
   allow: () => Promise<boolean>;

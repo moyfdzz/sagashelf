@@ -27,9 +27,9 @@ import { asDate } from "./dates";
 export const sentRequestsMax = 100;
 
 /** The most pending requests the page of notifications lists. */
-export const pendingListMax = 50;
+const pendingListMax = 50;
 
-export type RequestResult = "requested" | "unavailable" | "too_many";
+type RequestResult = "requested" | "unavailable" | "too_many";
 
 /**
  * Sends a request to follow a person with a Private profile. Allowed when the person exists, is not
@@ -129,7 +129,7 @@ export async function hasRequested(
   return rows[0]?.requested === true;
 }
 
-export type PendingRequest = Person & {
+type PendingRequest = Person & {
   /**
    * Whether there is something to follow back: a person the owner already follows needs nothing
    * more (SAG-126). A requester with Total privacy is never listed (SAG-167), so no listed person

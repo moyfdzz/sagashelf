@@ -50,7 +50,7 @@ export async function getRelationship(
 }
 
 /** What a profile page shows of its owner at the top. */
-export type ProfileHead = {
+type ProfileHead = {
   id: string;
   username: string;
   displayName: string | null;
@@ -113,7 +113,7 @@ export async function findViewableProfile(
 }
 
 /** What a profile page may show of a username: everything, or only the card (a locked profile). */
-export type ProfileView = "full" | "card";
+type ProfileView = "full" | "card";
 
 /**
  * The profile of a username as the page shows it, or null. `full` when the viewer may see the

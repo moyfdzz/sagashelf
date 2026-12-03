@@ -7,7 +7,7 @@ import { isMediaKind, mediaPath } from "../media/slug";
  * a title the person made for themselves has the type `custom`, which has no label and no page of
  * its own, so it is shown as plain text rather than as a missing translation and a link to a 404.
  */
-export type ListTitleView = {
+type ListTitleView = {
   mediaId: string;
   title: string;
   year: number | null;

@@ -14,15 +14,15 @@ export const messageActionSchema = z.strictObject({
   intent: z.enum(["handled", "reopen", "delete"]),
   id: z.uuid(),
 });
-export type MessageAction = z.infer<typeof messageActionSchema>;
+type MessageAction = z.infer<typeof messageActionSchema>;
 
 /** What the page says after an action. Anything else in the address is ignored. */
-export const messageNotices = ["handled", "reopened", "deleted"] as const;
-export type MessageNotice = (typeof messageNotices)[number];
+const messageNotices = ["handled", "reopened", "deleted"] as const;
+type MessageNotice = (typeof messageNotices)[number];
 
 /** Why an action did not happen: the form could not be read, or the message is gone or was already so. */
-export const messageErrors = ["invalid_request", "not_found"] as const;
-export type MessageError = (typeof messageErrors)[number];
+const messageErrors = ["invalid_request", "not_found"] as const;
+type MessageError = (typeof messageErrors)[number];
 
 export const asMessageNotice = (value: string | null): MessageNotice | null =>
   messageNotices.find((notice) => notice === value) ?? null;

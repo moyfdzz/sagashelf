@@ -6,7 +6,7 @@ import { type Genre, isGenre } from "../providers/genres";
 import type { MediaKind, MediaStatus, ProviderId } from "../providers/types";
 import type { LocalizedText } from "./schema/shared";
 
-export type MediaEpisode = {
+type MediaEpisode = {
   number: number;
   title: string | null;
   airDate: string | null;

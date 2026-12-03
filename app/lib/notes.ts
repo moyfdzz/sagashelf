@@ -20,7 +20,7 @@ export function previewNotes(
 /** How many characters a text has, as the database counts them: an emoji is one. */
 export const countCharacters = (text: string) => [...text].length;
 
-export type LimitState = "ok" | "near" | "full" | "over";
+type LimitState = "ok" | "near" | "full" | "over";
 
 /** Where the count of a field stands against its limit: "near" starts at 90%. */
 export function limitState(count: number, max: number): LimitState {

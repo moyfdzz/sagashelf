@@ -3,7 +3,7 @@
  * each rule has a test.
  */
 
-export type YearCount = { year: number; count: number };
+type YearCount = { year: number; count: number };
 
 /**
  * The last `size` years of a series that has gaps, with a zero for each year that has nothing, so
@@ -22,7 +22,7 @@ export function lastYears(items: readonly YearCount[], size = 12): YearCount[] {
   }));
 }
 
-export type MonthCount = { year: number; month: number; count: number };
+type MonthCount = { year: number; month: number; count: number };
 
 /**
  * The latest `size` years that have something, oldest first, each with its twelve months (a month
@@ -73,7 +73,7 @@ export function bestPeriods(
 }
 
 /** What the genre panels read of one genre. The server type has more, which these ignore. */
-export type GenreRow = {
+type GenreRow = {
   genre: string;
   titles: number;
   minutes: number;
@@ -82,11 +82,11 @@ export type GenreRow = {
 };
 
 /** Genres shown in a bar chart; the table under it lists all of them. */
-export const genreBarCount = 10;
+const genreBarCount = 10;
 /** Genres shown as the best scored. */
-export const bestGenreCount = 5;
+const bestGenreCount = 5;
 /** A genre needs this many scored titles to be ranked by its mean, so one score is not a trend. */
-export const bestGenreMinScored = 2;
+const bestGenreMinScored = 2;
 
 /** The genres with the most minutes watched. A genre with no minutes (only books) is left out. */
 export function topGenresByTime<T extends GenreRow>(

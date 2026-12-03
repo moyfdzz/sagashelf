@@ -13,7 +13,7 @@ import {
  * The lists and limits that live in `server/`, which a component may not import: the route hands
  * them over.
  */
-export type FilterOptions = {
+type FilterOptions = {
   searchMaxLength: number;
   visibilityLevels: readonly NonNullable<LibraryData["query"]["visibility"]>[];
   sortOptions: readonly LibraryData["query"]["sort"][];

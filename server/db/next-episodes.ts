@@ -102,7 +102,7 @@ export async function postponeShows(
 }
 
 /** The next episode of a title as its page shows it. */
-export type NextEpisode = {
+type NextEpisode = {
   /** `YYYY-MM-DD`. */
   airDate: string;
   season: number | null;

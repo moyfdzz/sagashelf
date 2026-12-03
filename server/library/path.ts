@@ -6,7 +6,7 @@ import {
   type LibraryView,
 } from "./values";
 
-export type Change = {
+type Change = {
   /** `null` is the tab with every type. */
   type?: LibraryType | null;
   view?: LibraryView;

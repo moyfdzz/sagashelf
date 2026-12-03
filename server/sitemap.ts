@@ -28,7 +28,7 @@ const escapeXml = (text: string) =>
  * The public pages that are the same for everybody and may be indexed. `/contact` asks search
  * engines to stay out, and `/search` and the session pages are never listed (ADR-074).
  */
-export const sitemapPages = [
+const sitemapPages = [
   "/",
   "/sagas",
   "/community",
@@ -44,7 +44,7 @@ type PageInLanguages = (locale: Locale) => string;
 const languages = ["en", "es"] as const satisfies readonly Locale[];
 
 /** The address of a file of the sitemap. */
-export const sitemapFilePath = {
+const sitemapFilePath = {
   pages: "/sitemap/pages.xml",
   titles: (file: number) => `/sitemap/titles-${file}.xml`,
 };

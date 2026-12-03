@@ -16,14 +16,14 @@ type RawRows = { rows: Record<string, unknown>[] };
  */
 export const maxViewings = 50;
 
-export type Viewing = {
+type Viewing = {
   id: string;
   startedOn: string | null;
   finishedOn: string | null;
   notes: string | null;
 };
 
-export type ViewingInput = Omit<Viewing, "id">;
+type ViewingInput = Omit<Viewing, "id">;
 
 /** The earlier viewings of one entry of this person, the latest first. Empty without an entry. */
 export async function listViewings(

@@ -9,7 +9,7 @@ export type ClerkUsers = Pick<
 >;
 
 /** The query of the address the panel goes back to: what happened, or why it did not. */
-export const notice = (word: string) => `notice=${word}`;
+const notice = (word: string) => `notice=${word}`;
 export const error = (word: string) => `error=${word}`;
 export const done = (ok: boolean, word: string) =>
   ok ? notice(word) : error("not_found");
@@ -97,7 +97,7 @@ export function isPlanRefusal(thrown: unknown): boolean {
 }
 
 /** How the part of Clerk went: why it refused, or null, and whether its plan had no ban to make. */
-export type ClerkStep = { refused: string | null; skipped: boolean };
+type ClerkStep = { refused: string | null; skipped: boolean };
 
 const clerkOk: ClerkStep = { refused: null, skipped: false };
 
@@ -130,10 +130,7 @@ export const canRestrict = (state: AccountState, bans: boolean) =>
  * version, or by hand in the dashboard, is released when the account is lifted or banned. Asking
  * first keeps this from failing on an account that is not locked.
  */
-export async function releaseLock(
-  clerk: ClerkUsers,
-  clerkId: string,
-): Promise<void> {
+async function releaseLock(clerk: ClerkUsers, clerkId: string): Promise<void> {
   const user = await clerk.getUser(clerkId);
   if (user.locked) await clerk.unlockUser(clerkId);
 }

@@ -15,7 +15,7 @@ import { adultShownSql } from "./titles";
  * that is not there.
  */
 
-export type OwnList = {
+type OwnList = {
   id: string;
   title: string;
   description: string | null;
@@ -93,7 +93,7 @@ export async function getOwnList(
   return row ? toList(row) : null;
 }
 
-export type CreateListResult =
+type CreateListResult =
   { outcome: "created"; id: string } | { outcome: "limit" | "duplicate" };
 
 /**
@@ -131,7 +131,7 @@ export async function createList(
   return { outcome: Number(row?.made) >= maxLists ? "limit" : "duplicate" };
 }
 
-export type SaveListResult = "saved" | "duplicate" | "not_found";
+type SaveListResult = "saved" | "duplicate" | "not_found";
 
 /**
  * Changes the title, the description and the visibility of a list of the person. A title that

@@ -109,7 +109,7 @@ async function askLanguages(
   return { [firstLocale]: first, [other]: await ask(other) };
 }
 
-export type RefreshSummary = {
+type RefreshSummary = {
   found: number;
   refreshed: number;
   failed: number;

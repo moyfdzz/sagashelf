@@ -45,8 +45,8 @@ export const sagaListActionSchema = z.discriminatedUnion("intent", [
 ]);
 
 /** The row actions of the list that ask first, as the address names them (`?confirm=<id>&do=`). */
-export const sagaRowActions = ["publish", "delete"] as const;
-export type SagaRowAction = (typeof sagaRowActions)[number];
+const sagaRowActions = ["publish", "delete"] as const;
+type SagaRowAction = (typeof sagaRowActions)[number];
 
 export const asSagaRowAction = (value: string | null): SagaRowAction | null =>
   sagaRowActions.find((action) => action === value) ?? null;
@@ -58,8 +58,8 @@ export const asSagaId = (value: string | null): string | null => {
 };
 
 /** What the list says after a row action. Anything else in the address is ignored. */
-export const adminNotices = ["published", "deleted"] as const;
-export type AdminNotice = (typeof adminNotices)[number];
+const adminNotices = ["published", "deleted"] as const;
+type AdminNotice = (typeof adminNotices)[number];
 
 export const asAdminNotice = (value: string | null): AdminNotice | null =>
   adminNotices.find((notice) => notice === value) ?? null;
@@ -90,7 +90,7 @@ export const adminErrors = [
   "already_there",
   "nothing_to_move",
 ] as const;
-export type AdminError = (typeof adminErrors)[number];
+type AdminError = (typeof adminErrors)[number];
 
 export const asAdminError = (value: string | null): AdminError | null =>
   adminErrors.find((error) => error === value) ?? null;

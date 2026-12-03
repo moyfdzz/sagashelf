@@ -25,7 +25,7 @@ import {
 /** The windows the page offers, in days. */
 export const trafficDays = [7, 30, 90] as const;
 export type TrafficDays = (typeof trafficDays)[number];
-export const defaultTrafficDays: TrafficDays = 30;
+const defaultTrafficDays: TrafficDays = 30;
 
 /** How many pages and sites the lists show. */
 export const topSize = 10;
@@ -67,12 +67,7 @@ export type AdminTraffic = {
 };
 
 /** The steps of the funnel, in order. */
-export const funnelKinds = [
-  "pageview",
-  "signup",
-  "add_to_library",
-  "follow",
-] as const;
+const funnelKinds = ["pageview", "signup", "add_to_library", "follow"] as const;
 
 type Raw = Record<string, unknown>;
 

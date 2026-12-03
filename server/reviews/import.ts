@@ -52,7 +52,7 @@ function refused(
   );
 }
 
-export type ReviewImportPreview = {
+type ReviewImportPreview = {
   add: number;
   skipped: SkippedReview[];
   /** Of the reviews that would go in, how many the file has as public or for friends. */
@@ -86,7 +86,7 @@ export async function previewReviewImport(
   };
 }
 
-export type ReviewImportResult =
+type ReviewImportResult =
   | { status: "imported"; imported: number; skipped: SkippedReview[] }
   | { status: "too_soon"; nextAt: string | null };
 

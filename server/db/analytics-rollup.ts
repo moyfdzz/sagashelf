@@ -12,20 +12,20 @@ import type { SqlExecutor } from "./clerk-sync";
 export const analyticsRetentionMonths = 13;
 
 /** The most days one run rolls up: a few, so a run after a long stop is still a small statement. */
-export const rollupDaysPerRun = 7;
+const rollupDaysPerRun = 7;
 
 /** The most values of a dimension kept for one day; the rest is one row, `(other)`. */
-export const rollupValuesPerDimension = 100;
+const rollupValuesPerDimension = 100;
 
 /**
  * The most raw events one deletion takes, so it is a bounded statement however much is waiting. The
  * job runs four times a day, so 80 000 events a day can be deleted, far more than a day of this site
  * writes; a backlog after a long stop is gone in a few runs.
  */
-export const pruneBatchSize = 20_000;
+const pruneBatchSize = 20_000;
 
 /** How many days were rolled up, how many rows of `analytics_daily` and of `analytics_vitals_daily`. */
-export type RollupSummary = { days: number; rows: number; vitals: number };
+type RollupSummary = { days: number; rows: number; vitals: number };
 
 /**
  * Rolls up the days that are over and not rolled up yet, oldest first, a few at a time. The day of

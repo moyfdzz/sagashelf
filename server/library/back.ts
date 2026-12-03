@@ -55,7 +55,7 @@ export function entryBackPath(
 }
 
 /** The address of the entry of `id`, in lowercase, or null when `id` is not a UUID. */
-export function entryPath(id: unknown): `/library/${string}` | null {
+function entryPath(id: unknown): `/library/${string}` | null {
   const parsed = entryId.safeParse(id);
   return parsed.success ? `/library/${parsed.data.toLowerCase()}` : null;
 }

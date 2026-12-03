@@ -109,7 +109,7 @@ export type FeedEvent = {
   } | null;
 };
 
-export type FeedPage = { events: FeedEvent[]; next: FeedCursor | null };
+type FeedPage = { events: FeedEvent[]; next: FeedCursor | null };
 
 // The level that decides: the strictest of the event, the entry and the profile. `privacy_level`
 // is declared public, friends, private, so GREATEST is the strictest (ADR-054). A review has a

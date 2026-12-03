@@ -1,4 +1,4 @@
-import { sql, type SQL } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
 import type { SqlExecutor } from "./clerk-sync";
 import { maskWebhookUrl } from "../webhooks/discord-url";
@@ -33,7 +33,7 @@ export const leaseMs = 10 * 60 * 1000;
 export const keepDays = 30;
 
 /** An endpoint as the settings page shows it. It never holds the address: only a masked form. */
-export type EndpointView = {
+type EndpointView = {
   id: string;
   kind: "discord" | "generic";
   maskedUrl: string;
@@ -79,7 +79,7 @@ export async function listEndpoints(
   }));
 }
 
-export type AddEndpointResult = "added" | "limit" | "duplicate";
+type AddEndpointResult = "added" | "limit" | "duplicate";
 
 /**
  * Saves the address of a Discord webhook for the person, unless they have `max` already or this
@@ -134,7 +134,7 @@ export async function removeEndpoint(
  * turning it on cannot fix; `not_found` is no such endpoint of the person, or one that is on already
  * (the answer does not say whose an endpoint is).
  */
-export type ReenableResult = "enabled" | "not_allowed" | "not_found";
+type ReenableResult = "enabled" | "not_allowed" | "not_found";
 
 /**
  * Turns an endpoint that was switched off back on, with its count of failures cleared, but only when
@@ -197,7 +197,7 @@ export async function setEndpointEvents(
 }
 
 /** One row of the log of deliveries, as the page shows it. */
-export type DeliveryView = {
+type DeliveryView = {
   id: string;
   endpointId: string;
   /** What the event was (`webhook.test`). */
@@ -236,43 +236,6 @@ export async function listRecentDeliveries(
     error: row.error === null ? null : String(row.error),
     createdAt: asDate(row.created_at),
   }));
-}
-
-/**
- * The statement that queues an event for every enabled endpoint of a person that asked for its
- * type (SAG-27). It is a statement and not a call so a change can carry it in its own: written as a
- * data-modifying CTE next to the change, the event is queued if and only if the change is saved,
- * which is the transactional outbox (ADR-007). One row per endpoint, so an endpoint that is dead
- * holds back no other. The key of a row is the id of the event and the endpoint, so queuing the
- * same event twice queues it once.
- */
-export function enqueueEventInsert(args: {
-  userId: string;
-  type: string;
-  payload: Record<string, unknown>;
-  /** Names the event, so a retry of the change that caused it does not queue it again. */
-  eventId: string;
-}): SQL {
-  return sql`
-    INSERT INTO outbox (type, payload, idempotency_key, endpoint_id)
-    SELECT ${args.type}::text, ${JSON.stringify(args.payload)}::jsonb,
-           ${args.eventId}::text || ':' || e.id::text, e.id
-    FROM webhook_endpoints e
-    WHERE e.user_id = ${args.userId}::uuid
-      AND e.enabled
-      AND ${args.type}::text = ANY (e.event_types)
-    ON CONFLICT (idempotency_key) DO NOTHING
-    RETURNING id
-  `;
-}
-
-/** Queues an event on its own. A change that must be atomic with it embeds `enqueueEventInsert`. */
-export async function enqueueEvent(
-  db: SqlExecutor,
-  args: Parameters<typeof enqueueEventInsert>[0],
-): Promise<number> {
-  const { rows } = await db.execute(enqueueEventInsert(args));
-  return rows.length;
 }
 
 /**
@@ -415,7 +378,7 @@ export async function releaseEvent(
   `);
 }
 
-export type RecordedTry = {
+type RecordedTry = {
   event: Pick<ClaimedEvent, "id" | "endpointId" | "attempt">;
   statusCode: number | null;
   latencyMs: number | null;

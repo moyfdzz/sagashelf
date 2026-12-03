@@ -4,7 +4,7 @@ import type { Locale } from "../providers/types";
 import { mediaPath } from "./slug";
 
 /** The formats a page lists, in the order it lists them. */
-export const relatedFormats = [
+const relatedFormats = [
   "anime",
   "movie",
   "series",
@@ -13,9 +13,9 @@ export const relatedFormats = [
   "game",
   "other",
 ] as const;
-export type RelatedGroupFormat = (typeof relatedFormats)[number];
+type RelatedGroupFormat = (typeof relatedFormats)[number];
 
-export type RelatedGroup = {
+type RelatedGroup = {
   format: RelatedGroupFormat;
   items: {
     qid: string;

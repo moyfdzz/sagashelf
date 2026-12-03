@@ -15,7 +15,7 @@ export const worksPerSaga = 6;
 /** How many of the genres of a title are said as the reason for a recommendation. */
 export const becauseShown = 3;
 
-export type GenreItem = {
+type GenreItem = {
   mediaId: string;
   type: GenreRecommendation["type"];
   title: string;
@@ -40,7 +40,7 @@ export function viewGenreItems(
   }));
 }
 
-export type SagaSuggestionItem = {
+type SagaSuggestionItem = {
   qid: string;
   label: string;
   /** The format of the work, as Wikidata or the catalog says it. */
@@ -50,7 +50,7 @@ export type SagaSuggestionItem = {
   href: string | null;
 };
 
-export type SagaSuggestionView = {
+type SagaSuggestionView = {
   slug: string;
   title: string;
   items: SagaSuggestionItem[];

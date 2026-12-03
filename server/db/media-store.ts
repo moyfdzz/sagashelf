@@ -9,7 +9,7 @@ import type {
 } from "../providers/types";
 
 /** How long TMDB lets us keep what it sent (ADR-016). Refresh a row well before this. */
-export const providerDataMaxAgeDays = 180;
+const providerDataMaxAgeDays = 180;
 
 /** A title is refreshed this long before the 6 months TMDB lets us keep it (ADR-016). */
 export const refreshAfterDays = providerDataMaxAgeDays - 30;

@@ -10,7 +10,7 @@ import { curatedSagas, type CuratedSaga } from "../sagas/curated";
  */
 export const itemsPerRun = 300;
 
-export type SagaSyncSummary = { sagas: number; items: number };
+type SagaSyncSummary = { sagas: number; items: number };
 
 /** A short fingerprint of a curated entry, so a saga is saved again only when its entry changes. */
 export async function hashOf(saga: CuratedSaga): Promise<string> {

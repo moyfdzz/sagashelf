@@ -12,10 +12,10 @@ export const queuePageSize = 50;
  * From this score up, a picture that was allowed is listed for a look, since the service refuses at
  * 0.5 (ADR-037). Like that limit, it was not measured with real pictures.
  */
-export const nearLimitFromScore = 0.3;
+const nearLimitFromScore = 0.3;
 
 /** The reported review, as the reviewer reads it (ADR-057). Null when it was deleted since. */
-export type QueueReview = {
+type QueueReview = {
   body: string;
   spoiler: boolean;
   /** When the author was asked to mark it as a spoiler, while that ask waits; null otherwise. */
@@ -25,7 +25,7 @@ export type QueueReview = {
   media: { id: string; type: string; title: string };
 };
 
-export type QueueReport = {
+type QueueReport = {
   id: string;
   kind: "picture" | "user" | "review";
   reason: string;
@@ -121,7 +121,7 @@ function queueReview(row: Record<string, unknown>): QueueReview | null {
   };
 }
 
-export type SuspiciousUpload = {
+type SuspiciousUpload = {
   id: string;
   username: string;
   result: "allowed" | "rejected";
@@ -158,7 +158,7 @@ export async function listSuspiciousUploads(
   }));
 }
 
-export type ReportToAnswer = {
+type ReportToAnswer = {
   id: string;
   clerkId: string;
   /** The reported picture is still the person's, hidden or not. */
@@ -269,7 +269,7 @@ export async function restorePicture(
 }
 
 /** What Clerk answered when the picture was deleted there. */
-export type ClerkPictureChange = {
+type ClerkPictureChange = {
   avatarUrl: string | null;
   hasOwnPicture: boolean;
   updatedAt: Date;

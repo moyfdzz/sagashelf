@@ -14,7 +14,7 @@ import { blockedBetween, requesterCardShown } from "./person-visibility";
  * counted up to `unreadCap` plus one, so the header can say "99+". Before this there were two reads
  * on every page, one for the role and one for the count.
  */
-export type HeaderFacts = {
+type HeaderFacts = {
   isAdmin: boolean;
   username: string;
   avatarUrl: string | null;

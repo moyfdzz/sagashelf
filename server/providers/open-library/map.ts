@@ -87,7 +87,7 @@ export function genresOfSubjects(subjects: readonly string[]): Genre[] {
 export const hasSpanishEdition = (doc: OpenLibrarySearchDoc) =>
   doc.language?.includes("spa") ?? false;
 
-export const coverBase = "https://covers.openlibrary.org/b/id";
+const coverBase = "https://covers.openlibrary.org/b/id";
 
 const workKey = /^OL[0-9]{1,12}W$/;
 

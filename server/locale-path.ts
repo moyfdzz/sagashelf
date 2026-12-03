@@ -17,7 +17,7 @@ export const sagaPath = (slug: string, locale: Locale): string =>
   inLanguage(`/sagas/${slug}`, locale);
 
 /** The absolute address of a public page in each language (SAG-311, ADR-075). */
-export type LanguageUrls = Record<Locale, string>;
+type LanguageUrls = Record<Locale, string>;
 
 /**
  * The canonical address of a public page in the language shown, and its address in each language

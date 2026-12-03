@@ -25,7 +25,7 @@ export type NewContactMessage = {
   replyEmail: string | null;
 };
 
-export type ContactOutcome = "sent" | "limit";
+type ContactOutcome = "sent" | "limit";
 
 /**
  * Stores a message and tells the administrators, in one statement, unless the caller is over the
@@ -64,9 +64,9 @@ export async function createContactMessage(
 }
 
 /** How many messages the administration lists. Older ones wait until the cleanup. */
-export const contactPageSize = 50;
+const contactPageSize = 50;
 
-export type ContactMessageView = {
+type ContactMessageView = {
   id: string;
   kind: string;
   body: string;

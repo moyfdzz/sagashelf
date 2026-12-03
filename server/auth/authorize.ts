@@ -22,9 +22,9 @@ export type SessionUser = {
   timeZone?: string | null;
 };
 
-export type Denial = "signed_out" | "no_account" | "restricted" | "forbidden";
+type Denial = "signed_out" | "no_account" | "restricted" | "forbidden";
 
-export type AuthResult =
+type AuthResult =
   { ok: true; user: SessionUser } | { ok: false; reason: Denial };
 
 export type AuthDeps = {

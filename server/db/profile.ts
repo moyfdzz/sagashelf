@@ -10,7 +10,7 @@ const { users } = schema;
 export type ProfileDb = PgDatabase<PgQueryResultHKT, typeof schema>;
 
 /** What the settings page shows and edits. Never the role, the Clerk id or the email. */
-export type Profile = {
+type Profile = {
   username: string;
   displayName: string | null;
   avatarUrl: string | null;

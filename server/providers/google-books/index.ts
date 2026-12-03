@@ -42,7 +42,7 @@ export type GoogleBooksClient = {
   ): Promise<GoogleBook[]>;
 };
 
-export function createGoogleBooksClient(http: HttpClient): GoogleBooksClient {
+function createGoogleBooksClient(http: HttpClient): GoogleBooksClient {
   return {
     async search(query, { signal, includeAdult }) {
       const text = query.trim();

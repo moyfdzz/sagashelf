@@ -29,7 +29,7 @@ export type DeliveryDeps = {
   messageFor?: typeof discordMessage;
 };
 
-export type DeliverySummary = {
+type DeliverySummary = {
   found: number;
   delivered: number;
   retried: number;
@@ -46,7 +46,7 @@ export type DeliverySummary = {
   errorNames: Record<string, number>;
 };
 
-export type DeliveryResult = {
+type DeliveryResult = {
   outcome: Outcome;
   statusCode: number | null;
   latencyMs: number | null;

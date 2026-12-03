@@ -14,10 +14,10 @@ import {
  * (`origin = 'admin'`): the curated file never saves it over again.
  */
 
-export type SagaStatus = "draft" | "published";
-export type SagaOrigin = "file" | "admin" | "wikidata";
+type SagaStatus = "draft" | "published";
+type SagaOrigin = "file" | "admin" | "wikidata";
 
-export type AdminSaga = {
+type AdminSaga = {
   id: string;
   slug: string;
   title: string;
@@ -57,7 +57,7 @@ export async function listSagasForAdmin(db: SqlExecutor): Promise<AdminSaga[]> {
   }));
 }
 
-export type AdminSagaMember = {
+type AdminSagaMember = {
   qid: string;
   position: number;
   /** Null until the cron has described the item. */
@@ -66,7 +66,7 @@ export type AdminSagaMember = {
   year: number | null;
 };
 
-export type AdminSagaPage = {
+type AdminSagaPage = {
   saga: Omit<AdminSaga, "members" | "described">;
   members: AdminSagaMember[];
 };
