@@ -5,7 +5,7 @@ import {
   parseWebhookDays,
   webhookDays,
 } from "./admin-webhooks";
-import type { SqlExecutor } from "./clerk-sync";
+import { keepEventIdDays, type SqlExecutor } from "./clerk-sync";
 import { keepDays } from "./webhooks";
 
 const now = new Date("2026-11-12T15:00:00Z");
@@ -17,6 +17,10 @@ const answering = (row: Record<string, unknown> | undefined): SqlExecutor => ({
 describe("the window of the webhooks (SAG-26)", () => {
   it("never offers a window longer than the log of deliveries is kept", () => {
     expect(Math.max(...webhookDays)).toBeLessThanOrEqual(keepDays);
+  });
+
+  it("never offers a window longer than the ids of the Clerk events are kept (SAG-198)", () => {
+    expect(Math.max(...webhookDays)).toBeLessThan(keepEventIdDays);
   });
 
   it("accepts only the windows the page offers, and falls back to 30 days for the rest", () => {

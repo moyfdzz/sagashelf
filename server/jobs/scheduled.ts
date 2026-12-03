@@ -1,4 +1,5 @@
 import { pruneAnalyticsEvents, rollUpAnalytics } from "../db/analytics-rollup";
+import { pruneProcessedWebhooks } from "../db/clerk-sync";
 import { pruneContactMessages } from "../db/contact-messages";
 import { announceNewEpisodes } from "../db/episode-alerts";
 import { pruneImportJobs } from "../db/import-queue";
@@ -112,10 +113,10 @@ export async function runScheduledJobs(): Promise<void> {
 
 /**
  * What the second Cron Trigger runs: the records of picture uploads, the messages of the contact
- * page and the finished import jobs past their time, the analytics (the days that are over rolled
- * up, then the raw events past 13 months deleted), then the next episode of the series that are
- * due. They go here because this one always runs, and the hourly one does not when the webhooks
- * are off. Five subrequests, on top of the 23 of the episodes: 28 of the 50.
+ * page, the finished import jobs and the ids of the Clerk events handled, past their time, the
+ * analytics (the days that are over rolled up, then the raw events past 13 months deleted), then
+ * the next episode of the series that are due. They go here because this one always runs, and the hourly one does not when the webhooks
+ * are off. Six subrequests, on top of the 23 of the episodes: 29 of the 50.
  */
 export async function runTvmazeJobs(): Promise<void> {
   try {
@@ -143,6 +144,16 @@ export async function runTvmazeJobs(): Promise<void> {
     }
   } catch (error) {
     logJobFailed("prune-import-jobs", error);
+  }
+  try {
+    const deleted = await pruneProcessedWebhooks(await getDb());
+    if (deleted > 0) {
+      console.log(
+        JSON.stringify({ event: "processed_webhooks.pruned", deleted }),
+      );
+    }
+  } catch (error) {
+    logJobFailed("prune-processed-webhooks", error);
   }
   // The analytics (SAG-24, ADR-050): the days that are over are rolled up, and then the raw events
   // past 13 months are deleted, only those of a day that was rolled up. The order matters.

@@ -145,7 +145,10 @@ export const webhookDeliveries = pgTable(
 
 export const webhookProvider = pgEnum("webhook_provider", ["clerk", "stripe"]);
 
-/** Incoming events already handled: a repeated event id is ignored, which makes retries safe. */
+/**
+ * Incoming events already handled: a repeated event id is ignored, which makes retries safe. A
+ * Clerk id is kept 35 days, past the window in which Clerk can send it again (`keepEventIdDays`).
+ */
 export const processedWebhooks = pgTable(
   "processed_webhooks",
   {
