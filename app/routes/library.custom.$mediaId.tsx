@@ -15,7 +15,7 @@ import { asMediaId, runCustomAction } from "~server/custom/actions";
 import { customLimits } from "~server/custom/limits";
 import { maxCustomFormBytes } from "~server/custom/schema";
 import { getOwnCustomEntry } from "~server/db/custom-entries";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 import { rateLimit } from "~server/rate-limit";
@@ -85,12 +85,9 @@ export async function action(args: Route.ActionArgs) {
   const mediaId = asMediaId(args.params.mediaId);
   if (!mediaId) return fail(404);
 
-  const result = await runCustomAction(
-    await getDb(),
-    user.id,
-    mediaId,
-    await readForm(request, maxCustomFormBytes),
-  );
+  const fields = await readFormWithin(request, maxCustomFormBytes);
+  if (!fields) return fail(413);
+  const result = await runCustomAction(await getDb(), user.id, mediaId, fields);
   if (result.ok) return redirect(result.to, { status: 303 });
   return data(
     { error: result.error, values: result.values },

@@ -8,7 +8,7 @@ import { requireUser } from "~server/auth/require";
 import { cameFrom } from "~server/http/came-from";
 import { rateLimit } from "~server/rate-limit";
 import { getDb, getWriteLimiter } from "~server/runtime-env";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { privateHeaders, refusal } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 
@@ -49,7 +49,9 @@ export async function action(args: Route.ActionArgs) {
   );
   if (limited) return limited;
 
-  const parsed = formSchema.safeParse(await readForm(request, maxFormBytes));
+  const fields = await readFormWithin(request, maxFormBytes);
+  if (!fields) return refusal({ error: "invalid_request" }, 413);
+  const parsed = formSchema.safeParse(fields);
   if (!parsed.success) {
     return refusal({ error: "invalid_request" }, 400);
   }

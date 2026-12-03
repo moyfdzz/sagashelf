@@ -26,7 +26,7 @@ import {
   removeEndpoint,
   setEndpointEvents,
 } from "~server/db/webhooks";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { sendTestMessage } from "~server/jobs/send-test-message";
 import { rateLimit } from "~server/rate-limit";
 import {
@@ -165,7 +165,9 @@ export async function action(args: Route.ActionArgs) {
   );
   if (limited) return limited;
 
-  const parsed = formSchema.safeParse(await readForm(request, maxFormBytes));
+  const fields = await readFormWithin(request, maxFormBytes);
+  if (!fields) return fail("invalid_request", 413);
+  const parsed = formSchema.safeParse(fields);
   if (!parsed.success) return fail("invalid_request", 400);
   const form = parsed.data;
   const db = await getDb();

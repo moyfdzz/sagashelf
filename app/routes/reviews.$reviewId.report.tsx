@@ -22,7 +22,7 @@ import {
   findMyReviewReport,
   findReportableReview,
 } from "~server/db/review-reports";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 import { isMediaKind, mediaPath } from "~server/media/slug";
@@ -117,9 +117,14 @@ export async function action(args: Route.ActionArgs) {
   );
   if (limited) return limited;
 
-  const parsed = reviewReportFormSchema.safeParse(
-    await readForm(request, maxReportFormBytes),
-  );
+  const fields = await readFormWithin(request, maxReportFormBytes);
+  if (!fields) {
+    return data(
+      { error: "invalid_request" as const },
+      { status: 413, headers: privateHeaders },
+    );
+  }
+  const parsed = reviewReportFormSchema.safeParse(fields);
   if (!parsed.success) {
     const needsDetails = parsed.error.issues.some(
       (issue) => issue.message === "details_required",

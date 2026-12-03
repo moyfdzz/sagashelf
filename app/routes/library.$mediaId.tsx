@@ -63,7 +63,7 @@ import { libraryBackPath } from "~server/library/back";
 import { mediaPath } from "~server/media/slug";
 import { rateLimit } from "~server/rate-limit";
 import { getClerkKeys, getDb, getWriteLimiter } from "~server/runtime-env";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { z } from "zod";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
@@ -212,9 +212,10 @@ export async function action(args: Route.ActionArgs) {
   const mediaId = mediaIdSchema.safeParse(args.params.mediaId);
   if (!mediaId.success) throw data(null, { status: 404 });
 
-  const parsed = libraryActionSchema.safeParse(
-    await readForm(request, maxEntryFormBytes),
-  );
+  const fields = await readFormWithin(request, maxEntryFormBytes);
+  if (!fields)
+    return data({ ok: false as const, errors: notTheForm }, { status: 413 });
+  const parsed = libraryActionSchema.safeParse(fields);
   if (!parsed.success) {
     return data(
       { ok: false as const, errors: fieldErrors(parsed.error) },

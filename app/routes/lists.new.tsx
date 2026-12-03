@@ -11,7 +11,7 @@ import { primaryButtonClass } from "~/lib/ui";
 import { getInstance } from "~/middleware/i18next";
 import { requireUser } from "~server/auth/require";
 import { countOwnLists } from "~server/db/lists";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 import { runCreateList } from "~server/lists/actions";
@@ -71,11 +71,9 @@ export async function action(args: Route.ActionArgs) {
   );
   if (limited) return limited;
 
-  const result = await runCreateList(
-    await getDb(),
-    user.id,
-    await readForm(request, maxListsFormBytes),
-  );
+  const fields = await readFormWithin(request, maxListsFormBytes);
+  if (!fields) return fail(413);
+  const result = await runCreateList(await getDb(), user.id, fields);
   if (result.ok) return redirect(result.to, { status: 303 });
   return data(
     { error: result.error, values: result.values },

@@ -2,7 +2,7 @@ import { verifyWebhook } from "@clerk/backend/webhooks";
 
 import type { Route } from "./+types/webhooks.clerk";
 import { planClerkEvent } from "~server/auth/clerk-user";
-import { readText } from "~server/http/body";
+import { readBodyWithin } from "~server/http/body";
 import { applyClerkOperation } from "~server/db/clerk-sync";
 import { rateLimit } from "~server/rate-limit";
 import {
@@ -39,12 +39,12 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   // The header can be left out, so the bytes that arrive are counted too.
-  let body: string;
-  try {
-    body = await readText(request, maxBodyBytes);
-  } catch {
+  // Only a body too big is a 413; a broken upload is an error like any other (SAG-176's review).
+  const bytes = await readBodyWithin(request, maxBodyBytes);
+  if (!bytes) {
     return Response.json({ error: "payload_too_large" }, { status: 413 });
   }
+  const body = new TextDecoder().decode(bytes);
 
   let event;
   try {

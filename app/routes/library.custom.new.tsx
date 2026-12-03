@@ -17,7 +17,7 @@ import { runCreateCustom } from "~server/custom/actions";
 import { customLimits } from "~server/custom/limits";
 import { maxCustomFormBytes } from "~server/custom/schema";
 import { countOwnCustomEntries } from "~server/db/custom-entries";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 import { rateLimit } from "~server/rate-limit";
@@ -72,11 +72,9 @@ export async function action(args: Route.ActionArgs) {
   );
   if (limited) return limited;
 
-  const result = await runCreateCustom(
-    await getDb(),
-    user.id,
-    await readForm(request, maxCustomFormBytes),
-  );
+  const fields = await readFormWithin(request, maxCustomFormBytes);
+  if (!fields) return fail(413);
+  const result = await runCreateCustom(await getDb(), user.id, fields);
   if (result.ok) return redirect(result.to, { status: 303 });
   return data(
     { error: result.error, values: result.values },

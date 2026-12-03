@@ -15,6 +15,7 @@ import { rateLimit } from "~server/rate-limit";
 import { getDb, getWriteLimiter } from "~server/runtime-env";
 import { privateHeaders, refusal } from "~server/http/cache";
 import { cameFrom } from "~server/http/came-from";
+import { readBodyWithin } from "~server/http/body";
 import { checkWrite } from "~server/http/write-guard";
 
 // The form has no fields. Anything bigger is not from the library page.
@@ -74,8 +75,12 @@ export async function action(args: Route.ActionArgs) {
   if (!mediaId.success) {
     return fail("invalid_request", 404);
   }
-  // The form has nothing to read; the body is read and dropped.
-  await request.arrayBuffer().catch(() => undefined);
+  // The form has nothing to read. The body is read up to the limit and dropped, so one sent in
+  // chunks with no `Content-Length` is never read whole, and one over the limit is answered as
+  // `checkWrite` answers it (SAG-176).
+  if (!(await readBodyWithin(request, maxFormBytes))) {
+    return fail("invalid_request", 413);
+  }
 
   const db = await getDb();
   const episodes = lazyTotalEpisodes(db, mediaId.data);

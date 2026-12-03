@@ -8,7 +8,7 @@ import { requireUser } from "~server/auth/require";
 import { cameFrom } from "~server/http/came-from";
 import { applyAvatar, claimAvatarUpload } from "~server/db/avatar";
 import { recordPictureUpload, sha256Hex } from "~server/db/picture-uploads";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { privateHeaders, refusal } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 import { moderatePicture } from "~server/moderation/sightengine";
@@ -73,7 +73,9 @@ export async function action(args: Route.ActionArgs) {
   );
   if (limited) return limited;
 
-  const parsed = formSchema.safeParse(await readForm(request, maxFormBytes));
+  const fields = await readFormWithin(request, maxFormBytes);
+  if (!fields) return fail("too_large", 413);
+  const parsed = formSchema.safeParse(fields);
   if (!parsed.success) return fail("invalid_request", 400);
   const { intent, picture } = parsed.data;
 

@@ -13,8 +13,8 @@ export type UnsafeWrite = "too_large" | "foreign_origin";
  * call that does not come from a page). The route keeps the answer it gave before, since a page
  * reads it: this only says which of the two it was.
  *
- * The bytes that really arrive are counted when the form is read (`readForm`), since the header can
- * be left out or lie.
+ * The bytes that really arrive are counted when the body is read (`readFormWithin` or
+ * `readBodyWithin` of `server/http/body.ts`), since the header can be left out or lie (SAG-176).
  */
 export function checkWrite(
   request: Request,

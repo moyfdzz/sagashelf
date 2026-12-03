@@ -11,7 +11,7 @@ import { inputClass, primaryButtonClass } from "~/lib/ui";
 import { getInstance } from "~/middleware/i18next";
 import { requireUser } from "~server/auth/require";
 import { nextReviewImportAt } from "~server/db/review-import";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 import { rateLimit } from "~server/rate-limit";
@@ -107,9 +107,9 @@ export async function action(args: Route.ActionArgs) {
   );
   if (limited) return limited;
 
-  const parsedForm = formSchema.safeParse(
-    await readForm(request, maxFormBytes),
-  );
+  const fields = await readFormWithin(request, maxFormBytes);
+  if (!fields) return fail("file_too_large", 413);
+  const parsedForm = formSchema.safeParse(fields);
   if (!parsedForm.success) return fail("generic");
   const form = parsedForm.data;
 

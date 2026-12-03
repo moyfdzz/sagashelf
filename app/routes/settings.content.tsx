@@ -12,7 +12,7 @@ import { primaryButtonClass, secondaryButtonClass } from "~/lib/ui";
 import { getInstance } from "~/middleware/i18next";
 import { requireUser } from "~server/auth/require";
 import { setAdultContent } from "~server/db/adult-setting";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { rateLimit } from "~server/rate-limit";
 import { getClerkKeys, getDb, getWriteLimiter } from "~server/runtime-env";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
@@ -76,7 +76,8 @@ export async function action(args: Route.ActionArgs) {
   );
   if (limited) return limited;
 
-  const form = await readForm(request, maxFormBytes);
+  const form = await readFormWithin(request, maxFormBytes);
+  if (!form) return fail(413);
   const parsed = formSchema.safeParse(form);
   if (!parsed.success) {
     // "On" without the box ticked is the one mistake a person can make here: say which.

@@ -17,7 +17,7 @@ import {
 } from "~/lib/ui";
 import { getInstance, getLocale } from "~/middleware/i18next";
 import { requireUser } from "~server/auth/require";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { latestImportProgress, skippedShown } from "~server/db/import-queue";
 import { maxPage } from "~server/db/people-lists";
 import { pageParam } from "~server/http/page-param";
@@ -116,9 +116,9 @@ export async function action(args: Route.ActionArgs) {
   );
   if (limited) return limited;
 
-  const parsedForm = formSchema.safeParse(
-    await readForm(request, maxFormBytes),
-  );
+  const fields = await readFormWithin(request, maxFormBytes);
+  if (!fields) return fail("file_too_large", 413);
+  const parsedForm = formSchema.safeParse(fields);
   if (!parsedForm.success) return fail("generic");
   const form = parsedForm.data;
 

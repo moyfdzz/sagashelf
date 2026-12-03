@@ -19,7 +19,7 @@ import {
   isReviewable,
   saveReview,
 } from "~server/db/reviews";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 import { visibilityLevels } from "~server/library/values";
@@ -154,9 +154,9 @@ export async function action(args: Route.ActionArgs) {
   const mediaId = mediaIdSchema.safeParse(args.params.mediaId);
   if (!mediaId.success) throw data(null, { status: 404 });
 
-  const parsed = formSchema.safeParse(
-    await readForm(request, maxReviewFormBytes),
-  );
+  const fields = await readFormWithin(request, maxReviewFormBytes);
+  if (!fields) return fail("invalid", 413);
+  const parsed = formSchema.safeParse(fields);
   if (!parsed.success) return fail("invalid", 400);
 
   const db = await getDb();

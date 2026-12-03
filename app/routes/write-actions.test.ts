@@ -43,6 +43,8 @@ vi.mock("~server/runtime-env", () => ({
   getModerationKeys: () => null,
   getWebhooksEnabled: mocks.getWebhooksEnabled,
   getClerkWebhookSecret: mocks.getClerkWebhookSecret,
+  // The analytics are on, so the collector reaches its body (SAG-176).
+  getAnalyticsEnabled: () => true,
 }));
 
 /**
@@ -409,6 +411,60 @@ async function expectPrivate(row: Row, value: unknown) {
   );
 }
 
+/**
+ * A body sent in chunks with no `Content-Length` (a script, never a browser form): `checkWrite`
+ * cannot see its size, so only the reading of the body stops it. It is made as it is read, so a
+ * route that reads it all pulls every chunk, and `pulled` says how far it got.
+ */
+function chunkedPost(row: Row) {
+  const chunk = new TextEncoder().encode(`x=${"y".repeat(64 * 1024)}&`);
+  const chunks = 160; // 10 MiB, over the limit of every route.
+  let pulled = 0;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (pulled === chunks) return controller.close();
+      pulled += 1;
+      controller.enqueue(chunk);
+    },
+  });
+  const request = new Request(`${origin}${row.path}`, {
+    method: "POST",
+    headers: {
+      Origin: origin,
+      "Content-Type": "application/x-www-form-urlencoded",
+      // A person through the edge, so the analytics collector reads its body too.
+      "CF-Connecting-IP": "203.0.113.7",
+      "User-Agent":
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+    },
+    body,
+    duplex: "half",
+  } as RequestInit);
+  return { request, pulledAll: () => pulled === chunks };
+}
+
+/** What an answer says, returned or thrown, as a `Response` or `data()`: to compare two answers. */
+async function answerOf(value: unknown) {
+  if (value instanceof Error) return { thrown: value.message };
+  if (value instanceof Response) {
+    const text = await value.text();
+    return {
+      status: value.status,
+      location: value.headers.get("Location"),
+      body: text,
+    };
+  }
+  const { data: body, init } = value as {
+    data?: unknown;
+    init?: { status?: number; headers?: HeadersInit };
+  };
+  return {
+    status: init?.status ?? 200,
+    location: new Headers(init?.headers).get("Location"),
+    body: JSON.stringify(body),
+  };
+}
+
 const signedOut = new Error("signed out");
 
 beforeEach(() => {
@@ -490,6 +546,19 @@ describe.each(rows)("$file", (row) => {
     // Clerk's webhook answers a server, not a person: its refusals carry no rule of their own.
     if (row.who !== "signature") await expectPrivate(row, result.value);
     expectNothingElseRan();
+  });
+
+  it("answers a body over the limit sent with no Content-Length as it answers one with it, without reading it all (SAG-176)", async () => {
+    const withHeader = await answerOf(
+      (await run(row, post(row, { "Content-Length": "99999999" }))).value,
+    );
+    const { request, pulledAll } = chunkedPost(row);
+
+    const result = await run(row, request);
+
+    expect(await answerOf(result.value)).toEqual(withHeader);
+    expect(pulledAll()).toBe(false);
+    if (row.who !== "signature") await expectPrivate(row, result.value);
   });
 
   if (row.who === "user" || row.who === "admin") {

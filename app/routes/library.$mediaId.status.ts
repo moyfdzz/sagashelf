@@ -12,7 +12,7 @@ import {
   lazyTotalEpisodes,
   updateEntry,
 } from "~server/library/update-entry";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { rateLimit } from "~server/rate-limit";
 import { getDb, getWriteLimiter } from "~server/runtime-env";
 import { privateHeaders, refusal } from "~server/http/cache";
@@ -76,7 +76,9 @@ export async function action(args: Route.ActionArgs) {
   if (!mediaId.success) {
     return fail("invalid_request", 404);
   }
-  const parsed = formSchema.safeParse(await readForm(request, maxFormBytes));
+  const fields = await readFormWithin(request, maxFormBytes);
+  if (!fields) return fail("invalid_request", 413);
+  const parsed = formSchema.safeParse(fields);
   if (!parsed.success) return fail("invalid_request", 400);
 
   const db = await getDb();

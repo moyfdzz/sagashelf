@@ -14,7 +14,7 @@ import {
 } from "~server/db/username";
 import { rateLimit } from "~server/rate-limit";
 import { getClerkKeys, getDb, getWriteLimiter } from "~server/runtime-env";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { privateHeaders, refusal } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 
@@ -58,9 +58,9 @@ export async function action(args: Route.ActionArgs) {
   );
   if (limited) return limited;
 
-  const parsed = usernameChangeSchema.safeParse(
-    await readForm(request, maxFormBytes),
-  );
+  const fields = await readFormWithin(request, maxFormBytes);
+  if (!fields) return fail("invalid_request", 413);
+  const parsed = usernameChangeSchema.safeParse(fields);
   if (!parsed.success) {
     const reserved = parsed.error.issues.some(
       (issue) => issue.message === "username_reserved",

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { drainBody, readBody, readForm, readText } from "./body";
+import {
+  drainBody,
+  readBody,
+  readBodyWithin,
+  readForm,
+  readFormWithin,
+  readText,
+} from "./body";
 
 const post = (
   body: BodyInit | ReadableStream<Uint8Array>,
@@ -157,6 +164,49 @@ describe("readForm", () => {
         ),
       ),
     ).toBe(400);
+  });
+});
+
+describe("readBodyWithin and readFormWithin (SAG-176)", () => {
+  it("give null, not a thrown 413, for a body that says it is too big, without reading it", async () => {
+    const { stream, wasCancelled } = chunked("never read");
+    const request = post(stream, { "Content-Length": "999" });
+
+    expect(await readBodyWithin(request, 10)).toBeNull();
+    expect(
+      await readFormWithin(post("a=1", { "Content-Length": "999" }), 10),
+    ).toBeNull();
+    expect(request.bodyUsed).toBe(false);
+    expect(wasCancelled()).toBe(false);
+  });
+
+  it("give null for a body that hides its size, and stop reading it", async () => {
+    const { stream, wasCancelled } = chunked("a=12345", "67890", "never read");
+
+    expect(await readFormWithin(post(stream), 10)).toBeNull();
+    expect(wasCancelled()).toBe(true);
+  });
+
+  it("give the body and the fields under the limit, as readBody and readForm do", async () => {
+    expect(
+      new TextDecoder().decode(
+        (await readBodyWithin(post("hola"), 10)) ?? undefined,
+      ),
+    ).toBe("hola");
+    expect(
+      await readFormWithin(
+        post("a=1&b=2", {
+          "Content-Type": "application/x-www-form-urlencoded",
+        }),
+        100,
+      ),
+    ).toEqual({ a: "1", b: "2" });
+  });
+
+  it("still answer 400 for a body that is not a form", async () => {
+    await expect(
+      readFormWithin(post("{}", { "Content-Type": "application/json" }), 100),
+    ).rejects.toMatchObject({ init: { status: 400 } });
   });
 });
 

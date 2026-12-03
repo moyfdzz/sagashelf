@@ -2,7 +2,7 @@ import type { Route } from "./+types/api.collect";
 import { collectEventSchema, maxCollectBytes } from "~server/analytics/event";
 import { isMeasured } from "~server/analytics/measure";
 import { recordEvent } from "~server/analytics/record";
-import { drainBody, readText } from "~server/http/body";
+import { drainBody, readBodyWithin } from "~server/http/body";
 import { privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 import { rateLimit } from "~server/rate-limit";
@@ -47,8 +47,10 @@ export async function action({ request }: Route.ActionArgs) {
     return empty(204);
   }
 
-  // A body bigger than the limit is the 413 that `readText` throws.
-  const text = await readText(request, maxCollectBytes);
+  // A body bigger than the limit, even one with no `Content-Length`, is the same empty 413.
+  const bytes = await readBodyWithin(request, maxCollectBytes);
+  if (!bytes) return empty(413);
+  const text = new TextDecoder().decode(bytes);
   let body: unknown;
   try {
     body = JSON.parse(text);
