@@ -51,7 +51,16 @@ const session = { id: "user-from-session", clerkId: "clerk_1", role: "user" };
 const clerkTime = Date.UTC(2026, 10, 5, 12, 0, 0);
 const newAddress = "https://img.clerk.com/new-picture";
 const moderationKeys = { apiUser: "fake-user", apiSecret: "fake-secret" };
-const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+// The start of the 512 px JPEG the page sends: its frame says the size (SAG-193).
+// prettier-ignore
+const jpegOf = (width: number, height: number) =>
+  new Uint8Array([
+    0xff, 0xd8,
+    0xff, 0xc0, 0, 17, 8, height >> 8, height & 0xff, width >> 8, width & 0xff, 3,
+    1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1,
+    0xff, 0xda, 0, 8, 1, 1, 0, 0, 0x3f, 0,
+  ]);
+const jpeg = jpegOf(512, 512);
 
 beforeEach(() => {
   mocks.requireUser.mockReset().mockResolvedValue(session);
@@ -257,6 +266,31 @@ describe("POST /settings/avatar, uploading", () => {
     "refuses %s called a PNG, before anything is spent",
     async (_name, text) => {
       const result = answer(await upload(new TextEncoder().encode(text)));
+
+      expect(result.data.error).toBe("invalid_type");
+      expect(result.init?.status).toBe(400);
+      expect(mocks.claim).not.toHaveBeenCalled();
+      expect(mocks.moderate).not.toHaveBeenCalled();
+      expectNothingSaved();
+    },
+  );
+
+  it.each([
+    ["a picture that says it is huge", () => jpegOf(30_000, 30_000)],
+    ["a picture whose header is cut before its size", () => jpeg.slice(0, 8)],
+    [
+      "an animated WebP",
+      () =>
+        // prettier-ignore
+        new Uint8Array([
+          0x52, 0x49, 0x46, 0x46, 0x70, 2, 0, 0, 0x57, 0x45, 0x42, 0x50,
+          0x56, 0x50, 0x38, 0x58, 0x0a, 0, 0, 0, 0x02, 0, 0, 0, 0x27, 0, 0, 0x1d, 0, 0,
+        ]),
+    ],
+  ])(
+    "refuses %s like a wrong type, before anything is spent (SAG-193)",
+    async (_name, make) => {
+      const result = answer(await upload(make()));
 
       expect(result.data.error).toBe("invalid_type");
       expect(result.init?.status).toBe(400);
