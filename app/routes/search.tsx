@@ -23,8 +23,11 @@ import { getDb, getSearchCache, getSearchLimiter } from "~server/runtime-env";
 import { searchLocal } from "~server/db/search-local";
 import { rateLimit } from "~server/rate-limit";
 import {
+  fitQuery,
   queryMaxLength,
   queryMinLength,
+  queryTooLong,
+  queryTooShort,
   searchTypeOf,
   searchTypes,
   type SearchType,
@@ -62,10 +65,11 @@ export async function loader(args: Route.LoaderArgs) {
       providers.some((provider) => provider.capabilities.types.includes(kind)),
   );
 
-  if ([...q].length > queryMaxLength) {
+  if (queryTooLong(q)) {
     return {
       title,
-      q: [...q].slice(0, queryMaxLength).join(""),
+      // The longest start the search takes, so sending it again runs (SAG-189).
+      q: fitQuery(q),
       type,
       tabs,
       status: "too_long" as const,
@@ -75,7 +79,7 @@ export async function loader(args: Route.LoaderArgs) {
       fallback: [] as GoogleBookRow[],
     };
   }
-  if ([...q].length < queryMinLength) {
+  if (queryTooShort(q)) {
     return {
       title,
       q,

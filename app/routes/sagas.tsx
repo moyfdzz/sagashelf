@@ -9,16 +9,19 @@ import { getInstance, localeOf } from "~/middleware/i18next";
 import { listSagas } from "~server/db/sagas";
 import { getDb } from "~server/runtime-env";
 import { inLanguage, pageAddresses } from "~server/locale-path";
-import { normalizeQuery, queryMaxLength } from "~server/search/normalize";
+import {
+  fitQuery,
+  normalizeQuery,
+  queryMaxLength,
+} from "~server/search/normalize";
 import { privateRouteHeaders } from "~server/http/cache";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const locale = localeOf(context);
   const { t } = getInstance(context);
-  // The same limit as the search of titles; a longer text is cut, not refused.
-  const q = [...(new URL(request.url).searchParams.get("q") ?? "").trim()]
-    .slice(0, queryMaxLength)
-    .join("");
+  // The same limit as the search of titles, counted the same way (SAG-189); a longer text is cut,
+  // not refused.
+  const q = fitQuery(new URL(request.url).searchParams.get("q") ?? "");
 
   const sagas = await listSagas(await getDb(), { search: q, locale });
 

@@ -202,6 +202,14 @@ const firstPages = {
 };
 
 describe("libraryQuerySchema", () => {
+  it("cuts the search by whole characters, never half of an emoji (SAG-189)", () => {
+    const q = "x".repeat(searchMaxLength - 1) + "😀😀";
+
+    expect(libraryQuerySchema.parse({ q }).q).toBe(
+      "x".repeat(searchMaxLength - 1) + "😀",
+    );
+  });
+
   it("has defaults for an address with no filters", () => {
     expect(libraryQuerySchema.parse({})).toEqual({
       sort: "recent",

@@ -17,6 +17,35 @@ export type SearchType = (typeof searchTypes)[number];
 export const mediaKindsOf = (type: SearchType | undefined): MediaKind[] =>
   type ? [type] : [...searchTypes];
 
+/** The controls that separate words or lines: each becomes a space. */
+// eslint-disable-next-line no-control-regex -- finding these controls is the point
+const separators = /[\t\n\v\f\r\u{1c}-\u{1f}\u{85}\u{2028}\u{2029}]/gu;
+/**
+ * What draws nothing: the characters Unicode says to ignore when they cannot be shown (a zero width
+ * space, a soft hyphen, a direction mark) and the other controls. The joiners are kept for now.
+ */
+const ignorable =
+  /(?!\p{Join_Control})[\p{Default_Ignorable_Code_Point}\p{Cc}]/gu;
+/**
+ * A joiner that joins nothing a word needs: one at the start or after a space, a digit or another
+ * joiner, and one after a Latin letter, which never takes one.
+ */
+const strayJoiner =
+  /(?<![\p{L}\p{M}\p{Extended_Pictographic}])\p{Join_Control}|(?<=\p{Script=Latin}\p{M}*)\p{Join_Control}/gu;
+
+/**
+ * The query without the characters that draw nothing, so "dune" with a zero width space is the
+ * same search, the same question to the providers and the same answer kept (SAG-189). A tab or a
+ * new line becomes a space. A zero width joiner stays after a letter of another writing system or
+ * after its mark, where it is part of a word in Persian and in the writing systems of India, also at
+ * the end of a word (SAG-286), and inside an emoji; it goes anywhere else. Each step is one pass.
+ */
+export const withoutInvisible = (query: string): string =>
+  query
+    .replace(separators, " ")
+    .replace(ignorable, "")
+    .replace(strayJoiner, "");
+
 /** Runs of spaces turned into one, with none at the ends. */
 const tidySpaces = (text: string) => text.replace(/\s+/gu, " ").trim();
 
@@ -74,7 +103,7 @@ function composed(text: string): string {
  * come out as they went in.
  */
 export function normalizeQuery(query: string): string {
-  const folded = query
+  const folded = withoutInvisible(query)
     .normalize("NFKC")
     .toLowerCase()
     .normalize("NFD")
@@ -108,9 +137,10 @@ function asWritten(query: string): string {
  * full width and the shapes of Arabic letters are made plain, and separate letters are put together.
  */
 export function providerQuery(query: string): string {
-  const text = otherScript.test(query)
-    ? asWritten(query)
-    : without(query.normalize("NFKC").toLowerCase(), latinMarks);
+  const clean = withoutInvisible(query);
+  const text = otherScript.test(clean)
+    ? asWritten(clean)
+    : without(clean.normalize("NFKC").toLowerCase(), latinMarks);
   return tidySpaces(text.replace(variationSelectors, ""));
 }
 
@@ -126,7 +156,7 @@ export function providerQuery(query: string): string {
 export function localQueryForms(query: string): string[] {
   const compared = normalizeQuery(query);
   if (compared === "") return [];
-  const typed = query.trim();
+  const typed = withoutInvisible(query).trim();
   const repeats =
     !otherScript.test(typed) &&
     without(typed.toLowerCase(), latinMarks) === compared;
@@ -138,6 +168,34 @@ export function localQueryForms(query: string): string[] {
     compared.replace(joiners, ""),
   ];
   return [...new Set(forms)].filter((form) => form !== "");
+}
+
+/**
+ * Whether a query is longer than the search takes, counted as typed and as the search uses it:
+ * NFKC can turn one character into eighteen (U+FDFA), and that text is what the providers are asked
+ * and what their answer is kept by (SAG-189). The text as typed is counted first, so a long one is
+ * refused before any of it is normalized.
+ */
+export const queryTooLong = (query: string): boolean =>
+  [...query.trim()].length > queryMaxLength ||
+  [normalizeQuery(query), providerQuery(query)].some(
+    (text) => [...text].length > queryMaxLength,
+  );
+
+/** Too short to search: fewer letters than the minimum once normalized (only invisible ones, say). */
+export const queryTooShort = (query: string): boolean =>
+  [...normalizeQuery(query)].length < queryMinLength;
+
+/**
+ * The longest start of a query the search takes, in whole characters: what a page shows back when
+ * the query was too long, so a second try runs (SAG-189).
+ */
+export function fitQuery(query: string): string {
+  const characters = [...query.trim()].slice(0, queryMaxLength);
+  while (characters.length > 0 && queryTooLong(characters.join(""))) {
+    characters.pop();
+  }
+  return characters.join("");
 }
 
 /**

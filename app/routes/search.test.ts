@@ -106,6 +106,21 @@ describe("the search page loader", () => {
     expect(mocks.runSearch).not.toHaveBeenCalled();
   });
 
+  it("refuses a query that only grows too long once normalized, and does not search (SAG-189)", async () => {
+    // Ten characters typed, 180 once NFKC turns each U+FDFA into eighteen.
+    const result = await load(`?q=${encodeURIComponent("ﷺ".repeat(10))}`);
+
+    expect(result).toMatchObject({ status: "too_long" });
+    expect(mocks.runSearch).not.toHaveBeenCalled();
+  });
+
+  it("does not search a query of only characters that draw nothing (SAG-189)", async () => {
+    const result = await load("?q=%E2%80%8B%E2%80%8B");
+
+    expect(result).toMatchObject({ status: "idle" });
+    expect(mocks.runSearch).not.toHaveBeenCalled();
+  });
+
   it("runs the search with the type and the language", async () => {
     mocks.runSearch.mockResolvedValue({
       results: [{ title: "Dune" }],
