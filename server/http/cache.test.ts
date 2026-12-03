@@ -4,12 +4,23 @@ import {
   mergePrivateHeaders,
   privateHeaders,
   privateRouteHeaders,
+  refusal,
 } from "./cache";
 
 describe("what a route says about caching", () => {
   it("is never kept by a shared cache", () => {
     expect(privateHeaders).toEqual({ "Cache-Control": "private, no-store" });
     expect(privateRouteHeaders()).toEqual(privateHeaders);
+  });
+
+  it("refuses with the status and body it is given, and never for a shared cache (SAG-129)", () => {
+    const answer = refusal({ error: "forbidden" }, 403);
+
+    expect(answer.data).toEqual({ error: "forbidden" });
+    expect(answer.init?.status).toBe(403);
+    expect(new Headers(answer.init?.headers).get("Cache-Control")).toBe(
+      "private, no-store",
+    );
   });
 
   it("puts the cache rule on top of whatever the loader said", () => {

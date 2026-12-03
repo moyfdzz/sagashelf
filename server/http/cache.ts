@@ -1,3 +1,5 @@
+import { data } from "react-router";
+
 /**
  * What a route says about caching, written once (SAG-117, ADR-033). An answer that carries a
  * person's data, or a page that depends on who is looking, is never kept by a shared cache. A
@@ -5,6 +7,14 @@
  * `privateRouteHeaders` or `mergePrivateHeaders` as its `headers` export.
  */
 export const privateHeaders = { "Cache-Control": "private, no-store" };
+
+/**
+ * The refusal of a route that answers by itself (a resource route: `api.*`, a write action with no
+ * page): a status and a small body, never kept by a shared cache (SAG-129). A page route does not
+ * need it, since its `headers` export already puts the rule on every answer, errors included.
+ */
+export const refusal = <T>(body: T, status: number) =>
+  data(body, { status, headers: privateHeaders });
 
 /** The `headers` export of a route that only has to say its page is never cached. */
 export const privateRouteHeaders = () => privateHeaders;

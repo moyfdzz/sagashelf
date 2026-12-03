@@ -15,7 +15,7 @@ import {
 import { rateLimit } from "~server/rate-limit";
 import { getClerkKeys, getDb, getWriteLimiter } from "~server/runtime-env";
 import { readForm } from "~server/http/body";
-import { privateHeaders } from "~server/http/cache";
+import { privateHeaders, refusal } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 
 // The form has one short name. Anything bigger is not from this page.
@@ -27,11 +27,11 @@ type ErrorCode =
   "invalid" | "unavailable" | "cooldown" | "failed" | "invalid_request";
 
 const fail = (error: ErrorCode, status: number) =>
-  data({ ok: false as const, error }, { status, headers: privateHeaders });
+  refusal({ ok: false as const, error }, status);
 
 // Only the form of the settings page changes the username, with a POST.
 export function loader() {
-  throw data({ error: "method_not_allowed" }, { status: 405 });
+  throw refusal({ error: "method_not_allowed" }, 405);
 }
 
 export async function action(args: Route.ActionArgs) {
@@ -70,11 +70,11 @@ export async function action(args: Route.ActionArgs) {
   const { username } = parsed.data;
 
   const keys = getClerkKeys();
-  if (!keys) throw data({ error: "auth_not_configured" }, { status: 503 });
+  if (!keys) throw refusal({ error: "auth_not_configured" }, 503);
 
   const db = await getDb();
   const profile = await getProfile(db, user.id);
-  if (!profile) throw data({ error: "forbidden" }, { status: 403 });
+  if (!profile) throw refusal({ error: "forbidden" }, 403);
   // The name the person already has is not a change and does not use up the 30 days.
   if (profile.username === username) {
     return data({ ok: true as const, username }, { headers: privateHeaders });
@@ -87,8 +87,7 @@ export async function action(args: Route.ActionArgs) {
 
   const claim = await claimUsernameChange(db, user.id);
   if (!claim.ok) {
-    if (claim.reason === "gone")
-      throw data({ error: "forbidden" }, { status: 403 });
+    if (claim.reason === "gone") throw refusal({ error: "forbidden" }, 403);
     return fail("cooldown", 429);
   }
 

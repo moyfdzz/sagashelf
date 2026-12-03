@@ -8,6 +8,7 @@ import { saveAccountLocale } from "~server/account/account-locale";
 import { rateLimit } from "~server/rate-limit";
 import { getWriteLimiter } from "~server/runtime-env";
 import { readForm } from "~server/http/body";
+import { privateHeaders } from "~server/http/cache";
 import { safeRedirectPath } from "~server/http/redirect-path";
 import { checkWrite } from "~server/http/write-guard";
 
@@ -29,8 +30,14 @@ export async function action(args: Route.ActionArgs) {
   const unsafe = checkWrite(request, maxFormBytes);
   if (unsafe) {
     return unsafe === "too_large"
-      ? Response.json({ error: "payload_too_large" }, { status: 413 })
-      : Response.json({ error: "forbidden" }, { status: 403 });
+      ? Response.json(
+          { error: "payload_too_large" },
+          { status: 413, headers: privateHeaders },
+        )
+      : Response.json(
+          { error: "forbidden" },
+          { status: 403, headers: privateHeaders },
+        );
   }
 
   const limited = await rateLimit(getWriteLimiter(), request, "locale");
@@ -38,7 +45,10 @@ export async function action(args: Route.ActionArgs) {
 
   const form = formSchema.safeParse(await readForm(request, maxFormBytes));
   if (!form.success) {
-    return Response.json({ error: "invalid_locale" }, { status: 400 });
+    return Response.json(
+      { error: "invalid_locale" },
+      { status: 400, headers: privateHeaders },
+    );
   }
 
   // Never throws: a failure is logged and the page still changes language.

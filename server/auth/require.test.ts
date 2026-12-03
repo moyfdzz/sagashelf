@@ -67,7 +67,7 @@ async function refusal(promise: Promise<unknown>) {
     await promise;
   } catch (thrown) {
     return thrown as {
-      init?: { status: number };
+      init?: { status: number; headers?: HeadersInit };
       status?: number;
       headers?: Headers;
     };
@@ -91,6 +91,9 @@ describe("requireUser", () => {
     const thrown = await refusal(requireUser(call));
 
     expect(thrown.init?.status).toBe(503);
+    expect(new Headers(thrown.init?.headers).get("Cache-Control")).toBe(
+      "private, no-store",
+    );
     expect(call.request.bodyUsed).toBe(false);
   });
 
@@ -146,6 +149,9 @@ describe("requireUser", () => {
     const thrown = await refusal(requireUser(call));
 
     expect(thrown.init?.status).toBe(403);
+    expect(new Headers(thrown.init?.headers).get("Cache-Control")).toBe(
+      "private, no-store",
+    );
     expect(call.request.bodyUsed).toBe(false);
   });
 

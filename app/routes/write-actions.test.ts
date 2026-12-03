@@ -359,6 +359,7 @@ function post(row: Row, headers: Record<string, string> = {}) {
 // Every route file, loaded only when a test asks for it.
 const routeModules = import.meta.glob<{
   action: (args: unknown) => Promise<unknown>;
+  headers?: (args: object) => HeadersInit;
 }>(["./*.ts", "./*.tsx", "!./*.test.ts", "!./*.test.tsx"]);
 
 /** Runs the action of a route and says what came out: a status, or the thing it threw. */
@@ -381,6 +382,31 @@ function statusOf(value: unknown): number | undefined {
   if (value instanceof Response) return value.status;
   const init = (value as { init?: { status?: number } } | null)?.init;
   return init?.status;
+}
+
+/** The `Cache-Control` of an answer, whether it was returned or thrown, as a `Response` or `data()`. */
+function cacheOf(value: unknown): string | null {
+  if (value instanceof Response) return value.headers.get("Cache-Control");
+  const init = (value as { init?: { headers?: HeadersInit } } | null)?.init;
+  return new Headers(init?.headers).get("Cache-Control");
+}
+
+/**
+ * A refusal is never kept by a shared cache (SAG-129). A route that answers by itself (`.ts`) puts
+ * the rule on the refusal; a page puts it on every answer through its `headers` export.
+ */
+async function expectPrivate(row: Row, value: unknown) {
+  if (row.file.endsWith(".ts")) {
+    expect(cacheOf(value)).toBe("private, no-store");
+    return;
+  }
+  const load = routeModules[`./${row.file}`];
+  if (!load) throw new Error(`no route file ${row.file}`);
+  const { headers } = await load();
+  expect(headers).toBeTypeOf("function");
+  expect(new Headers(headers?.({})).get("Cache-Control")).toBe(
+    "private, no-store",
+  );
 }
 
 const signedOut = new Error("signed out");
@@ -442,6 +468,7 @@ describe.each(rows)("$file", (row) => {
 
       // A form from another site is not a person using the page: it is a 403 on every route.
       expect(statusOf(result.value)).toBe(403);
+      await expectPrivate(row, result.value);
       expectNothingElseRan();
     });
   }
@@ -460,6 +487,8 @@ describe.each(rows)("$file", (row) => {
 
     expect(statusOf(result.value)).toBe(refusal(row, 413));
     expectNoticeIfRedirect(row, result.value, "invalid_request");
+    // Clerk's webhook answers a server, not a person: its refusals carry no rule of their own.
+    if (row.who !== "signature") await expectPrivate(row, result.value);
     expectNothingElseRan();
   });
 
@@ -497,6 +526,7 @@ describe.each(rows)("$file", (row) => {
 
       expect(statusOf(result.value)).toBe(refusal(row, 429));
       expectNoticeIfRedirect(row, result.value, "rate_limited");
+      await expectPrivate(row, result.value);
       expect(mocks.limit).toHaveBeenCalledTimes(1);
       expect(mocks.limit.mock.calls[0]?.[0].key).toBe(
         `${row.limitKey}:unknown`,

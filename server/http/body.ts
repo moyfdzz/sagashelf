@@ -1,4 +1,4 @@
-import { data } from "react-router";
+import { refusal } from "./cache";
 
 /**
  * Reads the body of a request, and stops reading once it passes `maxBytes`. The `Content-Length`
@@ -9,7 +9,7 @@ export async function readBody(
   request: Request,
   maxBytes: number,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const tooBig = () => data({ error: "payload_too_large" }, { status: 413 });
+  const tooBig = () => refusal({ error: "payload_too_large" }, 413);
 
   if (Number(request.headers.get("Content-Length") ?? 0) > maxBytes) {
     throw tooBig();
@@ -63,7 +63,7 @@ export async function readForm(
     }).formData();
     return Object.fromEntries(form);
   } catch {
-    throw data({ error: "invalid_request" }, { status: 400 });
+    throw refusal({ error: "invalid_request" }, 400);
   }
 }
 

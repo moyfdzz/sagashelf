@@ -9,7 +9,7 @@ import { addEntrySchema } from "~server/library/schema";
 import { rateLimit } from "~server/rate-limit";
 import { getDb, getWriteLimiter } from "~server/runtime-env";
 import { readForm } from "~server/http/body";
-import { privateHeaders } from "~server/http/cache";
+import { privateHeaders, refusal } from "~server/http/cache";
 import { asksForData, cameFrom } from "~server/http/came-from";
 import { checkWrite } from "~server/http/write-guard";
 
@@ -18,7 +18,7 @@ const maxFormBytes = 1024;
 
 // Only the button of a title page adds a title, with a POST.
 export function loader() {
-  throw data({ error: "method_not_allowed" }, { status: 405 });
+  throw refusal({ error: "method_not_allowed" }, 405);
 }
 
 /**
@@ -35,8 +35,8 @@ export async function action(args: Route.ActionArgs) {
   const unsafe = checkWrite(request, maxFormBytes);
   if (unsafe) {
     return unsafe === "too_large"
-      ? data({ error: "payload_too_large" }, { status: 413 })
-      : data({ error: "forbidden" }, { status: 403 });
+      ? refusal({ error: "payload_too_large" }, 413)
+      : refusal({ error: "forbidden" }, 403);
   }
 
   const user = await getOptionalUser(args);
@@ -55,18 +55,15 @@ export async function action(args: Route.ActionArgs) {
     await readForm(request, maxFormBytes),
   );
   if (!parsed.success) {
-    return data({ error: "invalid_request" }, { status: 400 });
+    return refusal({ error: "invalid_request" }, 400);
   }
 
   const found = await addEntry(await getDb(), user.id, parsed.data.mediaId);
   if (!found) {
     if (asksForData(request)) {
-      return data(
-        { ok: false as const, error: "not_found" },
-        { status: 404, headers: privateHeaders },
-      );
+      return refusal({ ok: false as const, error: "not_found" }, 404);
     }
-    throw data({ error: "not_found" }, { status: 404 });
+    throw refusal({ error: "not_found" }, 404);
   }
 
   // The step of the funnel (SAG-24): written by the server, only when the title was added.

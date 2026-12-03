@@ -1,6 +1,7 @@
 import { getAuth } from "@clerk/react-router/server";
 import { createClerkClient } from "@clerk/backend";
-import { data, redirectDocument, type LoaderFunctionArgs } from "react-router";
+import { redirectDocument, type LoaderFunctionArgs } from "react-router";
+import { refusal } from "../http/cache";
 
 import { authorize, type Role, type SessionUser } from "./authorize";
 import { signInPath } from "./sign-in-url";
@@ -43,7 +44,7 @@ async function guard(
 ) {
   if (!getClerkKeys()) {
     // A deployment without Clerk keys must never let anyone in.
-    throw data({ error: "auth_not_configured" }, { status: 503 });
+    throw refusal({ error: "auth_not_configured" }, 503);
   }
 
   const { userId } = await getAuth(args);
@@ -61,7 +62,7 @@ async function guard(
     throw redirectDocument(restrictedPath);
   }
   // Same answer for "no account" and "wrong role": it does not tell which one failed.
-  throw data({ error: "forbidden" }, { status: 403 });
+  throw refusal({ error: "forbidden" }, 403);
 }
 
 /**
