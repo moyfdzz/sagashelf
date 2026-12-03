@@ -7,6 +7,7 @@ import {
   disableAfterFailures,
   maxAttempts,
   maxPendingAgeMs,
+  reasonThatCanPass,
   type DisableReason,
   type Outcome,
 } from "../webhooks/outcome";
@@ -161,12 +162,12 @@ export async function reenableEndpoint(
       SET enabled = true, disabled_at = NULL, disabled_reason = NULL,
           failure_count = 0, updated_at = now()
       WHERE id IN (SELECT id FROM target)
-        AND NOT enabled AND disabled_reason = 'too_many_failures'
+        AND NOT enabled AND disabled_reason = ${reasonThatCanPass}
       RETURNING id
     )
     SELECT (SELECT count(*) FROM done)::int AS done,
            (SELECT count(*) FROM target
-             WHERE NOT enabled AND disabled_reason IS DISTINCT FROM 'too_many_failures')::int AS refused
+             WHERE NOT enabled AND disabled_reason IS DISTINCT FROM ${reasonThatCanPass})::int AS refused
   `);
   if (Number(rows[0]?.done ?? 0) > 0) return "enabled";
   // Read before the change, so two clicks at once do not make the second one "not allowed": the

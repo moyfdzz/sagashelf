@@ -170,7 +170,7 @@ describe("the notifications page (SAG-27)", () => {
     });
 
     it("gives each webhook its own box, so two labels never point at the same one", async () => {
-      const html = await render(page({ endpoints: [on, off] }));
+      const html = await render(page({ endpoints: [on, offAfterFailures] }));
       const ids = [...html.matchAll(/<input [^>]*name="episodes"[^>]*>/g)].map(
         (match) => match[0].match(/ id="([^"]+)"/)?.[1],
       );
@@ -289,6 +289,48 @@ describe("the notifications page (SAG-27)", () => {
       expect(html).toContain('name="intent" value="remove"');
     },
   );
+
+  it.each([
+    ["on", { ...on }, true],
+    ["off after failures in a row", offAfterFailures, true],
+    ["gone in Discord", off, false],
+    ["refused by Discord", { ...off, disabledReason: "unauthorized" }, false],
+    ["off with no reason", { ...off, disabledReason: null }, false],
+  ])(
+    "offers the box of alerts only to a webhook that can send again: %s (SAG-111)",
+    async (_label, endpoint, offered) => {
+      for (const language of ["es", "en"] as const) {
+        const html = await render(page({ endpoints: [endpoint] }), language);
+
+        expect(html.includes('name="intent" value="alerts"')).toBe(offered);
+        expect(html.includes('name="episodes"')).toBe(offered);
+        expect(html.includes("<fieldset")).toBe(offered);
+        // Whatever its state, the person can always remove it.
+        expect(html).toContain('name="intent" value="remove"');
+      }
+    },
+  );
+
+  it("draws no empty note for a webhook off with no reason and no date (SAG-111)", async () => {
+    const html = await render(
+      page({
+        endpoints: [{ ...off, disabledReason: null, disabledAt: null }],
+      }),
+    );
+
+    expect(html).not.toContain('role="note"');
+    expect(html).toContain('name="intent" value="remove"');
+  });
+
+  it("keeps the box and its text in English for a webhook off after failures, and drops it for one that is gone (SAG-111)", async () => {
+    const failed = await render(page({ endpoints: [offAfterFailures] }), "en");
+    const gone = await render(page({ endpoints: [off] }), "en");
+
+    expect(failed).toContain("Alerts for this channel");
+    expect(gone).not.toContain("Alerts for this channel");
+    expect(gone).not.toContain("Save alerts");
+    expect(gone).toContain('name="intent" value="remove"');
+  });
 
   it.each([
     ["unauthorized", "Discord rechazó la URL"],

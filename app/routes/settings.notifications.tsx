@@ -43,6 +43,7 @@ import {
   episodeAiredEvent,
   type SubscribableEvent,
 } from "~server/webhooks/events";
+import { canWorkAgain } from "~server/webhooks/outcome";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 
@@ -411,7 +412,8 @@ export default function NotificationSettings({
                           ? t("settings.notifications.list.on")
                           : t("settings.notifications.list.off")}
                       </p>
-                      {!endpoint.enabled ? (
+                      {!endpoint.enabled &&
+                      (endpoint.disabledReason || endpoint.disabledAt) ? (
                         <p
                           className="border-danger-edge bg-danger-bg text-danger-fg mt-2 rounded-md border px-3 py-2"
                           role="note"
@@ -426,54 +428,56 @@ export default function NotificationSettings({
                             : ""}
                         </p>
                       ) : null}
-                      <Form
-                        method="post"
-                        // A key with the saved state puts the box back as saved after a save.
-                        key={`${endpoint.id}:${endpoint.episodeAlerts}`}
-                        className="mt-3"
-                      >
-                        <input type="hidden" name="intent" value="alerts" />
-                        <input type="hidden" name="id" value={endpoint.id} />
-                        <fieldset>
-                          <legend className="font-semibold">
-                            {t("settings.notifications.alerts.legend")}
-                          </legend>
-                          <div className="mt-2 flex items-start gap-3">
-                            <input
-                              id={`episodes-${endpoint.id}`}
-                              name="episodes"
-                              value="on"
-                              type="checkbox"
-                              defaultChecked={endpoint.episodeAlerts}
-                              className="mt-3 h-5 w-5 shrink-0"
-                              aria-describedby={`episodes-hint-${endpoint.id}`}
-                            />
-                            <div>
-                              <label
-                                htmlFor={`episodes-${endpoint.id}`}
-                                className="inline-block py-2"
-                              >
-                                {t("settings.notifications.alerts.episodes")}
-                              </label>
-                              <p
-                                id={`episodes-hint-${endpoint.id}`}
-                                className="text-fg-muted text-sm"
-                              >
-                                {t("settings.notifications.alerts.hint")}
-                              </p>
-                            </div>
-                          </div>
-                        </fieldset>
-                        <button
-                          type="submit"
-                          disabled={busy}
-                          className={`${secondaryButtonClass} mt-2`}
+                      {canWorkAgain(endpoint) ? (
+                        <Form
+                          method="post"
+                          // A key with the saved state puts the box back as saved after a save.
+                          key={`${endpoint.id}:${endpoint.episodeAlerts}`}
+                          className="mt-3"
                         >
-                          {busy
-                            ? t("settings.notifications.alerts.saving")
-                            : t("settings.notifications.alerts.save")}
-                        </button>
-                      </Form>
+                          <input type="hidden" name="intent" value="alerts" />
+                          <input type="hidden" name="id" value={endpoint.id} />
+                          <fieldset>
+                            <legend className="font-semibold">
+                              {t("settings.notifications.alerts.legend")}
+                            </legend>
+                            <div className="mt-2 flex items-start gap-3">
+                              <input
+                                id={`episodes-${endpoint.id}`}
+                                name="episodes"
+                                value="on"
+                                type="checkbox"
+                                defaultChecked={endpoint.episodeAlerts}
+                                className="mt-3 h-5 w-5 shrink-0"
+                                aria-describedby={`episodes-hint-${endpoint.id}`}
+                              />
+                              <div>
+                                <label
+                                  htmlFor={`episodes-${endpoint.id}`}
+                                  className="inline-block py-2"
+                                >
+                                  {t("settings.notifications.alerts.episodes")}
+                                </label>
+                                <p
+                                  id={`episodes-hint-${endpoint.id}`}
+                                  className="text-fg-muted text-sm"
+                                >
+                                  {t("settings.notifications.alerts.hint")}
+                                </p>
+                              </div>
+                            </div>
+                          </fieldset>
+                          <button
+                            type="submit"
+                            disabled={busy}
+                            className={`${secondaryButtonClass} mt-2`}
+                          >
+                            {busy
+                              ? t("settings.notifications.alerts.saving")
+                              : t("settings.notifications.alerts.save")}
+                          </button>
+                        </Form>
+                      ) : null}
                       <div className="mt-3 flex flex-wrap gap-2">
                         {endpoint.enabled ? (
                           <Form method="post">
@@ -493,10 +497,8 @@ export default function NotificationSettings({
                                 : t("settings.notifications.list.test")}
                             </button>
                           </Form>
-                        ) : endpoint.disabledReason === "too_many_failures" ? (
-                          // Only for several failures in a row, which can pass. A webhook that
-                          // Discord says is gone, or whose token it refuses, would fail again: it is
-                          // removed and a new one is pasted, as the text above says (SAG-105).
+                        ) : canWorkAgain(endpoint) ? (
+                          // Off after several failures in a row, which can pass (SAG-105).
                           <Form method="post">
                             <input type="hidden" name="intent" value="enable" />
                             <input
