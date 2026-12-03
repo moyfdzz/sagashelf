@@ -1,3 +1,5 @@
+import { privateHeaders } from "./http/cache";
+
 /** The shape of a Workers Rate Limiting binding. */
 export type RateLimiter = {
   limit(options: { key: string }): Promise<{ success: boolean }>;
@@ -20,6 +22,6 @@ export async function rateLimit(
 
   return Response.json(
     { error: "rate_limited" },
-    { status: 429, headers: { "Retry-After": "60" } },
+    { status: 429, headers: { "Retry-After": "60", ...privateHeaders } },
   );
 }

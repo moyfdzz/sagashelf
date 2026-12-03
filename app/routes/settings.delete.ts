@@ -1,6 +1,6 @@
 import { createClerkClient } from "@clerk/backend";
 import { getAuth } from "@clerk/react-router/server";
-import { data, redirectDocument } from "react-router";
+import { redirectDocument } from "react-router";
 
 import type { Route } from "./+types/settings.delete";
 import {
@@ -15,7 +15,7 @@ import { getProfile } from "~server/db/profile";
 import { rateLimit } from "~server/rate-limit";
 import { getClerkKeys, getDb, getWriteLimiter } from "~server/runtime-env";
 import { readForm } from "~server/http/body";
-import { privateHeaders } from "~server/http/cache";
+import { privateHeaders, refusal } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 
 // The form has a short text and a box. Anything bigger is not from this page.
@@ -30,11 +30,11 @@ type ErrorCode =
   | "invalid_request";
 
 const fail = (error: ErrorCode, status: number) =>
-  data({ ok: false as const, error }, { status, headers: privateHeaders });
+  refusal({ ok: false as const, error }, status);
 
 // Only the form of the settings page deletes an account, with a POST.
 export function loader() {
-  throw data({ error: "method_not_allowed" }, { status: 405 });
+  throw refusal({ error: "method_not_allowed" }, 405);
 }
 
 export async function action(args: Route.ActionArgs) {
@@ -74,7 +74,7 @@ export async function action(args: Route.ActionArgs) {
   );
   const db = await getDb();
   const profile = await getProfile(db, user.id);
-  if (!profile) throw data({ error: "forbidden" }, { status: 403 });
+  if (!profile) throw refusal({ error: "forbidden" }, 403);
   // A form with a missing or extra field is not from this page. Each of the two checks has its
   // own error, and the username's goes first when both fail (SAG-172).
   if (!parsed.success) return fail("invalid_request", 400);
@@ -84,7 +84,7 @@ export async function action(args: Route.ActionArgs) {
   if (parsed.data.understood !== "on") return fail("understood_required", 400);
 
   const keys = getClerkKeys();
-  if (!keys) throw data({ error: "auth_not_configured" }, { status: 503 });
+  if (!keys) throw refusal({ error: "auth_not_configured" }, 503);
 
   // Clerk first: if it fails nothing was erased and the person can try again. If our erasure
   // fails after Clerk deleted the account, Clerk's `user.deleted` event erases it a moment

@@ -1,3 +1,4 @@
+import { privateHeaders } from "./http/cache";
 import type { SqlExecutor } from "./db/clerk-sync";
 import { claimTitleFetch, refundTitleFetches } from "./db/title-budget";
 import { rateLimit } from "./rate-limit";
@@ -44,7 +45,10 @@ export async function trySpendOpenUnit(
   if (claim === "gone") {
     return {
       status: "gone",
-      response: Response.json({ error: "forbidden" }, { status: 403 }),
+      response: Response.json(
+        { error: "forbidden" },
+        { status: 403, headers: privateHeaders },
+      ),
     };
   }
   return {
@@ -53,7 +57,10 @@ export async function trySpendOpenUnit(
       { error: "rate_limited" },
       {
         status: 429,
-        headers: { "Retry-After": String(secondsToUtcMidnight(new Date())) },
+        headers: {
+          "Retry-After": String(secondsToUtcMidnight(new Date())),
+          ...privateHeaders,
+        },
       },
     ),
   };

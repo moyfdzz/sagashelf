@@ -27,6 +27,8 @@ describe("rateLimit", () => {
 
     expect(response?.status).toBe(429);
     expect(response?.headers.get("Retry-After")).toBe("60");
+    // A refusal is never kept by a shared cache (SAG-129).
+    expect(response?.headers.get("Cache-Control")).toBe("private, no-store");
     expect(await response?.json()).toEqual({ error: "rate_limited" });
   });
 

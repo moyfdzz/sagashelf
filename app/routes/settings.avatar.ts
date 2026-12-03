@@ -9,7 +9,7 @@ import { cameFrom } from "~server/http/came-from";
 import { applyAvatar, claimAvatarUpload } from "~server/db/avatar";
 import { recordPictureUpload, sha256Hex } from "~server/db/picture-uploads";
 import { readForm } from "~server/http/body";
-import { privateHeaders } from "~server/http/cache";
+import { privateHeaders, refusal } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 import { moderatePicture } from "~server/moderation/sightengine";
 import { rateLimit } from "~server/rate-limit";
@@ -39,14 +39,14 @@ type ErrorCode =
   | "invalid_request";
 
 const fail = (error: ErrorCode, status: number) =>
-  data({ ok: false as const, error }, { status, headers: privateHeaders });
+  refusal({ ok: false as const, error }, status);
 
 const saved = () =>
   data({ ok: true as const, savedAt: Date.now() }, { headers: privateHeaders });
 
 // Only the form of the settings page changes the picture, with a POST.
 export function loader() {
-  throw data({ error: "method_not_allowed" }, { status: 405 });
+  throw refusal({ error: "method_not_allowed" }, 405);
 }
 
 export async function action(args: Route.ActionArgs) {
@@ -78,7 +78,7 @@ export async function action(args: Route.ActionArgs) {
   const { intent, picture } = parsed.data;
 
   const keys = getClerkKeys();
-  if (!keys) throw data({ error: "auth_not_configured" }, { status: 503 });
+  if (!keys) throw refusal({ error: "auth_not_configured" }, 503);
   const clerk = createClerkClient({
     secretKey: keys.secretKey,
     publishableKey: keys.publishableKey,
@@ -106,7 +106,7 @@ export async function action(args: Route.ActionArgs) {
     if (!moderationKeys) return fail("unavailable", 503);
 
     const claim = await claimAvatarUpload(db, user.id);
-    if (claim === "gone") throw data({ error: "forbidden" }, { status: 403 });
+    if (claim === "gone") throw refusal({ error: "forbidden" }, 403);
     if (claim === "limit") return fail("limit", 429);
 
     const { verdict, scores } = await moderatePicture(

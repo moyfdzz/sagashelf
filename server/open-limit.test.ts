@@ -55,12 +55,17 @@ describe("spendOpenUnit", () => {
     const wait = Number(refused?.headers.get("Retry-After"));
     expect(wait).toBeGreaterThanOrEqual(1);
     expect(wait).toBeLessThanOrEqual(86_400);
+    // A refusal is never kept by a shared cache (SAG-129).
+    expect(refused?.headers.get("Cache-Control")).toBe("private, no-store");
   });
 
   it("answers 403 when the account is gone", async () => {
     mocks.claim.mockResolvedValue("gone");
 
-    expect((await spendOpenUnit(request, db, "user-1"))?.status).toBe(403);
+    const refused = await spendOpenUnit(request, db, "user-1");
+
+    expect(refused?.status).toBe(403);
+    expect(refused?.headers.get("Cache-Control")).toBe("private, no-store");
   });
 });
 

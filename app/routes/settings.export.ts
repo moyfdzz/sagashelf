@@ -1,4 +1,3 @@
-import { data } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/settings.export";
@@ -10,7 +9,7 @@ import { cameFrom } from "~server/http/came-from";
 import { rateLimit } from "~server/rate-limit";
 import { getDb, getWriteLimiter } from "~server/runtime-env";
 import { readForm } from "~server/http/body";
-import { privateHeaders } from "~server/http/cache";
+import { privateHeaders, refusal } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 
 // The form has one button. Anything bigger is not from this page.
@@ -23,7 +22,7 @@ const formSchema = z.strictObject({
 
 // Only the button of the settings page asks for the file, with a POST.
 export function loader() {
-  throw data({ error: "method_not_allowed" }, { status: 405 });
+  throw refusal({ error: "method_not_allowed" }, 405);
 }
 
 export async function action(args: Route.ActionArgs) {
@@ -33,8 +32,8 @@ export async function action(args: Route.ActionArgs) {
   const unsafe = checkWrite(request, maxFormBytes);
   if (unsafe) {
     return unsafe === "too_large"
-      ? data({ error: "invalid_request" }, { status: 413 })
-      : data({ error: "forbidden" }, { status: 403 });
+      ? refusal({ error: "invalid_request" }, 413)
+      : refusal({ error: "forbidden" }, 403);
   }
 
   // The person is the one in the verified session, never a field of the form.
@@ -52,7 +51,7 @@ export async function action(args: Route.ActionArgs) {
 
   const parsed = formSchema.safeParse(await readForm(request, maxFormBytes));
   if (!parsed.success) {
-    return data({ error: "invalid_request" }, { status: 400 });
+    return refusal({ error: "invalid_request" }, 400);
   }
 
   const db = await getDb();
@@ -68,7 +67,7 @@ export async function action(args: Route.ActionArgs) {
   }
 
   const account = await exportAccount(db, user.id);
-  if (!account) throw data({ error: "forbidden" }, { status: 403 });
+  if (!account) throw refusal({ error: "forbidden" }, 403);
 
   const day = account.exportedAt.slice(0, 10);
   const json = parsed.data.format === "json";

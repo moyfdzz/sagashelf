@@ -35,7 +35,14 @@ async function rejection(promise: Promise<unknown>) {
   try {
     await promise;
   } catch (thrown) {
-    return (thrown as { init?: { status: number } }).init?.status;
+    const { init } = thrown as {
+      init?: { status: number; headers?: HeadersInit };
+    };
+    // Every refusal of the body is never kept by a shared cache (SAG-129).
+    expect(new Headers(init?.headers).get("Cache-Control")).toBe(
+      "private, no-store",
+    );
+    return init?.status;
   }
   return undefined;
 }

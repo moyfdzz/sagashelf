@@ -17,7 +17,7 @@ import { rateLimit } from "~server/rate-limit";
 import { readForm } from "~server/http/body";
 import { searchBackPath } from "~server/search/path";
 import { getDb, getMediaProviders, getWriteLimiter } from "~server/runtime-env";
-import { privateHeaders } from "~server/http/cache";
+import { privateHeaders, refusal } from "~server/http/cache";
 import { asksForData, cameFrom } from "~server/http/came-from";
 import { checkWrite } from "~server/http/write-guard";
 
@@ -28,11 +28,11 @@ const maxFormBytes = 1024;
 type ErrorCode = "invalid_request" | "not_found" | "unavailable";
 
 const fail = (error: ErrorCode, status: number) =>
-  data({ ok: false as const, error }, { status, headers: privateHeaders });
+  refusal({ ok: false as const, error }, status);
 
 // Only the button of a search result adds a title this way, with a POST.
 export function loader() {
-  throw data({ error: "method_not_allowed" }, { status: 405 });
+  throw refusal({ error: "method_not_allowed" }, 405);
 }
 
 /**

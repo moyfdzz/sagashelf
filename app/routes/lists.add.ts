@@ -4,7 +4,7 @@ import type { Route } from "./+types/lists.add";
 import { getOptionalUser } from "~server/auth/require";
 import { signInPath } from "~server/auth/sign-in-url";
 import { readForm } from "~server/http/body";
-import { privateHeaders } from "~server/http/cache";
+import { privateHeaders, refusal } from "~server/http/cache";
 import { asksForData, cameFrom } from "~server/http/came-from";
 import { checkWrite } from "~server/http/write-guard";
 import { runAddToList } from "~server/lists/item-actions";
@@ -16,7 +16,7 @@ const maxFormBytes = 1024;
 
 // Only the button "Add to a list" posts here.
 export function loader() {
-  throw data({ error: "method_not_allowed" }, { status: 405 });
+  throw refusal({ error: "method_not_allowed" }, 405);
 }
 
 /**
@@ -32,8 +32,8 @@ export async function action(args: Route.ActionArgs) {
   const unsafe = checkWrite(request, maxFormBytes);
   if (unsafe) {
     return unsafe === "too_large"
-      ? data({ error: "payload_too_large" }, { status: 413 })
-      : data({ error: "forbidden" }, { status: 403 });
+      ? refusal({ error: "payload_too_large" }, 413)
+      : refusal({ error: "forbidden" }, 403);
   }
 
   const user = await getOptionalUser(args);
@@ -60,13 +60,9 @@ export async function action(args: Route.ActionArgs) {
           { ok: true as const, result: result.result },
           { headers: privateHeaders },
         )
-      : data(
-          { ok: false as const, error: result.error },
-          { status: result.status, headers: privateHeaders },
-        );
+      : refusal({ ok: false as const, error: result.error }, result.status);
   }
-  if (!result.ok)
-    throw data({ error: result.error }, { status: result.status });
+  if (!result.ok) throw refusal({ error: result.error }, result.status);
   return redirect(cameFrom(request, "/lists"), {
     status: 303,
     headers: privateHeaders,

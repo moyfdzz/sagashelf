@@ -15,7 +15,7 @@ import {
 import { readForm } from "~server/http/body";
 import { rateLimit } from "~server/rate-limit";
 import { getDb, getWriteLimiter } from "~server/runtime-env";
-import { privateHeaders } from "~server/http/cache";
+import { privateHeaders, refusal } from "~server/http/cache";
 import { cameFrom } from "~server/http/came-from";
 import { checkWrite } from "~server/http/write-guard";
 
@@ -29,7 +29,7 @@ const formSchema = z.strictObject({ status: z.enum(libraryStatuses) });
 type ErrorCode = "invalid_request" | "failed";
 
 const fail = (error: ErrorCode, status: number) =>
-  data({ ok: false as const, error }, { status, headers: privateHeaders });
+  refusal({ ok: false as const, error }, status);
 
 /**
  * A browser that submits a form without JavaScript asks for a document and would show the JSON
@@ -40,7 +40,7 @@ const asksForDocument = (request: Request) =>
 
 // Only the buttons of the title page change the status this way, with a POST.
 export function loader() {
-  throw data({ error: "method_not_allowed" }, { status: 405 });
+  throw refusal({ error: "method_not_allowed" }, 405);
 }
 
 /**

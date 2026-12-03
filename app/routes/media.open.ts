@@ -1,4 +1,4 @@
-import { data, redirect, redirectDocument } from "react-router";
+import { redirect, redirectDocument } from "react-router";
 
 import type { Route } from "./+types/media.open";
 import { localeOf } from "~/middleware/i18next";
@@ -12,7 +12,11 @@ import { ProviderError } from "~server/providers/http";
 import type { MediaKind } from "~server/providers/types";
 import { refundOpenUnits, spendOpenUnit } from "~server/open-limit";
 import { getDb, getMediaProviders } from "~server/runtime-env";
-import { privateHeaders, privateRouteHeaders } from "~server/http/cache";
+import {
+  privateHeaders,
+  privateRouteHeaders,
+  refusal,
+} from "~server/http/cache";
 
 /**
  * Opens a title the search found: the first time it saves it (so the page can show it), and
@@ -29,7 +33,7 @@ export async function loader(args: Route.LoaderArgs) {
     provider: url.searchParams.get("provider"),
     id: url.searchParams.get("id"),
   });
-  if (!query.success) throw data(null, { status: 400 });
+  if (!query.success) throw refusal(null, 400);
 
   const db = await getDb();
   const locale = localeOf(context);
@@ -55,7 +59,7 @@ export async function loader(args: Route.LoaderArgs) {
   }
   // A title we hold that this person may not see: the same 404 as a title nobody knows, with no
   // unit spent and no call to the provider.
-  if (held) throw data(null, { status: 404 });
+  if (held) throw refusal(null, 404);
 
   // Only a call to the provider counts against the limit, and it is counted per person.
   const limited = await spendOpenUnit(request, db, user.id);
@@ -70,14 +74,14 @@ export async function loader(args: Route.LoaderArgs) {
     );
     // An adult title for a person who has the setting off is kept, hidden, and not found (SAG-70).
     if (!saved || (saved.adult && !user.adultContent)) {
-      throw data(null, { status: 404 });
+      throw refusal(null, 404);
     }
     return redirect(mediaPath(saved.type, saved.title, saved.id, locale), 302);
   } catch (error) {
     if (error instanceof ProviderError) {
       // The provider did not answer: that is not the person's doing, so the unit is given back.
       await refundOpenUnits(db, user.id, 1);
-      throw data(null, { status: 502 });
+      throw refusal(null, 502);
     }
     throw error;
   }
