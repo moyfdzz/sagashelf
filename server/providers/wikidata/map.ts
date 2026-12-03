@@ -4,7 +4,7 @@
  */
 
 import { titleYear } from "../../db/storable-dates";
-import { firstCharacters } from "../../http/form-text";
+import { firstCharacters, providerLineOrNull } from "../../http/form-text";
 
 /** The ids a title has in a source we use, as Wikidata names them. */
 export type WikidataScheme =
@@ -249,16 +249,26 @@ export function parseLookup(answer: SparqlResult): LookupHit[] {
   return hits;
 }
 
-/** No label of an item is this long; a longer one is cut before it is saved (SAG-185). */
+/**
+ * No label of an item is this long; a longer one is cut before it is saved (SAG-185), and the
+ * database refuses one (SAG-200).
+ */
 export const maxLabelLength = 300;
 
+/**
+ * A label as a public page may show it: anyone can edit Wikidata, and a label of a published saga
+ * changes with no review (SAG-200). It gets the rule of a name from a catalog (a new line as a
+ * space, no characters that garble it), is cut, and is left out when nothing of it would be seen.
+ */
+function cleanLabel(raw: string | undefined): string | undefined {
+  const line = providerLineOrNull(raw);
+  return line ? firstCharacters(line, maxLabelLength).trimEnd() : undefined;
+}
+
 function labelsOf(row: Record<string, { value?: string } | undefined>) {
-  const es = bindingText(row, "labelEs");
-  const en = bindingText(row, "labelEn");
-  return {
-    ...(es ? { es: firstCharacters(es, maxLabelLength) } : {}),
-    ...(en ? { en: firstCharacters(en, maxLabelLength) } : {}),
-  };
+  const es = cleanLabel(bindingText(row, "labelEs"));
+  const en = cleanLabel(bindingText(row, "labelEn"));
+  return { ...(es ? { es } : {}), ...(en ? { en } : {}) };
 }
 
 /** The most items one query about franchises brings back. */

@@ -1,0 +1,2 @@
+ALTER TABLE "sagas" ADD CONSTRAINT "sagas_title_length_check" CHECK (char_length("sagas"."title") <= 80 and coalesce(char_length("sagas"."titles"->>'es'), 0) <= 80 and coalesce(char_length("sagas"."titles"->>'en'), 0) <= 80);--> statement-breakpoint
+ALTER TABLE "wikidata_items" ADD CONSTRAINT "wikidata_items_labels_length_check" CHECK (coalesce(char_length("wikidata_items"."labels"->>'es'), 0) <= 300 and coalesce(char_length("wikidata_items"."labels"->>'en'), 0) <= 300);

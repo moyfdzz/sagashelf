@@ -141,6 +141,48 @@ describe("parseLookup", () => {
     expect(hit?.item.labels).toEqual({ es: whole, en: whole });
   });
 
+  it("cuts a label of 5,000 characters and drops the space the cut leaves at its end (SAG-200)", () => {
+    const row = JSON.parse(JSON.stringify(lookupAnswer));
+    row.results.bindings[0].labelEn = {
+      type: "literal",
+      value: "word ".repeat(1000),
+    };
+
+    const [hit] = parseLookup(row);
+
+    expect(hit?.item.labels.en).toBe(`${"word ".repeat(59)}word`);
+  });
+
+  it("cleans a label as a public page shows it, and leaves out one with nothing to see (SAG-200)", () => {
+    const zeroWidthSpace = String.fromCodePoint(0x200b);
+    const wordJoiner = String.fromCodePoint(0x2060);
+    const rightToLeft = String.fromCodePoint(0x202e);
+    const newLine = String.fromCodePoint(10);
+    const tab = String.fromCodePoint(9);
+    const row = JSON.parse(JSON.stringify(lookupAnswer));
+    row.results.bindings[0].labelEs = {
+      type: "literal",
+      value: `Ataque${newLine}a los${zeroWidthSpace} ${rightToLeft}Titanes${wordJoiner}`,
+    };
+    row.results.bindings[0].labelEn = {
+      type: "literal",
+      value: `${zeroWidthSpace} ${wordJoiner}${tab}`,
+    };
+
+    const [hit] = parseLookup(row);
+
+    expect(hit?.item.labels).toEqual({ es: "Ataque a los Titanes" });
+  });
+
+  it("cleans the labels of the members of a franchise too (SAG-200)", () => {
+    const answer = JSON.parse(JSON.stringify(membersAnswer));
+    const [first] = answer.results.bindings;
+    const crlf = String.fromCodePoint(13, 10);
+    first.labelEn = { type: "literal", value: `One${crlf}Two` };
+
+    expect(parseMembers(answer)[0]?.labels.en).toBe("One Two");
+  });
+
   it("skips rows that are not an item", () => {
     expect(
       parseLookup({

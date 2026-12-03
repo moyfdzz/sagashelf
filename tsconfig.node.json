@@ -155,6 +155,7 @@
     "server/reviews/import-limits.ts",
     "server/reviews/import.ts",
     "server/reviews/rules.ts",
+    "server/sagas/admin-schema.ts",
     "server/search/normalize.ts",
     "server/social/can-view.ts",
     "server/social/follow-notice.ts",

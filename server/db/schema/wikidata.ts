@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
+import { maxLabelLength } from "../../providers/wikidata/map";
 import { mediaItems } from "./media";
 import { type LocalizedText, timestamps } from "./shared";
 
@@ -20,6 +21,8 @@ import { type LocalizedText, timestamps } from "./shared";
  * ADR-025): its name in each language, what format it is, and the ids it has in sources we use.
  * The row is catalog data, not a person's, so the account erasure does not touch it.
  */
+const longestLabel = sql.raw(String(maxLabelLength));
+
 export const wikidataItems = pgTable(
   "wikidata_items",
   {
@@ -53,6 +56,11 @@ export const wikidataItems = pgTable(
     check(
       "wikidata_items_labels_check",
       sql`jsonb_typeof(${t.labels}) = 'object' and jsonb_typeof(${t.ids}) = 'object'`,
+    ),
+    // `maxLabelLength` of the Wikidata mapping, which cuts a label before it is saved (SAG-200).
+    check(
+      "wikidata_items_labels_length_check",
+      sql`coalesce(char_length(${t.labels}->>'es'), 0) <= ${longestLabel} and coalesce(char_length(${t.labels}->>'en'), 0) <= ${longestLabel}`,
     ),
   ],
 );

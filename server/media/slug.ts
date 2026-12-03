@@ -47,6 +47,9 @@ const plainLetters: Readonly<Record<string, string>> = {
 };
 const plainLetter = new RegExp(`[${Object.keys(plainLetters).join("")}]`, "g");
 
+/** The longest readable part of an address, in characters. */
+export const maxSlugLength = 60;
+
 /** The readable part of an address: lowercase letters and digits, no accents, joined by hyphens. */
 export function slugify(title: string): string {
   const slug = title
@@ -57,7 +60,7 @@ export function slugify(title: string): string {
     // Latin letters and digits only, so the address needs no escaping.
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
-    .slice(0, 60)
+    .slice(0, maxSlugLength)
     .replace(/-+$/g, "");
   return slug || "title";
 }

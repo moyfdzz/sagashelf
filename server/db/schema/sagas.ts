@@ -11,8 +11,11 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import { maxSagaName } from "../../sagas/admin-schema";
 import { mediaItems } from "./media";
 import { type LocalizedText, primaryId, sagaRole, timestamps } from "./shared";
+
+const longestName = sql.raw(String(maxSagaName));
 
 /** A story told across formats: the page that groups its books, films, series and manga. */
 export const sagas = pgTable(
@@ -48,6 +51,11 @@ export const sagas = pgTable(
     check(
       "sagas_origin_check",
       sql`${t.origin} in ('file', 'admin', 'wikidata')`,
+    ),
+    // `maxSagaName` of the curation screen; a draft of Wikidata is cut to it (SAG-200).
+    check(
+      "sagas_title_length_check",
+      sql`char_length(${t.title}) <= ${longestName} and coalesce(char_length(${t.titles}->>'es'), 0) <= ${longestName} and coalesce(char_length(${t.titles}->>'en'), 0) <= ${longestName}`,
     ),
   ],
 );

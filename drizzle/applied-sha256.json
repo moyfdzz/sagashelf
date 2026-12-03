@@ -50,5 +50,6 @@
   "0048_search_titles_by_language.sql": "ef9ea324e66082104fc2fbc1e660eb3e865fcd59faba4a7df1ba4f257a158f8a",
   "0049_deleted_sagas.sql": "adeac660759c50e18adfd96abdb528bebbe4ad045215fb161071bbfc41191c09",
   "0050_audit_log_append_only.sql": "09aac25b14d851d94b3358ac46d348619f8b8da9d54bcea8f5137c079ac42bc6",
-  "0051_saga_member_position_unique.sql": "8c579ce52c5cd274827cc8009cf1b42283830431990440c64720be79a4a540a2"
+  "0051_saga_member_position_unique.sql": "8c579ce52c5cd274827cc8009cf1b42283830431990440c64720be79a4a540a2",
+  "0052_wikidata_text_length.sql": "7b4d0e5cdf710fe7aeff0a1d581d8e7b1ff55db561386d472ebb2bd2426f7b8d"
 }

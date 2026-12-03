@@ -13,6 +13,7 @@ import {
   sagas,
   users,
 } from "../server/db/schema";
+import { maxSagaName } from "../server/sagas/admin-schema";
 import { createTestDb } from "./test-database";
 import { factories, failsWith } from "./test-helpers";
 
@@ -380,6 +381,26 @@ describe("sagas", () => {
     );
 
     expect(error.code).toBe("23505");
+  });
+
+  it("reject a name longer than the curation screen accepts, in either field (SAG-200)", async () => {
+    const longest = "😀".repeat(maxSagaName);
+    await db.insert(sagas).values({
+      slug: "longest",
+      title: longest,
+      titles: { es: longest, en: longest },
+    });
+
+    for (const [slug, values] of [
+      ["title", { title: `${longest}x` }],
+      ["es", { title: "T", titles: { es: `${longest}x`, en: "T" } }],
+      ["en", { title: "T", titles: { es: "T", en: `${longest}x` } }],
+    ] as const) {
+      const error = await failsWith(
+        db.insert(sagas).values({ slug, ...values }),
+      );
+      expect(error.constraint).toBe("sagas_title_length_check");
+    }
   });
 
   it("list a title once per saga, and keep it in other sagas", async () => {
