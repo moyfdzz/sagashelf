@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import type es from "./es.json";
 import { isLocale, type Locale } from "./languages";
 
-export type Translation = typeof es;
+type Translation = typeof es;
 
 // A dynamic import each, so the build makes one chunk per language and a page fetches only the
 // one it shows (SAG-306). Never import the JSON files statically from code the browser runs.

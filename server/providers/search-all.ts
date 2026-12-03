@@ -6,7 +6,7 @@ import type {
   SearchOptions,
 } from "./types";
 
-export type SearchOutcome = {
+type SearchOutcome = {
   results: { provider: ProviderId; item: NormalizedMedia }[];
   /** The providers that did not answer, and why. The page can say "some sources did not answer". */
   failures: { provider: ProviderId; reason: string }[];
@@ -14,7 +14,7 @@ export type SearchOutcome = {
   timings: { provider: ProviderId; ms: number; ok: boolean }[];
 };
 
-export type SearchAllOptions = {
+type SearchAllOptions = {
   /** The whole search stops waiting here, whatever the providers are doing. */
   deadlineMs?: number;
   now?: () => number;

@@ -19,7 +19,7 @@ const pathShape = /^\/api\/webhooks\/(\d{15,25})\/([A-Za-z0-9_-]{20,120})$/;
 /** The longest address that is looked at. A real one is about 120 characters. */
 export const maxWebhookUrlLength = 200;
 
-export type DiscordWebhookUrl = {
+type DiscordWebhookUrl = {
   /** Built from the checked parts: always `https`, the host as it is, no port, query or fragment. */
   url: string;
   /** The id of the webhook, which is not a secret on its own (the token is). */

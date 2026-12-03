@@ -1,6 +1,6 @@
 import type { MediaKind } from "../providers/types";
 
-export type JsonLdInput = {
+type JsonLdInput = {
   type: MediaKind;
   /** The source id: TMDB marks a movie `movie/603` and a series `tv/1396`. */
   externalId: string;

@@ -7,7 +7,7 @@ import { authorize, type Role, type SessionUser } from "./authorize";
 import { signInPath } from "./sign-in-url";
 
 /** Where a suspended or banned person is sent: a page that says why and lets them sign out. */
-export const restrictedPath = "/account-restricted";
+const restrictedPath = "/account-restricted";
 import { getClerkKeys, getDb } from "../runtime-env";
 import { findSessionUser } from "../db/session-user";
 

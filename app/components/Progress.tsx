@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
 
 /** What the progress of a book or a manga counts. The same three words as the library keeps. */
-export type ProgressUnit = "pages" | "chapters" | "volumes";
+type ProgressUnit = "pages" | "chapters" | "volumes";
 
 /** What a title counts for a person, as the library and the title page show it. */
-export type ProgressRow = {
+type ProgressRow = {
   progress: number;
   totalEpisodes: number;
   progressUnit: ProgressUnit | null;

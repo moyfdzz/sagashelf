@@ -21,7 +21,7 @@ export type AccountState = "active" | "suspended" | "banned";
  * the administrator saw something that nobody reported. The id of a person comes from the server
  * (`findPersonByUsername`), never from a form.
  */
-export type Subject = { reportId: string } | { userId: string };
+type Subject = { reportId: string } | { userId: string };
 
 /**
  * The rows of the subject as the CTE `rep` reads them: the report (null for a direct action), the
@@ -73,7 +73,7 @@ const auditMetadata = (extra: SQL, note: string | null): SQL => sql`
 const asState = (value: unknown): AccountState =>
   value === "suspended" || value === "banned" ? value : "active";
 
-export type ReportedPerson = {
+type ReportedPerson = {
   reportId: string;
   userId: string;
   clerkId: string;
@@ -213,7 +213,7 @@ export async function restrictAccount(
   return Number(rows[0]?.changed) === 1;
 }
 
-export type PersonToAct = {
+type PersonToAct = {
   userId: string;
   clerkId: string;
   username: string;
@@ -250,7 +250,7 @@ export async function findPersonByUsername(
   };
 }
 
-export type RestrictedAccount = {
+type RestrictedAccount = {
   id: string;
   clerkId: string;
   username: string;

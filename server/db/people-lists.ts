@@ -17,13 +17,13 @@ export const pageSize = 50;
 /** The last page of a list that can be asked for, so nobody pages through all the users. */
 export const maxPage = 100;
 
-export type PeoplePage = { people: Person[]; hasMore: boolean };
+type PeoplePage = { people: Person[]; hasMore: boolean };
 
-export type PeopleKind = "followers" | "following" | "friends";
+type PeopleKind = "followers" | "following" | "friends";
 type Kind = PeopleKind;
 
 /** What `findViewableProfile` returned for this viewer and owner: a profile the viewer may see. */
-export type ViewableProfile = NonNullable<
+type ViewableProfile = NonNullable<
   Awaited<ReturnType<typeof findViewableProfile>>
 >;
 
@@ -125,7 +125,7 @@ export const listFriends = (
   page = 1,
 ) => listPeople(db, viewerId, username, "friends", page);
 
-export type SocialCounts = {
+type SocialCounts = {
   followers: number;
   following: number;
   friends: number;

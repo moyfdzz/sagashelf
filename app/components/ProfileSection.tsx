@@ -8,7 +8,7 @@ import { linkClass } from "~/lib/ui";
  * One section of the library on a profile (SAG-107), or its favorites (SAG-112): its titles and a
  * link to all of them.
  */
-export type ProfileSectionData = {
+type ProfileSectionData = {
   status: "favorites" | "in_progress" | "planned" | "completed";
   total: number;
   entries: PosterGridEntry[];

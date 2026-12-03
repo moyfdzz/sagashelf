@@ -17,7 +17,7 @@ import type { Locale } from "../providers/types";
 /** The year SagaShelf started: the first one the selector can offer as a past year. */
 export const trendingFirstYear = 2026;
 
-export const defaultType: StatsType = "movie";
+const defaultType: StatsType = "movie";
 export const defaultPeriod = "week";
 
 /** `week`, `month` or `year` (the last 7, 30 or 365 days), or a closed calendar year like `2026`. */

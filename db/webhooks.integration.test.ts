@@ -13,8 +13,6 @@ import {
   addDiscordEndpoint,
   claimDueEvents,
   claimEvent,
-  enqueueEvent,
-  enqueueEventInsert,
   keepDays,
   leaseMs,
   listEndpoints,
@@ -408,103 +406,6 @@ describe("addDiscordEndpoint, listEndpoints, removeEndpoint and reenableEndpoint
 
     expect([...results].sort()).toEqual(["enabled", "not_found"]);
     expect(await endpointRow(off.id)).toMatchObject({ enabled: true });
-  });
-});
-
-describe("enqueueEvent (SAG-27)", () => {
-  const completed = (userId: string, eventId = "evt-1") => ({
-    userId,
-    type: "library.completed",
-    payload: { title: "Dune" },
-    eventId,
-  });
-
-  it("queues one event for each endpoint of the person that asked for the type", async () => {
-    const ana = await newUser();
-    const first = await endpointOf(ana.id);
-    const second = await endpointOf(ana.id, {
-      url: otherWebhookUrl,
-      eventTypes: ["library.completed", "episode.new"],
-    });
-    await endpointOf(ana.id, {
-      url:
-        "https://discord.com/api/webhooks/111111111111111111/" +
-        fakeWebhookToken,
-      eventTypes: ["episode.new"],
-    });
-
-    expect(await enqueueEvent(db, completed(ana.id))).toBe(2);
-
-    const rows = await db.select().from(outbox);
-    expect(rows.map((row) => row.endpointId).sort()).toEqual(
-      [first.id, second.id].sort(),
-    );
-    expect(rows[0]).toMatchObject({
-      type: "library.completed",
-      payload: { title: "Dune" },
-      status: "pending",
-      attempts: 0,
-    });
-  });
-
-  it("queues nothing for an endpoint that is off, one that has no types, or somebody else's", async () => {
-    const ana = await newUser();
-    const ben = await newUser();
-    await endpointOf(ana.id, {
-      enabled: false,
-      disabledAt: new Date(),
-    });
-    await endpointOf(ana.id, { url: otherWebhookUrl, eventTypes: [] });
-    await endpointOf(ben.id);
-
-    expect(await enqueueEvent(db, completed(ana.id))).toBe(0);
-    expect(await db.select().from(outbox)).toHaveLength(0);
-  });
-
-  it("queues the same event once, however many times the change is tried", async () => {
-    const ana = await newUser();
-    await endpointOf(ana.id);
-
-    expect(await enqueueEvent(db, completed(ana.id))).toBe(1);
-    expect(await enqueueEvent(db, completed(ana.id))).toBe(0);
-    expect(await enqueueEvent(db, completed(ana.id, "evt-2"))).toBe(1);
-
-    expect(await db.select().from(outbox)).toHaveLength(2);
-  });
-
-  it("can be carried by the statement of a change, so both happen or neither does", async () => {
-    const ana = await newUser();
-    await endpointOf(ana.id);
-
-    // The change here is renaming the person; the event is queued by the same statement.
-    await db.execute(sql`
-      WITH change AS (
-        UPDATE users SET display_name = 'Ana' WHERE id = ${ana.id}::uuid RETURNING id
-      ),
-      queued AS (${enqueueEventInsert(completed(ana.id, "with-change"))})
-      SELECT (SELECT count(*) FROM change) AS changed, (SELECT count(*) FROM queued) AS queued
-    `);
-
-    expect(await db.select().from(outbox)).toHaveLength(1);
-    expect(
-      (await db.select().from(users).where(eq(users.id, ana.id)))[0]
-        ?.displayName,
-    ).toBe("Ana");
-
-    // A statement that fails after both are written leaves neither: the check on the name stops it.
-    const failed = db.execute(sql`
-      WITH change AS (
-        UPDATE users SET username = '' WHERE id = ${ana.id}::uuid RETURNING id
-      ),
-      queued AS (${enqueueEventInsert(completed(ana.id, "never"))})
-      SELECT count(*) FROM change, queued
-    `);
-    await expect(failed).rejects.toBeTruthy();
-    expect(
-      (await db.select().from(outbox)).map((row) => row.idempotencyKey),
-    ).not.toContain(
-      `never:${(await db.select().from(webhookEndpoints))[0]?.id}`,
-    );
   });
 });
 

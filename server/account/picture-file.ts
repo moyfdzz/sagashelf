@@ -37,7 +37,7 @@ export function pictureType(bytes: Uint8Array): PictureType | null {
 export const maxPictureSide = 2048;
 
 /** What the header of a picture says, read without decoding it: the Worker has no time to. */
-export type PictureHeader = {
+type PictureHeader = {
   width: number;
   height: number;
   animated: boolean;

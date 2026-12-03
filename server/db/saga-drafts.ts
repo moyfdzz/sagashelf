@@ -6,10 +6,10 @@ import { mainFormats } from "../providers/wikidata/map";
 import { maxSagaName } from "../sagas/admin-schema";
 
 /** Drafts proposed in one run, so a first run does not bring a flood to review. */
-export const draftsPerRun = 3;
+const draftsPerRun = 3;
 
 /** The most works a draft starts with. An administrator adds or removes from there. */
-export const draftMembersLimit = 60;
+const draftMembersLimit = 60;
 
 // What the name of a saga never keeps and a label of Wikidata may (SAG-200): the zero width space and
 // joiners, the bidirectional embeddings, overrides and isolates, the word joiner and the byte order

@@ -23,7 +23,7 @@ const goodSimilarity = 0.6;
 /** This many good hits from the database answer the search without asking a provider. */
 export const enoughLocalHits = 5;
 
-export type SearchResponse = {
+type SearchResponse = {
   results: SearchResult[];
   /** Providers that did not answer in time or failed. The results are then incomplete. */
   failed: ProviderId[];

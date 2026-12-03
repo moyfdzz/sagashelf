@@ -28,7 +28,7 @@ export function lazyTotalEpisodes(db: ProfileDb, mediaId: string) {
   };
 }
 
-export type UpdateResult =
+type UpdateResult =
   | { outcome: "saved"; next: EntryState }
   | { outcome: "refused"; error: RuleError }
   | { outcome: "missing" }

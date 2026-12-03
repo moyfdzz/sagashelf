@@ -19,7 +19,7 @@ import {
   secondaryLinkClass,
 } from "~/lib/ui";
 
-export type ConfirmAction = "remove" | "remove_review" | "suspend" | "ban";
+type ConfirmAction = "remove" | "remove_review" | "suspend" | "ban";
 
 /** A report as the card draws it. The texts that depend on a reason are made by the page. */
 export type PanelReport = {

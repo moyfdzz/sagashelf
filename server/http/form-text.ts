@@ -12,7 +12,7 @@ export const withNewLines = (text: string) => text.replace(/\r\n?/g, "\n");
  * The most bytes a browser sends for one character of a form: an emoji is four bytes of UTF-8,
  * each written `%XX` in the URL-encoded body (SAG-290). `formBytesFor` builds a limit with it.
  */
-export const encodedBytesPerCharacter = 12;
+const encodedBytesPerCharacter = 12;
 
 /**
  * The byte limit of a form whose long texts add up to `characters` at their longest: every character

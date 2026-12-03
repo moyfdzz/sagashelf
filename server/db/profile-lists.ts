@@ -38,7 +38,7 @@ const inLevels = (allowed: readonly Level[]) =>
     sql`, `,
   );
 
-export type ViewableList = {
+type ViewableList = {
   id: string;
   title: string;
   description: string | null;
@@ -104,7 +104,7 @@ export async function getViewableList(
   return row ? toList(row) : null;
 }
 
-export type ViewableItem = {
+type ViewableItem = {
   mediaId: string;
   type: string;
   title: string;

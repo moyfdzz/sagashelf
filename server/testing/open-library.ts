@@ -28,7 +28,7 @@ export const duneMessiah = {
 };
 
 /** A work with Spanish editions whose title Open Library gives only in English. */
-export const butterflyGarden = {
+const butterflyGarden = {
   author_name: ["Dot Hutchison"],
   edition_count: 11,
   first_publish_year: 2016,
@@ -38,14 +38,14 @@ export const butterflyGarden = {
 };
 
 /** What the search says is the Spanish edition of each work, one per work and sometimes noisy. */
-export const spanishMatches: Record<string, string> = {
+const spanishMatches: Record<string, string> = {
   "/works/OL893414W": "Dune / Duna",
   "/works/OL893461W": "El messies de Dune",
   "/works/OL20036652W": "El Jardín de Las Mariposas",
 };
 
 /** The editions of the butterfly garden work, as recorded (3 of 11 say they are in Spanish). */
-export const butterflyEditions = {
+const butterflyEditions = {
   size: 11,
   entries: [
     {
@@ -79,7 +79,7 @@ export const duneDuplicate = {
   title: "Dune",
 };
 
-export const duneWork = {
+const duneWork = {
   title: "Dune",
   key: "/works/OL893414W",
   type: { key: "/type/work" },

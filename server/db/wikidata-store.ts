@@ -14,7 +14,7 @@ import {
 import type { MediaKind } from "../providers/types";
 
 /** A title of the catalog that has not been looked up in Wikidata, with the ids to look it up by. */
-export type WikidataCandidate = {
+type WikidataCandidate = {
   mediaId: string;
   type: MediaKind;
   sources: { scheme: WikidataScheme; value: string }[];
@@ -85,7 +85,7 @@ export async function findTitlesToLookUp(
   });
 }
 
-export type WikidataSave = {
+type WikidataSave = {
   /** What was found for each title: its item, or null when Wikidata does not know it. */
   titles: { mediaId: string; qid: string | null; tvmazeId?: number | null }[];
   items: readonly WikidataItem[];

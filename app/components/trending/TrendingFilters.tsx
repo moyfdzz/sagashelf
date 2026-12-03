@@ -9,7 +9,7 @@ import { tabClass } from "~/lib/ui";
 const types = ["movie", "series", "anime", "book", "manga"] as const;
 const recent = ["week", "month", "year"] as const;
 
-export type TrendingFiltersProps = {
+type TrendingFiltersProps = {
   type: string;
   period: string;
   /** The closed calendar years that can be asked for, the latest first. */

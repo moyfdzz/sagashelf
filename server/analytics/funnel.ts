@@ -9,7 +9,7 @@ import { recordEvent } from "./record";
  * address of the action, one of a short list, so a route that is renamed makes this fail to compile
  * instead of leaving the numbers under a stale name.
  */
-export type FunnelEvent = {
+type FunnelEvent = {
   kind: Extract<CollectEvent["kind"], "add_to_library" | "follow">;
   path: "/library/add" | "/library/add-external" | "/u/:username";
 };

@@ -5,7 +5,7 @@ import { episodeAiredEvent } from "../webhooks/events";
 import { adultShownSql } from "./titles";
 
 /** How long a notification inside the app is kept (SAG-102), the same as the log of deliveries. */
-export const keepNotificationDays = 30;
+const keepNotificationDays = 30;
 
 /**
  * How old an episode can be and still be announced (SAG-28, ADR-030). An episode whose time passed
@@ -17,7 +17,7 @@ export const announceWindowDays = 3;
 /** Titles a message lists; the rest are counted ("and 4 more"). */
 export const maxTitlesPerMessage = 10;
 
-export type AnnounceSummary = {
+type AnnounceSummary = {
   /** Episodes whose time had come and that were marked as told, whoever follows them. */
   episodes: number;
   /** Messages queued: one per endpoint that has something to hear. */

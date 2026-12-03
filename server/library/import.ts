@@ -112,7 +112,7 @@ async function classify(
   return result;
 }
 
-export type ImportPreview = {
+type ImportPreview = {
   /** Titles from a provider that one person may bring in a day: the pace of the queue. */
   perDay: number;
   /** Titles we hold that the person does not have yet: they will be added. */
@@ -185,7 +185,7 @@ export function entriesToWrite(
   return { rows, duplicates };
 }
 
-export type ImportResult = {
+type ImportResult = {
   added: number;
   replaced: number;
   /** Entries the person already had that were left as they were. */

@@ -5,7 +5,7 @@
  */
 
 export const vitalMetrics = ["LCP", "CLS", "INP"] as const;
-export type VitalMetric = (typeof vitalMetrics)[number];
+type VitalMetric = (typeof vitalMetrics)[number];
 
 /**
  * Up to and including `good` is good, up to and including `poor` needs improvement, and above it is
@@ -26,7 +26,7 @@ export const maxVitalMs = 60_000;
 /** The most a layout shift score can be. A page that moves more than 100 times its size is not real. */
 export const maxCls = 100;
 
-export type VitalRating = "good" | "needs-improvement" | "poor";
+type VitalRating = "good" | "needs-improvement" | "poor";
 
 /** How a value rates for a metric, with the thresholds above. */
 export function rateVital(metric: VitalMetric, value: number): VitalRating {

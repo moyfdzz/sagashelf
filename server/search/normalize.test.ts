@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   localQueryForms,
-  mediaKindsOf,
   normalizeQuery,
   providerQuery,
   fitQuery,
@@ -276,17 +275,6 @@ describe("searchTypeOf", () => {
     for (const bad of ["custom", "", "ANIME", null]) {
       expect(searchTypeOf(bad)).toBeUndefined();
     }
-  });
-
-  it("lists every type when none is chosen", () => {
-    expect(mediaKindsOf(undefined)).toEqual([
-      "anime",
-      "movie",
-      "series",
-      "book",
-      "manga",
-    ]);
-    expect(mediaKindsOf("movie")).toEqual(["movie"]);
   });
 });
 

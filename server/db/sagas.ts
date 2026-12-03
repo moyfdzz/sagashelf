@@ -12,7 +12,7 @@ import type { MediaKind } from "../providers/types";
 import { localQueryForms } from "../search/normalize";
 
 /** What the sync has to do for the curated sagas: the ones to save and the items to describe. */
-export type SagaSyncWork = { changedSlugs: string[]; missingQids: string[] };
+type SagaSyncWork = { changedSlugs: string[]; missingQids: string[] };
 
 /**
  * The curated sagas whose entry changed since they were saved, and the items of their members
@@ -51,7 +51,7 @@ export async function findSagaSyncWork(
   return { changedSlugs: valuesOf("saga"), missingQids: valuesOf("item") };
 }
 
-export type SagaToSave = {
+type SagaToSave = {
   slug: string;
   titles: { es: string; en: string };
   hash: string;
@@ -212,7 +212,7 @@ export type SagaListItem = {
 };
 
 /** The most sagas one list or one sitemap carries. There are about 20; this is a ceiling. */
-export const sagaListLimit = 500;
+const sagaListLimit = 500;
 
 /**
  * The published sagas that have at least one described work (the rule of `getSagaBySlug`, so a card

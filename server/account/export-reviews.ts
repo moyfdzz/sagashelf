@@ -6,7 +6,7 @@ import { reviewsForExport, type ExportedReview } from "../db/reviews";
  * the same shape, so the import reads either file. A review a moderator removed is left out: this
  * file is for moving reviews, and a removed one cannot be imported (the full copy keeps it).
  */
-export type ReviewsFile = {
+type ReviewsFile = {
   schemaVersion: 1;
   kind: "reviews";
   exportedAt: string;

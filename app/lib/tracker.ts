@@ -11,7 +11,7 @@ import { entryStatuses } from "./title-library";
 export const collectUrl = "/api/collect";
 
 /** The shortest time on a page that is worth an event: under a second is a click through. */
-export const minEngagedMs = 1000;
+const minEngagedMs = 1000;
 
 /** The longest the collector takes (four hours), so a tab left open all night is still accepted. */
 export const maxEngagedMs = 14_400_000;
@@ -35,7 +35,7 @@ export type TrackerEvent =
   | { kind: "vitals"; path: string; lcp?: number; cls?: number; inp?: number };
 
 /** The Core Web Vitals the tracker keeps (SAG-254). */
-export type VitalName = "LCP" | "CLS" | "INP";
+type VitalName = "LCP" | "CLS" | "INP";
 
 /**
  * The most a time (LCP, INP) and a layout shift score can be. A copy of the limits of the collector
@@ -47,7 +47,7 @@ export const maxVitalMs = 60_000;
 export const maxCls = 100;
 
 /** What the browser says about the wish not to be measured: Do Not Track and Global Privacy Control. */
-export type PrivacySignals = {
+type PrivacySignals = {
   doNotTrack?: string | null;
   globalPrivacyControl?: boolean;
 };
@@ -153,7 +153,7 @@ export function searchTypeOf(search: string): string {
   return searchTypes.includes(type) ? type : "all";
 }
 
-export type TrackerDeps = {
+type TrackerDeps = {
   /** Sends one event, and never throws: the answer of a beacon is not read. */
   send(event: TrackerEvent): void;
   /** Milliseconds, only to measure how long a page was visible. */
@@ -162,7 +162,7 @@ export type TrackerDeps = {
   origin: string;
 };
 
-export type Visit = {
+type Visit = {
   /** The page, from `pageOf`. */
   page: string;
   search: string;

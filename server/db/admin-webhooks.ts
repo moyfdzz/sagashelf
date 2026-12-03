@@ -26,7 +26,7 @@ import {
 /** The windows the page offers, in days. None is longer than the log of deliveries. */
 export const webhookDays = [7, 30] as const;
 export type WebhookDays = (typeof webhookDays)[number];
-export const defaultWebhookDays: WebhookDays = 30;
+const defaultWebhookDays: WebhookDays = 30;
 
 /**
  * The window asked in the address. Only the numbers the page offers are accepted: anything else,
@@ -38,7 +38,7 @@ export function parseWebhookDays(raw: string | null): WebhookDays {
 }
 
 /** How an attempt to deliver ended, by the status the endpoint answered with. */
-export const attemptResults = [
+const attemptResults = [
   "ok",
   "client_error",
   "server_error",
@@ -48,7 +48,7 @@ export const attemptResults = [
 export type AttemptResult = (typeof attemptResults)[number];
 
 /** Where an event to deliver stands. */
-export const eventStatuses = ["pending", "delivered", "failed"] as const;
+const eventStatuses = ["pending", "delivered", "failed"] as const;
 export type EventStatus = (typeof eventStatuses)[number];
 
 export type WebhookDay = { day: string; attempts: number; failed: number };

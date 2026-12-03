@@ -14,8 +14,7 @@ export type SqlExecutor = {
  * deleted), so it was recorded and changed nothing. `rejected`: the account was refused and a
  * follow-up was queued in the outbox. `ignored`: nothing to do for this kind of event.
  */
-export type SyncResult =
-  "applied" | "duplicate" | "stale" | "rejected" | "ignored";
+type SyncResult = "applied" | "duplicate" | "stale" | "rejected" | "ignored";
 
 // One statement per event. A statement is atomic, so the "seen" mark and the change land
 // together or not at all, which is the idempotency this endpoint promises. Neon's HTTP driver

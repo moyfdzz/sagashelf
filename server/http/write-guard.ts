@@ -1,5 +1,5 @@
 /** Why a request to write something is refused before anything else is looked at. */
-export type UnsafeWrite = "too_large" | "foreign_origin";
+type UnsafeWrite = "too_large" | "foreign_origin";
 
 /**
  * The first two things every write is asked, written once (SAG-128, ADR-033): whether the body is

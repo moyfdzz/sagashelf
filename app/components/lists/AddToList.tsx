@@ -4,7 +4,7 @@ import { useFetcher } from "react-router";
 import { StatusRegion } from "~/components/StatusRegion";
 import { inputClass, linkClass, primaryButtonClass } from "~/lib/ui";
 
-export type TitleListChoice = { id: string; title: string; has: boolean };
+type TitleListChoice = { id: string; title: string; has: boolean };
 
 type Answer =
   { ok: true; result: "added" | "already" } | { ok: false; error: string };

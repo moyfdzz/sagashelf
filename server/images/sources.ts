@@ -1,6 +1,6 @@
 import type { ProviderId } from "../providers/types";
 
-export type ImageSource = {
+type ImageSource = {
   host: string;
   /** The widths the proxy serves. Anything else is refused, so a caller cannot ask for more. */
   sizes: readonly string[];
@@ -38,7 +38,7 @@ const coverFile = `${uuid}[.](?:jpg|jpeg|png|webp|gif)`;
  * so the proxy cannot be pointed at another server (no SSRF). A provider is added here when
  * its adapter is added, after reading its image terms (ADR-005, ADR-017).
  */
-export const imageSources = {
+const imageSources = {
   tmdb: {
     host: "image.tmdb.org",
     sizes: ["w92", "w185", "w342", "w500", "w780"],
@@ -106,9 +106,9 @@ export const imageSources = {
   },
 } as const satisfies Partial<Record<ProviderId, ImageSource>>;
 
-export type ImageProvider = keyof typeof imageSources;
+type ImageProvider = keyof typeof imageSources;
 
-export function isImageProvider(value: string): value is ImageProvider {
+function isImageProvider(value: string): value is ImageProvider {
   return Object.hasOwn(imageSources, value);
 }
 

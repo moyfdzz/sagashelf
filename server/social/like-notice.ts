@@ -12,7 +12,7 @@ import type { Locale } from "../providers/types";
 export const likeReceivedType = "like.received";
 
 /** The kinds of event a like notice speaks of; `restarted` is a `started` event with `rewatch`. */
-export const likedKinds = [
+const likedKinds = [
   "started",
   "restarted",
   "progressed",
@@ -22,7 +22,7 @@ export const likedKinds = [
   "reviewed",
 ] as const;
 
-export type LikedKind = (typeof likedKinds)[number];
+type LikedKind = (typeof likedKinds)[number];
 
 /** What the inbox read about the event of a like notice, next to the row (`listNotifications`). */
 export type LikeFacts = {
@@ -37,7 +37,7 @@ export type LikeFacts = {
   username: string | null;
 };
 
-export type LikeNotice = {
+type LikeNotice = {
   kind: LikedKind;
   title: string;
   /** Null when nobody may be named: the notice then gives the count alone. */

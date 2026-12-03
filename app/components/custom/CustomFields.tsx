@@ -12,7 +12,7 @@ export type CustomValues = {
   suggest: boolean;
 };
 
-export type CustomLimits = {
+type CustomLimits = {
   kinds: readonly Kind[];
   maxTitle: number;
   minYear: number;

@@ -133,7 +133,7 @@ export async function judgeReviews(
  * `imported`: the reviews written. `too_soon`: the person imported reviews in the last day, so
  * nothing was written.
  */
-export type ImportReviewsResult =
+type ImportReviewsResult =
   | { status: "imported"; imported: number; judged: JudgedReview[] }
   | { status: "too_soon" };
 

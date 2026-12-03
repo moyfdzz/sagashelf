@@ -9,7 +9,7 @@ import { adultShownSql, localizedTitleSql, sharedTitleSql } from "./titles";
  * ADR-075), and a file holds 50,000 addresses at most (sitemaps.org): 20,000 titles keep it at
  * 40,000, and each `url` with its three alternates far under the 50 MB a file may weigh.
  */
-export const sitemapTitlesPerFile = 20_000;
+const sitemapTitlesPerFile = 20_000;
 
 export type SitemapTitle = {
   id: string;

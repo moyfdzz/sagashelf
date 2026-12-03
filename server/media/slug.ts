@@ -1,7 +1,7 @@
 import { inLanguage } from "../locale-path";
 import type { Locale, MediaKind } from "../providers/types";
 
-export const mediaKinds = [
+const mediaKinds = [
   "anime",
   "movie",
   "series",

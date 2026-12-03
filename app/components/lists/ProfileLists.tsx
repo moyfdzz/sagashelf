@@ -3,7 +3,7 @@ import { Link } from "react-router";
 
 import { linkClass } from "~/lib/ui";
 
-export type ProfileListSummary = {
+type ProfileListSummary = {
   id: string;
   title: string;
   description: string | null;

@@ -22,14 +22,14 @@ export type QueueSkipReason =
   | "failed";
 
 /** A title that waits for its turn, with the entry to write once it is saved. */
-export type PendingRow = { position: number; title: string; entry: unknown };
-export type SkippedRow = {
+type PendingRow = { position: number; title: string; entry: unknown };
+type SkippedRow = {
   position: number;
   title: string;
   reason: QueueSkipReason;
 };
 
-export type NewImportJob = {
+type NewImportJob = {
   replace: boolean;
   keepVisibility: boolean;
   locale: "es" | "en";
@@ -41,18 +41,18 @@ export type NewImportJob = {
 };
 
 /** Rows a run takes, and the people they may belong to: the bound of the subrequests (ADR-047). */
-export const rowsPerRun = 5;
-export const rowsPerPersonPerRun = 3;
-export const peoplePerRun = 2;
+const rowsPerRun = 5;
+const rowsPerPersonPerRun = 3;
+const peoplePerRun = 2;
 /**
  * A movie or a series to look for by name and year costs up to `matchCallsMax` requests before the
  * 6 of saving it, so it takes 3 of the `rowsPerRun` places: 14 requests fit in 3 places of 6
  * (SAG-243). A book (`bookMatchCallsMax` and 3 to save it) or a manga (`mangaMatchCallsMax` and 1)
  * fits in one place of 6, so it takes one, like a title with an id (SAG-297).
  */
-export const matchRowWeight = 3;
+const matchRowWeight = 3;
 /** Times a provider may not answer for a title before it is listed as failed. */
-export const maxAttempts = 3;
+const maxAttempts = 3;
 
 /**
  * Creates the job and its rows in one statement, so a file is queued whole or not at all. The rows
@@ -186,7 +186,7 @@ export async function claimImportRows(db: SqlExecutor): Promise<ClaimedRow[]> {
 }
 
 /** What a run did with the titles it took, written back in one statement. */
-export type RunOutcome = {
+type RunOutcome = {
   /** Written to the library: the row goes, the counters of the job grow. */
   done: readonly string[];
   /** Left out for good, with the reason. */
@@ -336,7 +336,7 @@ export async function pruneImportJobs(db: SqlExecutor): Promise<number> {
   return Number(rows[0]?.deleted ?? 0);
 }
 
-export type ImportProgress = {
+type ImportProgress = {
   createdAt: Date;
   total: number;
   added: number;

@@ -23,7 +23,7 @@ import { matchProviderOf, type MediaProvider } from "../providers/types";
 
 type Db = ProfileDb & SqlExecutor;
 
-export type ImportBatchSummary = {
+type ImportBatchSummary = {
   taken: number;
   added: number;
   replaced: number;

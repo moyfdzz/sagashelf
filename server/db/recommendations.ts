@@ -18,7 +18,7 @@ import { adultShownSql, localizedTitleSql, sharedTitleSql } from "./titles";
  */
 
 /** How many titles of the genres are offered. */
-export const genreLimit = 20;
+const genreLimit = 20;
 
 /** A title of the catalog that fits the genres a person likes. */
 export type GenreRecommendation = {
@@ -30,7 +30,7 @@ export type GenreRecommendation = {
   because: Genre[];
 };
 
-export type GenreRecommendations = {
+type GenreRecommendations = {
   /** How many genres the person likes. With none, there is nothing to recommend by. */
   likedGenres: number;
   items: GenreRecommendation[];

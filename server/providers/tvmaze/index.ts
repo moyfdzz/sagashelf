@@ -15,7 +15,7 @@ export type TvmazeClient = {
   ): Promise<TvmazeShow | null>;
 };
 
-export function createTvmazeClient(http: HttpClient): TvmazeClient {
+function createTvmazeClient(http: HttpClient): TvmazeClient {
   return {
     async getShow(id, { signal } = {}) {
       // The id goes into the address, so it is checked to be a plain number first.

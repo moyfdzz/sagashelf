@@ -4,7 +4,7 @@ import type { DiscordMessage } from "./message";
 import { providerUserAgent } from "../providers/http";
 
 /** How long one call may take. A webhook answers in well under a second when it is healthy. */
-export const sendTimeoutMs = 5_000;
+const sendTimeoutMs = 5_000;
 
 export type SendResult = AttemptResult & {
   /** How long the call took, for the log. */

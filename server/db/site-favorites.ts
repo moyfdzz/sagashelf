@@ -30,14 +30,14 @@ export const listSize = 10;
  * mean of its type and period, and with many it is its own mean. With the minimum of three people
  * a title of three tens does not beat a title of thirty nines.
  */
-export const bayesianWeight = 5;
+const bayesianWeight = 5;
 
 /** Which window of time is asked, as `from` (included) to `to` (not included), `YYYY-MM-DD`, UTC. */
 export type Period = { from: string; to: string };
 
-export type PeriodKind = "week" | "month" | "year";
+type PeriodKind = "week" | "month" | "year";
 
-export const periodKinds: readonly PeriodKind[] = ["week", "month", "year"];
+const periodKinds: readonly PeriodKind[] = ["week", "month", "year"];
 
 export const isPeriodKind = (value: unknown): value is PeriodKind =>
   typeof value === "string" &&

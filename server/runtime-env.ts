@@ -83,7 +83,7 @@ export function runInBackground(work: Promise<unknown>): void {
 }
 
 /** The only way app code reads environment variables. */
-export function getEnv(): AppEnv {
+function getEnv(): AppEnv {
   return parseEnv(env as unknown as Record<string, unknown>);
 }
 

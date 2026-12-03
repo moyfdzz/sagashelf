@@ -12,7 +12,7 @@ export const googleBooksBase = "https://www.googleapis.com/books/v1/volumes";
 export const fakeGoogleBooksKey = "test-google-books-key";
 
 /** Dune, with both of its ISBNs, the second written as Google sends an ISBN-10. */
-export const duneVolume = {
+const duneVolume = {
   id: "B1hSG45JCX4C",
   volumeInfo: {
     title: "Dune",
@@ -33,7 +33,7 @@ export const duneVolume = {
 };
 
 /** A book Open Library does not hold, with an ISBN and no cover. */
-export const rareVolume = {
+const rareVolume = {
   id: "rArE_book-01",
   volumeInfo: {
     title: "Un libro raro",
@@ -44,7 +44,7 @@ export const rareVolume = {
 };
 
 /** A volume with no ISBN: only an identifier of a library. */
-export const noIsbnVolume = {
+const noIsbnVolume = {
   id: "NoIsbn_00001",
   volumeInfo: {
     title: "Apuntes sin ISBN",

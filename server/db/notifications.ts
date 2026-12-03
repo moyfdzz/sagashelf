@@ -26,7 +26,7 @@ export const pageSize = 50;
  */
 export const unreadCap = 99;
 
-export type NotificationView = {
+type NotificationView = {
   id: string;
   type: string;
   payload: Record<string, unknown>;

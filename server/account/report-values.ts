@@ -2,7 +2,7 @@ import { formBytesFor } from "../http/form-text";
 
 /** What can be reported from a profile (ADR-038): the picture of a person, or the person. */
 export const profileReportKinds = ["picture", "user"] as const;
-export type ProfileReportKind = (typeof profileReportKinds)[number];
+type ProfileReportKind = (typeof profileReportKinds)[number];
 
 /** Everything that can be reported: a review too, from its own page (SAG-22, ADR-057). */
 export const reportKinds = [...profileReportKinds, "review"] as const;
@@ -59,7 +59,7 @@ export const reasonsOf = (kind: ReportKind): readonly ReportReason[] => {
   }
 };
 
-export const isReportKind = (value: unknown): value is ReportKind =>
+const isReportKind = (value: unknown): value is ReportKind =>
   reportKinds.includes(value as ReportKind);
 
 export const isProfileReportKind = (

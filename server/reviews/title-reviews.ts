@@ -12,7 +12,7 @@ import { splitExcerpt } from "./rules";
  */
 
 /** The most pages the address may ask for: a stale or made-up number shows the last one we allow. */
-export const maxReviewPage = 100;
+const maxReviewPage = 100;
 
 const queryOf = z.object({
   order: z.enum(["relevant", "recent"]).catch("relevant"),
@@ -20,7 +20,7 @@ const queryOf = z.object({
 });
 
 /** The order and the page of the reviews, from `?reviews=` and `?reviewsPage=`. */
-export function reviewQueryOf(params: URLSearchParams) {
+function reviewQueryOf(params: URLSearchParams) {
   return queryOf.parse({
     order: params.get("reviews") ?? undefined,
     page: params.get("reviewsPage") ?? undefined,

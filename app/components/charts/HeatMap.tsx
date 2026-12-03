@@ -1,6 +1,6 @@
 import { heatLevel } from "~/lib/chart-scale";
 
-export type HeatRow = {
+type HeatRow = {
   /** The year, or whatever each row is. */
   label: string;
   cells: readonly { value: number; title: string }[];

@@ -5,7 +5,7 @@ import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { useFormatters } from "~/lib/format";
 import { dangerButtonClass, linkClass, secondaryButtonClass } from "~/lib/ui";
 
-export type PanelMessage = {
+type PanelMessage = {
   id: string;
   kind: "feedback" | "problem" | "help";
   body: string;

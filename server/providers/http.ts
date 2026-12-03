@@ -9,7 +9,7 @@ import { recordProviderCall, type ProviderCall } from "./call-log";
  * call was not even sent. The message never carries a URL, a header or a response body, so a
  * key cannot end up in a log through it.
  */
-export type ProviderErrorKind =
+type ProviderErrorKind =
   | "timeout"
   | "network"
   | "http"
@@ -33,7 +33,7 @@ export class ProviderError extends Error {
 export const providerUserAgent =
   "SagaShelf/1.0 (+https://sagashelf.app; contact@sagashelf.app)";
 
-export type HttpClientOptions = {
+type HttpClientOptions = {
   /** Used in errors and logs, for example `tmdb`. */
   provider: string;
   /** Sent with every request. */
@@ -82,7 +82,7 @@ export type HttpClient = {
 };
 
 /** No JSON answer of a provider is this big; a bigger one is refused, not read (SAG-185). */
-export const defaultMaxBodyBytes = 5_000_000;
+const defaultMaxBodyBytes = 5_000_000;
 
 const defaultSleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));

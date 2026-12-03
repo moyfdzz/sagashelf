@@ -35,7 +35,7 @@ export function fractionOf(progress: SagaProgress | undefined): number {
   return Math.min(1, progress.progress / progress.total);
 }
 
-export type SagaTotals = {
+type SagaTotals = {
   /** The works of the saga that our catalog holds. */
   inCatalog: number;
   /** The ones the person has finished. */
@@ -65,7 +65,7 @@ export function sagaTotals(
   };
 }
 
-export type StartHint =
+type StartHint =
   /** The person has nothing in the saga: begin at the first work of the order. */
   | { kind: "start"; member: SagaMember }
   /** The person has started: the first work of the order they have not finished. */
@@ -92,7 +92,7 @@ export function startHint(
 }
 
 /** The formats a saga page lists, in the order it lists them. */
-export const sagaFormats = [
+const sagaFormats = [
   "anime",
   "movie",
   "series",
@@ -101,12 +101,12 @@ export const sagaFormats = [
   "game",
   "other",
 ] as const;
-export type SagaFormat = (typeof sagaFormats)[number];
+type SagaFormat = (typeof sagaFormats)[number];
 
 /** The statuses of the library, which the saga page names with the texts of the library. */
-export type EntryStatus = (typeof libraryStatus.enumValues)[number];
+type EntryStatus = (typeof libraryStatus.enumValues)[number];
 
-export type SagaItem = {
+type SagaItem = {
   qid: string;
   label: string;
   year: number | null;
@@ -115,7 +115,7 @@ export type SagaItem = {
   entry: { status: EntryStatus; percent: number } | null;
 };
 
-export type SagaGroup = { format: SagaFormat; items: SagaItem[] };
+type SagaGroup = { format: SagaFormat; items: SagaItem[] };
 
 /** The name of a member in the language of the visitor, from our catalog when we hold it. */
 export function memberLabel(member: SagaMember, locale: Locale): string | null {

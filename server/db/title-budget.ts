@@ -2,7 +2,6 @@ import type { SqlExecutor } from "./clerk-sync";
 import {
   claimDailyUnit,
   refundDailyUnits,
-  type DailyClaim,
   type DailyColumns,
 } from "./daily-counter";
 
@@ -12,8 +11,6 @@ import {
  * Workers binding; this one is counted by person only, so a new address gives no new budget.
  */
 export const titleFetchesPerDay = 300;
-
-export type TitleClaim = DailyClaim;
 
 const columns: DailyColumns = {
   day: "title_fetches_day",

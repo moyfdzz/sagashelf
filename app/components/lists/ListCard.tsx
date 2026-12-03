@@ -4,7 +4,7 @@ import { Link } from "react-router";
 
 import { dangerIconButtonClass, iconButtonClass, linkClass } from "~/lib/ui";
 
-export type ListSummary = {
+type ListSummary = {
   id: string;
   title: string;
   description: string | null;

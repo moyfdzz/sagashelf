@@ -8,10 +8,10 @@ import { parseExternalId, type OpenLibrarySearchDoc } from "./map";
  * on 40 names typed as a person would: every work picked this way was the book meant, and the
  * closest real tie ("El señor de los anillos": the trilogy against its first volume) is far below.
  */
-export const editionsLead = 5;
+const editionsLead = 5;
 
 /** A book of another tracker: its name and its author or its year (at least one of them). */
-export type BookWanted = {
+type BookWanted = {
   title: string;
   author: string | null;
   year: number | null;

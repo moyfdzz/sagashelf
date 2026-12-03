@@ -34,8 +34,7 @@ export const contactFormSchema = z.strictObject({
 });
 
 /** Why a form was refused, as the page says it: the text, the address, or anything else. */
-export type ContactFormError =
-  "body_invalid" | "email_invalid" | "invalid_request";
+type ContactFormError = "body_invalid" | "email_invalid" | "invalid_request";
 
 export function contactFormError(error: z.ZodError): ContactFormError {
   const fields = new Set(error.issues.map((issue) => issue.path[0]));

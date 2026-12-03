@@ -13,7 +13,7 @@ import type { Locale } from "../providers/types";
  */
 
 /** What pinning, unpinning or moving a favorite did. */
-export type PinOutcome =
+type PinOutcome =
   /** Done, or nothing to do (already pinned, already at that end). */
   | "saved"
   /** The person has no such favorite (or no such pinned favorite, to unpin or move). */
@@ -189,7 +189,7 @@ export async function hasPinnedFavorites(
  * adult titles off (SAG-70): it still takes its place, so it is listed, but nothing of the title
  * leaves the database.
  */
-export type PinnedFavorite =
+type PinnedFavorite =
   | {
       mediaId: string;
       hidden: false;

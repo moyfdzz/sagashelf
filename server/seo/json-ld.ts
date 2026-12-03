@@ -13,7 +13,7 @@ export function websiteJsonLd(name: string): Record<string, unknown> {
   };
 }
 
-export type SagaJsonLdInput = {
+type SagaJsonLdInput = {
   name: string;
   description: string;
   /** Absolute addresses. */

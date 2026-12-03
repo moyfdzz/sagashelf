@@ -7,7 +7,7 @@ export const entryStatuses = [
 ] as const;
 export type EntryStatus = (typeof entryStatuses)[number];
 
-export const isEntryStatus = (value: unknown): value is EntryStatus =>
+const isEntryStatus = (value: unknown): value is EntryStatus =>
   (entryStatuses as readonly unknown[]).includes(value);
 
 /** What the title page knows about the entry of the person. `status` is null when there is none. */

@@ -179,10 +179,10 @@ export async function addEntry(
  * `saved`: the entry was written. `missing`: this person has no such entry. `conflict`: the entry
  * changed after it was read, so nothing was written and the caller must read it again.
  */
-export type SaveResult = "saved" | "missing" | "conflict";
+type SaveResult = "saved" | "missing" | "conflict";
 
 /** `rewatchEntry` adds `refused`: the entry is not completed, or its history is full. */
-export type RewatchResult = SaveResult | "refused";
+type RewatchResult = SaveResult | "refused";
 
 /** The entry of this person for this title. */
 const ownedBy = (userId: string, mediaId: string) =>
@@ -192,7 +192,7 @@ const ownedBy = (userId: string, mediaId: string) =>
  * The entry as the caller read it: its state and its `version`. A write takes the whole of it, not
  * only the version, because the activity of the change (SAG-44) is worked out from what it was.
  */
-export type ReadEntry = EntryState & { version: string };
+type ReadEntry = EntryState & { version: string };
 
 /**
  * Writes the entry of this person for this title, only if it still has the `version` it had when
@@ -341,7 +341,7 @@ export async function removeEntry(
   return Number(rows[0]?.removed) > 0;
 }
 
-export type LibraryRow = {
+type LibraryRow = {
   mediaId: string;
   title: string;
   type: string;

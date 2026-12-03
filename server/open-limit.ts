@@ -15,7 +15,7 @@ function secondsToUtcMidnight(now: Date): number {
 }
 
 /** Why a call to a provider may not go on: a burst (try in a minute), the day, or a gone account. */
-export type OpenSpend =
+type OpenSpend =
   { status: "ok" } | { status: "burst" | "daily" | "gone"; response: Response };
 
 /**

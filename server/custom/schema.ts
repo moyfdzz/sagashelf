@@ -26,9 +26,6 @@ export const customKinds = [
 ] as const;
 export type CustomKind = (typeof customKinds)[number];
 
-export const isCustomKind = (value: string): value is CustomKind =>
-  (customKinds as readonly string[]).includes(value);
-
 /**
  * What the number of parts counts for each kind: episodes are rows of `media_parts`, so the "+1"
  * and the end of the title work as for a catalog series; pages and chapters are the total of the
@@ -117,8 +114,8 @@ export const asCustomNotice = (value: string | null): CustomNotice | null =>
   customNotices.find((notice) => notice === value) ?? null;
 
 /** What the queue of suggested titles may say (`?notice=` and `?error=`). */
-export const customDecisionNotices = ["approved", "rejected"] as const;
-export const customDecisionErrors = ["changed", "invalid_request"] as const;
+const customDecisionNotices = ["approved", "rejected"] as const;
+const customDecisionErrors = ["changed", "invalid_request"] as const;
 
 export const asCustomDecisionNotice = (value: string | null) =>
   customDecisionNotices.find((notice) => notice === value) ?? null;

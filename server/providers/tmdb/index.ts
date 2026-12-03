@@ -55,7 +55,7 @@ function url(path: string, params: Record<string, string>): string {
  * TMDB files under Animation and that were made in Japan). Non-commercial use only; the logo and
  * the notice below must be shown on the credits page (SAG-31). Terms read 2026-10-25.
  */
-export function createTmdbProvider(http: HttpClient): MediaProvider {
+function createTmdbProvider(http: HttpClient): MediaProvider {
   async function searchKind(
     kind: TmdbKind,
     query: string,

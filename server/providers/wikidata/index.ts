@@ -34,7 +34,7 @@ export type WikidataClient = {
   ): Promise<WikidataItem[]>;
 };
 
-export function createWikidataClient(http: HttpClient): WikidataClient {
+function createWikidataClient(http: HttpClient): WikidataClient {
   const ask = (query: string, signal?: AbortSignal) =>
     http.getJson<SparqlResult>(
       `${endpoint}?${new URLSearchParams({ query, format: "json" })}`,

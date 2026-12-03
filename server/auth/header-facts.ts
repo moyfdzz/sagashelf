@@ -4,7 +4,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import { findHeaderFacts } from "../db/header-facts";
 import { getClerkKeys, getDb } from "../runtime-env";
 
-export type HeaderState = {
+type HeaderState = {
   isAdmin: boolean;
   username: string | null;
   avatarUrl: string | null;

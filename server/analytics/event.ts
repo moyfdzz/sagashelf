@@ -85,8 +85,7 @@ export type CollectEvent = z.infer<typeof collectEventSchema>;
 /** The biggest body the collector reads. An event is a few hundred bytes. */
 export const maxCollectBytes = 2048;
 
-export type ReferrerClass =
-  "direct" | "search" | "social" | "internal" | "other";
+type ReferrerClass = "direct" | "search" | "social" | "internal" | "other";
 
 const searchEngines = [
   "google",
