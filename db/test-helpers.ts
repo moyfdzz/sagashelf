@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import { getEntry, rewatchEntry, saveEntry } from "../server/db/library";
@@ -6,6 +7,25 @@ import * as schema from "../server/db/schema";
 import type { EntryState } from "../server/library/rules";
 
 const { mediaItems, users } = schema;
+
+/**
+ * Waits until some session is blocked by the connection whose backend id is `blocker`: a race test
+ * starts the call under test, waits here, and only then lets the other connection commit, so the
+ * two really interleave. Only that connection counts, never another test's lock.
+ */
+export async function waitUntilBlockedBy(
+  db: NodePgDatabase<typeof schema>,
+  blocker: number,
+): Promise<void> {
+  for (let tries = 0; tries <= 300; tries += 1) {
+    const { rows } = await db.execute(
+      sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE ${blocker}::int = ANY (pg_blocking_pids(pid))`,
+    );
+    if (Number(rows[0]?.waiting) > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error("Nothing ever waited for the other connection");
+}
 
 /** Postgres error codes: 23505 unique, 23503 foreign key, 23514 check. */
 export async function failsWith(statement: PromiseLike<unknown>) {

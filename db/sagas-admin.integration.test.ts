@@ -24,7 +24,7 @@ import { saveWikidata } from "../server/db/wikidata-store";
 import type { NormalizedMedia } from "../server/providers/types";
 import type { WikidataItem } from "../server/providers/wikidata/map";
 import { createTestDb } from "./test-database";
-import { factories, failsWith } from "./test-helpers";
+import { factories, failsWith, waitUntilBlockedBy } from "./test-helpers";
 
 const { db, pool } = createTestDb();
 const { newUser } = factories(db);
@@ -205,6 +205,10 @@ describe("publishing, renaming and the screen taking over", () => {
     const other = await pool.connect();
     try {
       await other.query("BEGIN");
+      const { rows } = await other.query<{ pid: number }>(
+        "SELECT pg_backend_pid() AS pid",
+      );
+      const otherPid = Number(rows[0]?.pid);
       await other.query(
         `UPDATE sagas SET title = 'Middle', titles = '{"es": "Intermedio", "en": "Middle"}'::jsonb WHERE id = $1`,
         [id],
@@ -217,15 +221,7 @@ describe("publishing, renaming and the screen taking over", () => {
         admin.id,
       );
       // Wait until this rename is really waiting for the other one's lock.
-      for (let tries = 0; ; tries += 1) {
-        const { rows } = await db.execute(
-          sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()`,
-        );
-        if (Number(rows[0]?.waiting) > 0) break;
-        if (tries > 200)
-          throw new Error("The rename never waited for the lock");
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
+      await waitUntilBlockedBy(db, otherPid);
       await other.query("COMMIT");
 
       expect(await renamed).toBe(true);

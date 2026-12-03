@@ -251,15 +251,53 @@ export async function renameSaga(
   return Number(rows[0]?.changed) > 0;
 }
 
-/** Adds a work at the end of the story. `found` says the saga exists, `added` that the work was new. */
-export async function addSagaMember(
+// The place of a work in a saga is unique (migration 0051, SAG-202). An add or a move reads the
+// places as they were when its statement started; when another change of the same saga committed
+// while it waited, it can write a place already taken, and the rule undoes it whole at its end,
+// its audit row included. It is then tried once more, now after that change; a second clash is
+// thrown like any other error. Each try is its own statement: inside a transaction the first clash
+// would abort the transaction and the second try could not run, so these are never called in one.
+const placeTaken = (error: unknown): boolean => {
+  // Drizzle wraps the driver error and keeps it in `cause`.
+  const cause = (error as { cause?: unknown }).cause ?? error;
+  const { code, constraint } = cause as { code?: string; constraint?: string };
+  return (
+    code === "23505" &&
+    constraint === "saga_wikidata_members_saga_position_unique"
+  );
+};
+
+async function onceMoreIfPlaceTaken<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    if (!placeTaken(error)) throw error;
+    return write();
+  }
+}
+
+/**
+ * Adds a work at the end of the story. `found` says the saga exists, `added` that the work was new.
+ * The saga's row is locked first, as the sync of the curated file does, so the two never wait for
+ * each other in opposite orders.
+ */
+export function addSagaMember(
+  db: SqlExecutor,
+  id: string,
+  qid: string,
+  actorId: string,
+): Promise<{ found: boolean; added: boolean }> {
+  return onceMoreIfPlaceTaken(() => addSagaMemberOnce(db, id, qid, actorId));
+}
+
+async function addSagaMemberOnce(
   db: SqlExecutor,
   id: string,
   qid: string,
   actorId: string,
 ): Promise<{ found: boolean; added: boolean }> {
   const { rows } = await db.execute(sql`
-    WITH target AS (SELECT id FROM sagas WHERE id = ${id}::uuid),
+    WITH target AS (SELECT id FROM sagas WHERE id = ${id}::uuid FOR UPDATE),
     added AS (
       INSERT INTO saga_wikidata_members (saga_id, qid, position)
       SELECT t.id, ${qid},
@@ -318,10 +356,25 @@ export async function removeSagaMember(
 }
 
 /**
- * Moves a work one place up or down by swapping its position with its neighbour's. False when
- * there is nothing to swap with (it is already first or last, or the saga does not have it).
+ * Moves a work one place up or down. The works of the saga are numbered again from 0 in the order
+ * they show (place, then the Wikidata code) with the two neighbours swapped, so two works that
+ * shared a place before end in different places (SAG-202). Only the rows whose place changes are
+ * written. False when nothing moved: it is already first or last, or the saga does not have it.
+ * The saga's row is locked first, as an add and the sync of the curated file do.
  */
-export async function moveSagaMember(
+export function moveSagaMember(
+  db: SqlExecutor,
+  id: string,
+  qid: string,
+  direction: "up" | "down",
+  actorId: string,
+): Promise<boolean> {
+  return onceMoreIfPlaceTaken(() =>
+    moveSagaMemberOnce(db, id, qid, direction, actorId),
+  );
+}
+
+async function moveSagaMemberOnce(
   db: SqlExecutor,
   id: string,
   qid: string,
@@ -329,26 +382,29 @@ export async function moveSagaMember(
   actorId: string,
 ): Promise<boolean> {
   const { rows } = await db.execute(sql`
-    WITH ordered AS (
-      SELECT qid, position,
-             lag(qid) OVER w AS prev_qid, lead(qid) OVER w AS next_qid
+    WITH locked AS (SELECT id FROM sagas WHERE id = ${id}::uuid FOR UPDATE),
+    ordered AS (
+      SELECT qid, (row_number() OVER (ORDER BY position, qid) - 1)::int AS place
       FROM saga_wikidata_members
-      WHERE saga_id = ${id}::uuid
-      WINDOW w AS (ORDER BY position, qid)
+      WHERE saga_id IN (SELECT id FROM locked)
     ),
-    me AS (SELECT * FROM ordered WHERE qid = ${qid}),
+    me AS (SELECT place FROM ordered WHERE qid = ${qid}),
     other AS (
-      SELECT o.qid, o.position FROM ordered o JOIN me
-        ON o.qid = (CASE WHEN ${direction}::text = 'up' THEN me.prev_qid ELSE me.next_qid END)
+      SELECT o.qid, o.place FROM ordered o JOIN me
+        ON o.place = me.place + (CASE WHEN ${direction}::text = 'up' THEN -1 ELSE 1 END)
+    ),
+    wanted AS (
+      SELECT o.qid,
+             CASE WHEN o.qid = ${qid} THEN (SELECT place FROM other)
+                  WHEN o.qid = (SELECT qid FROM other) THEN (SELECT place FROM me)
+                  ELSE o.place END AS place
+      FROM ordered o
+      WHERE EXISTS (SELECT 1 FROM other)
     ),
     moved AS (
-      UPDATE saga_wikidata_members m
-      SET position = CASE WHEN m.qid = ${qid} THEN (SELECT position FROM other)
-                          ELSE (SELECT position FROM me) END,
-          updated_at = now()
-      WHERE m.saga_id = ${id}::uuid
-        AND m.qid IN (${qid}, (SELECT qid FROM other))
-        AND EXISTS (SELECT 1 FROM other)
+      UPDATE saga_wikidata_members m SET position = w.place, updated_at = now()
+      FROM wanted w
+      WHERE m.saga_id = ${id}::uuid AND m.qid = w.qid AND m.position <> w.place
       RETURNING 1
     ),
     touched AS (

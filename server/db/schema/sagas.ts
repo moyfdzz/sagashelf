@@ -86,6 +86,8 @@ export const sagaWikidataMembers = pgTable(
       .notNull()
       .references(() => sagas.id, { onDelete: "cascade" }),
     qid: text("qid").notNull(),
+    // Unique per saga through `saga_wikidata_members_saga_position_unique` (migration 0051, SAG-202),
+    // a constraint checked at the end of each statement so a move can swap two places.
     position: integer("position").notNull(),
     ...timestamps,
   },
