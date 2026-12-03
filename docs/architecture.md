@@ -129,8 +129,7 @@ erDiagram
   MEDIA_ITEMS ||--o{ LIBRARY_ENTRIES : "is tracked in"
   MEDIA_ITEMS ||--o{ MEDIA_EXTERNAL_IDS : "is known by"
   MEDIA_ITEMS ||--o{ MEDIA_PARTS : "has episodes or volumes"
-  SAGAS ||--o{ SAGA_MEMBERS : groups
-  MEDIA_ITEMS ||--o{ SAGA_MEMBERS : "belongs to"
+  SAGAS ||--o{ SAGA_WIKIDATA_MEMBERS : "groups, by Wikidata item"
   USERS ||--o{ FOLLOWS : "follows or is followed"
   USERS ||--o{ LISTS : owns
   LISTS ||--o{ LIST_ITEMS : contains
@@ -172,7 +171,7 @@ erDiagram
   }
 ```
 
-All 20 tables of SAG-9 exist: users, the catalog, sagas, the library, lists and custom titles, social, moderation, and the outbox and webhook tables. The four analytics tables of SAG-24 and SAG-254 (`analytics_events`, `analytics_salts`, `analytics_daily` and `analytics_vitals_daily`, [ADR-050](adr/050-analytics-collector.md)) came later. Only the main tables and relations are drawn; the full list and the rules their constraints enforce are in [ADR-002](adr/002-data-postgres-neon-drizzle.md).
+All 20 tables of SAG-9 exist but `saga_members`, dropped unused in SAG-195 (the works of a saga are `saga_wikidata_members`, ADR-026): users, the catalog, sagas, the library, lists and custom titles, social, moderation, and the outbox and webhook tables. The four analytics tables of SAG-24 and SAG-254 (`analytics_events`, `analytics_salts`, `analytics_daily` and `analytics_vitals_daily`, [ADR-050](adr/050-analytics-collector.md)) came later. Only the main tables and relations are drawn; the full list and the rules their constraints enforce are in [ADR-002](adr/002-data-postgres-neon-drizzle.md).
 
 ## 6. From a change to production
 

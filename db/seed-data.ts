@@ -18,7 +18,6 @@ const {
   mediaParts,
   outbox,
   reports,
-  sagaMembers,
   sagas,
   users,
 } = schema;
@@ -172,34 +171,9 @@ export async function insertSyntheticData(
     { mediaId: aotManga.id, kind: "volume", number: 2 },
   ]);
 
-  const [duneSaga, aotSaga] = await db
-    .insert(sagas)
-    .values([
-      { slug: "dune", title: "Dune" },
-      { slug: "attack-on-titan", title: "Attack on Titan" },
-    ])
-    .returning();
-  await db.insert(sagaMembers).values([
-    { sagaId: duneSaga.id, mediaId: dune.id, role: "original", position: 0 },
-    {
-      sagaId: duneSaga.id,
-      mediaId: dune2021.id,
-      role: "adaptation",
-      position: 1,
-    },
-    { sagaId: duneSaga.id, mediaId: duneTwo.id, role: "sequel", position: 2 },
-    {
-      sagaId: aotSaga.id,
-      mediaId: aotManga.id,
-      role: "original",
-      position: 0,
-    },
-    {
-      sagaId: aotSaga.id,
-      mediaId: aotAnime.id,
-      role: "adaptation",
-      position: 1,
-    },
+  await db.insert(sagas).values([
+    { slug: "dune", title: "Dune" },
+    { slug: "attack-on-titan", title: "Attack on Titan" },
   ]);
 
   await db.insert(libraryEntries).values([

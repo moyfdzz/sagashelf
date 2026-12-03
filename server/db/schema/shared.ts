@@ -73,15 +73,6 @@ export const partKind = pgEnum("part_kind", [
   "chapter",
 ]);
 
-export const sagaRole = pgEnum("saga_role", [
-  "original",
-  "adaptation",
-  "sequel",
-  "prequel",
-  "spin_off",
-  "other",
-]);
-
 export const libraryStatus = pgEnum("library_status", [
   "planned",
   "in_progress",

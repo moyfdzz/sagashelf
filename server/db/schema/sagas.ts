@@ -12,8 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { maxSagaName } from "../../sagas/admin-schema";
-import { mediaItems } from "./media";
-import { type LocalizedText, primaryId, sagaRole, timestamps } from "./shared";
+import { type LocalizedText, primaryId, timestamps } from "./shared";
 
 const longestName = sql.raw(String(maxSagaName));
 
@@ -57,27 +56,6 @@ export const sagas = pgTable(
       "sagas_title_length_check",
       sql`char_length(${t.title}) <= ${longestName} and coalesce(char_length(${t.titles}->>'es'), 0) <= ${longestName} and coalesce(char_length(${t.titles}->>'en'), 0) <= ${longestName}`,
     ),
-  ],
-);
-
-export const sagaMembers = pgTable(
-  "saga_members",
-  {
-    sagaId: uuid("saga_id")
-      .notNull()
-      .references(() => sagas.id, { onDelete: "cascade" }),
-    mediaId: uuid("media_id")
-      .notNull()
-      .references(() => mediaItems.id, { onDelete: "cascade" }),
-    role: sagaRole("role").notNull().default("other"),
-    // Reading or watching order inside the saga.
-    position: integer("position").notNull().default(0),
-    ...timestamps,
-  },
-  (t) => [
-    // A title appears once in a saga.
-    primaryKey({ columns: [t.sagaId, t.mediaId] }),
-    index("saga_members_media_idx").on(t.mediaId),
   ],
 );
 

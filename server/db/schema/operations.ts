@@ -82,9 +82,6 @@ export const webhookEndpoints = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     enabled: boolean("enabled").notNull().default(true),
-    // The signing secret of a generic endpoint, encrypted with a key kept as a Workers secret.
-    // Never stored in plain text (SAG-27).
-    secretEncrypted: text("secret_encrypted"),
     failureCount: integer("failure_count").notNull().default(0),
     disabledAt: timestamp("disabled_at", { withTimezone: true }),
     // Why the delivery job turned the endpoint off (SAG-27), so the settings page can say it.
