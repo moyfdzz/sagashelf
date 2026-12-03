@@ -46,6 +46,23 @@ export function backoffMs(
 /** Why an endpoint was turned off. Each one has its text in app/locales, under the notifications page. */
 export type DisableReason = "unauthorized" | "not_found" | "too_many_failures";
 
+/**
+ * The one reason that can pass: several failures in a row, such as an outage of Discord (SAG-105).
+ * One that Discord says is gone, or whose token it refuses, would fail again, and so would one off
+ * with no reason. `reenableEndpoint` turns an endpoint on only for this one.
+ */
+export const reasonThatCanPass = "too_many_failures" satisfies DisableReason;
+
+/**
+ * Whether a webhook can send again: it is on, or off for the reason that can pass. The settings page
+ * offers the box of alerts and the button to turn it on only then (SAG-111).
+ */
+export const canWorkAgain = (endpoint: {
+  enabled: boolean;
+  disabledReason: string | null;
+}): boolean =>
+  endpoint.enabled || endpoint.disabledReason === reasonThatCanPass;
+
 /** What one try gave back. The body and the address never go in here: only what the decision needs. */
 export type AttemptResult = {
   /** The HTTP status, or null when there was no answer. */
