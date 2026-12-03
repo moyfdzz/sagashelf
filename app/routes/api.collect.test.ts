@@ -130,7 +130,10 @@ describe("POST /api/collect", () => {
       path: "/",
       referrer: `https://x.test/${"a".repeat(3000)}`,
     });
-    await expect(send(big)).rejects.toMatchObject({ init: { status: 413 } });
+    const response = await send(big);
+    // The same empty 413 as a body that says its size (SAG-176).
+    expect(response.status).toBe(413);
+    expect(await response.text()).toBe("");
     expect(mocks.recordEvent).not.toHaveBeenCalled();
   });
 

@@ -12,7 +12,7 @@ import { largeIconButtonClass, linkClass } from "~/lib/ui";
 import { getInstance, getLocale } from "~/middleware/i18next";
 import { requireUser } from "~server/auth/require";
 import { listPinnedFavorites } from "~server/db/favorite-places";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 import { runFavoriteOrderAction } from "~server/library/favorite-order";
@@ -88,11 +88,9 @@ export async function action(args: Route.ActionArgs) {
   );
   if (limited) return limited;
 
-  const notice = await runFavoriteOrderAction(
-    await getDb(),
-    user.id,
-    await readForm(request, maxFormBytes),
-  );
+  const fields = await readFormWithin(request, maxFormBytes);
+  if (!fields) return data(null, { status: 413, headers: privateHeaders });
+  const notice = await runFavoriteOrderAction(await getDb(), user.id, fields);
   if (!notice) return data(null, { status: 400, headers: privateHeaders });
   return redirect(`${page}?notice=${notice}`, {
     status: 303,

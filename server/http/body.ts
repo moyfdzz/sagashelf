@@ -1,18 +1,19 @@
 import { refusal } from "./cache";
 
+const tooBig = () => refusal({ error: "payload_too_large" }, 413);
+
 /**
  * Reads the body of a request, and stops reading once it passes `maxBytes`. The `Content-Length`
  * header is checked first, but a client can leave it out (a chunked body) or lie, so the bytes
- * that actually arrive are counted too. Throws a 413 when the body is too big.
+ * that actually arrive are counted too. Gives null when the body is too big, so a route answers it
+ * as it answers a `Content-Length` over the limit (SAG-176).
  */
-export async function readBody(
+export async function readBodyWithin(
   request: Request,
   maxBytes: number,
-): Promise<Uint8Array<ArrayBuffer>> {
-  const tooBig = () => refusal({ error: "payload_too_large" }, 413);
-
+): Promise<Uint8Array<ArrayBuffer> | null> {
   if (Number(request.headers.get("Content-Length") ?? 0) > maxBytes) {
-    throw tooBig();
+    return null;
   }
   if (!request.body) return new Uint8Array();
 
@@ -26,7 +27,7 @@ export async function readBody(
     if (size > maxBytes) {
       // Stop the upload instead of reading the rest of it.
       await reader.cancel().catch(() => undefined);
-      throw tooBig();
+      return null;
     }
     chunks.push(value);
   }
@@ -40,6 +41,16 @@ export async function readBody(
   return body;
 }
 
+/** The same, for a route with no answer of its own to a body too big: a 413 is thrown. */
+export async function readBody(
+  request: Request,
+  maxBytes: number,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const body = await readBodyWithin(request, maxBytes);
+  if (!body) throw tooBig();
+  return body;
+}
+
 /** The text of a body, with the same limit. */
 export async function readText(
   request: Request,
@@ -49,14 +60,16 @@ export async function readText(
 }
 
 /**
- * The fields of a submitted form, with the same limit. A body that is not a form (or is broken)
- * is a 400, so the caller only ever sees fields.
+ * The fields of a submitted form, with the same limit, or null when the body is too big: the route
+ * answers that as it answers a `Content-Length` over the limit, with its own error (SAG-176). A
+ * body that is not a form (or is broken) is a 400, so the caller only ever sees fields.
  */
-export async function readForm(
+export async function readFormWithin(
   request: Request,
   maxBytes: number,
-): Promise<Record<string, FormDataEntryValue>> {
-  const body = await readBody(request, maxBytes);
+): Promise<Record<string, FormDataEntryValue> | null> {
+  const body = await readBodyWithin(request, maxBytes);
+  if (!body) return null;
   try {
     const form = await new Response(body, {
       headers: { "Content-Type": request.headers.get("Content-Type") ?? "" },
@@ -65,6 +78,16 @@ export async function readForm(
   } catch {
     throw refusal({ error: "invalid_request" }, 400);
   }
+}
+
+/** The same, for a route with no answer of its own to a body too big: a 413 is thrown. */
+export async function readForm(
+  request: Request,
+  maxBytes: number,
+): Promise<Record<string, FormDataEntryValue>> {
+  const form = await readFormWithin(request, maxBytes);
+  if (!form) throw tooBig();
+  return form;
 }
 
 /**

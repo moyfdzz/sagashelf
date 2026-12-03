@@ -18,7 +18,7 @@ import {
   unmuteUser,
 } from "~server/db/blocks-mutes";
 import { type Person } from "~server/db/person";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { rateLimit } from "~server/rate-limit";
 import { getClerkKeys, getDb, getWriteLimiter } from "~server/runtime-env";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
@@ -96,7 +96,9 @@ export async function action(args: Route.ActionArgs) {
   );
   if (limited) return limited;
 
-  const parsed = formSchema.safeParse(await readForm(request, maxFormBytes));
+  const fields = await readFormWithin(request, maxFormBytes);
+  if (!fields) return fail(413);
+  const parsed = formSchema.safeParse(fields);
   if (!parsed.success) return fail(400);
   const db = await getDb();
 

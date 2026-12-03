@@ -15,7 +15,7 @@ import { getInstance, getLocale } from "~/middleware/i18next";
 import { requireUser } from "~server/auth/require";
 import { listItemsOf } from "~server/db/list-items";
 import { getOwnList } from "~server/db/lists";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 import { asListId, runListAction } from "~server/lists/actions";
@@ -110,7 +110,8 @@ export async function action(args: Route.ActionArgs) {
   const id = asListId(params.id);
   if (!id) return fail(404);
 
-  const form = await readForm(request, maxListsFormBytes);
+  const form = await readFormWithin(request, maxListsFormBytes);
+  if (!form) return fail(413);
   const db = await getDb();
 
   // The forms of the titles of the list carry no text of the list, so a refusal gives no values.

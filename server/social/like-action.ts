@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { requireUser } from "../auth/require";
 import { setLike } from "../db/feed";
-import { readForm } from "../http/body";
+import { readFormWithin } from "../http/body";
 import { privateHeaders } from "../http/cache";
 import { checkWrite } from "../http/write-guard";
 import { rateLimit } from "../rate-limit";
@@ -50,7 +50,9 @@ export async function likeAction(
   // The page says why the like did not stay, so the refusal is an answer like the others.
   if (limited) return fail("rate_limited", 429);
 
-  const parsed = likeSchema.safeParse(await readForm(request, maxFormBytes));
+  const fields = await readFormWithin(request, maxFormBytes);
+  if (!fields) return fail("invalid_request", 413);
+  const parsed = likeSchema.safeParse(fields);
   if (!parsed.success) return fail("invalid_request", 400);
 
   const liked = parsed.data.liked === "true";

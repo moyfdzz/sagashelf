@@ -20,7 +20,7 @@ import {
 } from "~server/account/contact-values";
 import { getOptionalUser } from "~server/auth/require";
 import { createContactMessage } from "~server/db/contact-messages";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { typedText } from "~server/http/form-text";
 import { checkWrite } from "~server/http/write-guard";
@@ -67,7 +67,13 @@ export async function action(args: Route.ActionArgs) {
   );
   if (limited) return limited;
 
-  const raw = await readForm(request, maxContactFormBytes);
+  const raw = await readFormWithin(request, maxContactFormBytes);
+  if (!raw) {
+    return data(
+      { error: "invalid_request" as const },
+      { status: 413, headers: privateHeaders },
+    );
+  }
   if (String(raw[contactTrapField] ?? "") !== "") {
     return redirect(`${back}?sent=1`, 303);
   }

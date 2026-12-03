@@ -43,7 +43,7 @@ import { getSocialCounts } from "~server/db/people-lists";
 import { findProfile } from "~server/db/profile-lookup";
 import { listViewableLists } from "~server/db/profile-lists";
 import { findMyReports } from "~server/db/reports";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { posterCard } from "~server/media/poster-card";
 import { rateLimit } from "~server/rate-limit";
 import { getDb, getWriteLimiter } from "~server/runtime-env";
@@ -274,8 +274,8 @@ export async function action(args: Route.ActionArgs) {
     `social:${user.id}`,
   );
   if (limited) return refuse("rate_limited");
-
-  const parsed = formSchema.safeParse(await readForm(request, maxFormBytes));
+  const fields = await readFormWithin(request, maxFormBytes); // Too big: null, same notice.
+  const parsed = formSchema.safeParse(fields);
   if (!parsed.success) return refuse("invalid_request");
   const db = await getDb();
 

@@ -39,7 +39,7 @@ import {
   getModerationKeys,
   getWriteLimiter,
 } from "~server/runtime-env";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 
@@ -156,7 +156,9 @@ export async function action(args: Route.ActionArgs) {
   );
   if (limited) return limited;
 
-  const form = await readForm(request, maxFormBytes);
+  const form = await readFormWithin(request, maxFormBytes);
+  if (!form)
+    return data({ ok: false as const, errors: notTheForm }, { status: 413 });
   // The zone the person already has is not checked or written again: a name the runtime stopped
   // knowing must not block a change of the bio (SAG-214).
   if (form.timeZone === (user.timeZone ?? "")) delete form.timeZone;

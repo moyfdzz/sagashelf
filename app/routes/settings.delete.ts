@@ -14,7 +14,7 @@ import { eraseAccount } from "~server/db/erase-user";
 import { getProfile } from "~server/db/profile";
 import { rateLimit } from "~server/rate-limit";
 import { getClerkKeys, getDb, getWriteLimiter } from "~server/runtime-env";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { privateHeaders, refusal } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 
@@ -69,9 +69,9 @@ export async function action(args: Route.ActionArgs) {
   );
   if (limited) return limited;
 
-  const parsed = deleteAccountSchema.safeParse(
-    await readForm(request, maxFormBytes),
-  );
+  const fields = await readFormWithin(request, maxFormBytes);
+  if (!fields) return fail("invalid_request", 413);
+  const parsed = deleteAccountSchema.safeParse(fields);
   const db = await getDb();
   const profile = await getProfile(db, user.id);
   if (!profile) throw refusal({ error: "forbidden" }, 403);

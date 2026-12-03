@@ -14,7 +14,7 @@ import type { MediaKind } from "~server/providers/types";
 import { ProviderError } from "~server/providers/http";
 import { refundOpenUnits, spendOpenUnit } from "~server/open-limit";
 import { rateLimit } from "~server/rate-limit";
-import { readForm } from "~server/http/body";
+import { readFormWithin } from "~server/http/body";
 import { searchBackPath } from "~server/search/path";
 import { getDb, getMediaProviders, getWriteLimiter } from "~server/runtime-env";
 import { privateHeaders, refusal } from "~server/http/cache";
@@ -65,9 +65,9 @@ export async function action(args: Route.ActionArgs) {
   );
   if (limited) return limited;
 
-  const parsed = externalTitleSchema.safeParse(
-    await readForm(request, maxFormBytes),
-  );
+  const fields = await readFormWithin(request, maxFormBytes);
+  if (!fields) return fail("invalid_request", 413);
+  const parsed = externalTitleSchema.safeParse(fields);
   if (!parsed.success) return fail("invalid_request", 400);
 
   // Without JavaScript a refusal sends the person back to their search, which is not lost.
