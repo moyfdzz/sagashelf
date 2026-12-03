@@ -603,8 +603,18 @@ describe("a draft is never seen by a visitor", () => {
 
 describe("the drafts Wikidata suggests (SAG-92)", () => {
   /** Two titles of the catalog that Wikidata says belong to one franchise, and some of its works. */
-  async function franchise(options: { titles?: number; named?: boolean } = {}) {
-    const { titles = 2, named = true } = options;
+  async function franchise(
+    options: {
+      titles?: number;
+      named?: boolean;
+      labels?: { es?: string; en?: string };
+    } = {},
+  ) {
+    const {
+      titles = 2,
+      named = true,
+      labels = { en: "Café Saga: Début!", es: "Saga del Café" },
+    } = options;
     const ids: string[] = [];
     for (let index = 0; index < titles; index += 1) {
       ids.push(
@@ -656,7 +666,7 @@ describe("the drafts Wikidata suggests (SAG-92)", () => {
               item({
                 qid: "Q500",
                 format: "franchise",
-                labels: { en: "Café Saga: Début!", es: "Saga del Café" },
+                labels,
               }),
             ]
           : []),
@@ -755,6 +765,102 @@ describe("the drafts Wikidata suggests (SAG-92)", () => {
     expect(
       (await db.select().from(sagas)).map((saga) => saga.slug).sort(),
     ).toEqual(["cafe-saga-debut", "cafe-saga-debut-q500"]);
+  });
+
+  it("cuts a long name of the franchise to what the screen accepts, and its address as slugify does (SAG-200)", async () => {
+    // 250 characters each; the cut ends on a space, and the address on a hyphen.
+    await franchise({
+      labels: { en: "Abcd ".repeat(50), es: "Saga ".repeat(50) },
+    });
+
+    expect(await proposeSagaDrafts(db)).toBe(1);
+
+    const name = `${"Abcd ".repeat(15)}Abcd`;
+    expect(await db.select().from(sagas)).toMatchObject([
+      {
+        slug: `${"abcd-".repeat(11)}abcd`,
+        title: name,
+        titles: { en: name, es: `${"Saga ".repeat(15)}Saga` },
+      },
+    ]);
+  });
+
+  it("takes out of the name of a draft what a saga name never keeps (SAG-200)", async () => {
+    const isolate = String.fromCodePoint(0x2067);
+    const popIsolate = String.fromCodePoint(0x2069);
+    const zeroWidthSpace = String.fromCodePoint(0x200b);
+    const joiner = String.fromCodePoint(0x200d);
+    const ideographicSpace = String.fromCodePoint(0x3000);
+    await franchise({
+      labels: {
+        en: `${isolate} Shadow ${isolate}Saga${popIsolate}${zeroWidthSpace}`,
+        es: `Saga${joiner}Sombra${ideographicSpace}`,
+      },
+    });
+
+    await proposeSagaDrafts(db);
+
+    expect(await db.select().from(sagas)).toMatchObject([
+      {
+        slug: "shadow-saga",
+        title: "Shadow Saga",
+        titles: { en: "Shadow Saga", es: "SagaSombra" },
+      },
+    ]);
+  });
+
+  it("gives two drafts of one run whose cut addresses are the same the code of their franchise (SAG-200)", async () => {
+    const start = "Abcd ".repeat(12);
+    await franchise({ labels: { en: `${start}One` } });
+    await saveWikidata(db, {
+      titles: [],
+      items: [
+        item({
+          qid: "Q600",
+          format: "franchise",
+          labels: { en: `${start}Two` },
+        }),
+        ...["Q20", "Q21"].map((qid, index) =>
+          item({
+            qid,
+            format: "anime",
+            year: 2001 + index,
+            labels: { en: qid },
+            franchises: ["Q600"],
+          }),
+        ),
+      ],
+    });
+    const other: string[] = [];
+    for (let index = 0; index < 2; index += 1) {
+      other.push(
+        await saveMedia(db, {
+          type: "anime",
+          title: `Other ${index}`,
+          originalTitle: null,
+          year: 2010,
+          synopsis: {},
+          imageUrl: null,
+          status: "finished",
+          popularity: 1,
+          externalId: { provider: "tmdb", id: `tv/${900 + index}` },
+        }),
+      );
+    }
+    await saveWikidata(db, {
+      titles: other.map((mediaId, index) => ({
+        mediaId,
+        qid: index === 0 ? "Q20" : "Q21",
+      })),
+      items: [],
+    });
+
+    expect(await proposeSagaDrafts(db)).toBe(2);
+
+    const base = `${"abcd-".repeat(11)}abcd`;
+    expect(
+      (await db.select().from(sagas)).map((saga) => saga.slug).sort(),
+    ).toEqual([`${base}-q500`, `${base}-q600`]);
   });
 
   it("makes at most the number asked for in one run, the franchise with most titles first", async () => {

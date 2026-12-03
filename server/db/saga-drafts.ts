@@ -1,7 +1,9 @@
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 
 import type { SqlExecutor } from "./clerk-sync";
+import { maxSlugLength } from "../media/slug";
 import { mainFormats } from "../providers/wikidata/map";
+import { maxSagaName } from "../sagas/admin-schema";
 
 /** Drafts proposed in one run, so a first run does not bring a flood to review. */
 export const draftsPerRun = 3;
@@ -9,13 +11,34 @@ export const draftsPerRun = 3;
 /** The most works a draft starts with. An administrator adds or removes from there. */
 export const draftMembersLimit = 60;
 
+// What the name of a saga never keeps and a label of Wikidata may (SAG-200): the zero width space and
+// joiners, the bidirectional embeddings, overrides and isolates, the word joiner and the byte order
+// mark. `cleanLine` keeps the joiners of an emoji; a draft loses them too, which is rare in the name
+// of a franchise. Built from code points, so no escape can be lost on the way to Postgres.
+const codePoint = (...points: number[]) => String.fromCodePoint(...points);
+const hiddenInName = `[${codePoint(0x200b, 0x200c, 0x200d, 0x2060, 0xfeff)}${codePoint(0x202a)}-${codePoint(0x202e)}${codePoint(0x2066)}-${codePoint(0x2069)}]`;
+
+const trimmed = (text: SQL) =>
+  sql`regexp_replace(${text}, '^[[:space:]]+|[[:space:]]+$', '', 'g')`;
+
+/**
+ * The name of a draft from a label: what a saga name never keeps taken out, cut to what the
+ * curation screen accepts, and trimmed, so an administrator can publish it as it came.
+ */
+const draftName = (label: SQL) =>
+  trimmed(
+    sql`left(${trimmed(sql`regexp_replace(${label}, ${hiddenInName}, '', 'g')`)}, ${maxSagaName})`,
+  );
+
 /**
  * Proposes a draft saga for each media franchise of Wikidata that has at least two titles in our
  * catalog (the titles the Wikidata job matched), when none of its works is in a saga already and
  * no saga came from it before, not even one an administrator deleted (SAG-92, SAG-312, ADR-026). A draft is never visible to a visitor: only an
  * administrator publishes it. It starts with the franchise's main works (the main formats, the
  * oldest first), is named from the franchise's name in Wikidata, and gets an address from its
- * English name (the franchise's code is added when that address is taken). One statement, and no
+ * English name (the franchise's code is added when that address is taken, or two drafts of the run
+ * would share it). The name is cut to what
+ * the curation screen accepts, and the address as `slugify` cuts it (SAG-200). One statement, and no
  * call to Wikidata: it reads what the job already saved. Returns how many drafts were made.
  */
 export async function proposeSagaDrafts(
@@ -37,8 +60,8 @@ export async function proposeSagaDrafts(
     ),
     fresh AS (
       SELECT c.fqid, c.titles,
-             coalesce(fi.labels->>'en', fi.labels->>'es') AS name_en,
-             coalesce(fi.labels->>'es', fi.labels->>'en') AS name_es
+             ${draftName(sql`coalesce(fi.labels->>'en', fi.labels->>'es')`)} AS name_en,
+             ${draftName(sql`coalesce(fi.labels->>'es', fi.labels->>'en')`)} AS name_es
       FROM candidates c
       JOIN wikidata_items fi ON fi.qid = c.fqid
       WHERE coalesce(fi.labels->>'en', fi.labels->>'es') IS NOT NULL
@@ -59,15 +82,22 @@ export async function proposeSagaDrafts(
       ORDER BY c.titles DESC, c.fqid
       LIMIT ${limit}
     ),
-    named AS (
+    based AS (
       SELECT f.*,
-             trim(both '-' from lower(regexp_replace(
-               immutable_unaccent(f.name_en), '[^a-zA-Z0-9]+', '-', 'g'))) AS base
+             rtrim(left(trim(both '-' from lower(regexp_replace(
+               immutable_unaccent(f.name_en), '[^a-zA-Z0-9]+', '-', 'g'))), ${maxSlugLength}), '-') AS base
       FROM fresh f
+    ),
+    -- Two drafts of one run whose names start alike get the same cut address, and this statement
+    -- cannot see the one it inserts: both take the code of their franchise.
+    named AS (
+      SELECT b.*, count(*) OVER (PARTITION BY b.base) AS same_base
+      FROM based b
     ),
     created AS (
       INSERT INTO sagas (slug, title, titles, status, origin, franchise_qid)
-      SELECT CASE WHEN n.base = '' OR EXISTS (SELECT 1 FROM sagas s WHERE s.slug = n.base)
+      SELECT CASE WHEN n.base = '' OR n.same_base > 1
+                    OR EXISTS (SELECT 1 FROM sagas s WHERE s.slug = n.base)
                   THEN coalesce(nullif(n.base, ''), 'saga') || '-' || lower(n.fqid)
                   ELSE n.base END,
              n.name_en,

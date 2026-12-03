@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { cleanLine, countCharacters } from "../http/form-text";
+import { maxSagaName } from "./admin-schema";
 import { curatedSagas } from "./curated";
 
 describe("the curated sagas", () => {
@@ -13,6 +15,16 @@ describe("the curated sagas", () => {
       expect(saga.titles.es.trim()).not.toBe("");
       expect(saga.titles.en.trim()).not.toBe("");
       expect(saga.members.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("keeps each name within what the database and the curation screen take (SAG-200)", () => {
+    // One name over it would make the sync fail on every run: it saves the changed sagas in one go.
+    for (const saga of curatedSagas) {
+      for (const name of [saga.titles.es, saga.titles.en]) {
+        expect(cleanLine(name)).toBe(name);
+        expect(countCharacters(name)).toBeLessThanOrEqual(maxSagaName);
+      }
     }
   });
 

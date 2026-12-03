@@ -341,6 +341,27 @@ describe("the tables refuse bad data", () => {
       ).constraint,
     ).toBe("wikidata_items_labels_check");
   });
+
+  it("a label longer than the mapping cuts it to, in either language (SAG-200)", async () => {
+    const longest = "x".repeat(maxLabelLength);
+    await saveWikidata(db, {
+      titles: [],
+      items: [item({ qid: "Q7", labels: { es: longest, en: longest } })],
+    });
+
+    for (const language of ["es", "en"]) {
+      const labels = JSON.stringify({ [language]: `${longest}y` });
+      expect(
+        (
+          await failsWith(
+            db.execute(
+              sql`INSERT INTO wikidata_items (qid, labels) VALUES ('Q8', ${labels}::jsonb)`,
+            ),
+          )
+        ).constraint,
+      ).toBe("wikidata_items_labels_length_check");
+    }
+  });
 });
 
 describe("getRelatedFormats", () => {
