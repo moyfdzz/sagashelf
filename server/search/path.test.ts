@@ -69,6 +69,14 @@ describe("searchBackPath", () => {
     }
   });
 
+  it("has no link to a search that only grows too long once normalized, as the search refuses it (SAG-189)", () => {
+    const q = encodeURIComponent("ﷺ".repeat(10));
+    expect(searchBackPath(`${origin}/search?q=${q}`, origin)).toBeNull();
+    expect(
+      searchBackPath(`${origin}/search?q=%E2%80%8B%E2%80%8B`, origin),
+    ).toBeNull();
+  });
+
   it("has no link from another site, even one that looks like ours", () => {
     for (const referer of [
       "https://evil.example/search?q=dune",

@@ -173,7 +173,10 @@ export const libraryQuerySchema = z
     type: z.enum(libraryTypes).optional().catch(undefined),
     q: z
       .string()
-      .transform((value) => value.trim().slice(0, searchMaxLength))
+      // Whole characters, never half of an emoji (SAG-189).
+      .transform((value) =>
+        [...value.trim()].slice(0, searchMaxLength).join(""),
+      )
       .transform((value) => (value === "" ? undefined : value))
       .optional()
       .catch(undefined),
