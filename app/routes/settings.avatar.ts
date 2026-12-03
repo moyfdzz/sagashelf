@@ -3,7 +3,10 @@ import { data } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/settings.avatar";
-import { maxPictureBytes, pictureType } from "~server/account/picture-file";
+import {
+  acceptedPictureType,
+  maxPictureBytes,
+} from "~server/account/picture-file";
 import { requireUser } from "~server/auth/require";
 import { cameFrom } from "~server/http/came-from";
 import { applyAvatar, claimAvatarUpload } from "~server/db/avatar";
@@ -99,8 +102,9 @@ export async function action(args: Route.ActionArgs) {
     if (!picture) return fail("invalid_request", 400);
     if (picture.size > maxPictureBytes) return fail("too_large", 413);
     const bytes = new Uint8Array(await picture.arrayBuffer());
-    // The real type, from the bytes. What the browser said about the file is not asked.
-    const type = pictureType(bytes);
+    // The real type, from the bytes, and a still picture of a sane size, from its header (SAG-193).
+    // What the browser said about the file is not asked, and a refusal costs no try of the day.
+    const type = acceptedPictureType(bytes);
     if (!type) return fail("invalid_type", 400);
 
     // With no moderation there are no uploads: a picture is never published unchecked.
