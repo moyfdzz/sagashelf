@@ -432,7 +432,7 @@ function filtersOf(
   return and(...parts) ?? sql`true`;
 }
 
-export type LibrarySection = {
+type LibrarySection = {
   /** The status of the section, or `favorites` (SAG-112). */
   status: LibrarySectionKey;
   /** Every entry of the section that matches, not only the ones of this page. */

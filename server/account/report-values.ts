@@ -5,10 +5,10 @@ export const profileReportKinds = ["picture", "user"] as const;
 type ProfileReportKind = (typeof profileReportKinds)[number];
 
 /** Everything that can be reported: a review too, from its own page (SAG-22, ADR-057). */
-export const reportKinds = [...profileReportKinds, "review"] as const;
+const reportKinds = [...profileReportKinds, "review"] as const;
 export type ReportKind = (typeof reportKinds)[number];
 
-export const pictureReasons = [
+const pictureReasons = [
   "sexual_content",
   "sexual_minors",
   "other_person",
@@ -16,7 +16,7 @@ export const pictureReasons = [
   "other",
 ] as const;
 
-export const userReasons = [
+const userReasons = [
   "spam",
   "harassment",
   "impersonation",
@@ -25,7 +25,7 @@ export const userReasons = [
 ] as const;
 
 /** A review: `spoiler` is a spoiler with no mark, which the author can still fix (ADR-057). */
-export const reviewReasons = [
+const reviewReasons = [
   "spoiler",
   "spam",
   "harassment",

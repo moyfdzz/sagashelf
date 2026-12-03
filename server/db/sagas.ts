@@ -129,7 +129,7 @@ export type SagaMember = {
 };
 
 /** A member of the saga page, with the cover of its title for the share card (SAG-236). */
-export type SagaPageMember = SagaMember & {
+type SagaPageMember = SagaMember & {
   /** The cover as its source gave it; null without a title of ours, a cover, or for an adult one. */
   imageUrl: string | null;
 };

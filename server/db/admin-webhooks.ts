@@ -45,13 +45,13 @@ const attemptResults = [
   "no_response",
   "other",
 ] as const;
-export type AttemptResult = (typeof attemptResults)[number];
+type AttemptResult = (typeof attemptResults)[number];
 
 /** Where an event to deliver stands. */
 const eventStatuses = ["pending", "delivered", "failed"] as const;
-export type EventStatus = (typeof eventStatuses)[number];
+type EventStatus = (typeof eventStatuses)[number];
 
-export type WebhookDay = { day: string; attempts: number; failed: number };
+type WebhookDay = { day: string; attempts: number; failed: number };
 
 export type AdminWebhooks = {
   days: WebhookDays;

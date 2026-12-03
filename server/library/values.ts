@@ -44,12 +44,7 @@ export function progressUnitsFor(type: string): readonly ProgressUnit[] {
 export const pinnedFavoritesLimit = 12;
 
 /** The words `?notice=` may carry back to that page after a form. */
-export const favoriteOrderNotices = [
-  "moved",
-  "unpinned",
-  "gone",
-  "conflict",
-] as const;
+const favoriteOrderNotices = ["moved", "unpinned", "gone", "conflict"] as const;
 export type FavoriteOrderNotice = (typeof favoriteOrderNotices)[number];
 
 export const asFavoriteOrderNotice = (

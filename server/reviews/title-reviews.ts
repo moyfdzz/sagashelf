@@ -52,8 +52,7 @@ export type ReviewItem = {
  * `edit` (they have a review, which stays even if the title went back to planned), or `removed`
  * (a moderator removed theirs: it can be seen and deleted, not edited, ADR-057).
  */
-export type ReviewWrite =
-  "sign_in" | "start_first" | "write" | "edit" | "removed";
+type ReviewWrite = "sign_in" | "start_first" | "write" | "edit" | "removed";
 
 export type TitleReviews = {
   order: "relevant" | "recent";

@@ -52,7 +52,7 @@ export type RejectReason =
   | "invalid_email";
 
 /** The part of a Clerk user that the local `users` row mirrors. Never the role. */
-export type MirrorUser = {
+type MirrorUser = {
   clerkId: string;
   username: string;
   displayName: string | null;

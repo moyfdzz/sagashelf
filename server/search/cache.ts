@@ -7,13 +7,13 @@ export const cacheTtlSeconds = 24 * 60 * 60;
 export const negativeCacheTtlSeconds = 60 * 60;
 
 /** What the cache keeps: the answer of the providers to one query. */
-export type CachedAnswer = { results: SearchResult[] };
+type CachedAnswer = { results: SearchResult[] };
 
 /**
  * What one answer depends on. `adult` is whether the person who searched turned adult material on
  * (SAG-70): the providers are asked for more titles then, so the two answers are kept apart.
  */
-export type CacheKey = {
+type CacheKey = {
   query: string;
   type: SearchType | undefined;
   locale: Locale;

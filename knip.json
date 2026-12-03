@@ -1,0 +1,16 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "db/**/*.integration.test.ts",
+    "app/testing/e2e-harness.tsx",
+    "scripts/build-icons.mjs"
+  ],
+  "project": [
+    "app/**/*.{ts,tsx,css}",
+    "server/**/*.ts",
+    "workers/**/*.ts",
+    "db/**/*.ts",
+    "scripts/**",
+    "e2e/**/*.ts"
+  ]
+}

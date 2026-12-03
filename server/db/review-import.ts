@@ -28,7 +28,7 @@ export type ReviewRow = {
 };
 
 /** What the database says of one review: it may go in, or why not. */
-export type ReviewVerdict =
+type ReviewVerdict =
   | "ok"
   | "not_found"
   | "not_started"

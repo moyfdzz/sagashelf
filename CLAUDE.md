@@ -17,6 +17,7 @@ TypeScript (strict), React Router v8 (framework mode, SSR) on Cloudflare Workers
 | `npm run lint`                       | ESLint                                                                                                                    |
 | `npm run format`                     | Prettier (write); `format:check` only checks                                                                              |
 | `npm run typecheck`                  | `wrangler types`, route typegen, the file list of `tsconfig.node.json` and `tsc -b`                                       |
+| `npm run knip`                       | Unused files, exports and dependencies (knip, ADR-077); a finding fails `check`                                           |
 | `npm run test`                       | Vitest unit tests                                                                                                         |
 | `npm run test:coverage`              | Vitest with coverage; `server/` must stay at 80% or more                                                                  |
 | `npm run test:a11y`                  | axe, no sideways scroll and controls of 40 px on the HTML of the render tests, at 320 px (`npm run build` first; ~2 min)  |
@@ -30,7 +31,7 @@ TypeScript (strict), React Router v8 (framework mode, SSR) on Cloudflare Workers
 | `npm run test:integration`           | Constraint tests on a real Postgres (starts Docker and `db:up` when needed); refuses any database not local and `*_test`  |
 | `npm run check:full`                 | `check` plus the integration tests                                                                                        |
 | `npm run check:budgets`              | Size budgets of the build (`performance-budgets.json`): gzipped JS per page and CSS; run after a build                    |
-| `npm run check`                      | lint, format check, typecheck, test with coverage, build and budgets in order (pre-commit)                                |
+| `npm run check`                      | lint, format check, typecheck, knip, test with coverage, build and budgets in order (pre-commit)                          |
 
 ## Folder map
 

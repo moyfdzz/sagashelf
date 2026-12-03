@@ -40,7 +40,7 @@ type TitleRef = {
 };
 
 /** What one genre of our list adds up to in the library of a person (SAG-86). */
-export type GenreStat = {
+type GenreStat = {
   genre: Genre;
   /** Entries of the genre that are not planned. A title with several genres is in each one. */
   titles: number;

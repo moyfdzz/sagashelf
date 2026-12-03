@@ -12,7 +12,7 @@ import {
 } from "../../http/form-text";
 
 /** The next episode of a show, as it is kept. */
-export type TvmazeNextEpisode = {
+type TvmazeNextEpisode = {
   /** `YYYY-MM-DD`, in the time of the network that shows it. */
   airDate: string;
   /** The exact moment, when TVmaze says it. */

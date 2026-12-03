@@ -7,7 +7,7 @@ import type { Locale, MediaStatus, NormalizedMedia } from "../types";
 type LangMap = Record<string, string>;
 
 /** One related record of a manga, with the fields we ask for through `includes[]`. */
-export type MangadexRelationship = {
+type MangadexRelationship = {
   id: string;
   type: string;
   attributes?: { name?: string; fileName?: string };
