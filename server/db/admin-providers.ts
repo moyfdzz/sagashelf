@@ -31,7 +31,7 @@ import { addDays, readDay, toCount, utcDay } from "./stats-window";
  *   compare with, so the page shows the requests of the busiest day instead.
  */
 
-export type ProviderStat = {
+type ProviderStat = {
   provider: string;
   calls: number;
   /** Calls that did not get a good answer (see above). */
@@ -46,7 +46,7 @@ export type ProviderStat = {
   outcomes: Record<ProviderOutcome, number>;
 };
 
-export type ProviderDay = { day: string; calls: number; failed: number };
+type ProviderDay = { day: string; calls: number; failed: number };
 
 export type AdminProviders = {
   days: TrafficDays;

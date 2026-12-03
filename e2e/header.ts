@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 /** Where the header stops being a menu (`xl` in Tailwind), in pixels. */
-export const wideScreen = 1280;
+const wideScreen = 1280;
 
 /** Whether the links of the header are behind the "Menu" button at this window's width. */
 export function hasMenu(page: Page) {

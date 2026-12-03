@@ -23,7 +23,7 @@ import {
 /** How many days the chart of new people shows. */
 export const signupDays = 30;
 
-export type DailySignups = { day: string; count: number };
+type DailySignups = { day: string; count: number };
 
 export type AdminOverview = {
   totalUsers: number;

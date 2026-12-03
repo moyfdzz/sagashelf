@@ -37,7 +37,7 @@ The three profile levels and their names (Público, Privado (solo amistades), Pr
 
 ## Checks before each commit
 
-- `npm run check` (lint, format check, typecheck, tests with coverage, build, budgets). A hook of `.claude/settings.json` formats each file that Write or Edit touches; a file changed by a script or a shell command still needs `npx prettier --write`. The check **stops at the first failing test and then does not build**, so a `test:a11y` after a failed check uses the old build.
+- `npm run check` (lint, format check, typecheck, knip, tests with coverage, build, budgets). knip (ADR-077) fails on an export only its own file uses, a file nothing reaches or an unused dependency: remove the `export` or the code it names; a use it cannot see (a file loaded by its path, a script run by hand) is a real `entry` in `knip.json`, never a way to silence it. A hook of `.claude/settings.json` formats each file that Write or Edit touches; a file changed by a script or a shell command still needs `npx prettier --write`. The check **stops at the first failing test and then does not build**, so a `test:a11y` after a failed check uses the old build.
 - `npm run typecheck` also rewrites the `include` list of `tsconfig.node.json` from the imports of `db/` and `e2e/` (`scripts/sync-tsconfig-node.mjs`): commit that change with the code. In CI it only checks and names the missing file.
 - Database changes: also `npm run test:integration`. It starts Docker Desktop and the local Postgres of the main checkout when they are off (`scripts/integration-db.mjs`), and a second run started while one is going is refused (an advisory lock).
 - UI or routes: `npm run test:e2e:local` (the suite like CI, `.claude/rules/e2e.md`); add `--a11y` for a new page.

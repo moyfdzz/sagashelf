@@ -133,7 +133,7 @@ export const matchEntrySchema = importEntrySchema
 export type MatchEntry = z.output<typeof matchEntrySchema>;
 
 /** Why an entry is left out of an import. Each code has its text under library.import.reasons. */
-export type SkipReason =
+type SkipReason =
   | "invalid"
   | "no_source"
   | "duplicate"

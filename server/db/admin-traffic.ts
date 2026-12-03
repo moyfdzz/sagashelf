@@ -39,9 +39,9 @@ export function parseTrafficDays(raw: string | null): TrafficDays {
   return trafficDays.find((days) => days === Number(raw)) ?? defaultTrafficDays;
 }
 
-export type TrafficRow = { value: string; events: number; visitors: number };
+type TrafficRow = { value: string; events: number; visitors: number };
 
-export type TrafficDay = { day: string; pageviews: number; visits: number };
+type TrafficDay = { day: string; pageviews: number; visits: number };
 
 export type AdminTraffic = {
   days: TrafficDays;

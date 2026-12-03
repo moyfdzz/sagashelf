@@ -4,7 +4,7 @@ description: Run every pre-commit check and report the result
 
 Run the checks from the repo root, in this order, and stop at the first failure:
 
-1. `npm run check` (lint, format check, typecheck, unit tests with coverage, build and size budgets). It stops at the first failing test and then does not build.
+1. `npm run check` (lint, format check, typecheck, knip, unit tests with coverage, build and size budgets). It stops at the first failing test and then does not build.
 2. If the branch changes `server/db`, `db/` or `drizzle/`: `npm run test:integration` (Docker must be on; never two runs at once).
 3. If the branch changes UI or routes: `npm run test:e2e:local -- --a11y` (the e2e suite like CI, then axe on its build).
 

@@ -15,7 +15,7 @@ import { sharedTitleSql } from "./titles";
  * rollup never holds today. Searches that found nothing are not here: nothing records them yet.
  */
 
-export type ContentSearch = { type: string; searches: number };
+type ContentSearch = { type: string; searches: number };
 
 export type AdminContent = {
   days: TrafficDays;

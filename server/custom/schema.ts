@@ -107,7 +107,7 @@ export const customActionSchema = z.discriminatedUnion("intent", [
 ]);
 
 /** What the page of the owner's custom titles may say just happened (`?notice=`). */
-export const customNotices = ["created", "saved", "deleted"] as const;
+const customNotices = ["created", "saved", "deleted"] as const;
 export type CustomNotice = (typeof customNotices)[number];
 
 export const asCustomNotice = (value: string | null): CustomNotice | null =>

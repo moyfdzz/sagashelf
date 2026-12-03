@@ -17,7 +17,7 @@ paths:
 ## What the CI e2e can and cannot see
 
 - **It has no database and no session.** A page whose loader reads the database is covered by integration, loader and render tests, measured at 320 px from static HTML, and checked by `npm run test:a11y` (SAG-249: it saves the HTML of every render test drawn with `renderToString` and runs axe on it with the CSS of the build; not hydrated, always Spanish. Since SAG-213 a page that scrolls sideways at 320 px fails too, and since SAG-222 a control under 40 px). Run `npm run build` first; it is not part of `npm run check`. CI draws it with Linux fonts, which are wider: before pushing a layout change, run it once with `body, body *` forced to Verdana in the script's HTML (it found two rows that did not fit, which Segoe UI hid).
-- The signed-in components (`ConfirmDialog`, `NotesPreview`, `AccountMenu`, `SearchBox`) are tested alone in `e2e/components.spec.ts`: `app/testing/e2e-harness.tsx` mounts one, `e2e/harness/mount.ts` bundles it once per worker. A new one goes in `harnessNames` (`app/testing/harness-names.ts`) and in `Page` of the harness.
+- The signed-in components (`ConfirmDialog`, `NotesPreview`, `AccountMenu`, `SearchBox`) are tested alone in `e2e/components.spec.ts`: `app/testing/e2e-harness.tsx` mounts one, `e2e/harness/mount.ts` bundles it once per worker. A new one goes in the `HarnessName` union (`app/testing/harness-names.ts`) and in `Page` of the harness.
 - Lighthouse measures only pages with no database: home, privacy, community, credits (not `/contact`, `noindex` on purpose, and not a 404).
 
 ## Traps

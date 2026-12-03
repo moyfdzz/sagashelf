@@ -12,7 +12,7 @@ import { bodyProblem, normalizeReviewBody, type BodyProblem } from "./rules";
  */
 
 /** Why a review of the file is left out. Each code has its text under settings.importReviews.reasons. */
-export type ReviewSkipReason =
+type ReviewSkipReason =
   | "invalid"
   | "no_source"
   | "duplicate"

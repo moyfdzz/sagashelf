@@ -12,7 +12,7 @@ type MediaEpisode = {
   airDate: string | null;
 };
 
-export type MediaSeason = {
+type MediaSeason = {
   number: number;
   title: string | null;
   airDate: string | null;

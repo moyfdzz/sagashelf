@@ -57,14 +57,14 @@ type TmdbTranslation = {
   } | null;
 };
 
-export type TmdbSeason = {
+type TmdbSeason = {
   /** Read with `partNumber`: nothing checks it before the mapper. */
   season_number?: number | null;
   name?: string | null;
   air_date?: string | null;
 };
 
-export type TmdbEpisode = {
+type TmdbEpisode = {
   episode_number?: number | null;
   name?: string | null;
   air_date?: string | null;

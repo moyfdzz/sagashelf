@@ -27,10 +27,10 @@ export const worldwideSize = 20;
 const logos: Partial<Record<ProviderId, string>> = { tmdb: "/tmdb-logo.svg" };
 
 /** Who the list comes from, with what the source requires us to show next to it. */
-export type WorldwideSource = Attribution & { logo: string };
+type WorldwideSource = Attribution & { logo: string };
 
 /** A title of the list. Its link is decided by the page: it may or may not be in our database. */
-export type WorldwideTitle = {
+type WorldwideTitle = {
   provider: ProviderId;
   externalId: string;
   type: MediaKind;

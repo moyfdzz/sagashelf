@@ -37,7 +37,7 @@ const valueShape: Record<WikidataScheme, RegExp> = {
 
 export type WikidataSource = { scheme: WikidataScheme; value: string };
 
-export const wikidataFormats = [
+const wikidataFormats = [
   "anime",
   "movie",
   "series",

@@ -34,7 +34,7 @@ import { likeReceivedType } from "../social/like-notice";
  * The kinds of event the feed shows; `list_created` has no writer yet (ADR-054). `reviewed` is
  * written with a review (ADR-053) and read through it.
  */
-export const feedKinds = [
+const feedKinds = [
   "started",
   "progressed",
   "completed",
