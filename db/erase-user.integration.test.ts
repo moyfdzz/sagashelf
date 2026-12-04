@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { exportAccount, type AccountExport } from "../server/account/export";
+import { isReservedUsername } from "../server/auth/clerk-user";
 import { eraseAccount, erasedColumns } from "../server/db/erase-user";
 import {
   activity,
@@ -274,6 +275,8 @@ describe("eraseAccount", () => {
     });
     expect(row?.deletedAt).toBeInstanceOf(Date);
     expect(row?.username).toMatch(/^deleted-[0-9a-f]{12}$/);
+    // Nobody can sign up with the name an erasure gives (SAG-231).
+    expect(isReservedUsername(row?.username ?? "")).toBe(true);
     expect(row?.emailCanonical).toBe(`deleted:${row?.id}`);
 
     // The username and the email can be used by a new account.

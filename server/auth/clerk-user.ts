@@ -1,3 +1,4 @@
+import { erasedUsernamePrefix } from "../account/profile-values";
 import { cleanLine } from "../http/form-text";
 import { canonicalEmail } from "./canonical-email";
 
@@ -44,6 +45,12 @@ export const reservedUsernames: ReadonlySet<string> = new Set([
   "webhooks",
   "www",
 ]);
+
+/** Whether a person may not take this username: a reserved name, or one an erasure gives. */
+export const isReservedUsername = (username: string): boolean => {
+  const lower = username.toLowerCase();
+  return reservedUsernames.has(lower) || lower.startsWith(erasedUsernamePrefix);
+};
 
 export type RejectReason =
   | "reserved_username"
@@ -173,7 +180,7 @@ export function planClerkEvent(event: ClerkEventLike): ClerkOperation {
   if (!username || !/^\S{3,30}$/u.test(username)) {
     return { kind: "reject", clerkId, reason: "invalid_username" };
   }
-  if (reservedUsernames.has(username.toLowerCase())) {
+  if (isReservedUsername(username)) {
     return { kind: "reject", clerkId, reason: "reserved_username" };
   }
 

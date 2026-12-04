@@ -128,6 +128,34 @@ describe("planClerkEvent: refused accounts", () => {
     }
   });
 
+  it("refuses the name an erasure gives, in any letter case (SAG-231)", () => {
+    for (const username of [
+      "deleted-0123456789ab",
+      "Deleted-abc",
+      "DELETED-x",
+      "deleted-",
+    ]) {
+      expect(planClerkEvent(userEvent({ username }))).toEqual({
+        kind: "reject",
+        clerkId: "user_abc",
+        reason: "reserved_username",
+      });
+    }
+  });
+
+  it("takes a name that only looks like the erased one (SAG-231)", () => {
+    for (const username of [
+      "deleted_x",
+      "undeleted-x",
+      "deletedx",
+      "my-deleted-",
+    ]) {
+      expect(planClerkEvent(userEvent({ username }))).toMatchObject({
+        kind: "upsert",
+      });
+    }
+  });
+
   it("keeps every reserved name in lower case, so the comparison is exact", () => {
     for (const name of reservedUsernames) expect(name).toBe(name.toLowerCase());
   });

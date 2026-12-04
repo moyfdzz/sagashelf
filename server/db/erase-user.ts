@@ -1,5 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 
+import { erasedUsernamePrefix } from "../account/profile-values";
 import type { SqlExecutor } from "./clerk-sync";
 import { followNoticeTypesSql } from "./notifications";
 import { reportCreatedType } from "./reports";
@@ -102,7 +103,7 @@ export function erasureCtes(clerkUpdatedAt: SQL): SQL {
     written AS (
       UPDATE users SET
         deleted_at = now(),
-        username = 'deleted-' || right(replace(id::text, '-', ''), 12),
+        username = ${erasedUsernamePrefix}::text || right(replace(id::text, '-', ''), 12),
         email_canonical = 'deleted:' || id::text,
         username_changed_at = NULL,
         avatar_uploads_day = NULL,

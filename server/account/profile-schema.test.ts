@@ -148,6 +148,13 @@ describe("usernameSchema", () => {
     }
   });
 
+  it("refuses the name an erasure gives, in any letter case (SAG-231)", () => {
+    for (const name of ["deleted-0123456789ab", "Deleted-abc"]) {
+      expect(check(name)).toBe("username_reserved");
+    }
+    expect(check("deleted_fan")).toBe("deleted_fan");
+  });
+
   it("allows a name that only contains a reserved word", () => {
     expect(check("admin_fan")).toBe("admin_fan");
   });
