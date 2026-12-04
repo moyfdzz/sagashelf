@@ -15,7 +15,11 @@ import {
 import { getInstance } from "~/middleware/i18next";
 import { usernameChangeSchema } from "~server/account/username-schema";
 import { requireClerkSession } from "~server/auth/require";
-import { accountSetupOf, usernameInUse } from "~server/db/account-setup";
+import {
+  accountSetupOf,
+  usernameInUse,
+  type AccountSetup,
+} from "~server/db/account-setup";
 import { readFormWithin } from "~server/http/body";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
@@ -28,7 +32,28 @@ const maxFormBytes = 1024;
 // it, since the component would bring server code to the browser.
 const here = "/account-incomplete";
 
-type ErrorCode = "invalid" | "unavailable" | "failed" | "invalid_request";
+type ErrorCode =
+  "invalid" | "unavailable" | "refused" | "failed" | "invalid_request";
+
+/** The states where a new username finishes the account, and so the only ones with the form. */
+const fixedByAName = (state: AccountSetup) =>
+  state === "username" || state === "taken";
+
+/**
+ * What Clerk's refusal of a name means. `form_identifier_exists` is a name another Clerk account
+ * has; any other 422 is one of Clerk's own rules, which can be stricter than ours (a longer minimum
+ * set in its dashboard), so the person is not told the name is somebody else's.
+ */
+function clerkRefusal(error: unknown): ErrorCode | null {
+  const { status, errors } = error as {
+    status?: number;
+    errors?: { code?: string }[];
+  };
+  if (status !== 422) return null;
+  return errors?.[0]?.code === "form_identifier_exists"
+    ? "unavailable"
+    : "refused";
+}
 
 const fail = (error: ErrorCode, status: number) =>
   data({ error }, { status, headers: privateHeaders });
@@ -85,12 +110,11 @@ export async function action(args: Route.ActionArgs) {
   const { username } = parsed.data;
 
   const db = await getDb();
-  // Only a person whose account is not here yet may set a name this way; anyone else has the
-  // settings, with its 30 days between changes.
+  // Only a person whose account was refused for its username may set a name this way: anyone else
+  // has the settings, with its 30 days between changes, or a reason a name does not fix.
   const state = await accountSetupOf(db, clerkId);
   if (state === "ready") throw redirectDocument("/library");
-  if (state === "erased" || state === "email")
-    return fail("invalid_request", 403);
+  if (!fixedByAName(state)) return fail("invalid_request", 403);
   if (await usernameInUse(db, username)) return fail("unavailable", 409);
 
   const keys = getClerkKeys();
@@ -101,9 +125,14 @@ export async function action(args: Route.ActionArgs) {
       publishableKey: keys.publishableKey,
     }).users.updateUser(clerkId, { username });
   } catch (error) {
-    const refused = (error as { status?: number }).status === 422;
-    console.error("finish account: Clerk refused", (error as Error).name);
-    return refused ? fail("unavailable", 409) : fail("failed", 502);
+    const refusal = clerkRefusal(error);
+    console.error(
+      refusal
+        ? "finish account: Clerk refused the name"
+        : "finish account: Clerk failed",
+      (error as Error).name,
+    );
+    return refusal ? fail(refusal, 409) : fail("failed", 502);
   }
   return redirect(`${here}?sent=1`, 303);
 }
@@ -120,9 +149,11 @@ export default function AccountIncomplete({
   actionData,
 }: Route.ComponentProps) {
   const { t } = useTranslation();
-  const { state, sent } = loaderData;
+  const { state } = loaderData;
+  // "Sent" only where a name was what was missing: a state a name does not fix says what it is.
+  const sent = loaderData.sent && fixedByAName(state);
   const error = actionData && "error" in actionData ? actionData.error : null;
-  const canChoose = !sent && (state === "username" || state === "taken");
+  const canChoose = !sent && fixedByAName(state);
 
   return (
     <main className="container mx-auto max-w-2xl px-4 py-12">

@@ -647,7 +647,8 @@
     "title": "Your account is not ready",
     "pending": "We are finishing your account. It usually takes a few seconds.",
     "retry": "Try again",
-    "username": "We could not finish your account because that username is not available: it is reserved or looks like the site or its team. Choose another one to finish.",
+    "username": "We could not finish your account because that username is not available: it is reserved, another account uses it, or it looks like the site or its team. Choose another one to finish.",
+    "registered": "Your email already has an account on SagaShelf. Sign out and sign in with that account.",
     "taken": "We could not finish your account because another account already uses your username or your email. Choose another username to finish.",
     "takenEmail": "If you already had an account with this email, sign out and sign in with it.",
     "email": "We could not finish your account because we could not use your email (it is not verified or not a valid address). Sign out and sign up again with a verified email.",
@@ -661,6 +662,7 @@
     "errors": {
       "invalid": "Use 3 to 30 letters, numbers or underscores, and not only numbers.",
       "unavailable": "That username is not available.",
+      "refused": "We could not use that username. Try another one.",
       "failed": "We could not save the username. Try again.",
       "invalid_request": "We could not process the request."
     }
@@ -2113,6 +2115,8 @@
           "none": "No account was refused in the period.",
           "note": "Repeated events and events older than what is already held are not counted: nothing records them yet.",
           "reasons": {
+            "username_taken": "Username already used",
+            "email_taken": "Email already used",
             "taken": "Name or email already used",
             "reserved_username": "Reserved username",
             "invalid_username": "Invalid username",

@@ -4,6 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { planClerkEvent, type ClerkEventLike } from "../server/auth/clerk-user";
 import { accountSetupOf, usernameInUse } from "../server/db/account-setup";
 import { applyClerkOperation } from "../server/db/clerk-sync";
+import { outbox } from "../server/db/schema";
 import { createTestDb } from "./test-database";
 import { factories } from "./test-helpers";
 
@@ -73,10 +74,32 @@ describe("accountSetupOf", () => {
     expect(await accountSetupOf(db, "user_new")).toBe("username");
   });
 
-  it("is taken when another account has the name", async () => {
+  it("is username when another account has the name", async () => {
     await newUser({ clerkId: "user_old", username: "ana_reads" });
 
     expect(await apply(event("user.created", {}))).toBe("rejected");
+
+    expect(await accountSetupOf(db, "user_new")).toBe("username");
+  });
+
+  it("is registered when another account has the email, which a new name would not fix", async () => {
+    await newUser({
+      clerkId: "user_old",
+      username: "someone_else",
+      emailCanonical: "ana@example.test",
+    });
+
+    expect(await apply(event("user.created", {}))).toBe("rejected");
+
+    expect(await accountSetupOf(db, "user_new")).toBe("registered");
+  });
+
+  it("is taken for a refusal from before SAG-317, which does not say which one collided", async () => {
+    await db.insert(outbox).values({
+      type: "clerk.user_rejected",
+      payload: { clerkId: "user_new", reason: "taken" },
+      idempotencyKey: "clerk:evt_old",
+    });
 
     expect(await accountSetupOf(db, "user_new")).toBe("taken");
   });
@@ -99,13 +122,18 @@ describe("accountSetupOf", () => {
 
   it("reads the last refusal, and another person's refusal is not theirs", async () => {
     await apply(event("user.created", { username: "soporte" }));
-    await newUser({ clerkId: "user_old", username: "ana_reads" });
-    await apply(event("user.updated", {}, t0 + 1000));
+    await newUser({
+      clerkId: "user_old",
+      username: "someone_else",
+      emailCanonical: "ana@example.test",
+    });
+    await apply(event("user.updated", { username: "ana_reads" }, t0 + 1000));
     await apply(
       event("user.created", { id: "user_other", username: "staff_mx" }),
     );
 
-    expect(await accountSetupOf(db, "user_new")).toBe("taken");
+    expect(await accountSetupOf(db, "user_new")).toBe("registered");
+    expect(await accountSetupOf(db, "user_other")).toBe("username");
     expect(await accountSetupOf(db, "user_someone")).toBe("pending");
   });
 

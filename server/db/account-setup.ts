@@ -8,16 +8,27 @@ import type { SqlExecutor } from "./clerk-sync";
  * - `ready`: the account exists and is not erased (the webhook arrived meanwhile);
  * - `erased`: the account was erased, and the session has not ended yet;
  * - `username`: the webhook refused the username (reserved, or not a valid shape);
- * - `taken`: the username or the email already belongs to another account;
+ * - `username`: also when the username already belongs to another account;
+ * - `taken`: the username or the email belongs to another account, and the row does not say which
+ *   (every refusal before SAG-317);
+ * - `registered`: the email already belongs to another account;
  * - `email`: the email could not be used (not verified, or not a valid address);
  * - `pending`: nothing was refused, so the webhook has not arrived yet.
  */
 export type AccountSetup =
-  "ready" | "erased" | "username" | "taken" | "email" | "pending";
+  | "ready"
+  | "erased"
+  | "username"
+  | "taken"
+  | "registered"
+  | "email"
+  | "pending";
 
 const byReason: Record<string, AccountSetup> = {
   reserved_username: "username",
   invalid_username: "username",
+  username_taken: "username",
+  email_taken: "registered",
   taken: "taken",
   no_verified_email: "email",
   invalid_email: "email",

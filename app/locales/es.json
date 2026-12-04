@@ -647,7 +647,8 @@
     "title": "Tu cuenta no está lista",
     "pending": "Estamos terminando de crear tu cuenta. Suele tardar unos segundos.",
     "retry": "Volver a intentar",
-    "username": "No pudimos terminar tu cuenta porque ese nombre de usuario no está disponible: está reservado o parece del sitio o de su equipo. Elige otro para terminar.",
+    "username": "No pudimos terminar tu cuenta porque ese nombre de usuario no está disponible: está reservado, ya lo usa otra cuenta o parece del sitio o de su equipo. Elige otro para terminar.",
+    "registered": "Tu correo ya tiene una cuenta en SagaShelf. Cierra sesión y entra con esa cuenta.",
     "taken": "No pudimos terminar tu cuenta porque tu nombre de usuario o tu correo ya los usa otra cuenta. Elige otro nombre de usuario para terminar.",
     "takenEmail": "Si ya tenías una cuenta con este correo, cierra sesión y entra con ella.",
     "email": "No pudimos terminar tu cuenta porque no pudimos usar tu correo (falta verificarlo o no es una dirección válida). Cierra sesión y regístrate de nuevo con un correo verificado.",
@@ -661,6 +662,7 @@
     "errors": {
       "invalid": "Usa de 3 a 30 letras, números o guion bajo, y no solo números.",
       "unavailable": "Ese nombre de usuario no está disponible.",
+      "refused": "No pudimos usar ese nombre de usuario. Prueba con otro.",
       "failed": "No pudimos guardar el nombre de usuario. Inténtalo de nuevo.",
       "invalid_request": "No pudimos procesar la solicitud."
     }
@@ -2113,6 +2115,8 @@
           "none": "Ninguna cuenta rechazada en el periodo.",
           "note": "Los eventos repetidos y los más viejos de lo que ya se guarda no se cuentan: nada los registra todavía.",
           "reasons": {
+            "username_taken": "Nombre de usuario ya usado",
+            "email_taken": "Correo ya usado",
             "taken": "Nombre o correo ya usado",
             "reserved_username": "Nombre de usuario reservado",
             "invalid_username": "Nombre de usuario no válido",

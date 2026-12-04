@@ -181,7 +181,7 @@ describe("POST /account-incomplete", () => {
     expect(mocks.updateUser).not.toHaveBeenCalled();
   });
 
-  it.each(["erased", "email"] as AccountSetup[])(
+  it.each(["erased", "email", "registered", "pending"] as AccountSetup[])(
     "does not set a name for an account that is %s: a new name would not finish it",
     async (state) => {
       mocks.accountSetupOf.mockResolvedValue(state);
@@ -193,6 +193,15 @@ describe("POST /account-incomplete", () => {
     },
   );
 
+  it("sets a name for an account refused for a name that another account had (from before SAG-317)", async () => {
+    mocks.accountSetupOf.mockResolvedValue("taken");
+
+    const result = (await submit({ username: "ana_reads" })) as Response;
+
+    expect(result.status).toBe(303);
+    expect(mocks.updateUser).toHaveBeenCalledTimes(1);
+  });
+
   it("sends a person whose account is ready to the library, and does not touch Clerk", async () => {
     mocks.accountSetupOf.mockResolvedValue("ready");
 
@@ -202,17 +211,31 @@ describe("POST /account-incomplete", () => {
     expect(mocks.updateUser).not.toHaveBeenCalled();
   });
 
-  it("says unavailable when Clerk refuses the name, and failed when Clerk fails", async () => {
-    mocks.updateUser.mockRejectedValueOnce({ status: 422, name: "ClerkError" });
-    const refused = answer(await submit({ username: "ana_reads" }));
-    expect(refused.data.error).toBe("unavailable");
-    expect(refused.init?.status).toBe(409);
+  it.each([
+    [
+      "a name another Clerk account has",
+      { status: 422, errors: [{ code: "form_identifier_exists" }] },
+      "unavailable",
+      409,
+    ],
+    [
+      "a name against one of Clerk's own rules",
+      { status: 422, errors: [{ code: "form_username_invalid_length" }] },
+      "refused",
+      409,
+    ],
+    ["nothing, because Clerk failed", { status: 500 }, "failed", 502],
+  ])(
+    "tells Clerk's refusal of %s apart",
+    async (_what, thrown, error, status) => {
+      mocks.updateUser.mockRejectedValueOnce({ ...thrown, name: "ClerkError" });
 
-    mocks.updateUser.mockRejectedValueOnce({ status: 500, name: "ClerkError" });
-    const failed = answer(await submit({ username: "ana_reads" }));
-    expect(failed.data.error).toBe("failed");
-    expect(failed.init?.status).toBe(502);
-  });
+      const result = answer(await submit({ username: "ana_reads" }));
+
+      expect(result.data.error).toBe(error);
+      expect(result.init?.status).toBe(status);
+    },
+  );
 
   it("refuses a form from another site before the session", async () => {
     const result = answer(
@@ -272,6 +295,7 @@ describe("the page of an account that is not ready (SAG-317)", () => {
 
   it.each([
     ["email", "no pudimos usar tu correo"],
+    ["registered", "Tu correo ya tiene una cuenta en SagaShelf"],
     ["erased", "Esta cuenta se borró"],
     ["pending", "Estamos terminando de crear tu cuenta"],
   ] as const)("has no form for %s", async (state, text) => {
@@ -288,6 +312,20 @@ describe("the page of an account that is not ready (SAG-317)", () => {
     expect(html).not.toMatch(/<input [^>]*name="username"/);
     expect(html).toMatch(/<a [^>]*href="\/account-incomplete"/);
   });
+
+  it.each([
+    ["registered", "Tu correo ya tiene una cuenta en SagaShelf"],
+    ["email", "no pudimos usar tu correo"],
+    ["erased", "Esta cuenta se borró"],
+  ] as const)(
+    "says what a %s account is, even after a name was sent: a name did not fix it",
+    async (state, text) => {
+      const html = await render(state, { sent: true });
+
+      expect(html).not.toContain("guardamos tu nombre de usuario");
+      expect(html).toContain(text);
+    },
+  );
 
   it("shows the error of the form", async () => {
     const html = await render("username", { error: "unavailable" });

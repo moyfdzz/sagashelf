@@ -49,7 +49,7 @@
     "routes/stats": 187,
     "routes/terms": 186,
     "routes/trending": 182,
-    "routes/u.$username": 184,
+    "routes/u.$username": 185,
     "routes/u.$username.$kind": 182,
     "routes/u.$username.library.$status": 182,
     "routes/u.$username.lists.$id": 181,
