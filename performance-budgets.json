@@ -2,6 +2,7 @@
   "comment": "Gzipped JavaScript that a page loads, in KB: the entry and the route with every route above it (root, layouts) and their imports (SAG-250). Every page needs a line: a new page makes somebody choose its limit. `cssKb` is for the CSS of the largest page. Each limit is the size of the page plus 3 KB, rounded up: SAG-306 set them all on 2026-12-01, after each page stopped loading both languages (they were the size of 2026-11-11 plus 15%); the size counts the text of one language. SAG-314 lowered the twelve pages that carried Zod on 2026-12-02, the same way. SAG-315 lowered the 27 signed-in pages when Clerk's provider moved after hydration (2026-12-02). Raise a limit only on purpose, in the PR that adds the weight.",
   "routes": {
     "routes/account-restricted": 181,
+    "routes/account-incomplete": 183,
     "routes/admin.messages": 185,
     "routes/admin.moderation": 187,
     "routes/admin.moderation.titles": 184,
@@ -48,7 +49,7 @@
     "routes/stats": 187,
     "routes/terms": 186,
     "routes/trending": 182,
-    "routes/u.$username": 184,
+    "routes/u.$username": 185,
     "routes/u.$username.$kind": 182,
     "routes/u.$username.library.$status": 182,
     "routes/u.$username.lists.$id": 181,

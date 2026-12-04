@@ -17,6 +17,8 @@ const tones: Segment["tone"][] = [
   "chart-5",
 ];
 const rejectReasons = [
+  "username_taken",
+  "email_taken",
   "taken",
   "reserved_username",
   "invalid_username",

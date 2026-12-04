@@ -40,6 +40,7 @@ export default [
   route("sign-out", "routes/sign-out.tsx"),
   route("contact", "routes/contact.tsx"),
   route("account-restricted", "routes/account-restricted.tsx"),
+  route("account-incomplete", "routes/account-incomplete.tsx"),
   route("u/:username", "routes/u.$username.tsx"),
   route("u/:username/report", "routes/u.$username.report.tsx"),
   route("reviews/:reviewId/report", "routes/reviews.$reviewId.report.tsx"),

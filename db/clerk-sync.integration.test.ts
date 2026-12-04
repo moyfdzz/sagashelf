@@ -368,7 +368,8 @@ describe("accounts that are refused", () => {
     expect(result).toBe("rejected");
     expect(await allUsers()).toHaveLength(1);
     expect(await db.select().from(outbox)).toMatchObject([
-      { payload: { clerkId: "user_other", reason: "taken" } },
+      // The username is what collided, so the person can be offered another one (SAG-317).
+      { payload: { clerkId: "user_other", reason: "username_taken" } },
     ]);
   });
 
@@ -396,6 +397,10 @@ describe("accounts that are refused", () => {
 
     expect(result).toBe("rejected");
     expect(await allUsers()).toHaveLength(1);
+    // The email is what collided: a new username would not finish the account (SAG-317).
+    expect(
+      (await db.select().from(outbox)).map((row) => row.payload),
+    ).toContainEqual(expect.objectContaining({ reason: "email_taken" }));
   });
 
   it("lets a new account take the username of a deleted one, and the same email", async () => {

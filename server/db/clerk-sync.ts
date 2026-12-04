@@ -26,6 +26,21 @@ function isUniqueViolation(error: unknown): boolean {
   return (cause as { code?: string }).code === "23505";
 }
 
+/**
+ * Which value of another account the person collided with, from the constraint Postgres names
+ * (SAG-317): the page of an account that is not ready offers a new username only when the username
+ * is what collided. `taken` when the error names no constraint we know, as every row before SAG-317.
+ */
+function takenReason(error: unknown): TakenReason {
+  const cause = (error as { cause?: unknown }).cause ?? error;
+  const constraint = (cause as { constraint?: string }).constraint;
+  if (constraint === "users_username_unique") return "username_taken";
+  if (constraint === "users_email_canonical_unique") return "email_taken";
+  return "taken";
+}
+
+type TakenReason = "username_taken" | "email_taken" | "taken";
+
 function counts(rows: Record<string, unknown>[]) {
   const row = rows[0] ?? {};
   return { fresh: Number(row.fresh ?? 0), written: Number(row.written ?? 0) };
@@ -122,7 +137,7 @@ async function reject(
   db: SqlExecutor,
   eventId: string,
   clerkId: string,
-  reason: RejectReason | "taken",
+  reason: RejectReason | TakenReason,
 ): Promise<SyncResult> {
   // No email or username goes into the payload: only the Clerk id and why. The outbox lets a
   // later job decide what to do with the account (SAG-27); nothing is deleted here.
@@ -170,7 +185,7 @@ export async function applyClerkOperation(
         // The username or the canonical email already belongs to another account. The
         // statement was rolled back whole, so record the refusal in a second one.
         if (!isUniqueViolation(error)) throw error;
-        return reject(db, eventId, op.user.clerkId, "taken");
+        return reject(db, eventId, op.user.clerkId, takenReason(error));
       }
   }
 }

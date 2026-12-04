@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   requireUser: vi.fn(),
   requireRole: vi.fn(),
   getOptionalUser: vi.fn(),
+  requireClerkSession: vi.fn(),
   getDb: vi.fn(),
 }));
 
@@ -30,6 +31,8 @@ vi.mock("~server/auth/require", () => ({
   requireUser: mocks.requireUser,
   requireRole: mocks.requireRole,
   getOptionalUser: mocks.getOptionalUser,
+  requireClerkSession: mocks.requireClerkSession,
+  incompletePath: "/account-incomplete",
 }));
 vi.mock("~server/runtime-env", () => ({
   getDb: mocks.getDb,
@@ -42,8 +45,10 @@ vi.mock("~server/runtime-env", () => ({
  * - `visitor`: a public page that shows a little more to a person who is signed in.
  * - `public`: the same for everybody, and it never asks who is reading.
  * - `post-only`: a `GET` is answered 405 (or sent home), without looking at the session.
+ * - `clerk-session`: a Clerk session with no account here yet (SAG-317): no session, no answer.
  */
-type Access = "session" | "admin" | "visitor" | "public" | "post-only";
+type Access =
+  "session" | "admin" | "visitor" | "public" | "post-only" | "clerk-session";
 
 type Row = {
   file: string;
@@ -129,6 +134,7 @@ const rows: Row[] = [
   row("home.tsx", "public", "/"),
   row("community.tsx", "public", "/community"),
   row("account-restricted.tsx", "public", "/account-restricted"),
+  row("account-incomplete.tsx", "clerk-session", "/account-incomplete"),
   row("credits.tsx", "public", "/credits"),
   row("sagas.tsx", "public", "/sagas"),
   row("trending.tsx", "public", "/trending"),
@@ -206,6 +212,7 @@ beforeEach(() => {
   mocks.requireUser.mockReset().mockResolvedValue({ id: "user-1" });
   mocks.requireRole.mockReset().mockResolvedValue({ id: "user-1" });
   mocks.getOptionalUser.mockReset().mockResolvedValue(null);
+  mocks.requireClerkSession.mockReset().mockResolvedValue("clerk-1");
   mocks.getDb.mockReset().mockRejectedValue(new Error("no database here"));
 });
 
@@ -246,6 +253,29 @@ describe.each(rows.filter((r) => r.access === "session"))(
     it("does not ask for an administrator, and does not treat a visitor as one", async () => {
       await run(r);
 
+      expect(mocks.requireRole).not.toHaveBeenCalled();
+      expect(mocks.getOptionalUser).not.toHaveBeenCalled();
+    });
+  },
+);
+
+describe.each(rows.filter((r) => r.access === "clerk-session"))(
+  "$file (a Clerk session with no account here)",
+  (r) => {
+    it("stops at the Clerk session, before it opens the database", async () => {
+      mocks.requireClerkSession.mockRejectedValue(signedOut);
+
+      const result = await run(r);
+
+      expect(result.value).toBe(signedOut);
+      expect(mocks.getDb).not.toHaveBeenCalled();
+    });
+
+    it("asks for no account and no role: the person has none yet", async () => {
+      await run(r);
+
+      expect(mocks.requireClerkSession).toHaveBeenCalledTimes(1);
+      expect(mocks.requireUser).not.toHaveBeenCalled();
       expect(mocks.requireRole).not.toHaveBeenCalled();
       expect(mocks.getOptionalUser).not.toHaveBeenCalled();
     });
