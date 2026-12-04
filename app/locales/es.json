@@ -1695,6 +1695,10 @@
       "title": "Mensajes",
       "description": "Lo que escribió la gente desde la página de contacto. Cada mensaje se borra solo a los 90 días.",
       "empty": "No hay mensajes.",
+      "emptyPage": "No hay mensajes en esta página.",
+      "newCount_one": "{{count}} mensaje nuevo",
+      "newCount_other": "{{count}} mensajes nuevos",
+      "pagination": "Páginas de mensajes",
       "fromVisitor": "Visitante",
       "replyTo": "Responder a:",
       "sentAt": "Enviado",
@@ -1716,7 +1720,8 @@
       },
       "errors": {
         "invalid_request": "No se pudo leer la acción.",
-        "not_found": "Ese mensaje ya no existe o ya estaba en ese estado."
+        "not_found": "Ese mensaje ya no existe o ya estaba en ese estado.",
+        "moved": "Ese mensaje ya no está en esta página: llegaron mensajes nuevos o se borró. Búscalo de nuevo."
       }
     },
     "moderation": {

@@ -63,8 +63,14 @@ export async function createContactMessage(
   return Number(rows[0]?.created) === 1 ? "sent" : "limit";
 }
 
-/** How many messages the administration lists. Older ones wait until the cleanup. */
-const contactPageSize = 50;
+/** How many messages a page of the administration lists (SAG-201: the older ones are on the next pages). */
+export const contactPageSize = 50;
+
+/**
+ * The last page that can be asked for. Visitors share 50 messages a day and every message is
+ * deleted after 90 days, so they fill at most 90 pages; 1,000 leave room for the members' own caps.
+ */
+export const contactLastPage = 1000;
 
 type ContactMessageView = {
   id: string;
@@ -78,20 +84,50 @@ type ContactMessageView = {
   handledAt: Date | null;
 };
 
-/** The new messages first, then the handled ones, each newest first. For an administrator. */
+type ContactMessagePage = {
+  messages: ContactMessageView[];
+  /** Whether a next page has messages. */
+  hasMore: boolean;
+  /** How many messages are new in all, not only on this page (SAG-201). */
+  newCount: number;
+};
+
+/**
+ * A page of the messages, for an administrator: the new ones first, then the handled ones, each
+ * newest first, with how many are new in all. One row more than a page tells whether there is a
+ * next one. The count comes in the same statement, also for a page past the last one.
+ */
 export async function listContactMessages(
   db: SqlExecutor,
-  limit: number = contactPageSize,
-): Promise<ContactMessageView[]> {
+  page = 1,
+  pageSize: number = contactPageSize,
+): Promise<ContactMessagePage> {
   const { rows } = await db.execute(sql`
-    SELECT m.id, m.kind, m.body, m.reply_email, m.status, u.username::text AS username,
-           m.created_at, m.handled_at
-    FROM contact_messages m
-    LEFT JOIN users u ON u.id = m.user_id
-    ORDER BY (m.status = 'new') DESC, m.created_at DESC, m.id DESC
-    LIMIT ${limit}::int
+    WITH counted AS (
+      SELECT count(*)::int AS new_count FROM contact_messages WHERE status = 'new'
+    ),
+    listed AS (
+      SELECT m.id, m.kind, m.body, m.reply_email, m.status, u.username::text AS username,
+             m.created_at, m.handled_at
+      FROM contact_messages m
+      LEFT JOIN users u ON u.id = m.user_id
+      ORDER BY (m.status = 'new') DESC, m.created_at DESC, m.id DESC
+      LIMIT ${pageSize + 1}::int OFFSET ${(page - 1) * pageSize}::int
+    )
+    SELECT counted.new_count, listed.*
+    FROM counted LEFT JOIN listed ON TRUE
+    ORDER BY (listed.status = 'new') DESC, listed.created_at DESC, listed.id DESC
   `);
-  return rows.map((row) => ({
+  const listed = rows.filter((row) => row.id !== null);
+  return {
+    messages: listed.slice(0, pageSize).map(toMessageView),
+    hasMore: listed.length > pageSize,
+    newCount: Number(rows[0]?.new_count ?? 0),
+  };
+}
+
+function toMessageView(row: Record<string, unknown>): ContactMessageView {
+  return {
     id: String(row.id),
     kind: String(row.kind),
     body: String(row.body),
@@ -100,7 +136,7 @@ export async function listContactMessages(
     username: row.username ? String(row.username) : null,
     createdAt: asDate(row.created_at),
     handledAt: row.handled_at ? asDate(row.handled_at) : null,
-  }));
+  };
 }
 
 /**

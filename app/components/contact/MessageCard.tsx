@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { useFormatters } from "~/lib/format";
+import { messagesPath } from "~/lib/messages-path";
 import { dangerButtonClass, linkClass, secondaryButtonClass } from "~/lib/ui";
 
 type PanelMessage = {
@@ -15,17 +16,20 @@ type PanelMessage = {
   createdAt: number;
 };
 
-const page = "/admin/messages";
-
-/** One button that sends one action as a POST of its own and loads the page again. */
+/**
+ * One button that sends one action as a POST of its own and loads the page again, the same page of
+ * the list (SAG-201).
+ */
 function ActionForm({
   intent,
   id,
+  page,
   className,
   children,
 }: {
   intent: string;
   id: string;
+  page: number;
   className: string;
   children: string;
 }) {
@@ -33,6 +37,7 @@ function ActionForm({
     <Form method="post" reloadDocument>
       <input type="hidden" name="intent" value={intent} />
       <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="page" value={page} />
       <button type="submit" className={className}>
         {children}
       </button>
@@ -47,9 +52,12 @@ function ActionForm({
  */
 export function MessageCard({
   message,
+  page,
   confirming,
 }: {
   message: PanelMessage;
+  /** The page of the list the card is on, kept by its links and forms. */
+  page: number;
   confirming: boolean;
 }) {
   const { t } = useTranslation();
@@ -91,6 +99,7 @@ export function MessageCard({
           <ActionForm
             intent="handled"
             id={message.id}
+            page={page}
             className={secondaryButtonClass}
           >
             {t("admin.messages.markHandled")}
@@ -99,6 +108,7 @@ export function MessageCard({
           <ActionForm
             intent="reopen"
             id={message.id}
+            page={page}
             className={secondaryButtonClass}
           >
             {t("admin.messages.reopen")}
@@ -106,7 +116,7 @@ export function MessageCard({
         )}
         {/* A link of the router: the modal opens without loading the page again. */}
         <Link
-          to={`${page}?confirm=${message.id}`}
+          to={messagesPath(page, `confirm=${message.id}`)}
           preventScrollReset
           className={`${dangerButtonClass} inline-block`}
         >
@@ -118,12 +128,13 @@ export function MessageCard({
         <ConfirmDialog
           title={t("admin.messages.confirmTitle")}
           message={t("admin.messages.confirmBody")}
-          cancelHref={page}
+          cancelHref={messagesPath(page)}
           cancelLabel={t("admin.messages.confirmNo")}
         >
           <ActionForm
             intent="delete"
             id={message.id}
+            page={page}
             className={dangerButtonClass}
           >
             {t("admin.messages.confirmYes")}
