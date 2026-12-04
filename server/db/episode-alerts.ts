@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 
+import { alertsAllowedSql } from "./alerts-allowed";
 import type { SqlExecutor } from "./clerk-sync";
 import { episodeAiredEvent } from "../webhooks/events";
 import { adultShownSql } from "./titles";
@@ -79,8 +80,11 @@ export async function announceNewEpisodes(
       JOIN library_entries le
         ON le.media_id = due.media_id AND le.status = 'in_progress' AND le.notify_new_episodes
       JOIN users u ON u.id = le.user_id
-      -- No alert of an adult title while its person has them off (SAG-70).
+      -- No alert of an adult title while its person has them off (SAG-70), and none for an account
+      -- that is suspended or banned (SAG-168). The episode is still marked as told, so a lift brings
+      -- only the episodes that come out after it.
       WHERE ${adultShownSql("m", sql`u.id`)}
+        AND ${alertsAllowedSql("u")}
     ),
     notified AS (
       INSERT INTO notifications (user_id, type, payload, dedupe_key)
