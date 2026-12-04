@@ -19,6 +19,8 @@ Measured on 2026-11-03 (SAG-96, SAG-104):
 
 With the word the row needs 408 px, so the word is shown from 420 px (a little room to spare). With only the icon it needs 350 px, so the row stays whole from 360 px. Below that the switches go to a second row, as they did before SAG-104.
 
+Those 10 px of room at 360 px hold only with the fonts of Windows. With Verdana forced (wider, like the fonts of the Linux CI), the "Menu" button goes to a second row at 360 px, under the logo and the switches; nothing leaves the page (SAG-224, 2026-12-03). So `e2e/header-narrow.spec.ts` asks for one row at 400 px, not at 360.
+
 With large text (SAG-280, 2026-11-24), the logo and the name were 292 px at 320 px with the text at 220%, 7 px wider than the page. Now the name can break between "Saga" and "Shelf" when, and only when, it has no room. The "Menu" button can then leave the end of its row (to the left, or the middle of a wider window), so its panel, which keeps its right edge on the button's, slides to stay inside the gutter of the page; in the panel the icons hide and long words break with a hyphen when the panel is narrower than 12rem, which only large text makes.
 
 ## On the wide row (from 1280 px)
