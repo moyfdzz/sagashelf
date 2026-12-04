@@ -240,9 +240,12 @@ describe("the page of messages (SAG-110)", () => {
       ["deleted", "Mensaje borrado"],
     ]) {
       const html = await render(<AdminMessages {...props({ notice })} />);
-      // A toast (SAG-159): the text is in the bold line inside the live region.
+      // A toast (SAG-159): the text is in its bold line. The live region says it once the page runs
+      // (SAG-221), so the server draws it in the box of the toast, not in the region.
       expect(html).toMatch(
-        new RegExp(`role="status"[^>]*>[\\s\\S]*?font-semibold">[^<]*${text}`),
+        new RegExp(
+          `bg-success-bg[^>]*><svg[\\s\\S]*?</svg><p class="flex-1 font-semibold">[^<]*${text}`,
+        ),
       );
     }
     for (const [error, text] of [

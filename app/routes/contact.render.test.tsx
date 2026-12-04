@@ -118,7 +118,9 @@ describe("the contact page (SAG-110)", () => {
   it("says the message was sent, with no form, and offers to send another", async () => {
     const html = await render(<Contact {...props({ sent: true })} />);
 
-    expect(html).toMatch(/role="status"[^>]*>[^<]*Mensaje enviado/);
+    expect(html).toMatch(/font-semibold">Mensaje enviado/);
+    // Said once the page runs, so its region arrives empty (SAG-221).
+    expect(html).toContain('<p role="status" class="sr-only"></p>');
     expect(html).toContain("Enviar otro mensaje");
     expect(html).not.toContain("<form");
     expect(html).not.toContain('name="body"');

@@ -528,7 +528,9 @@ describe("the profile page: the buttons", () => {
     const html = await render(profile(fullData({ notice })));
 
     expect(html).not.toContain("bg-success-bg");
-    expect(html).toMatch(/role="status"[^>]*>\s*<p class="font-semibold">/);
+    expect(html).toMatch(/<p class="mt-4 font-semibold">[^<]+<\/p>/);
+    // Said once the page runs, so the regions arrive empty (SAG-221).
+    expect(html).not.toMatch(/role="status"[^>]*>[^<]/);
   });
 
   it("keeps the live region in the page when there is nothing to say", async () => {

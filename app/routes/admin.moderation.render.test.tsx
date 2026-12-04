@@ -651,10 +651,15 @@ describe("the rest of the page", () => {
     ];
     for (const [notice, text] of notices) {
       const html = await render(<AdminModeration {...props({ notice })} />);
-      // A toast, or plain text for the ones that carry a warning about Clerk (SAG-159).
+      // A toast in its box, or plain text for the ones that carry a warning about Clerk; both are
+      // said once the page runs (SAG-159, SAG-221).
       expect(html).toMatch(
-        new RegExp(`role="status"[^>]*>[\\s\\S]*?font-semibold">[^<]*${text}`),
+        new RegExp(
+          `(?:bg-success-bg[^>]*><svg[\\s\\S]*?</svg><p class="flex-1 font-semibold">|bg-surface mt-4[^>]*>)[^<]*${text}`,
+        ),
       );
+      // The page came with a reload: every region arrives empty.
+      expect(html).not.toMatch(/role="status"[^>]*>[^<]/);
     }
     const errors: [string, string][] = [
       ["failed", "Clerk no hizo el cambio"],

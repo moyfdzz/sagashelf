@@ -3,6 +3,7 @@ import { useLocalizedPath } from "~/lib/use-localized-path";
 import { data, Form, Link, redirect } from "react-router";
 
 import type { Route } from "./+types/contact";
+import { LateStatus } from "~/components/LateStatus";
 import { noindexMeta } from "~/lib/meta";
 import { contactEmail } from "~/lib/legal";
 import { inputClass, linkClass, primaryButtonClass } from "~/lib/ui";
@@ -144,12 +145,11 @@ export default function Contact({
 
       {sent ? (
         <section className="mt-6 space-y-3">
-          <p
-            role="status"
-            className="border-input-edge bg-surface rounded-md border px-4 py-3 font-semibold"
-          >
+          <p className="border-input-edge bg-surface rounded-md border px-4 py-3 font-semibold">
             {t("contact.sent.title")}
           </p>
+          {/* The page of a reload: said once it runs (SAG-221). */}
+          <LateStatus text={t("contact.sent.title")} />
           <p>{t("contact.sent.body")}</p>
           <p>
             <a href={back} className={linkClass}>

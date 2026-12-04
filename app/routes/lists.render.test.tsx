@@ -278,12 +278,25 @@ describe("the page of the lists of a person (SAG-113)", () => {
       ["deleted", "Lista borrada."],
     ]) {
       const html = await render(<Lists {...listsProps({ notice })} />);
-      // A toast that closes by itself (SAG-159), with its close button.
+      // A toast that closes by itself (SAG-159), with its close button, in its own box: the live
+      // region says it once the page runs (SAG-221).
       expect(html).toMatch(
-        new RegExp(`role="status"[^>]*>[\\s\\S]*?font-semibold">${text}`),
+        new RegExp(
+          `bg-success-bg[^>]*><svg[\\s\\S]*?</svg><p class="flex-1 font-semibold">${text}`,
+        ),
       );
       expect(html).toContain("bg-success-bg");
     }
+  });
+
+  it("sends the live region empty with a notice of a reload, so a screen reader says it once filled (SAG-221)", async () => {
+    const html = await render(<Lists {...listsProps({ notice: "created" })} />);
+
+    // Most screen readers do not say a region that was already full when the page loaded.
+    expect(html).toContain('<p role="status" class="sr-only"></p>');
+    expect(html.match(/role="status"/g)).toHaveLength(1);
+    // The toast is not inside it: it is seen, and said by the region.
+    expect(html).not.toMatch(/role="status"[^>]*>[^<]*<div/);
   });
 
   it("is written in English too", async () => {
