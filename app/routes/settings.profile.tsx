@@ -22,7 +22,10 @@ import {
   linkClass,
 } from "~/lib/ui";
 import { getInstance, localeCookie } from "~/middleware/i18next";
-import { profileUpdateSchema } from "~server/account/profile-schema";
+import {
+  cleanDisplayName,
+  profileUpdateSchema,
+} from "~server/account/profile-schema";
 import {
   bioMaxLength,
   displayNameMaxLength,
@@ -51,6 +54,7 @@ const privacyLevels = ["public", "friends", "private"] as const;
 // Each code has its text in app/locales, under settings.profile.errors.
 type ErrorCode =
   | "display_name_too_long"
+  | "display_name_reserved"
   | "bio_too_long"
   | "invalid_locale"
   | "invalid_privacy"
@@ -69,10 +73,16 @@ const notTheForm: FieldErrors = { form: "generic" };
 
 /** The codes that the profile schema gives for the text fields. */
 function textCode(message: string): ErrorCode {
-  return message === "display_name_too_long" || message === "bio_too_long"
+  return message === "display_name_too_long" ||
+    message === "display_name_reserved" ||
+    message === "bio_too_long"
     ? message
     : "generic";
 }
+
+/** Whether the name was refused because it would pass for the site (SAG-192). */
+const refusesTheName = (error: ZodError) =>
+  error.issues.some((issue) => issue.message === "display_name_reserved");
 
 /** One error code per field, never the text or the value that was sent. */
 function fieldErrors(error: ZodError): FieldErrors {
@@ -162,7 +172,19 @@ export async function action(args: Route.ActionArgs) {
   // The zone the person already has is not checked or written again: a name the runtime stopped
   // knowing must not block a change of the bio (SAG-214).
   if (form.timeZone === (user.timeZone ?? "")) delete form.timeZone;
-  const parsed = profileUpdateSchema.safeParse(form);
+  let parsed = profileUpdateSchema.safeParse(form);
+  // A name the rule of SAG-192 refuses but that the person already had, and did not change, must
+  // not block a change of the bio: it is left as it is, as the zone above.
+  if (!parsed.success && refusesTheName(parsed.error)) {
+    const stored = await getProfile(await getDb(), user.id);
+    if (
+      typeof form.displayName === "string" &&
+      cleanDisplayName(form.displayName) === (stored?.displayName ?? "")
+    ) {
+      delete form.displayName;
+      parsed = profileUpdateSchema.safeParse(form);
+    }
+  }
   if (!parsed.success) {
     return data(
       { ok: false as const, errors: fieldErrors(parsed.error) },

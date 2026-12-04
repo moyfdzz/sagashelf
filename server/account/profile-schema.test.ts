@@ -41,6 +41,14 @@ describe("profileUpdateSchema: display name", () => {
     expect(name("a".repeat(displayNameMaxLength + 1))).toBe("invalid");
   });
 
+  it("refuses a name that would pass for the site or its team (SAG-192)", () => {
+    const result = parse({ displayName: "Soporte SagaShelf" });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe("display_name_reserved");
+    expect(name("S o p o r t e")).toBe("invalid");
+    expect(name("Badminton Fan")).toBe("Badminton Fan");
+  });
+
   it("refuses something that is not text", () => {
     expect(name(42)).toBe("invalid");
     expect(name(null)).toBe("invalid");
@@ -155,8 +163,15 @@ describe("usernameSchema", () => {
     expect(check("deleted_fan")).toBe("deleted_fan");
   });
 
-  it("allows a name that only contains a reserved word", () => {
-    expect(check("admin_fan")).toBe("admin_fan");
+  it("refuses a name that would pass for the site or its team (SAG-192)", () => {
+    for (const name of ["admin_fan", "Adm1n", "soporte_mx", "sagashe1f"]) {
+      expect(check(name)).toBe("username_reserved");
+    }
+  });
+
+  it("allows a name where such a word is only part of another word (SAG-192)", () => {
+    expect(check("badminton_fan")).toBe("badminton_fan");
+    expect(check("supporter")).toBe("supporter");
   });
 });
 

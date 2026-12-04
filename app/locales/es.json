@@ -262,6 +262,7 @@
       "errors": {
         "summary": "Revisa los campos marcados.",
         "display_name_too_long": "El nombre es demasiado largo.",
+        "display_name_reserved": "Ese nombre parece de SagaShelf o de su equipo. Elige otro.",
         "bio_too_long": "El texto es demasiado largo.",
         "invalid_locale": "Elige un idioma de la lista.",
         "invalid_privacy": "Elige una opción de la lista.",

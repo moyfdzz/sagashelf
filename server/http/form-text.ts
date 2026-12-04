@@ -43,16 +43,26 @@ const somethingToSee = /[^\s\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u;
 const trimmedOrEmpty = (text: string) =>
   somethingToSee.test(text) ? text.trim() : "";
 
+// What a line does not draw and two names that look the same could differ by (SAG-192): the soft
+// hyphen, the combining grapheme joiner, the Hangul fillers and the rest of the characters Unicode
+// lets a page ignore. Kept where they change what is drawn: the direction marks (the order of
+// Hebrew or Arabic next to digits), a variation selector after an emoji (the colored form) or after
+// an ideograph (the form of a Japanese or Chinese name), the tags of a flag such as Scotland's, and
+// the selectors and the vowel separator of Mongolian. The joiners have their own rule above.
+const hiddenInLine =
+  /(?!\p{Join_Control})(?![\uFE00-\uFE0F\u{E0100}-\u{E01EF}\u{E0020}-\u{E007F}])(?![\u180B-\u180F\u200E\u200F\u061C])\p{Default_Ignorable_Code_Point}|(?<!\p{Emoji})[\uFE0E\uFE0F]|(?<!\p{Ideographic})[\uFE00-\uFE0D\u{E0100}-\u{E01EF}]|(?<!\u{1F3F4}[\u{E0020}-\u{E007F}]*)[\u{E0020}-\u{E007F}]|(?<!\p{Script=Mongolian})[\u180B-\u180F]/gu;
+
 /**
  * A text of one line that others may read, such as a name or a title: no characters that are not
- * text, a tab or a new line as a space, and no joiners but those of an emoji. Accents, other
- * scripts and emoji stay.
+ * text or that it would not draw, a tab or a new line as a space, and no joiners but those of an
+ * emoji. Accents, other scripts and emoji stay.
  */
 export const cleanLine = (value: string) =>
   trimmedOrEmpty(
     value
       .replace(/[\t\r\n]/g, " ")
       .replace(notText, "")
+      .replace(hiddenInLine, "")
       .replace(joinerOutsideEmoji, ""),
   );
 
