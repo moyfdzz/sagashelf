@@ -608,7 +608,19 @@
     "close": "Close"
   },
   "theme": {
-    "darkMode": "Dark mode"
+    "button": {
+      "systemToLight": "Theme: system. Switch to light",
+      "systemToDark": "Theme: system. Switch to dark",
+      "lightToDark": "Theme: light. Switch to dark",
+      "lightToSystem": "Theme: light. Back to system",
+      "darkToLight": "Theme: dark. Switch to light",
+      "darkToSystem": "Theme: dark. Back to system"
+    },
+    "announce": {
+      "system": "System theme",
+      "light": "Light theme",
+      "dark": "Dark theme"
+    }
   },
   "footer": {
     "label": "Legal information",

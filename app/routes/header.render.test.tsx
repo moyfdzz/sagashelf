@@ -367,8 +367,8 @@ describe("the header on a phone (SAG-104)", () => {
 
     expect(at("Saga<wbr/>Shelf")).toBeGreaterThan(-1);
     expect(at("Saga<wbr/>Shelf")).toBeLessThan(at('action="/api/locale"'));
-    expect(at('action="/api/locale"')).toBeLessThan(at('role="switch"'));
-    expect(at('role="switch"')).toBeLessThan(at("aria-expanded"));
+    expect(at('action="/api/locale"')).toBeLessThan(at('aria-label="Tema:'));
+    expect(at('aria-label="Tema:')).toBeLessThan(at("aria-expanded"));
   });
 
   it("never gives the logo an order of its own on a phone, or the switches would be drawn before it", async () => {
@@ -389,7 +389,7 @@ describe("the header on a phone (SAG-104)", () => {
 
   it("gives the switches of the header a height of 40 px (SAG-252)", async () => {
     const html = await render(<Navbar savedTheme={null} signedIn />);
-    const theme = classesOf(tag(html, /<button [^>]*role="switch"[^>]*>/));
+    const theme = classesOf(tag(html, /<button [^>]*aria-label="Tema:[^>]*>/));
     const language = classesOf(tag(html, /<button [^>]*value="es"[^>]*>/));
 
     expect(theme).toContain("size-10");
@@ -641,5 +641,43 @@ describe("the bell of the notifications on the wide row (SAG-263)", () => {
     const html = await render(<Navbar savedTheme={null} signedIn={false} />);
 
     expect(html).not.toContain("/notifications");
+  });
+});
+
+describe("the theme button (SAG-226)", () => {
+  const button = (html: string) =>
+    html.match(
+      /<button [^>]*aria-label="(?:Tema|Theme):[^>]*>[\s\S]*?<\/button>/,
+    )?.[0] ?? "";
+
+  it("follows the system when nothing was chosen, with a screen as its icon and what a press gives", async () => {
+    const html = button(await render(<Navbar savedTheme={null} signedIn />));
+
+    // The server cannot see the system: it says the next mode of a light one.
+    expect(html).toContain(
+      'aria-label="Tema: el del sistema. Cambiar a oscuro"',
+    );
+    expect(html).toContain('title="Tema: el del sistema. Cambiar a oscuro"');
+    expect(html).toContain('d="M3 4.75C3');
+    expect(html).not.toContain('role="switch"');
+    expect(html).not.toContain("aria-checked");
+  });
+
+  it("shows a saved mode with its own icon, and offers the next step", async () => {
+    const light = button(await render(<Navbar savedTheme="light" signedIn />));
+    expect(light).toContain('aria-label="Tema: claro. Volver al del sistema"');
+    expect(light).toContain('d="M10 14a4');
+
+    const dark = button(await render(<Navbar savedTheme="dark" signedIn />));
+    expect(dark).toContain('aria-label="Tema: oscuro. Cambiar a claro"');
+    expect(dark).toContain('d="M17.3 11.9');
+  });
+
+  it("is written in English too", async () => {
+    const html = button(
+      await render(<Navbar savedTheme={null} signedIn />, "en"),
+    );
+
+    expect(html).toContain('aria-label="Theme: system. Switch to dark"');
   });
 });

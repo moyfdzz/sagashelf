@@ -183,9 +183,7 @@ test.describe("the menu of a phone or a tablet", () => {
     };
     const logo = await box(header.getByRole("link", { name: "SagaShelf" }));
     const language = await box(header.getByRole("group", { name: "Idioma" }));
-    const theme = await box(
-      header.getByRole("switch", { name: "Modo oscuro" }),
-    );
+    const theme = await box(header.getByRole("button", { name: /^Tema:/ }));
     const button = header.getByRole("button", { name: "Menú" });
     const menu = await box(button);
 

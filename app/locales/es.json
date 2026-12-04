@@ -608,7 +608,19 @@
     "close": "Cerrar"
   },
   "theme": {
-    "darkMode": "Modo oscuro"
+    "button": {
+      "systemToLight": "Tema: el del sistema. Cambiar a claro",
+      "systemToDark": "Tema: el del sistema. Cambiar a oscuro",
+      "lightToDark": "Tema: claro. Cambiar a oscuro",
+      "lightToSystem": "Tema: claro. Volver al del sistema",
+      "darkToLight": "Tema: oscuro. Cambiar a claro",
+      "darkToSystem": "Tema: oscuro. Volver al del sistema"
+    },
+    "announce": {
+      "system": "Tema del sistema",
+      "light": "Tema claro",
+      "dark": "Tema oscuro"
+    }
   },
   "footer": {
     "label": "Información legal",

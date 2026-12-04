@@ -20,16 +20,15 @@ const firstCoverTransform = (page: Page) =>
     .evaluate((li) => getComputedStyle(li).transform);
 
 /**
- * Waits until React runs on the page: the dark mode switch only turns when it is hydrated, so it is
- * pressed until it says it is on. A check that nothing was armed means nothing before that.
+ * Waits until React runs on the page: the theme button only changes when it is hydrated, so it is
+ * pressed until its label changes. A check that nothing was armed means nothing before that.
  */
 async function waitForHydration(page: Page) {
-  const toggle = page.getByRole("switch", { name: "Modo oscuro" });
+  const toggle = page.getByRole("button", { name: /^(Tema|Theme):/ });
   await expect(async () => {
-    if ((await toggle.getAttribute("aria-checked")) !== "true") {
-      await toggle.click();
-    }
-    await expect(toggle).toHaveAttribute("aria-checked", "true", {
+    const before = await toggle.getAttribute("aria-label");
+    await toggle.click();
+    await expect(toggle).not.toHaveAttribute("aria-label", before ?? "", {
       timeout: 1000,
     });
   }).toPass({ timeout: 10_000 });

@@ -13,7 +13,7 @@ const seconds = (text: string) => parseFloat(text.split(",")[0] ?? "0");
 test.describe("reduced motion", () => {
   const transitionOfSwitch = (page: import("@playwright/test").Page) =>
     page
-      .getByRole("switch", { name: "Modo oscuro" })
+      .getByRole("button", { name: /^Tema:/ })
       .evaluate((el) => getComputedStyle(el).transitionDuration);
 
   test("makes the transitions of the app last almost nothing", async ({
@@ -77,14 +77,14 @@ test.describe("reduced motion", () => {
 });
 
 test.describe("the switches of the header", () => {
-  test("are at least 40 px high, and the dark mode switch 40 px wide too", async ({
+  test("are at least 40 px high, and the theme button 40 px wide too", async ({
     page,
   }) => {
     await page.goto("/es/privacy");
     await page.waitForLoadState("networkidle");
 
     const theme = await page
-      .getByRole("switch", { name: "Modo oscuro" })
+      .getByRole("button", { name: /^Tema:/ })
       .boundingBox();
     expect(theme?.width).toBeGreaterThanOrEqual(40);
     expect(theme?.height).toBeGreaterThanOrEqual(40);
