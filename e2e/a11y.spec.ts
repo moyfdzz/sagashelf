@@ -1,17 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-const pages = [
-  { name: "home", path: "/" },
-  { name: "privacy", path: "/privacy" },
-  { name: "terms", path: "/terms" },
-  { name: "community", path: "/community" },
-  { name: "account restricted", path: "/account-restricted" },
-  { name: "credits", path: "/credits" },
-  { name: "contact", path: "/contact" },
-  { name: "contact, message sent", path: "/contact?sent=1" },
-  { name: "404", path: "/does-not-exist" },
-];
+import { publicPages as pages } from "./public-pages";
 
 const locales = ["es-MX", "en-US"];
 
@@ -47,7 +37,9 @@ for (const locale of locales) {
   });
 }
 
-// The same pages in the dark theme, where the link colors and the amber of the underline differ.
+// The same pages in the dark theme, where the link colors and the amber of the underline differ. A
+// public page carries its language in the address, so both of its versions are covered; the others
+// are read in Spanish (SAG-224).
 test.describe("dark theme", () => {
   test.use({ colorScheme: "dark", locale: "es-MX" });
 

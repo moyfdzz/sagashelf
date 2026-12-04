@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import type { Route } from "./+types/account-restricted";
 import { noindexMeta } from "~/lib/meta";
 import { contactEmail } from "~/lib/legal";
-import { linkClass, secondaryLinkClass, textLinkClass } from "~/lib/ui";
+import { linkClass, textLinkClass, wrappingSecondaryLinkClass } from "~/lib/ui";
 import { getInstance } from "~/middleware/i18next";
 import { privateRouteHeaders } from "~server/http/cache";
 
@@ -46,7 +46,7 @@ export default function AccountRestricted() {
         </Link>
       </p>
       <p className="mt-8">
-        <a href="/sign-out" className={secondaryLinkClass}>
+        <a href="/sign-out" className={wrappingSecondaryLinkClass}>
           {t("restricted.signOut")}
         </a>
       </p>
