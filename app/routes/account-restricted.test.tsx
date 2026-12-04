@@ -45,6 +45,8 @@ describe("the page of a restricted account (SAG-148)", () => {
     expect(link).not.toBe("");
     expect(link).not.toContain("data-discover");
     expect(html).toContain("Cerrar sesión");
+    // With large text on a phone the words break into rows instead of widening the page (SAG-224).
+    expect(link).not.toContain("whitespace-nowrap");
   });
 
   it("says nothing of why, of who or of what, so it is the same for every account", async () => {
