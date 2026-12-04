@@ -5,6 +5,7 @@ import {
   asMessageId,
   asMessageNotice,
   messageActionSchema,
+  pageOfForm,
   runMessageAction,
 } from "./messages-panel";
 
@@ -13,7 +14,8 @@ const mocks = vi.hoisted(() => ({
   setContactMessageStatus: vi.fn(),
 }));
 
-vi.mock("../db/contact-messages", () => ({
+vi.mock("../db/contact-messages", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../db/contact-messages")>()),
   deleteContactMessage: mocks.deleteContactMessage,
   setContactMessageStatus: mocks.setContactMessageStatus,
 }));
@@ -44,11 +46,39 @@ describe("messageActionSchema (SAG-110)", () => {
     ).toBe(false);
   });
 
+  it("takes the page the form was on, a whole number from 1 to the last page (SAG-201)", () => {
+    expect(
+      messageActionSchema.parse({ intent: "delete", id, page: "3" }),
+    ).toEqual({ intent: "delete", id, page: 3 });
+    expect(messageActionSchema.parse({ intent: "delete", id })).toEqual({
+      intent: "delete",
+      id,
+    });
+    for (const page of ["0", "", "-1", "2.5", "1001", "x"]) {
+      expect(
+        messageActionSchema.safeParse({ intent: "delete", id, page }).success,
+      ).toBe(false);
+    }
+    expect(
+      messageActionSchema.safeParse({ intent: "delete", id, page: "1000" })
+        .success,
+    ).toBe(true);
+  });
+
+  it("reads the page of a form, also a refused one, and the first when it cannot (SAG-201)", () => {
+    expect(pageOfForm("7")).toBe(7);
+    expect(pageOfForm(undefined)).toBe(1);
+    for (const value of ["0", "x", "2.5", "1001", ""]) {
+      expect(pageOfForm(value)).toBe(1);
+    }
+  });
+
   it("reads the address with words it knows only", () => {
     expect(asMessageNotice("deleted")).toBe("deleted");
     expect(asMessageNotice("<b>")).toBeNull();
     expect(asMessageNotice(null)).toBeNull();
     expect(asMessageError("not_found")).toBe("not_found");
+    expect(asMessageError("moved")).toBe("moved");
     expect(asMessageError("failed")).toBeNull();
     expect(asMessageId(id)).toBe(id);
     expect(asMessageId("x")).toBeNull();

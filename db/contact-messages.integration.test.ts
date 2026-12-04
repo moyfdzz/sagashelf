@@ -8,6 +8,7 @@ import {
   dailyVisitorCap,
 } from "../server/account/contact-values";
 import {
+  contactPageSize,
   createContactMessage,
   deleteContactMessage,
   listContactMessages,
@@ -198,7 +199,7 @@ describe("listContactMessages", () => {
       },
     ]);
 
-    const list = await listContactMessages(db);
+    const { messages: list, hasMore, newCount } = await listContactMessages(db);
 
     expect(list.map((message) => message.body)).toEqual([
       "visitor new",
@@ -209,7 +210,46 @@ describe("listContactMessages", () => {
     expect(list[1]?.username).toBe(ana.username);
     expect(list[2]).toMatchObject({ status: "handled" });
     expect(list[2]?.handledAt).toBeInstanceOf(Date);
-    expect(await listContactMessages(db, 2)).toHaveLength(2);
+    expect(hasMore).toBe(false);
+    expect(newCount).toBe(2);
+  });
+
+  it("shows 60 messages across two pages, new ones first, and counts every new one (SAG-201)", async () => {
+    const admin = await newUser({ role: "admin" });
+    // 45 new and 15 handled, one minute apart: message 0 is the newest.
+    await db.insert(contactMessages).values(
+      Array.from({ length: 60 }, (_, i) => ({
+        kind: "help" as const,
+        body: `message ${i}`,
+        createdAt: new Date(Date.now() - i * 60_000),
+        ...(i % 4 === 3
+          ? {
+              status: "handled" as const,
+              handledBy: admin.id,
+              handledAt: new Date(),
+            }
+          : {}),
+      })),
+    );
+
+    const first = await listContactMessages(db, 1);
+    const second = await listContactMessages(db, 2);
+    const third = await listContactMessages(db, 3);
+
+    expect(first.messages).toHaveLength(contactPageSize);
+    expect(first.hasMore).toBe(true);
+    expect(second.messages).toHaveLength(10);
+    expect(second.hasMore).toBe(false);
+    const all = [...first.messages, ...second.messages].map((m) => m.body);
+    const isHandled = (i: number) => i % 4 === 3;
+    const indexes = Array.from({ length: 60 }, (_, i) => i);
+    expect(all).toEqual([
+      ...indexes.filter((i) => !isHandled(i)).map((i) => `message ${i}`),
+      ...indexes.filter(isHandled).map((i) => `message ${i}`),
+    ]);
+    // Every page, and a page past the last one, says how many are new in all.
+    for (const page of [first, second, third]) expect(page.newCount).toBe(45);
+    expect(third).toMatchObject({ messages: [], hasMore: false });
   });
 });
 

@@ -1695,6 +1695,10 @@
       "title": "Messages",
       "description": "What people wrote from the contact page. Each message is deleted by itself after 90 days.",
       "empty": "There are no messages.",
+      "emptyPage": "There are no messages on this page.",
+      "newCount_one": "{{count}} new message",
+      "newCount_other": "{{count}} new messages",
+      "pagination": "Pages of messages",
       "fromVisitor": "Visitor",
       "replyTo": "Reply to:",
       "sentAt": "Sent",
@@ -1716,7 +1720,8 @@
       },
       "errors": {
         "invalid_request": "The action could not be read.",
-        "not_found": "That message no longer exists or was already in that state."
+        "not_found": "That message no longer exists or was already in that state.",
+        "moved": "That message is no longer on this page: new messages arrived or it was deleted. Look for it again."
       }
     },
     "moderation": {

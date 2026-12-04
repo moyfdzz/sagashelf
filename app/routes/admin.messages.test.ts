@@ -18,7 +18,8 @@ vi.mock("~server/auth/require", () => ({ requireRole: mocks.requireRole }));
 vi.mock("~server/auth/admin-write", () => ({
   readAdminWrite: mocks.readAdminWrite,
 }));
-vi.mock("~server/db/contact-messages", () => ({
+vi.mock("~server/db/contact-messages", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~server/db/contact-messages")>()),
   listContactMessages: mocks.listContactMessages,
 }));
 vi.mock("~server/contact/messages-panel", async (importOriginal) => ({
@@ -52,7 +53,9 @@ beforeEach(() => {
   mocks.getClerkKeys
     .mockReset()
     .mockReturnValue({ publishableKey: "pk", secretKey: "sk" });
-  mocks.listContactMessages.mockReset().mockResolvedValue([message()]);
+  mocks.listContactMessages
+    .mockReset()
+    .mockResolvedValue({ messages: [message()], hasMore: false, newCount: 1 });
   mocks.runMessageAction.mockReset().mockResolvedValue("notice=handled");
   mocks.readAdminWrite.mockReset();
 });
@@ -85,6 +88,9 @@ describe("the page of messages (SAG-110)", () => {
       notice: null,
       error: null,
       confirmId: null,
+      page: 1,
+      hasMore: false,
+      newCount: 1,
       messages: [
         {
           id,
@@ -99,10 +105,14 @@ describe("the page of messages (SAG-110)", () => {
   });
 
   it("leaves out a message with a kind it does not know", async () => {
-    mocks.listContactMessages.mockResolvedValue([
-      message({ kind: "weird" }),
-      message({ id: "0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e70", kind: "help" }),
-    ]);
+    mocks.listContactMessages.mockResolvedValue({
+      messages: [
+        message({ kind: "weird" }),
+        message({ id: "0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e70", kind: "help" }),
+      ],
+      hasMore: false,
+      newCount: 2,
+    });
 
     const result = (await load()) as { messages: { kind: string }[] };
 
@@ -119,6 +129,60 @@ describe("the page of messages (SAG-110)", () => {
       notice: null,
       error: null,
       confirmId: null,
+    });
+  });
+
+  it("asks for the page of the address, and says whether there is a next one (SAG-201)", async () => {
+    mocks.listContactMessages.mockResolvedValue({
+      messages: [message()],
+      hasMore: true,
+      newCount: 60,
+    });
+
+    expect(await load("?page=2")).toMatchObject({
+      page: 2,
+      hasMore: true,
+      newCount: 60,
+    });
+    expect(mocks.listContactMessages).toHaveBeenLastCalledWith(
+      { fake: "database" },
+      2,
+    );
+    for (const [search, page] of [
+      ["", 1],
+      ["?page=0", 1],
+      ["?page=x", 1],
+      ["?page=1.5", 1],
+      ["?page=100000", 1000],
+    ] as const) {
+      expect(await load(search)).toMatchObject({ page });
+    }
+  });
+
+  it("offers no next page on the last page that can be asked for (SAG-201)", async () => {
+    mocks.listContactMessages.mockResolvedValue({
+      messages: [message()],
+      hasMore: true,
+      newCount: 1,
+    });
+
+    expect(await load("?page=999")).toMatchObject({ page: 999, hasMore: true });
+    expect(await load("?page=1000")).toMatchObject({
+      page: 1000,
+      hasMore: false,
+    });
+  });
+
+  it("says the message to delete moved when it is no longer on the page (SAG-201)", async () => {
+    const elsewhere = "0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e71";
+
+    expect(await load(`?page=2&confirm=${elsewhere}`)).toMatchObject({
+      error: "moved",
+      confirmId: elsewhere,
+    });
+    expect(await load(`?page=2&confirm=${id}`)).toMatchObject({
+      error: null,
+      confirmId: id,
     });
   });
 
@@ -170,11 +234,32 @@ describe("answering a message", () => {
     );
   });
 
+  it("goes back to the page the form was on, and hands the work no page (SAG-201)", async () => {
+    const back = await submit({ intent: "delete", id, page: "3" });
+
+    expect(back.headers.get("Location")).toBe(
+      "/admin/messages?page=3&notice=handled",
+    );
+    expect(mocks.runMessageAction).toHaveBeenCalledWith(
+      { fake: "database" },
+      "admin-1",
+      { intent: "delete", id },
+    );
+    const first = await submit({ intent: "handled", id, page: "1" });
+    expect(first.headers.get("Location")).toBe(
+      "/admin/messages?notice=handled",
+    );
+  });
+
   it("goes back with an error, and does nothing, for a form it cannot read", async () => {
     for (const form of [
       { intent: "ban", id },
       { intent: "delete", id: "nope" },
       { intent: "delete", id, extra: "x" },
+      { intent: "delete", id, page: "0" },
+      { intent: "delete", id, page: "" },
+      { intent: "delete", id, page: "2.5" },
+      { intent: "delete", id, page: "1001" },
       {},
     ]) {
       const refused = await submit(form as Record<string, string>);
@@ -182,6 +267,18 @@ describe("answering a message", () => {
         "/admin/messages?error=invalid_request",
       );
     }
+    expect(mocks.runMessageAction).not.toHaveBeenCalled();
+  });
+
+  it("goes back to the page of a refused form when that page is readable (SAG-201)", async () => {
+    const refused = await submit({ intent: "ban", id, page: "7" });
+    expect(refused.headers.get("Location")).toBe(
+      "/admin/messages?page=7&error=invalid_request",
+    );
+    const badPage = await submit({ intent: "delete", id, page: "x" });
+    expect(badPage.headers.get("Location")).toBe(
+      "/admin/messages?error=invalid_request",
+    );
     expect(mocks.runMessageAction).not.toHaveBeenCalled();
   });
 });

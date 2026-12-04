@@ -63,6 +63,9 @@ const props = (extra: Record<string, unknown> = {}) =>
       notice: null,
       error: null,
       confirmId: null,
+      page: 1,
+      hasMore: false,
+      newCount: 1,
       messages: [message()],
       ...extra,
     },
@@ -176,6 +179,53 @@ describe("the page of messages (SAG-110)", () => {
     );
   });
 
+  it("says how many messages are new in all (SAG-201)", async () => {
+    expect(
+      await render(<AdminMessages {...props({ newCount: 1 })} />),
+    ).toContain("1 mensaje nuevo");
+    expect(
+      await render(<AdminMessages {...props({ newCount: 60 })} />),
+    ).toContain("60 mensajes nuevos");
+    expect(
+      await render(<AdminMessages {...props({ newCount: 0 })} />, "en"),
+    ).toContain("0 new messages");
+  });
+
+  it("offers the next page when there is one, and nothing when it all fits (SAG-201)", async () => {
+    const one = await render(<AdminMessages {...props()} />);
+    expect(one).not.toContain('aria-label="Páginas de mensajes"');
+
+    const first = await render(<AdminMessages {...props({ hasMore: true })} />);
+    expect(first).toContain('aria-label="Páginas de mensajes"');
+    expect(first).toContain('href="/admin/messages?page=2"');
+  });
+
+  it("keeps the page in the links and the forms of a card, so an action comes back to it (SAG-201)", async () => {
+    const html = await render(
+      <AdminMessages {...props({ page: 2, confirmId: id })} />,
+    );
+
+    expect(html).toContain(`href="/admin/messages?page=2&amp;confirm=${id}"`);
+    expect(html).toMatch(
+      /<a [^>]*href="\/admin\/messages\?page=2"[^>]*>Cancelar</,
+    );
+    expect(
+      [...html.matchAll(/name="page" value="(\d+)"/g)].map((m) => m[1]),
+    ).toEqual(["2", "2"]);
+    // The way back to the first page has no page in its address.
+    expect(html).toMatch(/<a [^>]*href="\/admin\/messages"[^>]*>[^<]*Anterior/);
+  });
+
+  it("says a page past the last one is empty, not that there are no messages (SAG-201)", async () => {
+    const html = await render(
+      <AdminMessages {...props({ page: 3, messages: [], newCount: 4 })} />,
+    );
+
+    expect(html).toContain("No hay mensajes en esta página.");
+    expect(html).not.toContain("No hay mensajes.");
+    expect(html).toContain('href="/admin/messages?page=2"');
+  });
+
   it("says there are none when there are none", async () => {
     const html = await render(<AdminMessages {...props({ messages: [] })} />);
 
@@ -198,6 +248,7 @@ describe("the page of messages (SAG-110)", () => {
     for (const [error, text] of [
       ["invalid_request", "No se pudo leer la acción"],
       ["not_found", "ya no existe"],
+      ["moved", "ya no está en esta página"],
     ]) {
       const html = await render(<AdminMessages {...props({ error })} />);
       expect(html).toMatch(new RegExp(`role="alert"[^>]*>[^<]*${text}`));

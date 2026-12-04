@@ -44,13 +44,16 @@ The only way to reach the owner was the address printed in the legal pages (`con
 
 - The owner has a place to read what people write, and a notification when something arrives. Nothing sends an email: the owner has to look at the notifications or the page.
 - One visitor can use all 50 messages of the day and block the other visitors until the next day. A signed-in person is not affected. If that happens, the cap or the protection has to change.
+
+  > **Update (SAG-201, 2026-12-03).** The administration listed only the 50 newest messages, so a day of spam pushed the earlier ones out of sight until the cleanup deleted them. `/admin/messages` now comes a page of 50 at a time (`?page=`, up to 1,000 pages: visitors fill at most 90 in the 90 days a message is kept), says how many messages are new in all, and an action goes back to the page it was on; a delete asked for a message that new ones pushed to another page says so. The owner decided to keep the shared cap of visitors: with paging the older messages stay in reach until the cleanup, a per-caller daily cap would mean keeping something of each caller (the alternative above), and a stricter rate limit of the contact form would be a ticket of its own.
+
 - A visitor who leaves no address cannot be answered. The page says so.
 - The text of a message is shown only in the administration and in the export of the person who wrote it, and is deleted with the account or after 90 days.
 - `ON CONFLICT` and the rest of the statement run on the Neon driver in production, and were only tried with `pg` locally.
 
 ## Open questions
 
-- Whether the messages need a search or a filter in the administration, if they become many. Not needed with a limit of 50 a day.
+- Whether the messages need a search or a filter in the administration, if they become many. Not needed with a limit of 50 a day; the list is paged since SAG-201.
 - Whether a person who is suspended or banned should be able to appeal from the app. Today they use the email address.
 
 ## References
