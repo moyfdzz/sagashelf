@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { reservedUsernames } from "../auth/clerk-user";
+import { isReservedUsername } from "../auth/clerk-user";
 import { cleanLine, cleanLongText, countCharacters } from "../http/form-text";
 import {
   bioMaxLength,
@@ -68,7 +68,7 @@ export const usernameSchema = z
   .min(usernameMinLength, { message: "username_too_short" })
   .max(usernameMaxLength, { message: "username_too_long" })
   .regex(/^\S+$/u, { message: "username_has_spaces" })
-  .refine((value) => !reservedUsernames.has(value.toLowerCase()), {
+  .refine((value) => !isReservedUsername(value), {
     message: "username_reserved",
   });
 
