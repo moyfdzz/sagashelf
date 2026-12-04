@@ -14,8 +14,13 @@ import {
 } from "react-i18next";
 import {
   createMemoryRouter,
+  Form,
   RouterProvider,
+  useActionData,
+  useLoaderData,
   useLocation,
+  useNavigation,
+  type ActionFunctionArgs,
   type LoaderFunctionArgs,
 } from "react-router";
 
@@ -25,6 +30,7 @@ import { Navbar } from "~/components/Navbar";
 import { NotesPreview } from "~/components/NotesPreview";
 import { SearchBox } from "~/components/SearchBox";
 import { StatusRegion } from "~/components/StatusRegion";
+import { startFocusAfterSubmit } from "~/lib/focus-after-submit";
 import { resources } from "~/locales";
 import { loadTranslation, useLanguageOf } from "~/locales/load";
 import type { HarnessName } from "~/testing/harness-names";
@@ -51,6 +57,76 @@ function searchLoader({ request }: LoaderFunctionArgs) {
             year: 2002 + index,
           })),
   };
+}
+
+/** The rows of a list, as the page of a list has them, each with its own form. */
+let rows = ["Uno", "Dos", "Tres"];
+
+function rowsLoader() {
+  return { rows };
+}
+
+/** An answer that takes a moment, as a real save does, so the button is disabled meanwhile. */
+async function saveAction({ request }: ActionFunctionArgs) {
+  const form = await request.formData();
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  if (form.get("intent") === "mark") return null;
+  if (form.get("intent") === "remove") {
+    rows = rows.filter((row) => row !== form.get("id"));
+    return null;
+  }
+  return { savedAt: Date.now() };
+}
+
+/** Rows that are removed one by one: the button pressed goes with its row. */
+function RowForms() {
+  const { rows: shown } = useLoaderData<typeof rowsLoader>();
+  const saving = useNavigation().state === "submitting";
+  return (
+    <ul>
+      {shown.map((row) => (
+        <li key={row}>
+          <Form method="post">
+            <input type="hidden" name="intent" value="remove" />
+            <input type="hidden" name="id" value={row} />
+            <button type="submit" disabled={saving}>
+              {`Quitar ${row}`}
+            </button>
+          </Form>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * A form like the entry of the library (SAG-221): its button is disabled while it is sent, and it
+ * is drawn again, keyed by what was saved, so the button that had the focus is replaced.
+ */
+function SaveForm() {
+  const navigation = useNavigation();
+  const answer = useActionData<typeof saveAction>();
+  const saving = navigation.state === "submitting";
+  return (
+    <>
+      <Form method="post" key={answer?.savedAt ?? 0}>
+        <input type="hidden" name="intent" value="save" />
+        <label>
+          Nota <input name="note" />
+        </label>
+        <button type="submit" disabled={saving}>
+          {saving ? "Guardando…" : "Guardar"}
+        </button>
+        {answer ? <p data-testid="saved">Guardado</p> : null}
+      </Form>
+      {/* A button that stays enabled while it sends, and is not drawn again. */}
+      <Form method="post">
+        <input type="hidden" name="intent" value="mark" />
+        <button type="submit">Marcar</button>
+      </Form>
+      <RowForms />
+    </>
+  );
 }
 
 /**
@@ -110,6 +186,7 @@ function Page({ name }: { name: HarnessName }) {
       {name === "toast" ? (
         <StatusRegion message="Tu entrada se guardó." />
       ) : null}
+      {name === "save" ? <SaveForm /> : null}
       {name === "search" ? (
         <SearchBox initialQuery="" type={undefined} />
       ) : null}
@@ -135,12 +212,19 @@ async function mountHarness(name: HarnessName) {
   const router = createMemoryRouter(
     [
       { path: "/search", loader: searchLoader, element: <Page name={name} /> },
-      { path: "*", element: <Page name={name} /> },
+      {
+        path: "*",
+        loader: rowsLoader,
+        action: saveAction,
+        element: <Page name={name} />,
+      },
     ],
     {
       initialEntries: [name === "confirm" ? "/entry?confirm=1" : "/entry"],
     },
   );
+  // As the root of the app does (SAG-221).
+  if (name === "save") startFocusAfterSubmit();
   const host = document.getElementById("root");
   if (!host) throw new Error("The page has no #root");
   createRoot(host).render(

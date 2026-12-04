@@ -1,28 +1,85 @@
-import { type ReactNode, useEffect, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
-// Long enough to read, short enough not to stay in the way. The close button is there for
-// anyone who needs more time, and the message is also announced by the page's live region.
+import { contentId } from "~/lib/skip";
+
+// Long enough to read, short enough not to stay in the way. It waits while the pointer is on the
+// toast or the focus is in it (SAG-221, WCAG 2.2.1), and starts again when they leave; the close
+// button is there too, and the message is also said by the page's live region.
 const visibleMilliseconds = 7000;
 
 /**
  * A short "it worked" message that appears over the page and goes away by itself. It only draws
- * the message: the page keeps an always-present `role="status"` region around it, so a screen
- * reader announces each new one. Without JavaScript it simply stays.
+ * the message: `StatusRegion` says it to a screen reader in a region of its own. Without
+ * JavaScript it simply stays.
  */
-export function StatusToast({ children }: { children: ReactNode }) {
+export function StatusToast({
+  children,
+  onClose,
+}: {
+  children: ReactNode;
+  /** Called once when the toast closes, by itself or by its button. */
+  onClose?: () => void;
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(true);
+  const box = useRef<HTMLDivElement>(null);
+  // Where the focus came from when it entered the toast, to give it back when the toast closes.
+  const cameFrom = useRef<HTMLElement | null>(null);
+  const [pointed, setPointed] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const waiting = pointed || focused;
+
+  // The timer runs only while the focus is outside, so there is no focus to give back.
+  const closeByItself = useEffectEvent(() => {
+    setOpen(false);
+    onClose?.();
+  });
 
   useEffect(() => {
-    const timer = setTimeout(() => setOpen(false), visibleMilliseconds);
+    if (waiting) return;
+    const timer = setTimeout(closeByItself, visibleMilliseconds);
     return () => clearTimeout(timer);
-  }, []);
+  }, [waiting]);
+
+  function close() {
+    // Closed with the focus inside: give it back instead of letting it fall to the top of the page.
+    if (box.current?.contains(document.activeElement)) {
+      const back = cameFrom.current;
+      (back?.isConnected ? back : document.getElementById(contentId))?.focus();
+    }
+    setOpen(false);
+    onClose?.();
+  }
 
   if (!open) return null;
 
   return (
-    <div className="border-success-edge bg-success-bg text-success-fg pointer-events-auto flex items-start gap-3 rounded-md border px-4 py-3 shadow-lg motion-safe:animate-toast-in">
+    <div
+      onPointerEnter={() => setPointed(true)}
+      onPointerLeave={() => setPointed(false)}
+      ref={box}
+      onFocus={(event) => {
+        if (
+          event.relatedTarget instanceof HTMLElement &&
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          cameFrom.current = event.relatedTarget;
+        setFocused(true);
+      }}
+      onBlur={(event) => {
+        // Moving between parts of the toast is not leaving it.
+        if (!event.currentTarget.contains(event.relatedTarget))
+          setFocused(false);
+      }}
+      className="border-success-edge bg-success-bg text-success-fg pointer-events-auto flex items-start gap-3 rounded-md border px-4 py-3 shadow-lg motion-safe:animate-toast-in"
+    >
       <svg
         aria-hidden="true"
         viewBox="0 0 20 20"
@@ -39,7 +96,7 @@ export function StatusToast({ children }: { children: ReactNode }) {
       <p className="flex-1 font-semibold">{children}</p>
       <button
         type="button"
-        onClick={() => setOpen(false)}
+        onClick={close}
         aria-label={t("common.close")}
         className="focus-visible:outline-success-edge -m-2.5 rounded-md p-2.5 hover:bg-black/10 focus-visible:outline-2 dark:hover:bg-white/10"
       >

@@ -7,6 +7,7 @@ import { noindexMeta } from "~/lib/meta";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { ProfileLists } from "~/components/lists/ProfileLists";
 import { ProfileSection } from "~/components/ProfileSection";
+import { LateStatus } from "~/components/LateStatus";
 import { StatusRegion } from "~/components/StatusRegion";
 import {
   dangerButtonClass,
@@ -485,6 +486,9 @@ function Actions({
 export default function Profile({ loaderData }: Route.ComponentProps) {
   const { t } = useTranslation();
   const { head, you, notice } = loaderData;
+  const noticeText = notice ? t(`profile.notice.${notice}`) : null;
+  // A refusal is not a green "it worked": it stays as text, said like the others once the page runs.
+  const refusal = notice && isRefusal(notice) ? noticeText : null;
   const name = head.displayName ?? head.username;
 
   return (
@@ -512,17 +516,9 @@ export default function Profile({ loaderData }: Route.ComponentProps) {
         />
       </div>
 
-      <StatusRegion
-        message={
-          notice && !isRefusal(notice) ? t(`profile.notice.${notice}`) : null
-        }
-      />
-      {/* A refusal is not a green "it worked": it stays as text, announced like the others. */}
-      <div role="status" className="mt-4">
-        {notice && isRefusal(notice) ? (
-          <p className="font-semibold">{t(`profile.notice.${notice}`)}</p>
-        ) : null}
-      </div>
+      <StatusRegion message={refusal ? null : noticeText} />
+      {refusal ? <p className="mt-4 font-semibold">{refusal}</p> : null}
+      <LateStatus text={refusal} />
 
       {loaderData.view === "full" ? (
         <FullProfile loaderData={loaderData} username={head.username} />

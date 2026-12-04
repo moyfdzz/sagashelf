@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import {
   data,
@@ -19,6 +20,7 @@ import { Footer } from "~/components/Footer";
 import { SkipLink } from "~/components/SkipLink";
 import { Navbar } from "~/components/Navbar";
 import { authMiddleware } from "~/middleware/clerk";
+import { startFocusAfterSubmit } from "~/lib/focus-after-submit";
 import { fallbackTimeZone, ViewerTimeZone } from "~/lib/format";
 import { noindexMeta } from "~/lib/meta";
 import { localeOfPath } from "~/lib/site-paths";
@@ -150,6 +152,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
 export default function App({ loaderData: { locale } }: Route.ComponentProps) {
   // Keeps the browser in sync if a navigation changes the language.
   useLanguageOf(locale);
+  // Once for the whole document (SAG-221).
+  useEffect(() => {
+    startFocusAfterSubmit();
+  }, []);
 
   return <Outlet />;
 }

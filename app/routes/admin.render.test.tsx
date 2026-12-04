@@ -202,7 +202,10 @@ describe("the quick actions of the list of sagas (SAG-312)", () => {
       "en",
     );
 
-    expect(html).toMatch(/role="status"[^>]*>.*The saga was deleted\./s);
+    // In the box of the toast: the live region says it once the page runs (SAG-221).
+    expect(html).toMatch(
+      /bg-success-bg[^>]*><svg[\s\S]*?<\/svg><p class="flex-1 font-semibold">The saga was deleted\./,
+    );
   });
 });
 

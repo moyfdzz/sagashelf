@@ -332,8 +332,129 @@ test.describe("the toast", () => {
       await page.keyboard.press("Tab");
     }
     await expect(close).toBeFocused();
+    // Said first, so the region has something to empty.
+    await expect(page.getByRole("status")).toHaveText("Tu entrada se guardó.");
     await page.keyboard.press("Enter");
-    await expect(page.getByText("Tu entrada se guardó.")).toHaveCount(0);
+    await expect(close).toHaveCount(0);
+    await expect(page.locator(".bg-success-bg")).toHaveCount(0);
+    // The focus goes back to where it came from, not to the top of the page (SAG-221), and the
+    // live region is emptied with the toast.
+    await expect(page.locator("#before")).toBeFocused();
+    await expect.poll(() => page.getByRole("status").textContent()).toBe("");
+  });
+
+  test("says the result in a live region that was there before it, empty (SAG-221)", async ({
+    page,
+  }) => {
+    await expect(page.getByRole("status")).toHaveText("Tu entrada se guardó.");
+    await expect(page.getByRole("status")).toHaveClass(/sr-only/);
+  });
+});
+
+test.describe("the toast, in time (SAG-221)", () => {
+  // The clock of the page is the test's: seven seconds pass at once.
+  test.beforeEach(async ({ page }) => {
+    await page.clock.install();
+    await mountComponent(page, "toast");
+  });
+
+  const toast = (page: Page) => page.locator(".bg-success-bg");
+
+  test("closes by itself after a while", async ({ page }) => {
+    await expect(toast(page)).toBeVisible();
+    await page.clock.runFor(7_500);
+    await expect(toast(page)).toHaveCount(0);
+  });
+
+  test("waits while the pointer is on it, and closes after it leaves", async ({
+    page,
+  }) => {
+    await toast(page).hover();
+    await page.clock.runFor(20_000);
+    await expect(toast(page)).toBeVisible();
+
+    await page.mouse.move(1, 1);
+    await page.clock.runFor(7_500);
+    await expect(toast(page)).toHaveCount(0);
+  });
+
+  test("waits while the focus is in it, and closes after it leaves", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: "Cerrar" }).focus();
+    await page.clock.runFor(20_000);
+    await expect(toast(page)).toBeVisible();
+
+    await page.locator("#after").focus();
+    await page.clock.runFor(7_500);
+    await expect(toast(page)).toHaveCount(0);
+  });
+});
+
+test.describe("a form that is drawn again after a save (SAG-221)", () => {
+  test.beforeEach(async ({ page }) => {
+    await mountComponent(page, "save");
+  });
+
+  test("gives the focus back to its button, not to the start of the page", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: "Guardar" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("saved")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Guardar" })).toBeFocused();
+  });
+
+  test("gives it back to a field of the form sent with Enter", async ({
+    page,
+  }) => {
+    const field = page.getByRole("textbox", { name: "Nota" });
+    await field.focus();
+    await page.keyboard.type("hola");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("saved")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Nota" })).toBeFocused();
+  });
+
+  test("does not take the focus back from a click on the page after the save", async ({
+    page,
+  }) => {
+    // A button that stays enabled and in place: the focus never fell, so nothing is given back.
+    const mark = page.getByRole("button", { name: "Marcar" });
+    await mark.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(600);
+    await expect(mark).toBeFocused();
+    // A click on nothing: the focus goes to the page and stays there.
+    await page.evaluate(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+    await page.waitForTimeout(200);
+    await expect(mark).not.toBeFocused();
+  });
+
+  test("does not move the focus to another row when its own row is gone", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: "Quitar Dos" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Quitar Dos" })).toHaveCount(
+      0,
+    );
+    await page.waitForTimeout(300);
+    for (const name of ["Quitar Uno", "Quitar Tres", "Guardar"]) {
+      await expect(page.getByRole("button", { name })).not.toBeFocused();
+    }
+  });
+
+  test("leaves the focus where the person moved it while it was saving", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: "Guardar" }).focus();
+    await page.keyboard.press("Enter");
+    await page.locator("#before").focus();
+    await expect(page.getByTestId("saved")).toBeVisible();
+    await expect(page.locator("#before")).toBeFocused();
   });
 });
 

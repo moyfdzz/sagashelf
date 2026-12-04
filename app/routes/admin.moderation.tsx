@@ -7,6 +7,7 @@ import type { Route } from "./+types/admin.moderation";
 import { noindexMeta } from "~/lib/meta";
 import { AdminNav } from "~/components/AdminNav";
 import { ClerkSession } from "~/components/ClerkSession";
+import { LateStatus } from "~/components/LateStatus";
 import { StatusRegion } from "~/components/StatusRegion";
 import {
   ReportCard,
@@ -261,13 +262,18 @@ export default function AdminModeration({ loaderData }: Route.ComponentProps) {
           }
         />
         {loaderData.notice?.endsWith("_no_clerk") ? (
-          <p
-            role="status"
-            className="border-input-edge bg-surface mt-4 rounded-md border px-4 py-3 font-semibold"
-          >
+          <p className="border-input-edge bg-surface mt-4 rounded-md border px-4 py-3 font-semibold">
             {t(`admin.moderation.notices.${loaderData.notice}`)}
           </p>
         ) : null}
+        {/* Said once the page runs: it came with a reload (SAG-221). */}
+        <LateStatus
+          text={
+            loaderData.notice?.endsWith("_no_clerk")
+              ? t(`admin.moderation.notices.${loaderData.notice}`)
+              : null
+          }
+        />
         {loaderData.error ? (
           <p
             role="alert"
