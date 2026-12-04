@@ -200,7 +200,7 @@ See [ADR-010](adr/010-ci-cd-and-repository-rules.md).
 | Staging     | `sagashelf-staging` on `workers.dev`   | `staging`     | Built from `main`, own Neon branch, `noindex` (ADR-065)    |
 | Production  | <https://sagashelf.app>                | `production`  | `www` redirects to the apex domain (SAG-7)                 |
 
-\* The default value comes from `wrangler.jsonc`. Nothing reads `APP_ENV` yet. Every Worker response from a `*.workers.dev` host (staging, previews, production's `workers.dev` address) says `X-Robots-Tag: noindex, nofollow`.
+\* The default value comes from `wrangler.jsonc`. `APP_ENV` is read in one place: in `production`, a request to any `*.workers.dev` host (a version preview URL of production) is answered with a `301` to the domain (`apexRedirectUrl`, SAG-210, ADR-011); production's fixed `workers.dev` address is off. Every other Worker response from a `*.workers.dev` host (staging, previews) says `X-Robots-Tag: noindex, nofollow`.
 
 ## Limits that shape the design
 

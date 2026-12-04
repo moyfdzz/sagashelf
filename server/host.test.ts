@@ -93,6 +93,15 @@ describe("apexRedirectUrl", () => {
     ).toBeNull();
   });
 
+  it("also knows a workers.dev host written with the final dot of a full name", () => {
+    expect(
+      apexRedirectUrl("https://sagashelf.moyfdzz.workers.dev./a", "production"),
+    ).toBe("https://sagashelf.app/a");
+    expect(
+      isIndexableHost("https://feat-x-sagashelf.moyfdzz.workers.dev./"),
+    ).toBe(false);
+  });
+
   it("leaves localhost alone, also with the production build the e2e tests serve", () => {
     expect(apexRedirectUrl("http://localhost:5173/", "production")).toBeNull();
     expect(apexRedirectUrl("http://127.0.0.1:4173/", "production")).toBeNull();

@@ -23,6 +23,19 @@ function namespaces(
   return (config?.ratelimits ?? []).map((limit) => limit.namespace_id);
 }
 
+describe("the production Worker (SAG-210, ADR-011)", () => {
+  it("answers only on its domain, and keeps the preview URLs that pull requests use", () => {
+    expect(production.workers_dev).toBe(false);
+    // Written, so a deploy does not keep whatever the Worker had before.
+    expect(production.preview_urls).toBe(true);
+    expect(production.vars.APP_ENV).toBe("production");
+    expect(production.routes).toEqual([
+      { pattern: "sagashelf.app", custom_domain: true },
+      { pattern: "www.sagashelf.app", custom_domain: true },
+    ]);
+  });
+});
+
 describe("the staging Worker", () => {
   it("is a Worker of its own on workers.dev, with no domain and no Cron Trigger", () => {
     expect(staging.name).toBe("sagashelf-staging");

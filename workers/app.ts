@@ -34,7 +34,7 @@ export default {
     }
 
     // Every response the Worker produces carries the security headers, and no workers.dev host
-    // may be indexed (staging, the previews and production's second address, SAG-268).
+    // may be indexed (staging and the previews, SAG-268; production sends those hosts to its domain).
     return applySecurityHeaders(response, {
       indexable: isIndexableHost(request.url),
     });

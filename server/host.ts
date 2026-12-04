@@ -10,14 +10,18 @@ export const publicOrigin = `https://${apexHost}`;
 /** The absolute address of a path of the site (it starts with `/`) on the public origin. */
 export const absoluteUrl = (path: string): string => `${publicOrigin}${path}`;
 
+/** A `workers.dev` host, also written with the final dot of a full name (`...workers.dev.`). */
+const onWorkersDev = (url: URL) =>
+  url.hostname.replace(/\.$/, "").endsWith(".workers.dev");
+
 /**
- * Staging, the previews and the `workers.dev` address of production serve the same pages as the
- * apex domain from a `workers.dev` host, so those ask search engines to stay out (SAG-268,
- * ADR-065). Any other host may be indexed: the apex, `www` (a redirect to it) and `localhost`,
+ * Staging and the previews serve the same pages as the apex domain from a `workers.dev` host, so
+ * those ask search engines to stay out (SAG-268, ADR-065); production sends such a host to its
+ * domain (SAG-210). Any other host may be indexed: the apex, `www` (a redirect to it) and `localhost`,
  * where Lighthouse scores the SEO that production will have.
  */
 export function isIndexableHost(requestUrl: string): boolean {
-  return !new URL(requestUrl).hostname.endsWith(".workers.dev");
+  return !onWorkersDev(new URL(requestUrl));
 }
 
 /**
@@ -33,8 +37,7 @@ export function apexRedirectUrl(
   appEnv: string | undefined,
 ): string | null {
   const url = new URL(requestUrl);
-  const outsideTheZone =
-    appEnv === "production" && url.hostname.endsWith(".workers.dev");
+  const outsideTheZone = appEnv === "production" && onWorkersDev(url);
   if (url.hostname !== `www.${apexHost}` && !outsideTheZone) return null;
   return absoluteUrl(`${url.pathname}${url.search}`);
 }
