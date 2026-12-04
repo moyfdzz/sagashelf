@@ -16,10 +16,17 @@ const levels = [
   "fill-accent",
 ] as const;
 
-const labelWidth = 34;
+const labelWidth = 40;
+
+// The text of the drawing, larger in its own units when the chart is narrow, so it stays about 11
+// px or more on screen (SAG-223: a month showed 7.4 px on a phone of 320). The sizes follow the
+// width of the chart itself (`@container`). The months are one letter each, so all twelve fit.
+const monthClass = "fill-fg-muted text-[10px] @max-[24rem]:text-[14px]";
+const yearClass = "fill-fg-muted text-[11px] @max-[24rem]:text-[14px]";
 const cell = 22;
 const gap = 3;
-const head = 16;
+// Room above the cells for the names of the months at the largest size of the text.
+const head = 22;
 
 /**
  * Activity by month as a grid, a row for each year. The darker a cell, the more happened in that
@@ -45,19 +52,20 @@ export function HeatMap({
   const height = head + rows.length * (cell + gap);
 
   return (
-    <div className="space-y-2">
+    <div className="@container w-full max-w-md space-y-2">
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="w-full max-w-md"
+        className="w-full"
         aria-hidden="true"
       >
         {months.map((month, index) => (
           <text
-            key={month}
+            // The letters repeat (M for March and May), so the place is the key.
+            key={index}
             x={labelWidth + index * (cell + gap) + cell / 2}
-            y={10}
+            y={16}
             textAnchor="middle"
-            className="fill-fg-muted text-[9px]"
+            className={monthClass}
           >
             {month}
           </text>
@@ -68,7 +76,7 @@ export function HeatMap({
               x={0}
               y={head + r * (cell + gap) + cell / 2}
               dominantBaseline="middle"
-              className="fill-fg-muted text-[11px]"
+              className={yearClass}
             >
               {row.label}
             </text>

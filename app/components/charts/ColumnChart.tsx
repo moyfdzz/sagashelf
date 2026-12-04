@@ -16,16 +16,28 @@ export type Column = {
   title: string;
 };
 
-// The drawing has its own size and scales with the page, so the text in it is a little smaller on a
-// phone. Nothing in it is the only way to a number: the table next to it has all of them.
+// The drawing has its own size and scales with the page. Nothing in it is the only way to a number:
+// the table next to it has all of them.
 const width = 360;
 const height = 190;
-const left = 30;
-const right = 4;
-const top = 10;
+// Room for half the label of a narrow last column (a day of 30), at the largest size of the text.
+const right = 10;
+// Room above the top line for half the number written on it, at the largest size of the text.
+const top = 16;
 const bottom = 24;
 const maxBar = 24;
 const radius = 4;
+
+/**
+ * The text of the drawing, larger in its own units when the chart is narrow, so it stays about 11
+ * px or more on screen (SAG-223): a chart 273 px wide (a phone of 320) showed 11 units as 8.3 px.
+ * The sizes follow the width of the chart itself (`@container`), not of the window.
+ */
+const chartTextClass =
+  "fill-fg-muted text-[11px] @max-[24rem]:text-[13px] @max-[20rem]:text-[15px]";
+
+/** Room left of the plot for the longest number of the axis, at the largest size of the text. */
+const axisRoom = (longest: number) => Math.max(30, 10 + longest * 9);
 
 /** A column with the two upper corners rounded and the base square. */
 function columnPath(x: number, base: number, w: number, h: number): string {
@@ -47,15 +59,19 @@ export function ColumnChart({
   format: (value: number) => string;
 }) {
   const max = niceMax(Math.max(0, ...columns.map((column) => column.value)));
+  const ticks = axisTicks(max);
+  const left = axisRoom(Math.max(...ticks.map((tick) => format(tick).length)));
   const plotWidth = width - left - right;
   const plotHeight = height - top - bottom;
   const base = top + plotHeight;
   const slot = plotWidth / Math.max(columns.length, 1);
   // The gap between columns shrinks with the slot, so a chart of 90 days still has bars.
   const barWidth = Math.min(maxBar, slot - Math.min(4, slot * 0.3));
-  // Many labels as long as a year do not fit side by side, so they keep their last two digits.
+  // Labels as long as a year do not fit side by side in a narrow slot, so they keep their last two
+  // digits: "2025" at the largest size of the text (a wide font) needs about 42 units (SAG-223).
   const crowded =
-    columns.length > 8 && columns.some((column) => column.label.length > 3);
+    (columns.length > 8 || slot < 42) &&
+    columns.some((column) => column.label.length > 3);
   // Past 12 columns the numbers under them touch each other (30 days of a month), so only every
   // few are written, counted from the last one: the newest column always has its label. Every
   // column still has its value in the hover, in the description and in the table beside the chart.
@@ -68,87 +84,90 @@ export function ColumnChart({
   const linked = columns.some((column) => column.href);
 
   return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      className="w-full max-w-md"
-      role={linked ? "group" : "img"}
-      aria-label={columns
-        .map(
-          (column) =>
-            column.describedAs ?? `${column.label}: ${format(column.value)}`,
-        )
-        .join(", ")}
-    >
-      {axisTicks(max).map((tick) => (
-        <g key={tick}>
-          <line
-            x1={left}
-            x2={width - right}
-            y1={y(tick)}
-            y2={y(tick)}
-            className="stroke-border"
-            strokeWidth={1}
-          />
-          <text
-            x={left - 6}
-            y={y(tick)}
-            textAnchor="end"
-            dominantBaseline="middle"
-            className="fill-fg-muted text-[11px]"
-          >
-            {format(tick)}
-          </text>
-        </g>
-      ))}
-      {columns.map((column, index) => {
-        const x = left + index * slot + (slot - barWidth) / 2;
-        const h = (column.value / max) * plotHeight;
-        const mark = (
-          <>
-            <title>{column.title}</title>
-            {/* A hit area as wide as the slot and as high as the plot: bigger than the column. */}
-            <rect
-              x={left + index * slot}
-              y={top}
-              width={slot}
-              height={plotHeight}
-              className="fill-transparent"
+    // The box the sizes of the text measure (`chartTextClass`).
+    <div className="@container w-full max-w-md">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="w-full"
+        role={linked ? "group" : "img"}
+        aria-label={columns
+          .map(
+            (column) =>
+              column.describedAs ?? `${column.label}: ${format(column.value)}`,
+          )
+          .join(", ")}
+      >
+        {ticks.map((tick) => (
+          <g key={tick}>
+            <line
+              x1={left}
+              x2={width - right}
+              y1={y(tick)}
+              y2={y(tick)}
+              className="stroke-border"
+              strokeWidth={1}
             />
-            {column.value > 0 && (
-              <path
-                d={columnPath(x, base, barWidth, h)}
-                className="fill-accent transition-opacity group-hover:opacity-75 group-focus-visible:opacity-75 motion-reduce:transition-none"
-              />
-            )}
-          </>
-        );
-        return (
-          <g key={column.key}>
-            {column.href ? (
-              <a
-                href={column.href}
-                aria-label={column.title}
-                className="group focus-visible:outline-accent outline-offset-[-2px] focus-visible:outline-2"
-              >
-                {mark}
-              </a>
-            ) : (
-              <g className="group">{mark}</g>
-            )}
-            {labelled(index) && (
-              <text
-                x={left + index * slot + slot / 2}
-                y={height - 8}
-                textAnchor="middle"
-                className="fill-fg-muted text-[11px]"
-                aria-hidden="true"
-              >
-                {crowded ? `’${column.label.slice(-2)}` : column.label}
-              </text>
-            )}
+            <text
+              x={left - 6}
+              y={y(tick)}
+              textAnchor="end"
+              dominantBaseline="middle"
+              className={chartTextClass}
+            >
+              {format(tick)}
+            </text>
           </g>
-        );
-      })}
-    </svg>
+        ))}
+        {columns.map((column, index) => {
+          const x = left + index * slot + (slot - barWidth) / 2;
+          const h = (column.value / max) * plotHeight;
+          const mark = (
+            <>
+              <title>{column.title}</title>
+              {/* A hit area as wide as the slot and as high as the plot: bigger than the column. */}
+              <rect
+                x={left + index * slot}
+                y={top}
+                width={slot}
+                height={plotHeight}
+                className="fill-transparent"
+              />
+              {column.value > 0 && (
+                <path
+                  d={columnPath(x, base, barWidth, h)}
+                  className="fill-accent transition-opacity group-hover:opacity-75 group-focus-visible:opacity-75 motion-reduce:transition-none"
+                />
+              )}
+            </>
+          );
+          return (
+            <g key={column.key}>
+              {column.href ? (
+                <a
+                  href={column.href}
+                  aria-label={column.title}
+                  className="group focus-visible:outline-accent outline-offset-[-2px] focus-visible:outline-2"
+                >
+                  {mark}
+                </a>
+              ) : (
+                <g className="group">{mark}</g>
+              )}
+              {labelled(index) && (
+                <text
+                  x={left + index * slot + slot / 2}
+                  y={height - 8}
+                  textAnchor="middle"
+                  className={chartTextClass}
+                  aria-hidden="true"
+                >
+                  {crowded ? `’${column.label.slice(-2)}` : column.label}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
   );
 }
