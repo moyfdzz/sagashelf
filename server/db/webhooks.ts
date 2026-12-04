@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 
+import { alertsAllowedSql } from "./alerts-allowed";
 import type { SqlExecutor } from "./clerk-sync";
 import { maskWebhookUrl } from "../webhooks/discord-url";
 import type { SubscribableEvent } from "../webhooks/events";
@@ -317,6 +318,9 @@ export async function claimDueEvents(
       SELECT o.id
       FROM outbox o
       JOIN webhook_endpoints e ON e.id = o.endpoint_id AND e.enabled
+      -- An event queued before its person was suspended or banned waits, without using a try, and
+      -- is given up on as expired like any other if the restriction outlasts it (SAG-168).
+      JOIN users u ON u.id = e.user_id AND ${alertsAllowedSql("u")}
       WHERE o.status = 'pending'
         AND o.endpoint_id IS NOT NULL
         AND o.attempts < ${maxAttempts}

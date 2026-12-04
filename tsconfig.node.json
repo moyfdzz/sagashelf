@@ -37,6 +37,7 @@
     "server/db/admin-traffic.ts",
     "server/db/admin-webhooks.ts",
     "server/db/adult-setting.ts",
+    "server/db/alerts-allowed.ts",
     "server/db/analytics-rollup.ts",
     "server/db/analytics.ts",
     "server/db/avatar.ts",

@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-06
 - **Implementation:** Done (SAG-143, second PR), not tried in production yet
-- **Tickets:** SAG-143, SAG-145, SAG-146, SAG-148
+- **Tickets:** SAG-143, SAG-145, SAG-146, SAG-148, SAG-168
 - **Amended by:** [ADR-041](041-ban-when-clerk-plan-has-no-ban.md) (a ban carries on when Clerk's plan has no ban)
 - **Related:** [ADR-039](039-moderation-panel.md), [ADR-038](038-reports-and-picture-records.md), [ADR-031](031-social-graph.md), [ADR-007](007-background-work-cron-and-outbox.md)
 
@@ -34,6 +34,8 @@ The panel of ADR-039 could dismiss a report and act on a picture, but a report o
 **Not exported.** The export does not carry the moderation state, as it does not carry the reports about the person. The erasure clears `privacy_before_ban`.
 
 **Direct actions (SAG-146).** An administrator can also warn, suspend, ban and lift **with no report**, from the box "Act on a person" of the panel: they type a username and get the card of that person. The server finds the person by username (a private profile too, since the panel is for an administrator) and uses the same rules and the same statements as for a report: nothing is done to an administrator or to oneself, an erased account does not exist, and a warning takes a reason of the list for a person. The form never carries the id of the person. The data functions take a report or a person (`Subject`) and share the one query that decides who can be acted on (`subjectRows`), so the rule is written once. A direct warning can be repeated, since no report is closed by it. The audit row says `direct` and carries an optional internal note of up to 200 characters, which the person never sees. Suspending or banning also resolves the open reports about the person, as before. No migration was needed.
+
+**Alerts stop while an account is restricted (SAG-168, owner's choice on 2026-12-04).** A suspended or banned person gets no episode alert (ADR-030): no notification in the app, which they could not read, and no Discord message, which would keep the app working for an account it has blocked and spend the hourly job's subrequests. The rule is `alertsAllowedSql` (`server/db/alerts-allowed.ts`), used by `announceNewEpisodes` to choose who hears and by `claimDueEvents` to deliver. The episode is still marked as told, so a lift brings only the episodes that come out after it, never a pile of old ones. A message queued before the restriction waits without using a try, goes if the account is lifted within its 3 days, and is given up on as `expired` otherwise, like any message that waited too long. Until then the webhooks panel of the administration counts it as pending. Only a message not yet claimed is held: one the delivery job already took when the suspension came is still sent. The test button needs no rule of its own, since a restricted person has no session that reaches it.
 
 ## Alternatives considered
 
