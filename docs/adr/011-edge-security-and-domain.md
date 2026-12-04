@@ -35,6 +35,14 @@ HSTS is sent with `includeSubDomains` but without the `preload` directive. Submi
 
 - `sagashelf.app` and `www.sagashelf.app` become custom domains of the Worker, declared in `wrangler.jsonc`. Cloudflare then creates the DNS records and certificates. Custom domains match the exact host, so `www` is its own custom domain, and the Worker answers it with a `301` to the apex domain.
 - The `workers.dev` address stays enabled during the move and is switched off in a later change once the custom domain is confirmed. Preview URLs are not affected.
+
+  > **Update (SAG-210, 2026-12-04, owner's choice).** Production answers only on its domain. Before the change, `https://sagashelf.<account subdomain>.workers.dev/` and `/api/health` answered `200` with the production site (checked 2026-12-04): the same database and accounts, outside the zone, so the `API Burst` rule, Bot Fight Mode and the AI bot policy did not apply there, only the Worker's own limiters. Now:
+  >
+  > - `wrangler.jsonc` sets `"workers_dev": false` and `"preview_urls": true`, both written. Since Wrangler 4 these are two switches: the fixed address and the address of each version. With `preview_urls` left out, a deploy keeps whatever the Worker had and prints a warning. Previews of pull requests use the second, so they keep working. Staging is its own Worker and keeps its `workers_dev: true`.
+  > - Every version of production also gets a preview URL (`<version>-sagashelf.<account subdomain>.workers.dev`) that runs with the production configuration. The Worker answers any `*.workers.dev` host with a `301` to the same path on `https://sagashelf.app` when `APP_ENV` is `production` (`apexRedirectUrl`, `server/host.ts`, the same place as the `www` redirect). Previews, staging and `localhost` are left alone, since the e2e tests serve the production build on `localhost`.
+  > - Alternatives: `preview_urls: false` (simpler, but pull requests lose their preview, and staging would be the only place to try a change with Clerk before the merge), or a `404` instead of the `301` (the domain is public anyway, and a `301` breaks no saved address).
+  > - Nothing used the old address. The production Clerk webhook, the monitors and every link point at `sagashelf.app` (`docs/edge-setup.md`, sections 9 and 17).
+
 - SSL mode is Full (strict) and DNSSEC is on (dashboard steps).
 
 ### Rate limiting, in layers
@@ -78,7 +86,7 @@ A server helper (`server/turnstile.ts`) verifies a token with Cloudflare's `site
 - Every new third-party script, frame or API origin needs a deliberate CSP change.
 - `Cross-Origin-Opener-Policy: same-origin` breaks sign-in flows that use a popup window. If the account provider needs a popup, relax it to `same-origin-allow-popups` in SAG-10 and record it.
 - The rate limit counts per Cloudflare location and is eventually consistent, so it slows abuse down but is not an exact quota. The Free plan's single WAF rule is coarse.
-- Switching to the custom domain changes DNS in production and, once `routes` is set, Wrangler turns `workers.dev` off by default unless `workers_dev` is set explicitly. The change sets it explicitly.
+- Switching to the custom domain changes DNS in production and, once `routes` is set, Wrangler turns `workers.dev` off by default unless `workers_dev` is set explicitly. The change sets it explicitly. Since SAG-210 it is set to `false`, with `preview_urls` set too.
 
 ## Open questions
 

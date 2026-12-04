@@ -46,26 +46,73 @@ describe("isIndexableHost", () => {
 });
 
 describe("apexRedirectUrl", () => {
-  it("sends www to the apex domain keeping path and query", () => {
-    expect(apexRedirectUrl("https://www.sagashelf.app/a/b?x=1&y=2")).toBe(
-      "https://sagashelf.app/a/b?x=1&y=2",
-    );
-  });
+  it.each(["production", "preview", "staging", "development", undefined])(
+    "sends www to the apex domain keeping path and query (%s)",
+    (env) => {
+      expect(
+        apexRedirectUrl("https://www.sagashelf.app/a/b?x=1&y=2", env),
+      ).toBe("https://sagashelf.app/a/b?x=1&y=2");
+    },
+  );
 
-  it("does nothing for the apex domain", () => {
-    expect(apexRedirectUrl("https://sagashelf.app/a")).toBeNull();
-  });
+  it.each(["production", "preview", "staging", "development", undefined])(
+    "never sends the apex domain anywhere, which would loop (%s)",
+    (env) => {
+      expect(apexRedirectUrl("https://sagashelf.app/a", env)).toBeNull();
+      expect(apexRedirectUrl("https://sagashelf.app/", env)).toBeNull();
+    },
+  );
 
-  it("does nothing for preview and workers.dev hosts", () => {
+  it("sends production on any workers.dev address to the domain, keeping path and query (SAG-210)", () => {
     expect(
-      apexRedirectUrl("https://feat-x-sagashelf.moyfdzz.workers.dev/"),
+      apexRedirectUrl(
+        "https://sagashelf.moyfdzz.workers.dev/library?x=1",
+        "production",
+      ),
+    ).toBe("https://sagashelf.app/library?x=1");
+    // A version preview URL of a production version runs the production configuration too.
+    expect(
+      apexRedirectUrl(
+        "https://b2641664-sagashelf.moyfdzz.workers.dev/api/health",
+        "production",
+      ),
+    ).toBe("https://sagashelf.app/api/health");
+  });
+
+  it("leaves the previews, staging and development on their workers.dev address", () => {
+    for (const env of ["preview", "staging", "development", undefined]) {
+      expect(
+        apexRedirectUrl("https://feat-x-sagashelf.moyfdzz.workers.dev/", env),
+      ).toBeNull();
+    }
+    expect(
+      apexRedirectUrl(
+        "https://sagashelf-staging.moyfdzz.workers.dev/",
+        "staging",
+      ),
     ).toBeNull();
-    expect(apexRedirectUrl("http://localhost:5173/")).toBeNull();
+  });
+
+  it("also knows a workers.dev host written with the final dot of a full name", () => {
+    expect(
+      apexRedirectUrl("https://sagashelf.moyfdzz.workers.dev./a", "production"),
+    ).toBe("https://sagashelf.app/a");
+    expect(
+      isIndexableHost("https://feat-x-sagashelf.moyfdzz.workers.dev./"),
+    ).toBe(false);
+  });
+
+  it("leaves localhost alone, also with the production build the e2e tests serve", () => {
+    expect(apexRedirectUrl("http://localhost:5173/", "production")).toBeNull();
+    expect(apexRedirectUrl("http://127.0.0.1:4173/", "production")).toBeNull();
   });
 
   it("does not match a look-alike host", () => {
     expect(
-      apexRedirectUrl("https://www.sagashelf.app.evil.example/"),
+      apexRedirectUrl("https://www.sagashelf.app.evil.example/", "production"),
+    ).toBeNull();
+    expect(
+      apexRedirectUrl("https://workers.dev.example.com/", "production"),
     ).toBeNull();
   });
 });
