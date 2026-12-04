@@ -320,6 +320,43 @@ describe("POST /settings/profile: values that are refused", () => {
     expect(mocks.updateProfile).not.toHaveBeenCalled();
   });
 
+  it("refuses a name that would pass for the site, with its own code (SAG-192)", async () => {
+    const result = await submit({ displayName: "Soporte" });
+
+    expect(answer(result).init?.status).toBe(400);
+    expect(answer(result).data).toEqual({
+      ok: false,
+      errors: { displayName: "display_name_reserved" },
+    });
+    expect(mocks.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("saves the rest when the name the rule refuses is the one the person already had (SAG-192)", async () => {
+    mocks.getProfile.mockResolvedValue({ ...stored, displayName: "Soporte" });
+
+    const result = await submit({ displayName: " Soporte ", bio: "Hola" });
+
+    expect(answer(result).data).toMatchObject({ ok: true });
+    expect(mocks.updateProfile).toHaveBeenCalledWith(db, session.id, {
+      bio: "Hola",
+    });
+  });
+
+  it("reports only the other field when the name the person already had is kept (SAG-192)", async () => {
+    mocks.getProfile.mockResolvedValue({ ...stored, displayName: "Soporte" });
+
+    const result = await submit({
+      displayName: "Soporte",
+      bio: "x".repeat(bioMaxLength + 1),
+    });
+
+    expect(answer(result).data).toEqual({
+      ok: false,
+      errors: { bio: "bio_too_long" },
+    });
+    expect(mocks.updateProfile).not.toHaveBeenCalled();
+  });
+
   it("does not send back what was typed", async () => {
     const secret = "my-private-note-".repeat(40);
 

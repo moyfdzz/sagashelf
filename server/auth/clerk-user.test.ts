@@ -156,6 +156,31 @@ describe("planClerkEvent: refused accounts", () => {
     }
   });
 
+  it("refuses a username that would pass for the site or its team (SAG-192)", () => {
+    for (const username of ["Adm1n", "soporte_mx", "staff", "sagashe1f"]) {
+      expect(planClerkEvent(userEvent({ username }))).toEqual({
+        kind: "reject",
+        clerkId: "user_abc",
+        reason: "reserved_username",
+      });
+    }
+  });
+
+  it("signs up a person whose name would pass for the site, without that name (SAG-192)", () => {
+    for (const [first, last] of [
+      ["Soporte", "SagaShelf"],
+      ["Admin", null],
+      ["S o p o r t e", null],
+    ]) {
+      expect(
+        planClerkEvent(userEvent({ first_name: first, last_name: last })),
+      ).toMatchObject({ kind: "upsert", user: { displayName: null } });
+    }
+    expect(
+      planClerkEvent(userEvent({ first_name: "Team", last_name: "Rocket" })),
+    ).toMatchObject({ kind: "upsert", user: { displayName: "Team Rocket" } });
+  });
+
   it("keeps every reserved name in lower case, so the comparison is exact", () => {
     for (const name of reservedUsernames) expect(name).toBe(name.toLowerCase());
   });

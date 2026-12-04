@@ -19,6 +19,7 @@
     "server/account/contact-values.ts",
     "server/account/export-reviews.ts",
     "server/account/export.ts",
+    "server/account/impersonation.ts",
     "server/account/profile-schema.ts",
     "server/account/profile-values.ts",
     "server/account/report-values.ts",

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { isReservedUsername } from "../auth/clerk-user";
+import { passesForTheSite } from "./impersonation";
 import { cleanLine, cleanLongText, countCharacters } from "../http/form-text";
 import {
   bioMaxLength,
@@ -13,14 +14,22 @@ import { canonicalTimeZone, isTimeZone } from "./time-zone";
 // The schemas of the profile forms, for the actions only: the limits and the shape of a username
 // are in `profile-values.ts`, without Zod, so the pages do not carry it (SAG-314).
 
-/** A name to show: one line, spaces collapsed, no control characters. Empty means "none". */
+/** A name to show as it is stored: one line, spaces collapsed, no control characters. */
+export const cleanDisplayName = (value: string) =>
+  cleanLine(value).normalize("NFC").replace(/\s+/g, " ").trim();
+
+/**
+ * A name to show: one line, spaces collapsed, no control characters, and nothing that would pass for
+ * the site or its team (SAG-192). Empty means "none".
+ */
 const displayName = z
   .string()
-  .transform((value) =>
-    cleanLine(value).normalize("NFC").replace(/\s+/g, " ").trim(),
-  )
+  .transform(cleanDisplayName)
   .refine((value) => countCharacters(value) <= displayNameMaxLength, {
     message: "display_name_too_long",
+  })
+  .refine((value) => !passesForTheSite(value), {
+    message: "display_name_reserved",
   })
   .transform((value) => (value === "" ? null : value));
 

@@ -204,6 +204,40 @@ describe("what a line and a long text do differently (SAG-191)", () => {
     );
   });
 
+  it.each([
+    ["a soft hyphen", "ad\u00ADmin", "admin"],
+    ["a combining grapheme joiner", "a\u034Fb", "ab"],
+    ["a Hangul filler between letters", "x\u3164y\uFFA0z\u115F", "xyz"],
+    ["a variation selector after a letter", "A\uFE0F", "A"],
+    ["a selector of ideographs after a letter", "a\u{E0100}", "a"],
+    ["a tag outside a flag", "a\u{E0067}", "a"],
+    ["a Mongolian selector after a Latin letter", "a\u180B", "a"],
+    ["the Mongolian vowel separator after a Latin letter", "a\u180Eb", "ab"],
+  ])(
+    "takes %s out of a line, so two names cannot differ by it (SAG-192)",
+    (_what, text, cleaned) => {
+      expect(cleanLine(text)).toBe(cleaned);
+    },
+  );
+
+  it.each([
+    ["the colored form of an emoji", "\u2764\uFE0F"],
+    ["a keycap", "1\uFE0F\u20E3"],
+    ["the form of an ideograph", "\u845B\u{E0100}"],
+    [
+      "the flag of Scotland",
+      "\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}",
+    ],
+    ["a Mongolian variation selector", "\u1820\u180B"],
+    ["the Mongolian vowel separator", "\u182A\u180E\u1820"],
+    ["the direction marks", "\u05D0\u200F 2\u200E\u061C"],
+  ])(
+    "keeps in a line what changes the drawing: %s (SAG-192)",
+    (_what, text) => {
+      expect(cleanLine(text)).toBe(text);
+    },
+  );
+
   it("keeps both joiners of a long text, which some languages are written with", () => {
     // A Persian word with a non-joiner, and Devanagari letters with a joiner.
     const text = "می\u200Cخ क्\u200Dष";

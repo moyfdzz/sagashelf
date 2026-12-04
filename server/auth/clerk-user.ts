@@ -1,3 +1,4 @@
+import { passesForTheSite } from "../account/impersonation";
 import { erasedUsernamePrefix } from "../account/profile-values";
 import { cleanLine } from "../http/form-text";
 import { canonicalEmail } from "./canonical-email";
@@ -5,7 +6,8 @@ import { canonicalEmail } from "./canonical-email";
 /**
  * Names a person may not take because they would look like the site, or collide with a path
  * (SAG-11). Clerk's free plan cannot block them at sign-up, so the webhook refuses to mirror an
- * account that has one. Compared in lower case, like the `citext` column.
+ * account that has one. Compared in lower case, like the `citext` column. A name that would pass
+ * for the site or its team, look-alikes included, is refused by `passesForTheSite` too (SAG-192).
  */
 export const reservedUsernames: ReadonlySet<string> = new Set([
   "about",
@@ -46,10 +48,17 @@ export const reservedUsernames: ReadonlySet<string> = new Set([
   "www",
 ]);
 
-/** Whether a person may not take this username: a reserved name, or one an erasure gives. */
+/**
+ * Whether a person may not take this username: a reserved name, one an erasure gives, or one that
+ * would pass for the site or its team (SAG-192).
+ */
 export const isReservedUsername = (username: string): boolean => {
   const lower = username.toLowerCase();
-  return reservedUsernames.has(lower) || lower.startsWith(erasedUsernamePrefix);
+  return (
+    reservedUsernames.has(lower) ||
+    lower.startsWith(erasedUsernamePrefix) ||
+    passesForTheSite(username)
+  );
 };
 
 export type RejectReason =
@@ -150,7 +159,10 @@ function displayNameOf(data: ClerkUserData): string | null {
     (part): part is string => part !== null,
   );
   // Cleaned after the cut, which may leave half of an emoji (SAG-191).
-  return cleanLine(parts.join(" ").slice(0, 100)) || null;
+  const name = cleanLine(parts.join(" ").slice(0, 100));
+  // A name that would pass for the site is not shown: the username is, and the account still
+  // signs up (SAG-192).
+  return name && !passesForTheSite(name) ? name : null;
 }
 
 /**
