@@ -110,7 +110,7 @@ export function ThemeSwitch({ saved }: { saved: Theme | null }) {
           </svg>
         )}
       </button>
-      <span role="status" className="sr-only">
+      <span aria-live="polite" className="sr-only">
         {announced}
       </span>
     </>

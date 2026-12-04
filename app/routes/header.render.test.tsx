@@ -663,6 +663,15 @@ describe("the theme button (SAG-226)", () => {
     expect(html).not.toContain("aria-checked");
   });
 
+  it("says a press in a live region of its own, empty at first, that is not a status of the page", async () => {
+    const html = await render(<Navbar savedTheme={null} signedIn />);
+
+    expect(html).toContain('<span aria-live="polite" class="sr-only"></span>');
+    // Every page has its own status for its notices: a second one in the header broke the tests
+    // that look for "the" status (CI of SAG-226).
+    expect(html).not.toContain('role="status"');
+  });
+
   it("shows a saved mode with its own icon, and offers the next step", async () => {
     const light = button(await render(<Navbar savedTheme="light" signedIn />));
     expect(light).toContain('aria-label="Tema: claro. Volver al del sistema"');

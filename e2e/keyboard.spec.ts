@@ -143,7 +143,7 @@ test.describe("the switches of the header, with the keyboard", () => {
     await expect(toggle).toBeFocused();
     // A screen reader hears the new mode from a live region, not only from the changed label.
     await expect(
-      toggle.locator("xpath=following-sibling::span[@role='status']"),
+      toggle.locator("xpath=following-sibling::span[@aria-live='polite']"),
     ).toHaveText("Tema oscuro");
 
     // Then light kept, even if the system changes later.
