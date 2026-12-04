@@ -643,6 +643,28 @@
     "rules": "Lee las reglas de la comunidad",
     "signOut": "Cerrar sesión"
   },
+  "accountIncomplete": {
+    "title": "Tu cuenta no está lista",
+    "pending": "Estamos terminando de crear tu cuenta. Suele tardar unos segundos.",
+    "retry": "Volver a intentar",
+    "username": "No pudimos terminar tu cuenta porque ese nombre de usuario no está disponible: está reservado o parece del sitio o de su equipo. Elige otro para terminar.",
+    "taken": "No pudimos terminar tu cuenta porque tu nombre de usuario o tu correo ya los usa otra cuenta. Elige otro nombre de usuario para terminar.",
+    "takenEmail": "Si ya tenías una cuenta con este correo, cierra sesión y entra con ella.",
+    "email": "No pudimos terminar tu cuenta porque no pudimos usar tu correo (falta verificarlo o no es una dirección válida). Cierra sesión y regístrate de nuevo con un correo verificado.",
+    "erased": "Esta cuenta se borró. Cierra sesión para seguir.",
+    "usernameLabel": "Nombre de usuario",
+    "usernameHint": "De 3 a 30 letras, números o guion bajo, y no solo números.",
+    "submit": "Terminar mi cuenta",
+    "sent": "Listo: guardamos tu nombre de usuario. Tu cuenta estará lista en unos segundos.",
+    "contact": "Si algo no funciona, escríbenos a",
+    "signOut": "Cerrar sesión",
+    "errors": {
+      "invalid": "Usa de 3 a 30 letras, números o guion bajo, y no solo números.",
+      "unavailable": "Ese nombre de usuario no está disponible.",
+      "failed": "No pudimos guardar el nombre de usuario. Inténtalo de nuevo.",
+      "invalid_request": "No pudimos procesar la solicitud."
+    }
+  },
   "community": {
     "title": "Reglas de la comunidad",
     "description": "Cómo convivir en SagaShelf: lo que esperamos de cada persona y lo que no se permite.",

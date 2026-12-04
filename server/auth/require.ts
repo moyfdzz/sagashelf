@@ -8,6 +8,11 @@ import { signInPath } from "./sign-in-url";
 
 /** Where a suspended or banned person is sent: a page that says why and lets them sign out. */
 const restrictedPath = "/account-restricted";
+/**
+ * Where a person with a session but no account here is sent (SAG-317): an account the webhook
+ * refused, one it has not mirrored yet, or one that was erased. The page says which, in general.
+ */
+export const incompletePath = "/account-incomplete";
 import { getClerkKeys, getDb } from "../runtime-env";
 import { findSessionUser } from "../db/session-user";
 
@@ -61,7 +66,11 @@ async function guard(
     // A page that says why, and lets the person sign out. A whole new document, like the sign-in.
     throw redirectDocument(restrictedPath);
   }
-  // Same answer for "no account" and "wrong role": it does not tell which one failed.
+  if (result.reason === "no_account") {
+    // Signed in to Clerk with no account here: a page that says why and how to finish it, instead
+    // of a bare 403 (SAG-317). Before the role, so it says nothing about roles.
+    throw redirectDocument(incompletePath);
+  }
   throw refusal({ error: "forbidden" }, 403);
 }
 
@@ -97,7 +106,20 @@ export async function getOptionalUserQuietly(
   return user && !user.restricted ? user : null;
 }
 
-/** The signed-in user from our own table, or a redirect to sign in, or 403. */
+/**
+ * The Clerk id of the verified session, for the one page a person with no account here may use
+ * (SAG-317), or a redirect to sign in. It never reads our table: the page decides what to say.
+ */
+export async function requireClerkSession(
+  args: LoaderFunctionArgs,
+): Promise<string> {
+  if (!getClerkKeys()) throw refusal({ error: "auth_not_configured" }, 503);
+  const { userId } = await getAuth(args);
+  if (!userId) throw redirectDocument(signInPath(args.request.url));
+  return userId;
+}
+
+/** The signed-in user from our own table, a redirect to sign in or to finish the account, or 403. */
 export function requireUser(args: LoaderFunctionArgs, options?: GuardOptions) {
   return guard(args, undefined, options);
 }

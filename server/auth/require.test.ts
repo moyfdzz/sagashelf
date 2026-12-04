@@ -6,6 +6,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import {
   getOptionalUser,
   getOptionalUserQuietly,
+  requireClerkSession,
   requireRole,
   requireUser,
 } from "./require";
@@ -137,7 +138,7 @@ describe("requireUser", () => {
     expect(thrown.headers?.get("Location")).toBe("/account-restricted");
   });
 
-  it("refuses a person that has no account, without touching the body", async () => {
+  it("sends a person with a session and no account to the page that says why, without touching the body (SAG-317)", async () => {
     mocks.getAuth.mockResolvedValue({ userId: "user_1" });
     mocks.getDb.mockResolvedValue({
       select: () => ({
@@ -148,11 +149,20 @@ describe("requireUser", () => {
 
     const thrown = await refusal(requireUser(call));
 
+    expect(thrown.status).toBe(302);
+    expect(thrown.headers?.get("Location")).toBe("/account-incomplete");
+    expect(call.request.bodyUsed).toBe(false);
+  });
+
+  it("still answers a wrong role with a 403 that does not say why", async () => {
+    signedInAs("active", "user");
+
+    const thrown = await refusal(requireRole(args(), "moderator"));
+
     expect(thrown.init?.status).toBe(403);
     expect(new Headers(thrown.init?.headers).get("Cache-Control")).toBe(
       "private, no-store",
     );
-    expect(call.request.bodyUsed).toBe(false);
   });
 
   it("lets the person go in, and the body is for the route to read", async () => {
@@ -355,11 +365,40 @@ describe("an erased account", () => {
     }
   });
 
-  it("is refused by requireUser and requireRole, and is nobody for getOptionalUser", async () => {
+  it("is sent by requireUser and requireRole to the page that says why, and is nobody for getOptionalUser", async () => {
     emptyDatabase();
 
-    expect((await refusal(requireUser(args()))).init?.status).toBe(403);
-    expect((await refusal(requireRole(args(), "user"))).init?.status).toBe(403);
+    for (const guard of [requireUser(args()), requireRole(args(), "user")]) {
+      const thrown = await refusal(guard);
+      expect(thrown.headers?.get("Location")).toBe("/account-incomplete");
+    }
     expect(await getOptionalUser(readArgs())).toBeNull();
+  });
+});
+
+describe("requireClerkSession (SAG-317)", () => {
+  it("gives the Clerk id of the session without reading our table", async () => {
+    mocks.getAuth.mockResolvedValue({ userId: "user_1" });
+
+    expect(await requireClerkSession(readArgs())).toBe("user_1");
+    expect(mocks.getDb).not.toHaveBeenCalled();
+  });
+
+  it("sends a visitor to sign in and back to the page", async () => {
+    const thrown = await refusal(requireClerkSession(readArgs()));
+
+    expect(thrown.status).toBe(302);
+    expect(thrown.headers?.get("Location")).toBe(
+      "/sign-in?redirectTo=%2Flibrary",
+    );
+  });
+
+  it("says the deployment has no keys, and does not ask for the session", async () => {
+    mocks.getClerkKeys.mockReturnValue(null);
+
+    const thrown = await refusal(requireClerkSession(readArgs()));
+
+    expect(thrown.init?.status).toBe(503);
+    expect(mocks.getAuth).not.toHaveBeenCalled();
   });
 });

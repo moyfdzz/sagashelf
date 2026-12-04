@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   requireUser: vi.fn(),
   requireRole: vi.fn(),
   getOptionalUser: vi.fn(),
+  requireClerkSession: vi.fn(),
   getAuth: vi.fn(),
   limit: vi.fn<(options: { key: string }) => Promise<{ success: boolean }>>(),
   getDb: vi.fn(),
@@ -32,6 +33,8 @@ vi.mock("~server/auth/require", () => ({
   getOptionalUser: mocks.getOptionalUser,
   // The language switch reads the session quietly (SAG-215); a visitor here.
   getOptionalUserQuietly: async () => null,
+  requireClerkSession: mocks.requireClerkSession,
+  incompletePath: "/account-incomplete",
 }));
 vi.mock("@clerk/react-router/server", () => ({ getAuth: mocks.getAuth }));
 vi.mock("~server/runtime-env", () => ({
@@ -51,7 +54,14 @@ vi.mock("~server/runtime-env", () => ({
  * `anyone` is a form that a visitor and a signed-in person can both send (the contact page): a
  * visitor is not sent to sign in, and is limited under a key of their own.
  */
-type Who = "user" | "optional" | "anyone" | "admin" | "none" | "signature";
+type Who =
+  | "user"
+  | "optional"
+  | "anyone"
+  | "admin"
+  | "none"
+  | "signature"
+  | "clerk-session";
 
 type Row = {
   /** The route file, as it is in `app/routes`. */
@@ -99,6 +109,13 @@ const rows: Row[] = [
     params: {},
     who: "none",
     limitKey: "locale",
+  },
+  {
+    file: "account-incomplete.tsx",
+    path: "/account-incomplete",
+    params: {},
+    who: "clerk-session",
+    limitKey: "finish-account:clerk-1",
   },
   {
     file: "contact.tsx",
@@ -473,6 +490,7 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({ id: "user-1", role: "admin" });
   mocks.getOptionalUser.mockReset().mockResolvedValue({ id: "user-1" });
+  mocks.requireClerkSession.mockReset().mockResolvedValue("clerk-1");
   mocks.getAuth
     .mockReset()
     .mockResolvedValue({ has: () => true, userId: "clerk-1" });
@@ -489,6 +507,7 @@ function expectNothingElseRan() {
   expect(mocks.requireUser).not.toHaveBeenCalled();
   expect(mocks.requireRole).not.toHaveBeenCalled();
   expect(mocks.getOptionalUser).not.toHaveBeenCalled();
+  expect(mocks.requireClerkSession).not.toHaveBeenCalled();
   expect(mocks.limit).not.toHaveBeenCalled();
   expect(mocks.getDb).not.toHaveBeenCalled();
 }
@@ -565,6 +584,19 @@ describe.each(rows)("$file", (row) => {
     it("stops when there is no session, before the limit and the database", async () => {
       mocks.requireUser.mockRejectedValue(signedOut);
       mocks.requireRole.mockRejectedValue(signedOut);
+
+      const result = await run(row, post(row));
+
+      expect(result.threw).toBe(true);
+      expect(result.value).toBe(signedOut);
+      expect(mocks.limit).not.toHaveBeenCalled();
+      expect(mocks.getDb).not.toHaveBeenCalled();
+    });
+  }
+
+  if (row.who === "clerk-session") {
+    it("stops when there is no Clerk session, before the limit and the database", async () => {
+      mocks.requireClerkSession.mockRejectedValue(signedOut);
 
       const result = await run(row, post(row));
 
