@@ -1032,7 +1032,7 @@ describe("the notes", () => {
     const html = await render("es", <Library {...withNotes("covers", long)} />);
 
     const dialog = /<dialog[^>]*>/.exec(html)?.[0] ?? "";
-    expect(dialog).toContain("h-[min(32rem,calc(100vh-2rem))]");
+    expect(dialog).toContain("h-[min(32rem,calc(100dvh-2rem))]");
     expect(dialog).toContain("w-[min(36rem,calc(100vw-2rem))]");
     // A closed dialog stays hidden: it is a flex box only while it is open.
     expect(dialog).toContain("open:flex");

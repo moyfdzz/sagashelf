@@ -295,7 +295,7 @@ test.describe("the header of a signed-in person (SAG-263)", () => {
       .getByRole("button", { name: "Cuenta" })
       .boundingBox();
     const theme = await page
-      .getByRole("switch", { name: "Modo oscuro" })
+      .getByRole("button", { name: /^Tema:/ })
       .boundingBox();
 
     expect(bell && account && theme).toBeTruthy();

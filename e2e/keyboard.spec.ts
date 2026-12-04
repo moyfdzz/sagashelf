@@ -113,23 +113,103 @@ for (const path of ["/", "/search", "/privacy", "/contact"]) {
 }
 
 test.describe("the switches of the header, with the keyboard", () => {
-  test("the dark mode switch changes with Enter and with Space, and says so", async ({
+  test("the theme button moves through its three modes with Enter and with Space, and says so (SAG-226)", async ({
     page,
+    context,
   }) => {
+    await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/es/privacy");
     await page.waitForLoadState("networkidle");
-    const toggle = page.getByRole("switch", { name: "Modo oscuro" });
+    const toggle = page.getByRole("button", { name: /^Tema:/ });
+    const html = page.locator("html");
+    const themeCookie = async () =>
+      (await context.cookies()).find((cookie) => cookie.name === "theme")
+        ?.value;
     await toggle.focus();
-    const before = await toggle.getAttribute("aria-checked");
+    await expect(toggle).toHaveAttribute(
+      "aria-label",
+      "Tema: el del sistema. Cambiar a oscuro",
+    );
+    await expect(html).not.toHaveAttribute("data-theme", /.*/);
 
-    for (const key of ["Enter", "Space"]) {
-      const was = await toggle.getAttribute("aria-checked");
-      await page.keyboard.press(key);
-      await expect(toggle).not.toHaveAttribute("aria-checked", was ?? "");
-      await expect(toggle).toBeFocused();
-    }
-    // Two presses: back where it was.
-    await expect(toggle).toHaveAttribute("aria-checked", before ?? "");
+    // A light system: dark first, so the first press changes the page.
+    await page.keyboard.press("Enter");
+    await expect(toggle).toHaveAttribute(
+      "aria-label",
+      "Tema: oscuro. Cambiar a claro",
+    );
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    expect(await themeCookie()).toBe("dark");
+    await expect(toggle).toBeFocused();
+    // A screen reader hears the new mode from a live region, not only from the changed label.
+    await expect(
+      toggle.locator("xpath=following-sibling::span[@aria-live='polite']"),
+    ).toHaveText("Tema oscuro");
+
+    // Then light kept, even if the system changes later.
+    await page.keyboard.press("Space");
+    await expect(toggle).toHaveAttribute(
+      "aria-label",
+      "Tema: claro. Volver al del sistema",
+    );
+    await expect(html).toHaveAttribute("data-theme", "light");
+    expect(await themeCookie()).toBe("light");
+
+    // Then the system again: no mode on the page and no cookie.
+    await page.keyboard.press("Enter");
+    await expect(toggle).toHaveAttribute(
+      "aria-label",
+      "Tema: el del sistema. Cambiar a oscuro",
+    );
+    await expect(html).not.toHaveAttribute("data-theme", /.*/);
+    expect(await themeCookie()).toBeUndefined();
+
+    // The page follows the system again: a dark system turns it dark with no press.
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(toggle).toHaveAttribute(
+      "aria-label",
+      "Tema: el del sistema. Cambiar a claro",
+    );
+    await page.reload();
+    await expect(html).not.toHaveAttribute("data-theme", /.*/);
+  });
+
+  test("the theme button keeps the choice of this visit after a move inside the site (SAG-226)", async ({
+    page,
+    context,
+  }) => {
+    // Chosen on an earlier visit: the server draws the dark mode and the moon.
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/es/privacy");
+    await context.addCookies([
+      { name: "theme", value: "dark", url: page.url() },
+    ]);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    const toggle = page.getByRole("button", { name: /^Tema:/ });
+    await expect(toggle).toHaveAttribute(
+      "aria-label",
+      "Tema: oscuro. Cambiar a claro",
+    );
+
+    // Dark, light, then the system again.
+    await toggle.click();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute(
+      "aria-label",
+      "Tema: el del sistema. Cambiar a oscuro",
+    );
+
+    // A link of the router: the header is drawn again, and must not go back to the first page's dark.
+    await page
+      .getByRole("contentinfo")
+      .getByRole("link", { name: /comunidad/i })
+      .click();
+    await expect(page).toHaveURL(/\/community$/);
+    await expect(page.getByRole("button", { name: /^Tema:/ })).toHaveAttribute(
+      "aria-label",
+      "Tema: el del sistema. Cambiar a oscuro",
+    );
   });
 
   test("a language is chosen with Enter, and the page says its language", async ({

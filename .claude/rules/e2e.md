@@ -25,6 +25,7 @@ paths:
 - **An e2e test that adds an element must add and measure it in ONE `page.evaluate`**: the production build hydrates after `goto` returns and React removes a node it did not draw (SAG-228). Run such a test with `CI=1 --repeat-each=8 --retries=0`.
 - **Playwright hides the scrollbars by default**, so width measures lie: launch with `ignoreDefaultArgs: ["--hide-scrollbars"]`. A classic scrollbar takes 15 px.
 - **A width floor must not depend on the font**: the Linux CI draws wider text (38 px of room against 111 px locally at 1280 px). Assert "one row" by height and keep any floor small (20 px) (SAG-263).
+- **A change to the header or the root layout runs the whole suite** (`npm run test:e2e:local`), not only the specs that name it: every page carries it. SAG-226 put a `role="status"` in the header, and `contact.spec.ts` (which asks for "the" status of the page) failed only in CI. A live region of a layout component uses `aria-live="polite"` with no role.
 - The strict policy blocks `page.addStyleTag`: change a style with `style.setProperty`.
 - The page behind a native modal `<dialog>` is inert, but Tab at its last control leaves the document and comes back: assert that focus never reaches the page behind, not that it stays in the dialog. A `<summary>` has no button role: find it by its label.
 - `getByRole("link", { name: /sagas/i })` also matches the logo "SagaShelf": use `{ name: "Sagas", exact: true }`.

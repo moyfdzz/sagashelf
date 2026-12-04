@@ -72,7 +72,7 @@ export function ConfirmDialog({
         ref={dialog}
         open
         aria-labelledby={headingId}
-        className="border-border bg-surface text-fg fixed inset-0 z-50 m-auto h-fit max-h-[calc(100vh-2rem)] w-[min(28rem,calc(100vw-2rem))] overflow-y-auto rounded-md border p-0 shadow-lg backdrop:bg-transparent"
+        className="border-border bg-surface text-fg fixed inset-0 z-50 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[min(28rem,calc(100vw-2rem))] overflow-y-auto rounded-md border p-0 shadow-lg backdrop:bg-transparent"
       >
         <div className="space-y-4 p-6">
           <h2 id={headingId} className="text-xl font-semibold break-words">

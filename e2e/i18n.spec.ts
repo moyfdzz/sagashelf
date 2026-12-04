@@ -84,16 +84,16 @@ test.describe("text loaded by the browser", () => {
 
         await page.goto("/");
         await expect(page.locator("html")).toHaveAttribute("lang", shown);
-        // Hydrated: the theme switch turns only once React runs.
+        // Hydrated: the theme button changes only once React runs.
         await expect(async () => {
-          const toggle = page.getByRole("switch").first();
-          const before = await toggle.getAttribute("aria-checked");
+          const toggle = page
+            .getByRole("button", { name: /^(Tema|Theme):/ })
+            .first();
+          const before = await toggle.getAttribute("aria-label");
           await toggle.click();
-          await expect(toggle).not.toHaveAttribute(
-            "aria-checked",
-            before ?? "",
-            { timeout: 1000 },
-          );
+          await expect(toggle).not.toHaveAttribute("aria-label", before ?? "", {
+            timeout: 1000,
+          });
         }).toPass({ timeout: 10_000 });
         await page.waitForLoadState("networkidle");
 

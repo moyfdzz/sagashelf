@@ -12,7 +12,7 @@ Measured on 2026-11-03 (SAG-96, SAG-104):
 | --------------------- | ------------------------------- |
 | The logo and the name | 151 px                          |
 | The language switch   | 69 px                           |
-| The theme switch      | 36 px                           |
+| The theme button      | 36 px                           |
 | The "Menu" button     | 96 px with its word, 38 without |
 | Gutter, on each side  | 16 px                           |
 | Between the pieces    | 8 px                            |

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { effectiveTheme, oppositeTheme, readTheme, themeCookie } from "./theme";
+import { nextTheme, readTheme, themeCookie } from "./theme";
 
 describe("readTheme", () => {
   it("reads the mode that was chosen", () => {
@@ -40,25 +40,29 @@ describe("readTheme", () => {
   });
 });
 
-describe("effectiveTheme", () => {
-  it("uses the choice first, even against the system", () => {
-    expect(effectiveTheme("light", true)).toBe("light");
-    expect(effectiveTheme("dark", false)).toBe("dark");
+describe("nextTheme (SAG-226)", () => {
+  it("goes from the system to the mode the system does not show, so the first press changes the page", () => {
+    expect(nextTheme(null, false)).toBe("dark");
+    expect(nextTheme(null, true)).toBe("light");
   });
 
-  it("follows the system when nothing was chosen", () => {
-    expect(effectiveTheme(null, true)).toBe("dark");
+  it("then keeps the system's own mode, even if the system changes later", () => {
+    expect(nextTheme("dark", false)).toBe("light");
+    expect(nextTheme("light", true)).toBe("dark");
   });
 
-  it("is light when nothing was chosen and the system says nothing", () => {
-    expect(effectiveTheme(null, false)).toBe("light");
+  it("then follows the system again", () => {
+    expect(nextTheme("light", false)).toBeNull();
+    expect(nextTheme("dark", true)).toBeNull();
   });
-});
 
-describe("oppositeTheme", () => {
-  it("switches between the two", () => {
-    expect(oppositeTheme("light")).toBe("dark");
-    expect(oppositeTheme("dark")).toBe("light");
+  it("comes back to the system after three presses, whatever the system shows", () => {
+    for (const systemDark of [false, true]) {
+      let choice = nextTheme(null, systemDark);
+      choice = nextTheme(choice, systemDark);
+      expect(choice).not.toBeNull();
+      expect(nextTheme(choice, systemDark)).toBeNull();
+    }
   });
 });
 
@@ -79,5 +83,14 @@ describe("themeCookie", () => {
 
   it("can be read back by readTheme", () => {
     expect(readTheme(themeCookie("dark", true))).toBe("dark");
+  });
+
+  it("expires at once, empty, when the system is followed again (SAG-226)", () => {
+    const cookie = themeCookie(null, true);
+
+    expect(cookie).toContain("theme=;");
+    expect(cookie).toContain("Max-Age=0");
+    expect(cookie).toContain("Path=/");
+    expect(readTheme(cookie)).toBeNull();
   });
 });

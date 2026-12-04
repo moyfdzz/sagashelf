@@ -140,7 +140,7 @@ export function NotesPreview({ title, notes, entryHref }: Props) {
           onClose={() => icon.current?.focus()}
           // A fixed size, never larger than the screen: the heading and the buttons stay in place
           // and only the text scrolls. `open:flex` so a closed dialog stays hidden.
-          className="border-border bg-surface text-fg m-auto h-[min(32rem,calc(100vh-2rem))] w-[min(36rem,calc(100vw-2rem))] flex-col rounded-md border p-0 open:flex backdrop:bg-black/60"
+          className="border-border bg-surface text-fg m-auto h-[min(32rem,calc(100dvh-2rem))] w-[min(36rem,calc(100vw-2rem))] flex-col rounded-md border p-0 open:flex backdrop:bg-black/60"
         >
           <h2 id={headingId} className="px-6 pt-6 pb-3 text-xl font-semibold">
             {t("library.notes.dialogTitle", { title })}
