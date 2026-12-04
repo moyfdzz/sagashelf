@@ -17,9 +17,14 @@
     { "pattern": "sagashelf.app", "custom_domain": true },
     { "pattern": "www.sagashelf.app", "custom_domain": true },
   ],
-  // Adding routes switches workers.dev off unless this says otherwise. It stays on until
-  // the custom domain is confirmed; turning it off is a later, separate change.
-  "workers_dev": true,
+  // Production answers only on its domain (SAG-210, ADR-011): its `workers.dev` address was outside
+  // the zone and its rules (`API Burst`, Bot Fight Mode). The two switches are apart since Wrangler
+  // 4: `workers_dev` is that fixed address, `preview_urls` the address of each version, which
+  // Workers Builds gives every pull request. Both are written, so a deploy never decides alone. A
+  // version of production also gets a preview URL; the Worker sends it to the domain
+  // (`apexRedirectUrl`, server/host.ts).
+  "workers_dev": false,
+  "preview_urls": true,
   // By default a deployment makes this file the only source of truth and deletes the variables
   // that were added by hand in the dashboard. OPEN_LIBRARY_ENABLED and MANGADEX_ENABLED live
   // only there on purpose (CI must never call the real services), so they have to survive it

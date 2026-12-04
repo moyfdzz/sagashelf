@@ -20,9 +20,21 @@ export function isIndexableHost(requestUrl: string): boolean {
   return !new URL(requestUrl).hostname.endsWith(".workers.dev");
 }
 
-/** `www.` is the same site as the apex domain: send visitors, and search engines, to one address. */
-export function apexRedirectUrl(requestUrl: string): string | null {
+/**
+ * Where a request must go instead, or null to answer it here. `www.` is the same site as the apex
+ * domain: visitors and search engines are sent to one address. And production answers only on its
+ * domain (SAG-210, ADR-011): a `workers.dev` address of the production Worker (the version preview
+ * URLs, or `workers_dev` if it were on again) is outside the zone and its rules (`API Burst`, Bot
+ * Fight Mode), so it is sent to the domain too. Previews, staging and `localhost` (where the e2e
+ * tests serve the production build) are left alone.
+ */
+export function apexRedirectUrl(
+  requestUrl: string,
+  appEnv: string | undefined,
+): string | null {
   const url = new URL(requestUrl);
-  if (url.hostname !== `www.${apexHost}`) return null;
+  const outsideTheZone =
+    appEnv === "production" && url.hostname.endsWith(".workers.dev");
+  if (url.hostname !== `www.${apexHost}` && !outsideTheZone) return null;
   return absoluteUrl(`${url.pathname}${url.search}`);
 }

@@ -14,12 +14,12 @@ const requestHandler = createRequestHandler(
 );
 
 export default {
-  async fetch(request, _env, ctx) {
+  async fetch(request, env, ctx) {
     let response: Response;
     try {
       // A refusal given before the body was read must not leave it half sent on the connection.
       response = await answerAndDrain(request, async () => {
-        const apexUrl = apexRedirectUrl(request.url);
+        const apexUrl = apexRedirectUrl(request.url, env.APP_ENV);
         return apexUrl
           ? new Response(null, { status: 301, headers: { Location: apexUrl } })
           : requestHandler(request);
