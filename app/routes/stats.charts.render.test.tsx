@@ -100,6 +100,32 @@ describe("ColumnChart", () => {
     expect(html).not.toContain(">2016<");
   });
 
+  it("keeps two digits of a year when its slot is narrow, also with few columns (SAG-223)", () => {
+    const years = (count: number, top: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        key: String(2018 + index),
+        label: String(2018 + index),
+        value: index === 0 ? top : 1,
+        title: "t",
+      }));
+    const withCommas = (value: number) => value.toLocaleString("en");
+
+    // Seven years and a short axis: a slot of about 46 units holds "2018".
+    expect(render(<ColumnChart columns={years(7, 5)} format={n} />)).toContain(
+      ">2018<",
+    );
+    // The same years with an axis of "10,000" leave a slot of about 41: two digits.
+    const wideAxis = render(
+      <ColumnChart columns={years(7, 10000)} format={withCommas} />,
+    );
+    expect(wideAxis).toContain("’18");
+    expect(wideAxis).not.toContain(">2018<");
+    // Eight years: a slot of 40 even with a short axis.
+    expect(render(<ColumnChart columns={years(8, 5)} format={n} />)).toContain(
+      "’18",
+    );
+  });
+
   it("keeps short labels whole however many there are", () => {
     const scores = Array.from({ length: 10 }, (_, index) => ({
       key: String(index + 1),
@@ -123,6 +149,36 @@ describe("ColumnChart", () => {
 
     expect(html).not.toContain("<path ");
     expect(html).not.toContain("NaN");
+  });
+
+  it("writes its text larger when the chart itself is narrow, so a phone shows about 11 px (SAG-223)", () => {
+    const html = render(<ColumnChart columns={columns} format={n} />);
+
+    // The sizes follow the box around the drawing, not the window.
+    expect(html).toMatch(/^<div class="@container w-full max-w-md"><svg /);
+    const texts = [...html.matchAll(/<text [^>]*class="([^"]+)"/g)].map(
+      (match) => match[1],
+    );
+    expect(texts.length).toBeGreaterThan(0);
+    for (const classes of texts) {
+      expect(classes).toBe(
+        "fill-fg-muted text-[11px] @max-[24rem]:text-[13px] @max-[20rem]:text-[15px]",
+      );
+    }
+  });
+
+  it("leaves room left of the plot for the longest number of the axis (SAG-223)", () => {
+    const axisX = (max: number) =>
+      render(
+        <ColumnChart
+          columns={[{ key: "a", label: "a", value: max, title: "a" }]}
+          format={(value) => value.toLocaleString("en")}
+        />,
+      ).match(/<text x="([\d.]+)"[^>]*text-anchor="end"/)?.[1];
+
+    // "10" keeps the room of before; "1,000" gets room for five characters at the largest size.
+    expect(axisX(10)).toBe("24");
+    expect(axisX(1000)).toBe("49");
   });
 });
 
@@ -250,6 +306,28 @@ describe("HeatMap", () => {
     expect(html).toContain("fill-accent/25");
     expect(html).toContain("2025");
     expect(html).toContain("Less");
+  });
+
+  it("writes its text larger when narrow, and names all twelve months there (SAG-223)", () => {
+    const html = render(
+      <HeatMap
+        months={months}
+        less="Less"
+        more="More"
+        rows={[{ label: "2025", cells: Array(12).fill(cell(0)) }]}
+      />,
+    );
+
+    expect(html).toMatch(/^<div class="@container w-full max-w-md space-y-2">/);
+    const monthClasses = [
+      ...html.matchAll(/<text [^>]*class="([^"]+)"[^>]*>[A-Z]<\/text>/g),
+    ].map((match) => match[1]);
+    expect(monthClasses).toEqual(
+      Array(12).fill("fill-fg-muted text-[10px] @max-[24rem]:text-[14px]"),
+    );
+    expect(html).toMatch(
+      /class="fill-fg-muted text-\[11px\] @max-\[24rem\]:text-\[14px\]"[^>]*>2025</,
+    );
   });
 });
 
