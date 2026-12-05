@@ -950,3 +950,78 @@ describe("the length of a title (SAG-61)", () => {
     ).toMatchObject({ runtimeMinutes: 45 });
   });
 });
+
+// A search brings no translations: the name of the other language comes from the same search asked
+// in that language (SAG-318).
+describe("the name in the other language of a search (SAG-318)", () => {
+  const heist = { id: 71446, original_name: "La casa de papel" };
+
+  it("takes it from the answer in the other language", () => {
+    const media = mapTitle("tv", { ...heist, name: "La casa de papel" }, "es", {
+      ...heist,
+      name: "Money Heist",
+    });
+
+    expect(media.title).toBe("La casa de papel");
+    expect(media.titles).toEqual({ en: "Money Heist" });
+  });
+
+  it("names a title the reader cannot read by that name, keeping the original", () => {
+    const fortune = { id: 1, original_name: "绝命卦师" };
+    const media = mapTitle("tv", { ...fortune, name: "绝命卦师" }, "es", {
+      ...fortune,
+      name: "Breaking Bad Fortune Teller",
+    });
+
+    expect(media.title).toBe("Breaking Bad Fortune Teller");
+    expect(media.titles).toEqual({ en: "Breaking Bad Fortune Teller" });
+    expect(media.originalTitle).toBe("绝命卦师");
+  });
+
+  it("gives the other language the readable name asked when TMDB answered an original nobody reads", () => {
+    const fortune = { id: 1, original_name: "绝命卦师" };
+    const media = mapTitle(
+      "tv",
+      { ...fortune, name: "Breaking Bad Fortune Teller" },
+      "en",
+      { ...fortune, name: "绝命卦师" },
+    );
+
+    expect(media.title).toBe("Breaking Bad Fortune Teller");
+    expect(media.titles).toEqual({ es: "Breaking Bad Fortune Teller" });
+  });
+
+  it("uses the original when the other answer has no name, and prefers translations it holds", () => {
+    const noName = mapTitle(
+      "movie",
+      { id: 2, title: "Matrix", original_title: "The Matrix" },
+      "es",
+      {
+        id: 2,
+        original_title: "The Matrix",
+      },
+    );
+    expect(noName.titles).toEqual({ en: "The Matrix" });
+
+    const both = mapTitle(
+      "movie",
+      {
+        id: 2,
+        title: "Matrix",
+        original_title: "The Matrix",
+        translations: {
+          translations: [
+            {
+              iso_639_1: "en",
+              iso_3166_1: "US",
+              data: { title: "From translations" },
+            },
+          ],
+        },
+      },
+      "es",
+      { id: 2, title: "From the search" },
+    );
+    expect(both.titles).toEqual({ en: "From translations" });
+  });
+});

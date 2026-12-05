@@ -18,6 +18,7 @@ import {
   isItem,
   mapParts,
   mapTitle,
+  otherLocale,
   parseExternalId,
   partNumber,
   tmdbLanguage,
@@ -30,6 +31,24 @@ const baseUrl = "https://api.themoviedb.org/3";
 
 // TMDB allows about 40 requests per second and says the number can change. Stay well under it.
 const requestsPerSecond = 30;
+
+/**
+ * The search in the other language of the site (SAG-318) only adds names, so it has a client of its
+ * own: no wait for a place (it is skipped instead) and no retry, a short timeout, and a circuit of
+ * its own, so its failures never stop the calls that matter. The search box asks after every pause
+ * of 350 ms, up to about 3 searches a second, each with two of these for all types: a burst of 20
+ * and 10 a second keep one person typing from using them up, and the two clients together stay at
+ * the 40 a second that TMDB documents. Once the answer in the language asked is in, this one is
+ * waited for at most `otherGraceMs`.
+ */
+const otherLanguageLimits = {
+  ratePerSecond: 10,
+  burst: 20,
+  maxWaitMs: 0,
+  retries: 0,
+  timeoutMs: 1500,
+};
+const otherGraceMs = 300;
 
 // `append_to_response` takes up to 20 extra requests inside one: a series with 40 seasons costs
 // 3 calls, not 41 (a Worker on the Free plan may make 50 subrequests per invocation).
@@ -55,16 +74,22 @@ function url(path: string, params: Record<string, string>): string {
  * TMDB files under Animation and that were made in Japan). Non-commercial use only; the logo and
  * the notice below must be shown on the credits page (SAG-31). Terms read 2026-10-25.
  */
-function createTmdbProvider(http: HttpClient): MediaProvider {
-  async function searchKind(
+function createTmdbProvider(
+  http: HttpClient,
+  /** Only for the search asked again in the other language (SAG-318). */
+  otherLanguageHttp: HttpClient,
+): MediaProvider {
+  /** TMDB's answer to one search of one kind, in one language, without what it flags as pornography. */
+  async function askKind(
     kind: TmdbKind,
     query: string,
     locale: Locale,
     signal?: AbortSignal,
     /** Only for movies: TMDB keeps the ones released that year, so the first 3 are not the most popular. */
     releasedIn?: number,
-  ): Promise<NormalizedMedia[]> {
-    const data = await http.getJson<Results>(
+    client: HttpClient = http,
+  ): Promise<TmdbTitle[]> {
+    const data = await client.getJson<Results>(
       url(`/search/${kind}`, {
         query,
         language: tmdbLanguage[locale],
@@ -76,9 +101,59 @@ function createTmdbProvider(http: HttpClient): MediaProvider {
       }),
       { signal, schema: resultsAnswer },
     );
-    return (data.results ?? [])
-      .filter(notPornography)
-      .map((raw) => mapTitle(kind, raw, locale));
+    return (data.results ?? []).filter(notPornography);
+  }
+
+  async function searchKind(
+    kind: TmdbKind,
+    query: string,
+    locale: Locale,
+    signal?: AbortSignal,
+    releasedIn?: number,
+  ): Promise<NormalizedMedia[]> {
+    const found = await askKind(kind, query, locale, signal, releasedIn);
+    return found.map((raw) => mapTitle(kind, raw, locale));
+  }
+
+  /**
+   * The search of the site (SAG-318): the same question in both languages at once. TMDB finds a
+   * title by any of its names but answers in one language, so "Money Heist" asked in Spanish came
+   * back only as "La casa de papel", and nothing told the ranking or the reader why it matched. The
+   * answer in the other language gives each title its name there (`titles`). It is a help, not a
+   * need: when it fails or is late, the search answers in the language asked, and it is cancelled
+   * as soon as it is no longer wanted.
+   */
+  async function searchKindInBoth(
+    kind: TmdbKind,
+    query: string,
+    locale: Locale,
+    signal?: AbortSignal,
+  ): Promise<NormalizedMedia[]> {
+    const done = new AbortController();
+    const other = askKind(
+      kind,
+      query,
+      otherLocale[locale],
+      signal ? AbortSignal.any([signal, done.signal]) : done.signal,
+      undefined,
+      otherLanguageHttp,
+    ).catch((): TmdbTitle[] => []);
+    let grace: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const own = await askKind(kind, query, locale, signal);
+      const late = new Promise<TmdbTitle[]>((resolve) => {
+        grace = setTimeout(() => resolve([]), otherGraceMs);
+      });
+      const elsewhere = new Map(
+        (await Promise.race([other, late])).map((raw) => [raw.id, raw]),
+      );
+      return own.map((raw) =>
+        mapTitle(kind, raw, locale, elsewhere.get(raw.id)),
+      );
+    } finally {
+      clearTimeout(grace);
+      done.abort();
+    }
   }
 
   /** Movies and series are asked for together, each with its own endpoint. */
@@ -119,10 +194,12 @@ function createTmdbProvider(http: HttpClient): MediaProvider {
       // Anime are inside both endpoints, so anime asks for both and keeps the ones it is.
       const items =
         type === "movie"
-          ? await searchKind("movie", text, locale, signal)
+          ? await searchKindInBoth("movie", text, locale, signal)
           : type === "series"
-            ? await searchKind("tv", text, locale, signal)
-            : await both((kind) => searchKind(kind, text, locale, signal));
+            ? await searchKindInBoth("tv", text, locale, signal)
+            : await both((kind) =>
+                searchKindInBoth(kind, text, locale, signal),
+              );
       return items.filter((item) => wanted(item, type));
     },
 
@@ -276,14 +353,15 @@ export function createTmdbProviderWithToken(
   token: string,
   overrides: Partial<Parameters<typeof createHttpClient>[0]> = {},
 ): MediaProvider {
+  const base = {
+    provider: "tmdb",
+    headers: { Authorization: `Bearer ${token}` },
+    ratePerSecond: requestsPerSecond,
+    // The seasons of a long series come with their episodes in one answer (20 seasons a call).
+    maxBodyBytes: 15_000_000,
+  };
   return createTmdbProvider(
-    createHttpClient({
-      provider: "tmdb",
-      headers: { Authorization: `Bearer ${token}` },
-      ratePerSecond: requestsPerSecond,
-      // The seasons of a long series come with their episodes in one answer (20 seasons a call).
-      maxBodyBytes: 15_000_000,
-      ...overrides,
-    }),
+    createHttpClient({ ...base, ...overrides }),
+    createHttpClient({ ...base, ...overrides, ...otherLanguageLimits }),
   );
 }

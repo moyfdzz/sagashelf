@@ -1,4 +1,4 @@
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { mswServer } from "../../testing/msw";
@@ -72,9 +72,24 @@ describe("the TMDB provider (contract)", () => {
     await provider.search("x", { type: "movie", locale: "en" });
     await provider.search("x", { type: "series", locale: "en" });
 
-    expect(seen.map((request) => request.url.pathname)).toEqual([
+    // Each in both languages, so a title also carries its name in the other one (SAG-318).
+    expect(
+      seen.map(
+        (request) =>
+          `${request.url.pathname} ${request.url.searchParams.get("language")}`,
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        "/3/search/movie en-US",
+        "/3/search/movie es-MX",
+        "/3/search/tv en-US",
+        "/3/search/tv es-MX",
+      ]),
+    );
+    expect(seen).toHaveLength(4);
+    expect(seen.map((request) => request.url.pathname).slice(0, 2)).toEqual([
       "/3/search/movie",
-      "/3/search/tv",
+      "/3/search/movie",
     ]);
   });
 
@@ -85,14 +100,24 @@ describe("the TMDB provider (contract)", () => {
     await provider.search("la matrix", { type: "movie", locale: "es" });
     await provider.search("the matrix", { type: "movie", locale: "en" });
 
-    expect(seen[0].headers.get("authorization")).toBe("Bearer demo-token");
-    expect(seen[0].headers.get("user-agent")).toContain("SagaShelf");
-    expect(seen[0].url.searchParams.get("query")).toBe("la matrix");
-    expect(seen[0].url.searchParams.get("language")).toBe("es-MX");
-    expect(seen[1].url.searchParams.get("language")).toBe("en-US");
-    expect(seen[0].url.searchParams.get("include_adult")).toBe("false");
-    // The token is never in the address.
-    expect(seen[0].url.toString()).not.toContain("demo-token");
+    // Each search is asked in both languages (SAG-318); this is the one in the language asked.
+    const asked = (query: string, language: string) =>
+      seen.find(
+        (request) =>
+          request.url.searchParams.get("query") === query &&
+          request.url.searchParams.get("language") === language,
+      );
+    const spanish = asked("la matrix", "es-MX");
+    expect(spanish?.headers.get("authorization")).toBe("Bearer demo-token");
+    expect(spanish?.headers.get("user-agent")).toContain("SagaShelf");
+    expect(spanish?.url.searchParams.get("include_adult")).toBe("false");
+    expect(asked("the matrix", "en-US")).toBeDefined();
+    for (const request of seen) {
+      expect(request.headers.get("authorization")).toBe("Bearer demo-token");
+      expect(request.url.searchParams.get("include_adult")).toBe("false");
+      // The token is never in the address.
+      expect(request.url.toString()).not.toContain("demo-token");
+    }
   });
 
   it("does not call TMDB for an empty query", async () => {
@@ -367,5 +392,170 @@ describe("when TMDB has a problem", () => {
     await expect(
       provider.search("matrix", { locale: "en" }),
     ).rejects.toMatchObject({ name: "ProviderError" });
+  });
+});
+
+// TMDB finds a title by any of its names but answers in the language asked: the search asks in
+// both, so a title carries its name in the other language too (SAG-318).
+describe("the search in both languages (SAG-318)", () => {
+  const heist = {
+    id: 71446,
+    original_name: "La casa de papel",
+    first_air_date: "2017-05-02",
+    genre_ids: [80, 18],
+    origin_country: ["ES"],
+  };
+  const names: Record<string, string> = {
+    "es-MX": "La casa de papel",
+    "en-US": "Money Heist",
+  };
+
+  function answerIn(failIn?: string, overrides = {}) {
+    const seen: SeenRequest[] = [];
+    mswServer.use(
+      http.get(`${tmdbBase}/search/tv`, ({ request }) => {
+        const url = new URL(request.url);
+        seen.push({ url, headers: request.headers });
+        const language = url.searchParams.get("language") ?? "";
+        if (language === failIn) {
+          return HttpResponse.json({}, { status: 404 });
+        }
+        return HttpResponse.json({
+          results: [{ ...heist, name: names[language] }],
+        });
+      }),
+    );
+    return {
+      seen,
+      provider: createTmdbProviderWithToken("demo-token", {
+        ...fast,
+        ...overrides,
+      }),
+    };
+  }
+
+  it("gives each title its name in the other language", async () => {
+    const { provider } = answerIn();
+
+    const [spanish] = await provider.search("money heist", {
+      type: "series",
+      locale: "es",
+    });
+    const [english] = await provider.search("la casa de papel", {
+      type: "series",
+      locale: "en",
+    });
+
+    expect(spanish.title).toBe("La casa de papel");
+    expect(spanish.titles).toEqual({ en: "Money Heist" });
+    expect(english.title).toBe("Money Heist");
+    expect(english.titles).toEqual({ es: "La casa de papel" });
+  });
+
+  it("asks the same query in both languages", async () => {
+    const { provider, seen } = answerIn();
+
+    await provider.search("money heist", { type: "series", locale: "es" });
+
+    expect(
+      seen.map((request) => [
+        request.url.searchParams.get("query"),
+        request.url.searchParams.get("language"),
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["money heist", "es-MX"],
+        ["money heist", "en-US"],
+      ]),
+    );
+    expect(seen).toHaveLength(2);
+  });
+
+  it("still answers in the language asked when the other one fails", async () => {
+    const { provider } = answerIn("en-US");
+
+    const items = await provider.search("money heist", {
+      type: "series",
+      locale: "es",
+    });
+
+    expect(items.map((item) => [item.title, item.titles])).toEqual([
+      ["La casa de papel", undefined],
+    ]);
+  });
+
+  it("does not wait long for a late answer in the other language", async () => {
+    mswServer.use(
+      http.get(`${tmdbBase}/search/tv`, async ({ request }) => {
+        const language = new URL(request.url).searchParams.get("language");
+        if (language === "en-US") await delay(1200);
+        return HttpResponse.json({
+          results: [{ ...heist, name: names[language ?? ""] }],
+        });
+      }),
+    );
+    const provider = createTmdbProviderWithToken("demo-token", fast);
+
+    const started = Date.now();
+    const items = await provider.search("money heist", {
+      type: "series",
+      locale: "es",
+    });
+
+    expect(Date.now() - started).toBeLessThan(900);
+    expect(items.map((item) => [item.title, item.titles])).toEqual([
+      ["La casa de papel", undefined],
+    ]);
+  });
+
+  it("cancels the other language when the language asked fails", async () => {
+    let cancelled = false;
+    mswServer.use(
+      http.get(`${tmdbBase}/search/tv`, async ({ request }) => {
+        const language = new URL(request.url).searchParams.get("language");
+        if (language === "es-MX") {
+          return HttpResponse.json({}, { status: 404 });
+        }
+        request.signal.addEventListener("abort", () => {
+          cancelled = true;
+        });
+        await delay(1000);
+        return HttpResponse.json({ results: [] });
+      }),
+    );
+    const provider = createTmdbProviderWithToken("demo-token", fast);
+
+    await expect(
+      provider.search("money heist", { type: "series", locale: "es" }),
+    ).rejects.toThrow();
+    await delay(20);
+    expect(cancelled).toBe(true);
+  });
+
+  it("skips the other language instead of waiting when its share of the rate is used", async () => {
+    // A clock that stands still, so no place comes back during the test.
+    const { provider, seen } = answerIn(undefined, { now: () => 0 });
+
+    for (let i = 0; i < 24; i += 1) {
+      await provider.search("money heist", { type: "series", locale: "es" });
+    }
+
+    const languages = seen.map((request) =>
+      request.url.searchParams.get("language"),
+    );
+    expect(languages.filter((language) => language === "es-MX")).toHaveLength(
+      24,
+    );
+    expect(languages.filter((language) => language === "en-US")).toHaveLength(
+      20,
+    );
+  });
+
+  it("fails when the language asked fails, even if the other one answered", async () => {
+    const { provider } = answerIn("es-MX");
+
+    await expect(
+      provider.search("money heist", { type: "series", locale: "es" }),
+    ).rejects.toThrow();
   });
 });

@@ -8,6 +8,7 @@ import {
   mergeResults,
   rankResults,
   toResult,
+  withOtherTitle,
   type SearchResult,
 } from "./merge";
 import {
@@ -181,10 +182,17 @@ export async function runSearch(
     };
   };
 
+  // The name a provider's title matched in the other language, for the order and the page (SAG-318).
+  const named = (results: readonly SearchResult[]) =>
+    results.map((result) => withOtherTitle(result, input.query, locale));
+
   const cached = await deps.cache.get(key);
   if (cached) {
     return withFallback({
-      results: rankResults(mergeResults(local, cached.results), normalized),
+      results: rankResults(
+        mergeResults(local, named(cached.results)),
+        normalized,
+      ),
       failed: [],
       source: "cache",
     });
@@ -220,7 +228,7 @@ export async function runSearch(
   }
 
   return withFallback({
-    results: rankResults(mergeResults(local, fromProviders), normalized),
+    results: rankResults(mergeResults(local, named(fromProviders)), normalized),
     failed: outcome.failures.map((failure) => failure.provider),
     source: "providers",
   });
