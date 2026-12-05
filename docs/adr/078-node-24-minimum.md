@@ -21,7 +21,7 @@ What was true on 2026-12-05:
 
 ## Decision
 
-- **Node 24 is the minimum:** `engines` is `>=24.21.0` and `@types/node` follows it (24). The floor is the lowest 24 that runs every check (the owner's machine): CI takes the newest 24 and Workers Builds 24.22.1, so a lower 24 would be a promise nobody tests. Dependabot still holds `@types/node` back from a new major, since the types follow the minimum, not the latest.
+- **Node 24 is the minimum:** `engines` is `>=24.21.0` and `@types/node` follows it (24). The floor is the lowest 24 that runs every check (the owner's machine): CI and Workers Builds take the newest 24, so a lower 24 would be a promise nobody tests. Dependabot still holds `@types/node` back from a new major, since the types follow the minimum, not the latest.
 - **The version is written once, in `.nvmrc` (`24`).** Every `actions/setup-node` reads it (`node-version-file: .nvmrc`), Workers Builds reads it for the production and preview builds, and nvm or fnm read it on a developer's machine. CI takes the latest 24 on each run, as `node-version: 24` did.
 - A workflow that runs the code of `main` (`migration-gate.yml` on `pull_request_target`, `migrate.yml` by hand) reads `main`'s `.nvmrc`, so a pull request cannot change the Node of those jobs.
 
@@ -34,11 +34,11 @@ What was true on 2026-12-05:
 
 ## Consequences
 
-- What `engines` promises is what CI, the production build and the owner's machine run: the same major, from 24.21 up. The patch can differ between them, since `.nvmrc` holds only the major (setup-node takes the newest 24, Workers Builds its own); pinning a patch would need a hand update for every release, and Dependabot does not update `.nvmrc`.
+- What `engines` promises is what CI, the production build and the owner's machine run: the same major, from 24.21 up. The patch can differ between them, since `.nvmrc` holds only the major (both CI and Workers Builds take the newest 24 the day they run, from different mirrors, so they can be a release apart: 24.22.3 and 24.23.0 on the same day); pinning a patch would need a hand update for every release, and Dependabot does not update `.nvmrc`.
 - A person on Node 22 gets npm's engine warning (there is no `engine-strict`, so it does not stop the install). Nothing of the project was found to need 24; the promise is narrowed to what is tested.
 - `@types/node` 24 brought `undici-types` 7 (types only); the typecheck passed unchanged.
 - Moving to 26 later is one line in `.nvmrc`, plus `engines` and `@types/node`, in a ticket of its own, once Workers Builds has it.
-- Checked on 2026-12-05 with the change: `npm run check`, `npm run test:integration` and `npm run test:e2e:local -- --a11y` passed on Node 24.21.
+- Checked on 2026-12-05 with the change: `npm run check`, `npm run test:integration` and `npm run test:e2e:local -- --a11y` passed on Node 24.21. In the pull request, CI logged "Resolved .nvmrc as 24" and ran 24.22.3, and the preview build of Workers Builds logged `nodejs@24.23.0` and installed it: with `.nvmrc` it takes the newest 24 and installs it (about 4 s) instead of its preinstalled 24.22.1.
 
 ## Open questions
 
