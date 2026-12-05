@@ -12,7 +12,7 @@ The domain is declared in `wrangler.jsonc` (`routes` with `custom_domain: true` 
 - [x] In the dashboard, open the zone `sagashelf.app` and confirm that the records for `sagashelf.app` and `www` exist and are proxied.
 - [x] Open <https://sagashelf.app> and <https://www.sagashelf.app>. The second must redirect to the first.
 - [x] Open <https://sagashelf.app/api/health>. It must answer `{"status":"ok"}`.
-- [ ] After SAG-210 is deployed: `https://sagashelf.<account subdomain>.workers.dev/` no longer answers (no `workers.dev` route), a version preview URL of production answers `301` to `https://sagashelf.app`, and the preview of a pull request still opens. Nothing may point at the old address: the production Clerk webhook and the monitors use `sagashelf.app`.
+- [x] After SAG-210 is deployed: `https://sagashelf.<account subdomain>.workers.dev/` no longer answers (no `workers.dev` route), a version preview URL of production answers `301` to `https://sagashelf.app`, and the preview of a pull request still opens. Nothing may point at the old address: the production Clerk webhook and the monitors use `sagashelf.app`. Checked 2026-12-04: the old address answered 404, a version preview 301, a PR preview 200.
 
 ## 2. SSL/TLS and DNSSEC
 
