@@ -47,8 +47,18 @@ type ListNotice = (typeof listNotices)[number];
 export const asListNotice = (value: string | null): ListNotice | null =>
   listNotices.find((notice) => notice === value) ?? null;
 
-/** Why a form did not do what it asked. The first two are the person's to fix. */
-export type ListError = "invalid_request" | "duplicate" | "limit" | "not_found";
+/**
+ * Why a form did not do what it asked. A name or a description the schema refused is named apart,
+ * so the page marks the field that failed (SAG-319); `invalid_request` is left for a form the page
+ * never sends (a visibility, an intent or a field that does not exist).
+ */
+export type ListError =
+  | "invalid_title"
+  | "invalid_description"
+  | "invalid_request"
+  | "duplicate"
+  | "limit"
+  | "not_found";
 
 /**
  * Why a form of the titles inside a list did not do what it asked. These belong above the titles, and

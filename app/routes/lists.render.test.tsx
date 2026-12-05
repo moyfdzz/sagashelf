@@ -534,3 +534,122 @@ describe("the page of one list (SAG-113)", () => {
     expect(html).toContain("3 titles");
   });
 });
+
+describe("a refused form marks the field that failed (SAG-319)", () => {
+  // The tag of one field, whatever the order of its attributes.
+  const field = (html: string, id: string) =>
+    html.match(
+      new RegExp(`<(?:input|textarea)[^>]*\\bid="${id}"[^>]*>`),
+    )?.[0] ?? "";
+  const longText = "a".repeat(510);
+
+  const forms = [
+    {
+      name: "the new list",
+      prefix: "new",
+      draw: (actionData: Record<string, unknown>) => (
+        <NewList {...newProps({}, actionData)} />
+      ),
+    },
+    {
+      name: "the list",
+      prefix: "list",
+      draw: (actionData: Record<string, unknown>) => (
+        <List {...listProps({}, actionData)} />
+      ),
+    },
+  ];
+
+  it.each(forms)(
+    "a description too long marks the description, not the name, in $name",
+    async ({ prefix, draw }) => {
+      const html = await render(
+        draw({
+          error: "invalid_description",
+          values: {
+            title: "Best sci-fi",
+            description: longText,
+            visibility: "private",
+          },
+        }),
+      );
+
+      const description = field(html, `${prefix}-description`);
+      expect(description).toContain('aria-invalid="true"');
+      expect(description).toContain(`${prefix}-error`);
+      const title = field(html, `${prefix}-title`);
+      expect(title).not.toContain("aria-invalid");
+      expect(title).not.toContain(`${prefix}-error`);
+      expect(html).toMatch(
+        new RegExp(
+          `id="${prefix}-error"[^>]*role="alert"[^>]*>La descripción no puede pasar de 500 caracteres\\.`,
+        ),
+      );
+      // What was written comes back.
+      expect(html).toContain(`${longText}</textarea>`);
+    },
+  );
+
+  it.each(forms)(
+    "a bad name marks the name, not the description, in $name",
+    async ({ prefix, draw }) => {
+      const html = await render(
+        draw({
+          error: "invalid_title",
+          values: { title: "", description: "Space", visibility: "private" },
+        }),
+      );
+
+      const title = field(html, `${prefix}-title`);
+      expect(title).toContain('aria-invalid="true"');
+      expect(title).toContain(`${prefix}-title-hint ${prefix}-error`);
+      expect(field(html, `${prefix}-description`)).not.toContain(
+        "aria-invalid",
+      );
+      expect(html).toContain(
+        "El nombre no puede quedar vacío ni pasar de 100 caracteres.",
+      );
+    },
+  );
+
+  it.each(forms)(
+    "a form the page never sends marks no field in $name",
+    async ({ prefix, draw }) => {
+      const html = await render(
+        draw({
+          error: "invalid_request",
+          values: { title: "x", description: "", visibility: "everyone" },
+        }),
+      );
+
+      expect(field(html, `${prefix}-title`)).not.toContain("aria-invalid");
+      expect(field(html, `${prefix}-description`)).not.toContain(
+        "aria-invalid",
+      );
+      expect(html).toContain("No pudimos leer el formulario.");
+    },
+  );
+
+  it("names the field in English too", async () => {
+    const html = await render(
+      <NewList
+        {...newProps(
+          {},
+          {
+            error: "invalid_description",
+            values: {
+              title: "Best sci-fi",
+              description: longText,
+              visibility: "private",
+            },
+          },
+        )}
+      />,
+      "en",
+    );
+
+    expect(html).toContain(
+      "The description cannot be longer than 500 characters.",
+    );
+  });
+});

@@ -35,6 +35,24 @@ const refused = (
   status: number,
 ): ListActionOutcome => ({ ok: false, status, error, values: valuesOf(form) });
 
+/**
+ * Which refusal a form the schema did not accept gets. The name comes first, in the order of the
+ * form, so when both fields fail the name is the one named; the counter under the description still
+ * shows its excess. Any other failure is a form the page never sends.
+ */
+const schemaRefusal = (form: Form, error: z.ZodError): ListActionOutcome => {
+  const failed = new Set(error.issues.map((issue) => issue.path[0]));
+  const others = [...failed].some(
+    (field) => field !== "title" && field !== "description",
+  );
+  if (others) return refused(form, "invalid_request", 400);
+  if (failed.has("title")) return refused(form, "invalid_title", 400);
+  if (failed.has("description")) {
+    return refused(form, "invalid_description", 400);
+  }
+  return refused(form, "invalid_request", 400);
+};
+
 /** A list id taken from the address. Anything that is not an id is a list that is not there. */
 export const asListId = (value: string | null | undefined): string | null => {
   const parsed = z.uuid().safeParse(value);
@@ -48,7 +66,7 @@ export async function runCreateList(
   form: Form,
 ): Promise<ListActionOutcome> {
   const parsed = createListSchema.safeParse(form);
-  if (!parsed.success) return refused(form, "invalid_request", 400);
+  if (!parsed.success) return schemaRefusal(form, parsed.error);
 
   const { title, description, visibility } = parsed.data;
   const result = await createList(db, ownerId, {
@@ -75,7 +93,7 @@ export async function runListAction(
   form: Form,
 ): Promise<ListActionOutcome> {
   const parsed = detailSchema.safeParse(form);
-  if (!parsed.success) return refused(form, "invalid_request", 400);
+  if (!parsed.success) return schemaRefusal(form, parsed.error);
 
   if (parsed.data.intent === "delete") {
     return (await deleteList(db, ownerId, id))

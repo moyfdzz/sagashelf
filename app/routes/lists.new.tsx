@@ -6,7 +6,11 @@ import type { Route } from "./+types/lists.new";
 import { noindexMeta } from "~/lib/meta";
 import { BackLink } from "~/components/BackLink";
 import { ClerkSession } from "~/components/ClerkSession";
-import { ListFields, type ListValues } from "~/components/lists/ListFields";
+import {
+  ListFields,
+  listErrorId,
+  type ListValues,
+} from "~/components/lists/ListFields";
 import { primaryButtonClass } from "~/lib/ui";
 import { getInstance } from "~/middleware/i18next";
 import { requireUser } from "~server/auth/require";
@@ -130,10 +134,15 @@ export default function NewList({
             />
             {error ? (
               <p
+                id={listErrorId("new")}
                 role="alert"
                 className="text-danger-text text-sm font-semibold"
               >
-                {t(`lists.errors.${error}`, { max: loaderData.maxLists })}
+                {t(`lists.errors.${error}`, {
+                  max: loaderData.maxLists,
+                  maxTitle: loaderData.maxTitle,
+                  maxDescription: loaderData.maxDescription,
+                })}
               </p>
             ) : null}
             <button type="submit" className={primaryButtonClass}>

@@ -218,24 +218,59 @@ describe("the page that makes a list (SAG-113)", () => {
       expect(mocks.createList).not.toHaveBeenCalled();
     });
 
-    it.each<[string, Record<string, string>]>([
-      ["no title", { title: "" }],
-      ["a title of only spaces", { title: "   " }],
-      ["a title over 100 characters", { title: "a".repeat(101) }],
-      ["a description over 500 characters", { description: "a".repeat(501) }],
-      ["a visibility that does not exist", { visibility: "everyone" }],
-      ["an intent that does not exist", { intent: "save" }],
-      ["a field the form does not have", { ownerId: "someone-else" }],
-    ])("refuses %s, and keeps what was written", async (_name, overrides) => {
-      const result = answer(await submit(form(overrides)));
+    // The field that failed is named, so the page marks it and not the other one (SAG-319).
+    it.each<[string, Record<string, string>, string]>([
+      ["no title", { title: "" }, "invalid_title"],
+      ["a title of only spaces", { title: "   " }, "invalid_title"],
+      [
+        "a title over 100 characters",
+        { title: "a".repeat(101) },
+        "invalid_title",
+      ],
+      [
+        "a description over 500 characters",
+        { description: "a".repeat(501) },
+        "invalid_description",
+      ],
+      [
+        "a description of 501 emoji",
+        { description: "😀".repeat(501) },
+        "invalid_description",
+      ],
+      [
+        "a title and a description that both fail (the name is named)",
+        { title: "", description: "a".repeat(501) },
+        "invalid_title",
+      ],
+      [
+        "a visibility that does not exist",
+        { visibility: "everyone" },
+        "invalid_request",
+      ],
+      [
+        "a visibility that does not exist next to a bad description",
+        { visibility: "everyone", description: "a".repeat(501) },
+        "invalid_request",
+      ],
+      ["an intent that does not exist", { intent: "save" }, "invalid_request"],
+      [
+        "a field the form does not have",
+        { ownerId: "someone-else" },
+        "invalid_request",
+      ],
+    ])(
+      "refuses %s, and keeps what was written",
+      async (_name, overrides, error) => {
+        const result = answer(await submit(form(overrides)));
 
-      expect(result.init?.status).toBe(400);
-      expect(result.data.error).toBe("invalid_request");
-      expect(result.data.values).toMatchObject({
-        title: overrides.title ?? "Best sci-fi",
-      });
-      expect(mocks.createList).not.toHaveBeenCalled();
-    });
+        expect(result.init?.status).toBe(400);
+        expect(result.data.error).toBe(error);
+        expect(result.data.values).toMatchObject({
+          title: overrides.title ?? "Best sci-fi",
+        });
+        expect(mocks.createList).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe("POST: creating a list", () => {
