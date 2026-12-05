@@ -1969,7 +1969,8 @@
       },
       "notices": {
         "published": "The saga was published.",
-        "deleted": "The saga was deleted."
+        "deleted": "The saga was deleted.",
+        "renamed": "Names saved."
       }
     },
     "errors": {

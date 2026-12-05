@@ -96,7 +96,16 @@ describe("the page of a saga of the administration (SAG-92)", () => {
       saga: { id },
       members: [{ qid: "Q1" }],
       error: null,
+      notice: null,
     });
+  });
+
+  it("says what was done, only with a notice it knows (SAG-324)", async () => {
+    expect(await load(id, "?notice=renamed")).toMatchObject({
+      notice: "renamed",
+    });
+    expect(await load(id, "?notice=deleted")).toMatchObject({ notice: null });
+    expect(await load(id, "?notice=%3Cb%3E")).toMatchObject({ notice: null });
   });
 
   it("is a 404 for an address that is not an id and for a saga that does not exist, and a 503 with no Clerk keys", async () => {
@@ -140,6 +149,17 @@ describe("the changes to a saga (SAG-92)", () => {
     expect(published.response.status).toBe(303);
     expect(published.to).toBe(`/admin/sagas/${id}`);
     expect(unpublished.to).toBe(`/admin/sagas/${id}`);
+  });
+
+  it("says the names were saved after a rename (SAG-324)", async () => {
+    const renamed = await submit({
+      intent: "rename",
+      titleEs: "Uno",
+      titleEn: "One",
+    });
+
+    expect(renamed.response.status).toBe(303);
+    expect(renamed.to).toBe(`/admin/sagas/${id}?notice=renamed`);
   });
 
   it("renames, adding and removing and moving as asked", async () => {
