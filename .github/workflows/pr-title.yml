@@ -1,0 +1,43 @@
+name: PR title
+
+# The squash merge uses the PR title as the commit message, so the required check "PR title
+# (commitlint)" lints it, also after the title is edited (SAG-207). It lives apart from ci.yml on
+# purpose: an `edited` event there would cancel the running CI (its concurrency group), and skipping
+# the other jobs on an edit would not do either, since a skipped job counts as passed for a required
+# check. For the same reason this job never skips an edit that only changed the description: its
+# "skipped" would hide a title that had failed.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+# Least privilege: the job only reads the repository.
+permissions:
+  contents: read
+
+# Only a newer run of this check is cancelled, never the CI.
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  # Husky hooks are for local commits; CI must not install them.
+  HUSKY: "0"
+
+jobs:
+  pr-title:
+    name: PR title (commitlint)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The title goes through an env var, never straight into the script.
+      - run: printf '%s\n' "$PR_TITLE" | npx commitlint
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
