@@ -213,12 +213,14 @@ const sagaProps = (
   saga: Record<string, unknown> = {},
   members: unknown[] | null = null,
   error: string | null = null,
+  notice: string | null = null,
 ) =>
   ({
     loaderData: {
       title: "Sagas",
       publishableKey: "pk_test_x",
       error,
+      notice,
       saga: {
         id: "id-1",
         slug: "dune",
@@ -249,6 +251,26 @@ const sagaProps = (
   }) as unknown as Parameters<typeof AdminSaga>[0];
 
 describe("the page of a saga of the administration (SAG-92)", () => {
+  it("says the names were saved, in the toast, and nothing without a notice (SAG-324)", async () => {
+    const renamed = await render(
+      <AdminSaga {...sagaProps({}, null, null, "renamed")} />,
+    );
+    const english = await render(
+      <AdminSaga {...sagaProps({}, null, null, "renamed")} />,
+      "en",
+    );
+    const plain = await render(<AdminSaga {...sagaProps()} />);
+
+    // In the box of the toast: the live region says it once the page runs (SAG-221).
+    expect(renamed).toMatch(
+      /bg-success-bg[^>]*><svg[\s\S]*?<\/svg><p class="flex-1 font-semibold">Se guardaron los nombres\./,
+    );
+    expect(english).toMatch(
+      /bg-success-bg[^>]*><svg[\s\S]*?<\/svg><p class="flex-1 font-semibold">Names saved\./,
+    );
+    expect(plain).not.toContain("bg-success-bg");
+  });
+
   it("says it is a draft and offers to publish it, and offers to unpublish a published one", async () => {
     const draft = await render(<AdminSaga {...sagaProps()} />);
     const published = await render(

@@ -64,6 +64,13 @@ type AdminNotice = (typeof adminNotices)[number];
 export const asAdminNotice = (value: string | null): AdminNotice | null =>
   adminNotices.find((notice) => notice === value) ?? null;
 
+/** What the page of one saga says after a change (SAG-324). Anything else is ignored. */
+const sagaPageNotices = ["renamed"] as const;
+type SagaPageNotice = (typeof sagaPageNotices)[number];
+
+export const asSagaPageNotice = (value: string | null): SagaPageNotice | null =>
+  sagaPageNotices.find((notice) => notice === value) ?? null;
+
 /** What a person can do on the page of one saga. */
 export const sagaActionSchema = z.discriminatedUnion("intent", [
   z.strictObject({ intent: z.literal("publish") }),

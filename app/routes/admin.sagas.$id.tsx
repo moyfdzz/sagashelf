@@ -1,13 +1,14 @@
 import { rootAuthLoader } from "@clerk/react-router/server";
 import { useLocalizedPath } from "~/lib/use-localized-path";
 import { useTranslation } from "react-i18next";
-import { data, Form, redirect } from "react-router";
+import { data, Form, redirect, useLocation } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/admin.sagas.$id";
 import { noindexMeta } from "~/lib/meta";
 import { BackLink } from "~/components/BackLink";
 import { ClerkSession } from "~/components/ClerkSession";
+import { StatusRegion } from "~/components/StatusRegion";
 import {
   inputClass,
   primaryButtonClass,
@@ -28,6 +29,7 @@ import {
 } from "~server/db/sagas-admin";
 import {
   asAdminError,
+  asSagaPageNotice,
   maxAdminFormBytes,
   sagaActionSchema,
 } from "~server/sagas/admin-schema";
@@ -47,14 +49,13 @@ export async function loader(args: Route.LoaderArgs) {
   if (!page) throw data(null, { status: 404 });
 
   const { t } = getInstance(args.context);
-  const error = asAdminError(
-    new URL(args.request.url).searchParams.get("error"),
-  );
+  const params = new URL(args.request.url).searchParams;
   // Adds Clerk's state for this page, so Clerk's script can renew the session (ClerkSession).
   return rootAuthLoader(args, () => ({
     title: t("app.pageTitle", { title: t("admin.sagas.title") }),
     publishableKey: keys.publishableKey,
-    error,
+    error: asAdminError(params.get("error")),
+    notice: asSagaPageNotice(params.get("notice")),
     saga: page.saga,
     members: page.members,
   }));
@@ -63,17 +64,19 @@ export async function loader(args: Route.LoaderArgs) {
 /**
  * One change to one saga: publish, unpublish, rename, add a work, remove one or move one. The
  * person is the administrator of the session and the saga is the one in the address. Every answer
- * is a redirect back to the page (with the reason in the address when the change did not happen),
- * so the page works without JavaScript.
+ * is a redirect back to the page (with the reason in the address when the change did not happen,
+ * and a notice after a rename, whose only sign would otherwise be the heading), so the page works
+ * without JavaScript.
  */
 export async function action(args: Route.ActionArgs) {
   const { user, form } = await readAdminWrite(args, "sagas", maxAdminFormBytes);
   const id = idSchema.safeParse(args.params.id);
   if (!id.success) throw data(null, { status: 404 });
-  const back = (error?: string) =>
-    redirect(`/admin/sagas/${id.data}${error ? `?error=${error}` : ""}`, {
+  const backTo = (query: string) =>
+    redirect(`/admin/sagas/${id.data}${query ? `?${query}` : ""}`, {
       status: 303,
     });
+  const back = (error?: string) => backTo(error ? `error=${error}` : "");
 
   const parsed = sagaActionSchema.safeParse(form);
   if (!parsed.success) return back("invalid_request");
@@ -95,7 +98,7 @@ export async function action(args: Route.ActionArgs) {
         { es: action.titleEs, en: action.titleEn },
         user.id,
       ))
-        ? back()
+        ? backTo("notice=renamed")
         : back("not_found");
     case "add": {
       const result = await addSagaMember(db, id.data, action.qid, user.id);
@@ -158,6 +161,7 @@ function ChangeForm({
 
 export default function AdminSaga({ loaderData }: Route.ComponentProps) {
   const { t, i18n } = useTranslation();
+  const location = useLocation();
   const lp = useLocalizedPath();
   const lang = i18n.language.startsWith("en") ? "en" : "es";
   const other = lang === "en" ? "es" : "en";
@@ -184,6 +188,17 @@ export default function AdminSaga({ loaderData }: Route.ComponentProps) {
             {t(`admin.sagas.origin.${saga.origin}`)}
           </span>
         </p>
+
+        <StatusRegion
+          message={
+            loaderData.notice
+              ? t(`admin.sagas.notices.${loaderData.notice}`)
+              : null
+          }
+          // A second rename lands on the same address with the same text: the key of the
+          // navigation tells the toast it is a new result.
+          messageKey={loaderData.notice ? location.key : undefined}
+        />
 
         {loaderData.error ? (
           <p
