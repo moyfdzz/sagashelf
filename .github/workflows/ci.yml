@@ -123,22 +123,4 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  pr-title:
-    name: PR title (commitlint)
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      # The squash merge uses the PR title as the commit message, so lint it.
-      # The title goes through an env var, never straight into the script.
-      - run: printf '%s\n' "$PR_TITLE" | npx commitlint
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
+  # The PR title check lives in pr-title.yml, which also runs when the title is edited (SAG-207).
