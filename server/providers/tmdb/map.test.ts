@@ -221,6 +221,128 @@ describe("the name in the other language (SAG-49)", () => {
   });
 });
 
+describe("a name the reader cannot read (SAG-325)", () => {
+  const entry = (lang: string, region: string, data: unknown) => ({
+    iso_639_1: lang,
+    iso_3166_1: region,
+    data,
+  });
+  // TMDB has no Spanish name for Gabbeh (1996): asked in Spanish, it answers the Persian original.
+  const gabbeh = (title: string, translations: unknown[]) => ({
+    id: 47002,
+    title,
+    original_title: "گبه",
+    translations: { translations },
+  });
+
+  it("names a title asked in Spanish by its English name, keeping the original", () => {
+    const media = mapTitle(
+      "movie",
+      gabbeh("گبه", [
+        entry("en", "US", { title: "Gabbeh" }),
+        entry("es", "MX", { title: "" }),
+      ]),
+      "es",
+    );
+
+    expect(media.title).toBe("Gabbeh");
+    expect(media.titles).toEqual({ en: "Gabbeh" });
+    expect(media.originalTitle).toBe("گبه");
+  });
+
+  it("gives the Spanish name the English one for a title asked in English", () => {
+    const media = mapTitle(
+      "movie",
+      gabbeh("Gabbeh", [entry("es", "MX", { title: "" })]),
+      "en",
+    );
+
+    expect(media.title).toBe("Gabbeh");
+    expect(media.titles).toEqual({ es: "Gabbeh" });
+    expect(media.originalTitle).toBe("گبه");
+  });
+
+  it("does the same for a series", () => {
+    const media = mapTitle(
+      "tv",
+      {
+        id: 1,
+        name: "東京ラブストーリー",
+        original_name: "東京ラブストーリー",
+        translations: {
+          translations: [entry("en", "US", { name: "Tokyo Love Story" })],
+        },
+      },
+      "es",
+    );
+
+    expect(media.title).toBe("Tokyo Love Story");
+    expect(media.originalTitle).toBe("東京ラブストーリー");
+  });
+
+  it("keeps the original when no language has a readable name, and a name of digits as it is", () => {
+    const unreadable = mapTitle(
+      "movie",
+      gabbeh("گبه", [entry("en", "US", { title: "" })]),
+      "es",
+    );
+    expect(unreadable.title).toBe("گبه");
+    expect(unreadable.titles).toEqual({ en: "گبه" });
+    expect(unreadable.originalTitle).toBeNull();
+
+    // An English name in another script is no better: the name of the language asked stays.
+    const otherScript = mapTitle(
+      "movie",
+      gabbeh("گبه", [entry("en", "US", { title: "Габбе" })]),
+      "es",
+    );
+    expect(otherScript.title).toBe("گبه");
+    expect(otherScript.titles).toEqual({ en: "Габбе" });
+
+    const digits = mapTitle(
+      "movie",
+      {
+        id: 2,
+        title: "1987",
+        original_title: "1987",
+        translations: {
+          translations: [
+            entry("en", "US", { title: "1987: When the Day Comes" }),
+          ],
+        },
+      },
+      "es",
+    );
+    expect(digits.title).toBe("1987");
+
+    // Digits of another script are not read as a number by a reader of the site.
+    const persianDigits = mapTitle(
+      "movie",
+      gabbeh("١٩٨٧", [entry("en", "US", { title: "1987" })]),
+      "es",
+    );
+    expect(persianDigits.title).toBe("1987");
+  });
+
+  it("keeps the Spanish name TMDB has, whatever the script of the original", () => {
+    const media = mapTitle(
+      "movie",
+      {
+        id: 3,
+        title: "El viaje de Chihiro",
+        original_title: "千と千尋の神隠し",
+        translations: {
+          translations: [entry("en", "US", { title: "Spirited Away" })],
+        },
+      },
+      "es",
+    );
+
+    expect(media.title).toBe("El viaje de Chihiro");
+    expect(media.titles).toEqual({ en: "Spirited Away" });
+  });
+});
+
 describe("the synopsis in both languages (SAG-295)", () => {
   const entry = (lang: string, region: string, data: unknown) => ({
     iso_639_1: lang,

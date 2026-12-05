@@ -294,26 +294,42 @@ function synopsisOf(
 }
 
 /**
+ * Whether a reader of the site can read a name: it has a Latin letter, or neither a letter nor a
+ * digit other than 0 to 9 (a number, such as "1987"). A name only in another script ("گبه",
+ * "君の名は。", "١٩٨٧") is what TMDB answers when it has no name in the language asked, and a
+ * reader of Spanish or English cannot read it (SAG-325). Only a title opened by its id carries the
+ * name of the other language, so a search or a trending list still shows the original.
+ */
+const readable = (name: string): boolean =>
+  /\p{Script=Latin}/u.test(name) || !/\p{L}|(?![0-9])\p{Nd}/u.test(name);
+
+/**
  * The title in the other language of the site, from the translations TMDB sends with a title
  * opened by its id (SAG-49), so a title is found by its name in both languages as soon as it is
  * saved. Only the language and region the site asks for count (`es-MX`, `en-US`): the Spanish of
  * Spain names films otherwise ("Del revés (Inside Out)"). TMDB leaves the name empty when it is the
- * original title, and so does its answer in that language, so the original title is used then.
- * Nothing when TMDB sent no translations (a search) or has none in that language.
+ * original title, and so does its answer in that language, so the original title is used then,
+ * unless the reader cannot read it and can read the name of the language asked (SAG-325). Nothing
+ * when TMDB sent no translations (a search) or has none in that language.
  */
 function otherTitles(
   kind: TmdbKind,
   raw: TmdbTitle,
   locale: Locale,
   original: string | null,
+  own: string,
 ): Partial<Record<Locale, string>> | undefined {
   const other = otherLocale[locale];
   const entry = translation(raw, tmdbLanguage[other]);
   if (!entry) return undefined;
   const data = dataOf(entry);
   const name = kind === "movie" ? data?.title : data?.name;
+  // With no name there, an original the reader cannot read gives way to the readable name of the
+  // language asked (SAG-325).
+  const fallback =
+    original && !readable(original) && own && readable(own) ? own : original;
   const title =
-    (typeof name === "string" ? providerLineOrNull(name) : null) ?? original;
+    (typeof name === "string" ? providerLineOrNull(name) : null) ?? fallback;
   return title ? { [other]: title } : undefined;
 }
 
@@ -336,7 +352,7 @@ export function mapTitle(
   // A few films are named with a character that is not drawn: with nothing else to show, that name
   // stays. A name made only of what a save refuses leaves the title empty, which `saveMedia` never
   // writes over a name it holds (SAG-285).
-  const title =
+  const asked =
     providerLineOrNull(ownName) ??
     original ??
     (repairProviderLine(ownName ?? "") ||
@@ -348,7 +364,14 @@ export function mapTitle(
   // A search brings the numbers (`genre_ids`) and a title its list of genres; with neither, TMDB
   // did not say, which is not the same as "none".
   const genreIds = raw.genre_ids ?? raw.genres?.map((genre) => genre.id);
-  const titles = otherTitles(kind, raw, locale, original);
+  const titles = otherTitles(kind, raw, locale, original, asked);
+  // TMDB answers the original name when it has none in the language asked. One the reader cannot
+  // read gives way to the readable name of the other language, which also gives the address a real
+  // slug; the original stays as the original title (SAG-325). An empty name counts as readable and
+  // stays empty, so it never replaces a name we hold (SAG-285).
+  const otherName = titles?.[otherLocale[locale]];
+  const title =
+    !readable(asked) && otherName && readable(otherName) ? otherName : asked;
   const { synopsis, noSynopsisIn } = synopsisOf(raw, locale);
 
   return {
