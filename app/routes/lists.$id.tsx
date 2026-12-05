@@ -12,7 +12,7 @@ import {
   listErrorId,
   type ListValues,
 } from "~/components/lists/ListFields";
-import { ListTitles } from "~/components/lists/ListTitles";
+import { itemErrorId, ListTitles } from "~/components/lists/ListTitles";
 import { StatusRegion } from "~/components/StatusRegion";
 import { dangerButtonClass, primaryButtonClass } from "~/lib/ui";
 import { getInstance, getLocale } from "~/middleware/i18next";
@@ -123,7 +123,7 @@ export async function action(args: Route.ActionArgs) {
     const done = await runItemAction(db, user.id, id, form);
     if (done.ok) return redirect(done.to, { status: 303 });
     return data(
-      { error: done.error },
+      { error: done.error, note: done.note ?? null },
       { status: done.status, headers: privateHeaders },
     );
   }
@@ -151,6 +151,8 @@ export default function List({ loaderData, actionData }: Route.ComponentProps) {
   // The refusals of the titles are shown above them, the ones of the list above its form.
   const itemError = isListItemError(failure) ? failure : null;
   const error = isListItemError(failure) ? null : failure;
+  // A refused note comes back as it was typed, in the title it was for (SAG-320).
+  const typedNote = actionData && "note" in actionData ? actionData.note : null;
   // A refused form comes back with what was written, and otherwise the form has the saved list.
   const values: ListValues =
     actionData && "values" in actionData ? actionData.values : list;
@@ -215,6 +217,7 @@ export default function List({ loaderData, actionData }: Route.ComponentProps) {
           </p>
           {itemError ? (
             <p
+              id={itemErrorId}
               role="alert"
               className="text-danger-text mt-2 text-sm font-semibold"
             >
@@ -227,6 +230,7 @@ export default function List({ loaderData, actionData }: Route.ComponentProps) {
             <ListTitles
               titles={loaderData.titles}
               maxNote={loaderData.maxNote}
+              typedNote={typedNote}
             />
           )}
         </section>

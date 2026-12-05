@@ -202,6 +202,23 @@ describe("POST /u/:username/report", () => {
     expect(mocks.createReport).toHaveBeenCalledTimes(1);
   });
 
+  // Over the limit, the details come back whole with the reason (SAG-320).
+  it("gives back details over the limit, whole, with the reason", async () => {
+    const details = "🎬".repeat(1001);
+    const response = await send({
+      intent: "report",
+      kind: "user",
+      reason: "spam",
+      details,
+    });
+
+    expect((response as { data: unknown }).data).toEqual({
+      error: "details_too_long",
+      values: { reason: "spam", details },
+    });
+    expect(mocks.createReport).not.toHaveBeenCalled();
+  });
+
   it("asks for the text of the reason other", async () => {
     const result = answer(
       await send({ intent: "report", kind: "user", reason: "other" }),

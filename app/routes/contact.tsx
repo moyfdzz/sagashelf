@@ -3,6 +3,7 @@ import { useLocalizedPath } from "~/lib/use-localized-path";
 import { data, Form, Link, redirect } from "react-router";
 
 import type { Route } from "./+types/contact";
+import { CountedTextarea } from "~/components/CountedTextarea";
 import { LateStatus } from "~/components/LateStatus";
 import { noindexMeta } from "~/lib/meta";
 import { contactEmail } from "~/lib/legal";
@@ -23,7 +24,7 @@ import { getOptionalUser } from "~server/auth/require";
 import { createContactMessage } from "~server/db/contact-messages";
 import { readFormWithin } from "~server/http/body";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
-import { typedText } from "~server/http/form-text";
+import { withNewLines } from "~server/http/form-text";
 import { checkWrite } from "~server/http/write-guard";
 import { rateLimit } from "~server/rate-limit";
 import { getDb, getWriteLimiter } from "~server/runtime-env";
@@ -81,13 +82,14 @@ export async function action(args: Route.ActionArgs) {
 
   const parsed = contactFormSchema.safeParse(raw);
   if (!parsed.success) {
-    // What was typed comes back, so a mistake does not cost the whole message.
+    // What was typed comes back whole, even over the limit, so a mistake does not cost the message:
+    // the field has no maxLength (an emoji is two for the browser) and its counter shows the excess.
     return data(
       {
         error: contactFormError(parsed.error),
         values: {
           kind: String(raw.kind ?? ""),
-          body: typedText(String(raw.body ?? ""), maxContactBody),
+          body: withNewLines(String(raw.body ?? "")),
           replyEmail: String(raw.replyEmail ?? "").slice(0, maxReplyEmail),
         },
       },
@@ -182,12 +184,13 @@ export default function Contact({
             <label htmlFor="body" className="font-semibold">
               {t("contact.bodyLabel")}
             </label>
-            <textarea
+            {/* No maxLength: the browser counts an emoji as two (SAG-320). */}
+            <CountedTextarea
               id="body"
               name="body"
               rows={6}
               required
-              maxLength={maxContactBody}
+              max={maxContactBody}
               defaultValue={values?.body ?? ""}
               aria-describedby="body-hint"
               aria-invalid={error === "body_invalid" ? true : undefined}

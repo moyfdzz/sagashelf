@@ -4,9 +4,10 @@ import { data, Form, redirect } from "react-router";
 import type { Route } from "./+types/u.$username.report";
 import { noindexMeta } from "~/lib/meta";
 import { BackLink } from "~/components/BackLink";
+import { CountedTextarea } from "~/components/CountedTextarea";
 import { dangerButtonClass, inputClass, primaryButtonClass } from "~/lib/ui";
 import { getInstance } from "~/middleware/i18next";
-import { reportFormSchema } from "~server/account/report-schema";
+import { reportRefusal, reportFormSchema } from "~server/account/report-schema";
 import {
   canCancelReport,
   isProfileReportKind,
@@ -127,17 +128,10 @@ export async function action(args: Route.ActionArgs) {
   }
   const parsed = reportFormSchema.safeParse(fields);
   if (!parsed.success) {
-    const needsDetails = parsed.error.issues.some(
-      (issue) => issue.message === "details_required",
-    );
-    return data(
-      {
-        error: needsDetails
-          ? ("details_required" as const)
-          : ("invalid_request" as const),
-      },
-      { status: 400, headers: privateHeaders },
-    );
+    return data(reportRefusal(parsed.error, fields), {
+      status: 400,
+      headers: privateHeaders,
+    });
   }
   const form = parsed.data;
   const db = await getDb();
@@ -175,6 +169,9 @@ export default function Report({
   const { kind, name, username, reasons, existing } = loaderData;
   const back = `/u/${encodeURIComponent(username)}`;
   const error = actionData && "error" in actionData ? actionData.error : null;
+  // A refused form comes back with what was chosen and typed (SAG-320).
+  const values =
+    actionData && "values" in actionData ? actionData.values : null;
 
   return (
     <main className="container mx-auto max-w-2xl px-4 py-12">
@@ -223,6 +220,7 @@ export default function Report({
                   type="radio"
                   name="reason"
                   value={reason}
+                  defaultChecked={values?.reason === reason}
                   required
                   className="shrink-0"
                 />
@@ -239,13 +237,19 @@ export default function Report({
             <label htmlFor="details" className="font-semibold">
               {t("report.detailsLabel")}
             </label>
-            <textarea
+            {/* No maxLength: the browser counts an emoji as two (SAG-320). */}
+            <CountedTextarea
               id="details"
               name="details"
               rows={4}
-              maxLength={maxReportDetails}
+              max={maxReportDetails}
+              defaultValue={values?.details ?? ""}
               aria-describedby="details-hint"
-              aria-invalid={error === "details_required" ? true : undefined}
+              aria-invalid={
+                error === "details_required" || error === "details_too_long"
+                  ? true
+                  : undefined
+              }
               className={inputClass}
             />
             <p id="details-hint" className="text-fg-muted mt-1 text-sm">
@@ -254,7 +258,7 @@ export default function Report({
           </div>
           {error ? (
             <p role="alert" className="text-danger-text text-sm font-semibold">
-              {t(`report.errors.${error}`)}
+              {t(`report.errors.${error}`, { max: maxReportDetails })}
             </p>
           ) : null}
           <button type="submit" className={primaryButtonClass}>

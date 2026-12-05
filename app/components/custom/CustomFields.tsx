@@ -48,7 +48,8 @@ export function CustomFields({
           id="custom-title"
           name="title"
           required
-          maxLength={limits.maxTitle}
+          // No maxLength: the browser counts an emoji as two; the server judges and gives the title
+          // back whole with its limit in the message (SAG-320).
           autoComplete="off"
           defaultValue={values.title}
           aria-describedby="custom-title-hint"

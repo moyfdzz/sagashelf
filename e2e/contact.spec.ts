@@ -41,6 +41,26 @@ test.describe("the contact page in Spanish", () => {
     await expect(page.getByLabel("Tu mensaje")).toBeVisible();
   });
 
+  // The limit is 2000 characters, and an emoji is one for the server but two for a native
+  // maxlength, which stopped a message of emoji at 1000 (SAG-320). Typed as a person types.
+  test("takes a message of 2000 emoji, and counts one more as over", async ({
+    page,
+  }) => {
+    await page.goto("/contact");
+    const body = page.getByLabel("Tu mensaje");
+    // The counter exists once the page has hydrated.
+    await expect(page.getByText("0/2000")).toBeVisible();
+
+    await body.focus();
+    await page.keyboard.insertText("😀".repeat(2000));
+    await expect(page.getByText("2000/2000")).toBeVisible();
+    expect([...(await body.inputValue())].length).toBe(2000);
+
+    await page.keyboard.insertText("😀");
+    expect([...(await body.inputValue())].length).toBe(2001);
+    await expect(page.getByText("(1 carácter de más)").first()).toBeVisible();
+  });
+
   test("is not indexed, and is never kept by a shared cache", async ({
     request,
   }) => {

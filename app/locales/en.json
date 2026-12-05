@@ -1234,6 +1234,7 @@
     },
     "errors": {
       "details_required": "Tell us what is wrong to send the report.",
+      "details_too_long": "The details can have up to {{max}} characters.",
       "invalid_request": "We could not read the form. Reload the page and try again."
     },
     "backToTitle": "Back to {{title}}",

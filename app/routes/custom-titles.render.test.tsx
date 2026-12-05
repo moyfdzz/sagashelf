@@ -209,6 +209,10 @@ describe("the form of a custom title", () => {
     }
     expect(html).not.toMatch(/name="suggest"[^>]*checked/);
     expect(html).toContain("Hasta 200 caracteres.");
+    // The browser counts an emoji as two, so the limit of the title is the server's (SAG-320).
+    expect(/<input[^>]*id="custom-title"[^>]*>/.exec(html)?.[0]).not.toContain(
+      "maxLength",
+    );
     expect(html).toContain("Opcional, de 1000 a 2200.");
     expect(html).toContain('<option value="book" selected="">Libro</option>');
   });

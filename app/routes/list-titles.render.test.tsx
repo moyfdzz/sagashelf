@@ -92,7 +92,8 @@ describe("the titles of a list (SAG-113)", () => {
     expect(html).toContain(`href="/media/movie/x-${first}"`);
     expect(html).toContain(">Gift</textarea>");
     expect(html).toContain("2 títulos de 200 posibles.");
-    expect(html).toContain('maxLength="500"');
+    // The browser counts an emoji as two, so the note's limit is the counter's (SAG-320).
+    expect(html).not.toContain("maxLength");
   });
 
   it("names the title in every button, since an icon says nothing to a screen reader", async () => {
@@ -141,12 +142,37 @@ describe("the titles of a list (SAG-113)", () => {
   it("shows a refused note above the titles, and a title that is gone", async () => {
     const props = listProps();
     const html = await render(
-      <List {...props} actionData={{ error: "invalid_note" }} />,
+      <List {...props} actionData={{ error: "invalid_note", note: null }} />,
     );
 
     expect(html).toMatch(/role="alert"[^>]*>La nota es demasiado larga/);
     // The refusal of a title is not the refusal of the form of the list.
-    expect(html).not.toContain("Revisa el nombre");
+    expect(html).not.toContain("El nombre no puede");
+  });
+
+  // The note has no maxLength, since the browser counts an emoji as two; a refused one comes back as
+  // it was typed in its own title, marked and linked to the message (SAG-320).
+  it("gives a refused note back in its title, marked, and leaves the other titles alone", async () => {
+    const text = "🎬".repeat(501);
+    const html = await render(
+      <List
+        {...listProps()}
+        actionData={{ error: "invalid_note", note: { mediaId: second, text } }}
+      />,
+    );
+
+    const field = (id: string) =>
+      new RegExp(`<textarea[^>]*id="note-${id}"[^>]*>([^<]*)<`).exec(html) ??
+      [];
+    const [arrival = "", arrivalText] = field(second);
+    expect(arrival).not.toContain("maxLength");
+    expect(arrival).toContain('aria-invalid="true"');
+    expect(arrival).toContain('aria-describedby="list-item-error"');
+    expect(arrivalText).toBe(text);
+    const [dune = "", duneText] = field(first);
+    expect(dune).not.toContain("aria-invalid");
+    expect(duneText).toBe("Gift");
+    expect(html).toMatch(/id="list-item-error"[^>]*role="alert"/);
   });
 
   it("is written in English too", async () => {

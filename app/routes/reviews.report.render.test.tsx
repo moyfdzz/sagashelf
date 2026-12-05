@@ -88,6 +88,27 @@ describe("the page to report a review (ADR-057)", () => {
     expect(html).toContain("Esta persona no sabrá quién la reportó.");
   });
 
+  // The details have no maxLength, since the browser counts an emoji as two; a text over the limit
+  // comes back whole with the reason, marked and with a message that says the limit (SAG-320).
+  it("gives back details over the limit with the reason, and says the limit", async () => {
+    const details = "🎬".repeat(1001);
+    const html = await render(
+      {},
+      { error: "details_too_long", values: { reason: "spam", details } },
+    );
+
+    const field = /<textarea[^>]*id="details"[^>]*>/.exec(html)?.[0] ?? "";
+    expect(field).not.toContain("maxLength");
+    expect(field).toContain('aria-invalid="true"');
+    expect(html).toContain(`${details}</textarea>`);
+    expect(/<input[^>]*value="spam"[^>]*>/.exec(html)?.[0]).toContain(
+      "checked",
+    );
+    expect(html).toMatch(
+      /role="alert"[^>]*>Los detalles pueden tener hasta 1000 caracteres./,
+    );
+  });
+
   it("asks for the details when they were missing, in English too", async () => {
     const html = await render({}, { error: "details_required" }, "en");
 

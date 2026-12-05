@@ -13,18 +13,24 @@ import {
   noteItemSchema,
   removeItemSchema,
 } from "./schema";
+import { withNewLines } from "../http/form-text";
 import { type ListItemError } from "./values";
 
 /**
  * What a form of the titles inside a list (SAG-113) does. Like `actions.ts`, the person is the one of
  * the session, the list is the one of the address, and a list or a title that is not theirs is the
  * same answer as one that is not there. These forms carry no text of the list, so a refusal gives
- * back no values: the form of the list on the same page keeps the saved ones.
+ * back no values: the form of the list on the same page keeps the saved ones. A refused note is the
+ * exception: it comes back whole, with the title it was for, so a note over the limit is not lost
+ * (SAG-320; the field has no maxLength, since the browser counts an emoji as two).
  */
+
+/** A note the schema refused, as it was typed, and the title it was for. */
+type TypedNote = { mediaId: string; text: string };
 
 type ItemActionOutcome =
   | { ok: true; to: string }
-  | { ok: false; status: number; error: ListItemError };
+  | { ok: false; status: number; error: ListItemError; note?: TypedNote };
 
 const itemSchema = z.discriminatedUnion("intent", [
   removeItemSchema,
@@ -57,10 +63,15 @@ export async function runItemAction(
 ): Promise<ItemActionOutcome> {
   const parsed = itemSchema.safeParse(form);
   if (!parsed.success) {
-    return refused(
-      form.intent === "note_item" ? "invalid_note" : "invalid_item_request",
-      400,
-    );
+    if (form.intent !== "note_item")
+      return refused("invalid_item_request", 400);
+    const { mediaId, note } = form;
+    return {
+      ...refused("invalid_note", 400),
+      ...(typeof mediaId === "string" && typeof note === "string"
+        ? { note: { mediaId, text: withNewLines(note) } }
+        : {}),
+    };
   }
 
   const back = (notice: string) => ({

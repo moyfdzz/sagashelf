@@ -118,10 +118,3 @@ export const countCharacters = (text: string) => [...text].length;
 /** At most `max` characters of a text: unlike `slice`, a character is never cut in half. */
 export const firstCharacters = (text: string, max: number) =>
   [...text].slice(0, max).join("");
-
-/**
- * What a form gives back of a text that was typed, at most `max` characters of it: the end of an
- * allowed text is not lost.
- */
-export const typedText = (raw: string, max: number) =>
-  firstCharacters(withNewLines(raw), max);
