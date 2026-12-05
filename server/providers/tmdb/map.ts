@@ -217,7 +217,7 @@ function episodeMinutes(list: number[] | undefined): number | undefined {
     : undefined;
 }
 
-const otherLocale: Record<Locale, Locale> = { es: "en", en: "es" };
+export const otherLocale: Record<Locale, Locale> = { es: "en", en: "es" };
 
 /**
  * The entry of `translations` for a language and region (`es-MX`), or undefined when TMDB sent no
@@ -297,8 +297,9 @@ function synopsisOf(
  * Whether a reader of the site can read a name: it has a Latin letter, or neither a letter nor a
  * digit other than 0 to 9 (a number, such as "1987"). A name only in another script ("گبه",
  * "君の名は。", "١٩٨٧") is what TMDB answers when it has no name in the language asked, and a
- * reader of Spanish or English cannot read it (SAG-325). Only a title opened by its id carries the
- * name of the other language, so a search or a trending list still shows the original.
+ * reader of Spanish or English cannot read it (SAG-325). A title opened by its id and a search
+ * (asked in both languages, SAG-318) carry the name of the other language; a trending list does
+ * not, so it still shows the original.
  */
 const readable = (name: string): boolean =>
   /\p{Script=Latin}/u.test(name) || !/\p{L}|(?![0-9])\p{Nd}/u.test(name);
@@ -309,8 +310,10 @@ const readable = (name: string): boolean =>
  * saved. Only the language and region the site asks for count (`es-MX`, `en-US`): the Spanish of
  * Spain names films otherwise ("Del revés (Inside Out)"). TMDB leaves the name empty when it is the
  * original title, and so does its answer in that language, so the original title is used then,
- * unless the reader cannot read it and can read the name of the language asked (SAG-325). Nothing
- * when TMDB sent no translations (a search) or has none in that language.
+ * unless the reader cannot read it and can read the name of the language asked (SAG-325). A search
+ * sends no translations: there the name comes from the same search asked in the other language
+ * (`otherAnswer`, SAG-318), where TMDB already put the original title in place of a missing name.
+ * Nothing when TMDB sent neither or has no name in that language.
  */
 function otherTitles(
   kind: TmdbKind,
@@ -318,12 +321,20 @@ function otherTitles(
   locale: Locale,
   original: string | null,
   own: string,
+  otherAnswer?: TmdbTitle,
 ): Partial<Record<Locale, string>> | undefined {
   const other = otherLocale[locale];
   const entry = translation(raw, tmdbLanguage[other]);
-  if (!entry) return undefined;
-  const data = dataOf(entry);
-  const name = kind === "movie" ? data?.title : data?.name;
+  if (!entry && !otherAnswer) return undefined;
+  // An entry with no data means the name is the original title, as TMDB's own answer does.
+  const data = entry ? dataOf(entry) : otherAnswer;
+  const said = kind === "movie" ? data?.title : data?.name;
+  // A search answers an original the reader cannot read where TMDB has no name; the translations
+  // leave it empty. Both mean "no name", so both give way to a readable name of the language asked.
+  const name =
+    !entry && typeof said === "string" && said === original && !readable(said)
+      ? null
+      : said;
   // With no name there, an original the reader cannot read gives way to the readable name of the
   // language asked (SAG-325).
   const fallback =
@@ -339,11 +350,15 @@ function posterAddress(path: unknown): string | null {
   return isServedFile("tmdb", path.slice(1)) ? `${imageBase}${path}` : null;
 }
 
-/** One TMDB movie or series as a title of ours, in the language that was asked for. */
+/**
+ * One TMDB movie or series as a title of ours, in the language that was asked for. `otherAnswer` is
+ * the same title in TMDB's answer to the same search in the other language (SAG-318).
+ */
 export function mapTitle(
   kind: TmdbKind,
   raw: TmdbTitle,
   locale: Locale,
+  otherAnswer?: TmdbTitle,
 ): NormalizedMedia {
   const ownName = kind === "movie" ? raw.title : raw.name;
   const originalName =
@@ -364,7 +379,7 @@ export function mapTitle(
   // A search brings the numbers (`genre_ids`) and a title its list of genres; with neither, TMDB
   // did not say, which is not the same as "none".
   const genreIds = raw.genre_ids ?? raw.genres?.map((genre) => genre.id);
-  const titles = otherTitles(kind, raw, locale, original, asked);
+  const titles = otherTitles(kind, raw, locale, original, asked, otherAnswer);
   // TMDB answers the original name when it has none in the language asked. One the reader cannot
   // read gives way to the readable name of the other language, which also gives the address a real
   // slug; the original stays as the original title (SAG-325). An empty name counts as readable and

@@ -4,6 +4,7 @@ import {
   mergeResults,
   rankResults,
   toResult,
+  withOtherTitle,
   type SearchResult,
 } from "./merge";
 
@@ -138,6 +139,29 @@ describe("rankResults", () => {
     expect(ranked[0].externalId).toBe("1");
   });
 
+  it("counts the name in the other language the query matched as a name of the title (SAG-318)", () => {
+    const heist = result({
+      externalId: "1",
+      title: "La casa de papel",
+      otherTitle: { text: "Money Heist", lang: "en" },
+    });
+    const close = result({
+      externalId: "2",
+      title: "Money Heist Trivia",
+      popularity: 500,
+    });
+    const nearly = result({
+      externalId: "3",
+      title: "Papel",
+      otherTitle: { text: "Monkey Heist", lang: "en" },
+    });
+    const far = result({ externalId: "4", title: "Tower Heist" });
+
+    const ranked = rankResults([far, nearly, close, heist], "money heist");
+
+    expect(ranked.map((r) => r.externalId)).toEqual(["1", "3", "2", "4"]);
+  });
+
   it("matches the original title too, without accents", () => {
     const byOriginal = result({
       externalId: "1",
@@ -229,5 +253,45 @@ describe("rankResults", () => {
     rankResults(list, "a");
 
     expect(list).toEqual(copy);
+  });
+});
+
+describe("withOtherTitle (SAG-318)", () => {
+  const heist = result({
+    title: "La casa de papel",
+    titles: { en: "Money Heist" },
+  });
+
+  it("names a provider's title by the name in the other language the query matched", () => {
+    expect(withOtherTitle(heist, "money heist", "es").otherTitle).toEqual({
+      text: "Money Heist",
+      lang: "en",
+    });
+  });
+
+  it("says nothing when the query matched the name shown, or there are no names", () => {
+    expect(withOtherTitle(heist, "la casa de papel", "es")).toEqual({
+      ...heist,
+      titles: undefined,
+    });
+    const bare = result();
+    expect(withOtherTitle(bare, "dune", "es")).toBe(bare);
+  });
+
+  it("keeps the name our database already matched", () => {
+    const local = result({
+      titles: { en: "Other" },
+      otherTitle: { text: "The Shining", lang: "en" },
+    });
+    expect(withOtherTitle(local, "other", "es").otherTitle).toEqual({
+      text: "The Shining",
+      lang: "en",
+    });
+  });
+
+  it("does not send the names on to the page, which shows only the one matched", () => {
+    expect(withOtherTitle(heist, "money heist", "es")).not.toHaveProperty(
+      "titles",
+    );
   });
 });

@@ -5,7 +5,8 @@ import type {
   ProviderId,
 } from "../providers/types";
 import { normalizeQuery, similarity, withoutOptionalMarks } from "./normalize";
-import type { OtherTitle } from "./other-title";
+import type { LocalizedText } from "../db/schema/shared";
+import { matchedOtherTitle, type OtherTitle } from "./other-title";
 
 /** One line of the results: a title from our own database or from a provider. */
 export type SearchResult = {
@@ -31,8 +32,14 @@ export type SearchResult = {
    */
   match?: { exact: boolean; similarity: number };
   /**
-   * For a title from our database, its name in the other language of the site when that is the
-   * name the query matched (SAG-49). The page shows it in parentheses.
+   * The names of a provider's title in the languages of the site, when the provider sent them
+   * (TMDB asks its search in both, SAG-318). Kept in the cache with the answer.
+   */
+  titles?: LocalizedText;
+  /**
+   * Its name in the other language of the site when that is the name the query matched (SAG-49):
+   * from the names we hold for a title of our database, from `titles` for a provider's (SAG-318).
+   * The page shows it in parentheses, and the order counts it as a name of the title.
    */
   otherTitle?: OtherTitle;
 };
@@ -57,7 +64,29 @@ export function toResult(
     imageUrl: item.imageUrl,
     popularity: item.popularity,
     source,
+    ...(item.titles ? { titles: item.titles } : {}),
   };
+}
+
+/**
+ * A provider's title with the name the query matched in the other language, when that is the one
+ * (SAG-318). Worked out after the cache, from the query as it was typed, like a title of ours.
+ */
+export function withOtherTitle(
+  result: SearchResult,
+  query: string,
+  locale: Locale,
+): SearchResult {
+  if (!result.titles) return result;
+  // The names are read here and go no further: the page shows only the one matched.
+  const { titles, ...shown } = result;
+  if (shown.otherTitle) return shown;
+  const otherTitle = matchedOtherTitle(query, locale, {
+    title: shown.title,
+    originalTitle: shown.originalTitle,
+    titles,
+  });
+  return otherTitle ? { ...shown, otherTitle } : shown;
 }
 
 /** The same work under two sources has the same normalized title, year and kind. */
@@ -94,7 +123,8 @@ export function mergeResults(
 const rankForm = (text: string) => withoutOptionalMarks(normalizeQuery(text));
 
 /**
- * Orders results: an exact title first, then the closest title, then the most popular, and
+ * Orders results: an exact title first (its name, its original name or the name in the other
+ * language the query matched), then the closest title, then the most popular, and
  * among equals the one that has text in the person's language. The sort is stable, so equal
  * results keep the order the sources gave them.
  */
@@ -106,13 +136,21 @@ export function rankResults(
   const scored = results.map((result) => {
     const title = rankForm(result.title);
     const original = rankForm(result.originalTitle ?? "");
+    // The name in the other language counts only when it is the one the query matched (SAG-318).
+    const other = rankForm(result.otherTitle?.text ?? "");
     return {
       result,
       exact:
-        title === query || original === query || result.match?.exact ? 1 : 0,
+        title === query ||
+        original === query ||
+        (other !== "" && other === query) ||
+        result.match?.exact
+          ? 1
+          : 0,
       close: Math.max(
         similarity(title, query),
         similarity(original, query),
+        other === "" ? 0 : similarity(other, query),
         result.match?.similarity ?? 0,
       ),
       // The synopsis is already in the language that was asked for, or missing.

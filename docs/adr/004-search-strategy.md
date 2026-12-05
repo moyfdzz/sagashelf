@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-20
 - **Implementation:** Partial (SAG-15): movies, series and anime through TMDB. Books and manga wait for SAG-14, and the "search more sources" button for a second provider. See "How it was built" at the end.
-- **Tickets:** SAG-15, SAG-13, SAG-14, SAG-16, SAG-17, SAG-49, SAG-288, SAG-67 (the Google Books fallback, [ADR-073](073-google-books-fallback.md))
+- **Tickets:** SAG-15, SAG-13, SAG-14, SAG-16, SAG-17, SAG-49, SAG-288, SAG-318, SAG-67 (the Google Books fallback, [ADR-073](073-google-books-fallback.md))
 
 ## Context
 
@@ -128,6 +128,17 @@ A person who remembers a title only in the other language of the site can type i
 - **The empty name is the original title**, as TMDB's own answer gives it: for 41 titles (the trending ones and 18 first made in Korean, French, Japanese, Italian, German, Danish or Hindi), the name taken from the translations equalled the title TMDB answers in that language in 80 of 82 cases; the other 2 had no entry for `es-MX` and keep no name, so the first visit in Spanish fills it (read 2026-11-28).
 - **Checked on real data** (2026-11-28): 28 TMDB titles (fixed ones and the week's trending) and 12 MangaDex manga, opened half in each language into a local Postgres, then searched by the name of the other language. All 40 came first. The name differed from the title shown and the original title in 10, and those 10 showed it in parentheses.
 - Titles saved before keep one name until the refresh job fills the language they lack, which it already did (ADR-017).
+
+## Amendment (SAG-318, 2026-12-05): a provider's title carries its name in the other language too
+
+The SAG-49 amendment left a title that only a provider sent with no name in the other language. In production, `Money Heist` with the site in Spanish brought _La casa de papel_ from TMDB (the series was not saved), with no "(Money Heist)" and ranked by its Spanish name only: nothing in it looked like the query, so it fell behind closer names (_Tower Heist_, books whose title holds "Money Heist"). The English page had it first.
+
+- **TMDB's search is asked in both languages at once**, with the same query, and each title keeps the name it has in the answer of the other language (`titles`, matched by id). That answer already puts the original title where TMDB has no name, as the translations do (SAG-49). It is a help: when it fails, the search answers in the language asked; when the language asked fails, the search fails as before.
+- **Then the name counts like one of ours.** After the cache, `withOtherTitle` gives a provider's title the same `otherTitle` as a title of our database (`matchedOtherTitle`, the same rules), and the order reads it as a name of the title: exact, or as close as the name shown and the original. A name in the other language that the query did not match changes nothing.
+- **It never holds up the answer.** The second question has an HTTP client of its own: 10 requests a second with a burst of 20, on top of the 30 of the first (40 at most, the rate TMDB documents), no wait for a free place (it is skipped instead), no retry, a timeout of 1.5 s and a circuit of its own, so its failures never stop the calls that matter. Once the answer in the language asked is in, it is waited for at most 300 ms, and cancelled when it is late or when that answer failed (found by the review of this change). A first rate of 5 a second ran out under the search box, which asks after every pause of 350 ms (up to about 3 searches a second, each with two of these): measured locally, a burst of searches lost the names.
+- **Cost:** every search that reaches TMDB makes 4 requests instead of 2 (2 for a type of one endpoint). The suggestions of the search box use the same page and cache, so they pay it too; keeping both the same avoids a box and a page that disagree. TMDB has no daily limit (about 40 a second, ADR-016), and a search stays far under the 50 subrequests of a request. The cache key went to `v6`, since answers of the old shape have no names.
+- **A name the reader cannot read gives way in a search too** (SAG-325): a title TMDB names only in another writing system in the language asked shows its readable name of the other language, the original staying under it. Trending lists still have no second answer, so they still show the original.
+- **Checked on real data** (2026-12-05, a local server with the real TMDB and no local database answering): 12 queries in each language. _Money Heist_ in Spanish came first as _La casa de papel (Money Heist)_, _Intensa-Mente_ in English as _Inside Out (Intensa-Mente)_, _El resplandor_ in English as _The Shining (El resplandor)_, _El padrino_ in English as _The Godfather (El Padrino)_; exact searches in the visitor's language did not change. The one loss seen: in Spanish, _Breaking Bad_ moved _El Camino_ from fourth to below the first five, behind two titles whose readable names came with this change.
 
 ## Amendment (SAG-288, 2026-11-29): the words of the full text match are folded
 

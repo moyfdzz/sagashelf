@@ -607,3 +607,76 @@ describe("the Google Books fallback of the book search (SAG-67)", () => {
     expect(response).toMatchObject({ results: [], failed: [], fallback: [] });
   });
 });
+
+// A title found by its name in the other language, which the provider sent with it (SAG-318).
+describe("a provider's title found by its name in the other language (SAG-318)", () => {
+  const heist = (): NormalizedMedia => ({
+    ...media("La casa de papel", "tv/71446", 2017),
+    type: "series",
+    originalTitle: null,
+    titles: { en: "Money Heist" },
+    popularity: 30,
+  });
+
+  function searchFor(results: () => NormalizedMedia[]) {
+    const search = vi.fn<MediaProvider["search"]>(async () => results());
+    return setup({
+      searchLocal: vi.fn(async () => [
+        hit({
+          title: "Tower Heist",
+          externalId: "movie/59108",
+          similarity: 0.33,
+        }),
+      ]),
+      providers: [
+        provider("tmdb", search),
+        provider(
+          "open_library",
+          async () => [
+            { ...media("Money Heist Trivia", "OL1W", 2021), type: "book" },
+            { ...media("Lunch Money Heist", "OL2W", 2021), type: "book" },
+          ],
+          ["book"],
+        ),
+      ],
+    });
+  }
+
+  it("puts it first and names it in parentheses, before closer names that are not it", async () => {
+    const { deps } = searchFor(() => [media("Berlín", "tv/2", 2023), heist()]);
+
+    const response = await runSearch(deps, ask("Money Heist"));
+
+    expect(
+      response.results.map((result) => [result.title, result.otherTitle]),
+    ).toEqual([
+      ["La casa de papel", { text: "Money Heist", lang: "en" }],
+      ["Money Heist Trivia", undefined],
+      ["Lunch Money Heist", undefined],
+      ["Tower Heist", undefined],
+      ["Berlín", undefined],
+    ]);
+  });
+
+  it("does the same when the answer comes from the cache", async () => {
+    const { deps } = searchFor(() => [heist()]);
+
+    await runSearch(deps, ask("Money Heist"));
+    const again = await runSearch(deps, ask("money heist"));
+
+    expect(again.source).toBe("cache");
+    expect(again.results[0]).toMatchObject({
+      title: "La casa de papel",
+      otherTitle: { text: "Money Heist", lang: "en" },
+    });
+  });
+
+  it("says nothing in parentheses when the query matched the name shown", async () => {
+    const { deps } = searchFor(() => [heist()]);
+
+    const response = await runSearch(deps, ask("La casa de papel"));
+
+    expect(response.results[0].title).toBe("La casa de papel");
+    expect(response.results[0].otherTitle).toBeUndefined();
+  });
+});

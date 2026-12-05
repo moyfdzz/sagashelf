@@ -26,8 +26,9 @@ export type SearchCache = {
 };
 
 // The version in the address changes when the shape of an answer does (v2 added the poster, v3 the
-// authors, v4 the Spanish title of a book, v5 the adult setting in the key), so answers kept in the
-// old shape are not read: a v4 answer was asked without adult titles and has no `adult` in its key.
+// authors, v4 the Spanish title of a book, v5 the adult setting in the key, v6 the names of a TMDB
+// title in both languages, SAG-318), so answers kept in the old shape are not read: a v4 answer
+// was asked without adult titles and has no `adult` in its key.
 // The cache is keyed by a made-up address on a host that never exists. The query is encoded
 // into the address, so two queries cannot collide or add parameters to each other.
 function keyFor({ query, type, locale, adult }: CacheKey): Request {
@@ -37,7 +38,7 @@ function keyFor({ query, type, locale, adult }: CacheKey): Request {
     locale,
     adult: adult ? "1" : "0",
   });
-  return new Request(`https://search-cache.sagashelf.internal/v5?${params}`);
+  return new Request(`https://search-cache.sagashelf.internal/v6?${params}`);
 }
 
 /**
