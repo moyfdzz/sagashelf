@@ -103,6 +103,33 @@ describe("formatRelativeTime", () => {
       formatRelativeTime(new Date("2026-10-19T12:00:00Z"), "es", now),
     ).toBe("ayer");
   });
+
+  it("writes a moment a little ahead of the clock as now", () => {
+    expect(
+      formatRelativeTime(new Date("2026-10-20T12:00:01Z"), "es", now),
+    ).toBe("ahora");
+    expect(
+      formatRelativeTime(new Date("2026-10-20T12:00:59Z"), "en", now),
+    ).toBe("now");
+    expect(
+      formatRelativeTime(new Date("2026-10-20T12:01:00Z"), "es", now),
+    ).toBe("ahora");
+  });
+
+  it("keeps a real future moment in the future", () => {
+    expect(
+      formatRelativeTime(new Date("2026-10-20T12:01:01Z"), "en", now),
+    ).toBe("in 1 minute");
+    expect(
+      formatRelativeTime(new Date("2026-10-20T12:01:01Z"), "es", now),
+    ).toBe("dentro de 1 minuto");
+  });
+
+  it("writes a moment just past as now", () => {
+    expect(
+      formatRelativeTime(new Date("2026-10-20T11:59:59.6Z"), "es", now),
+    ).toBe("ahora");
+  });
 });
 
 describe("formatList", () => {

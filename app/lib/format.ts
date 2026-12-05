@@ -81,13 +81,24 @@ const relativeUnits: Array<[Intl.RelativeTimeFormatUnit, number]> = [
   ["second", 1],
 ];
 
+/**
+ * How far ahead of `now` a moment may be and still read as "now" (SAG-323).
+ * A row stamped by the database can be ahead of the clock that draws it (the
+ * Worker's on the server, the person's on hydration), and "in 1 second" reads
+ * wrong. A minute covers ordinary clock drift; the callers only show past
+ * moments, while a real future time is still written as one.
+ */
+const clockSkewSeconds = 60;
+
 /** "3 days ago" / "hace 3 días", choosing the unit that fits. `now` is injectable for tests. */
 export function formatRelativeTime(
   value: Date | number,
   locale: string,
   now: Date | number = Date.now(),
 ): string {
-  const diffSeconds = (Number(value) - Number(now)) / 1000;
+  const rawSeconds = (Number(value) - Number(now)) / 1000;
+  const diffSeconds =
+    rawSeconds > 0 && rawSeconds <= clockSkewSeconds ? 0 : rawSeconds;
   const [unit, secondsInUnit] = relativeUnits.find(
     ([, seconds]) => Math.abs(diffSeconds) >= seconds,
   ) ?? ["second", 1];
