@@ -44,7 +44,7 @@ The design behind each of them is in the [decision records](docs/adr/README.md).
 
 ## Getting started
 
-Requires Node 22.22 or newer.
+Requires Node 24 or newer (`.nvmrc`).
 
 ```bash
 npm install

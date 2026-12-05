@@ -30,7 +30,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
+          node-version-file: .nvmrc
       # npm audit reads the lockfile, so nothing is installed and no package runs here.
       - name: Report every dependency, development tools included (never fails)
         run: |
