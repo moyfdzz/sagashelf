@@ -14,7 +14,7 @@ SagaShelf is a personal, non-commercial portfolio app. It needs server-rendered 
 - **Framework:** React Router **v8** in framework mode, server-side rendered, running on **Cloudflare Workers** through the official Cloudflare template (`create-cloudflare --framework=react-router`) and `@cloudflare/vite-plugin`.
 - **Shape:** UI routes and resource routes (`api.*`, `webhooks.*`) live in `app/routes`. The Worker entry is `workers/app.ts` with a `fetch` and a `scheduled` handler. Code that touches the database, providers or secrets lives in `server/`, and ESLint stops UI building blocks from importing it.
 - **Runtime configuration:** `wrangler.jsonc` with `nodejs_compat`, static assets, observability, typed bindings from `wrangler types`, and a `previews` block with preview-safe values. Environment variables are read only through a Zod-validated module that names the variable on failure and never prints its value.
-- **Version:** v8, with Node 22.22 or newer and React 19.2.7 or newer.
+- **Version:** v8, with Node 22.22 or newer and React 19.2.7 or newer. **Superseded for Node by [ADR-078](078-node-24-minimum.md) (SAG-208, 2026-12-05):** Node 24 or newer, written in `.nvmrc`.
 
 ### Why v8 and not v7
 

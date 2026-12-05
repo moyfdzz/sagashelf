@@ -7,7 +7,7 @@ Personal, non-commercial portfolio app to search and track anime, movies, series
 TypeScript (strict), React Router v8 (framework mode, SSR) on Cloudflare Workers, Tailwind v4, Zod, Postgres on Neon with Drizzle, Clerk for accounts, Vitest, Playwright, GitHub Actions. Do not propose replacing these.
 
 - React Router v8 comes from the official Cloudflare template. Import from `react-router`, never `react-router-dom` (removed in v8).
-- Node 22.22 or newer (`engines` in `package.json`).
+- Node 24 or newer (`engines` in `package.json`; `.nvmrc` holds the version that CI, Workers Builds and `nvm` use, ADR-078).
 
 ## Commands
 

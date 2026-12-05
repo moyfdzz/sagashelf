@@ -17,7 +17,7 @@ One person builds the product and deploys continuously. Nobody else reviews the 
 - Husky hooks run lint-staged (ESLint and Prettier on staged files) before each commit and commitlint on the message. They are never skipped with `--no-verify`.
 - **Conventional Commits with the ticket as scope**, for example `feat(SAG-12): add saga page`, enforced by commitlint. One ticket per branch, cut from an up-to-date `main`.
 - A pull request template with four sections: Summary (with the ticket), Changes, Verification, Notes for the reviewer.
-- ESLint stays on **version 9** because `eslint-plugin-react` and `eslint-plugin-jsx-a11y` do not support version 10 yet. Dependabot ignores major updates of `eslint`, `@eslint/js` and `@types/node` (the types follow the minimum supported Node, 22).
+- ESLint stays on **version 9** because `eslint-plugin-react` and `eslint-plugin-jsx-a11y` do not support version 10 yet. Dependabot ignores major updates of `eslint`, `@eslint/js` and `@types/node` (the types follow the minimum supported Node, 22; **24 since [ADR-078](078-node-24-minimum.md)**, SAG-208).
 
 ### GitHub Actions
 
