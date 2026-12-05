@@ -117,7 +117,10 @@ jobs:
         if: always()
         with:
           name: lighthouse-report
+          # `lhci` writes to a hidden folder, which upload-artifact skips unless told (SAG-206).
           path: .lighthouseci/
+          include-hidden-files: true
+          if-no-files-found: error
           retention-days: 7
 
   pr-title:
