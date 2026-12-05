@@ -7,7 +7,11 @@ import { noindexMeta } from "~/lib/meta";
 import { BackLink } from "~/components/BackLink";
 import { ClerkSession } from "~/components/ClerkSession";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
-import { ListFields, type ListValues } from "~/components/lists/ListFields";
+import {
+  ListFields,
+  listErrorId,
+  type ListValues,
+} from "~/components/lists/ListFields";
 import { ListTitles } from "~/components/lists/ListTitles";
 import { StatusRegion } from "~/components/StatusRegion";
 import { dangerButtonClass, primaryButtonClass } from "~/lib/ui";
@@ -183,8 +187,15 @@ export default function List({ loaderData, actionData }: Route.ComponentProps) {
             maxDescription={loaderData.maxDescription}
           />
           {error ? (
-            <p role="alert" className="text-danger-text text-sm font-semibold">
-              {t(`lists.errors.${error}`)}
+            <p
+              id={listErrorId("list")}
+              role="alert"
+              className="text-danger-text text-sm font-semibold"
+            >
+              {t(`lists.errors.${error}`, {
+                maxTitle: loaderData.maxTitle,
+                maxDescription: loaderData.maxDescription,
+              })}
             </p>
           ) : null}
           <button type="submit" className={primaryButtonClass}>

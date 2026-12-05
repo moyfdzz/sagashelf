@@ -1672,7 +1672,9 @@
       "note_saved": "Note saved."
     },
     "errors": {
-      "invalid_request": "Check the name and the description: the name cannot be empty or over the limit.",
+      "invalid_title": "The name cannot be empty or longer than {{maxTitle}} characters.",
+      "invalid_description": "The description cannot be longer than {{maxDescription}} characters.",
+      "invalid_request": "We could not read the form. Reload the page and try again.",
       "duplicate": "You already have a list with that name.",
       "limit": "You reached the limit of {{max}} lists. Delete one to make another.",
       "not_found": "That list no longer exists.",

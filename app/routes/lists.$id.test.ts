@@ -206,23 +206,49 @@ describe("the page of one list (SAG-113)", () => {
       expect(mocks.updateList).not.toHaveBeenCalled();
     });
 
-    it.each([
+    // The field that failed is named, so the page marks it and not the other one (SAG-319).
+    it.each<[string, Record<string, string>, string]>([
       [
         "no intent",
-        { title: "x", description: "", visibility: "public" } as Record<
-          string,
-          string
-        >,
+        { title: "x", description: "", visibility: "public" },
+        "invalid_request",
       ],
-      ["an intent that does not exist", save({ intent: "create" })],
-      ["an empty title", save({ title: "" })],
-      ["a title over 100 characters", save({ title: "a".repeat(101) })],
-      ["a field the form does not have", save({ ownerId: "someone-else" })],
-    ])("refuses %s", async (_name, fields) => {
+      [
+        "an intent that does not exist",
+        save({ intent: "create" }),
+        "invalid_request",
+      ],
+      ["an empty title", save({ title: "" }), "invalid_title"],
+      [
+        "a title over 100 characters",
+        save({ title: "a".repeat(101) }),
+        "invalid_title",
+      ],
+      [
+        "a description over 500 characters",
+        save({ description: "a".repeat(501) }),
+        "invalid_description",
+      ],
+      [
+        "a title and a description that both fail (the name is named)",
+        save({ title: "", description: "a".repeat(501) }),
+        "invalid_title",
+      ],
+      [
+        "a visibility that does not exist",
+        save({ visibility: "everyone" }),
+        "invalid_request",
+      ],
+      [
+        "a field the form does not have",
+        save({ ownerId: "someone-else" }),
+        "invalid_request",
+      ],
+    ])("refuses %s", async (_name, fields, error) => {
       const result = answer(await submit(fields));
 
       expect(result.init?.status).toBe(400);
-      expect(result.data.error).toBe("invalid_request");
+      expect(result.data.error).toBe(error);
       expect(mocks.updateList).not.toHaveBeenCalled();
     });
 

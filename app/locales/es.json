@@ -1672,7 +1672,9 @@
       "note_saved": "Nota guardada."
     },
     "errors": {
-      "invalid_request": "Revisa el nombre y la descripción: el nombre no puede quedar vacío ni pasar del límite.",
+      "invalid_title": "El nombre no puede quedar vacío ni pasar de {{maxTitle}} caracteres.",
+      "invalid_description": "La descripción no puede pasar de {{maxDescription}} caracteres.",
+      "invalid_request": "No pudimos leer el formulario. Recarga la página e inténtalo de nuevo.",
       "duplicate": "Ya tienes una lista con ese nombre.",
       "limit": "Llegaste al límite de {{max}} listas. Borra una para crear otra.",
       "not_found": "Esa lista ya no existe.",

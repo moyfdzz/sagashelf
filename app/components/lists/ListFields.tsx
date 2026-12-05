@@ -11,10 +11,22 @@ export type ListValues = {
   visibility: string;
 };
 
+type ListFieldsError =
+  | "invalid_title"
+  | "invalid_description"
+  | "invalid_request"
+  | "duplicate"
+  | "limit"
+  | "not_found";
+
+/** The id of the message that says why the form was refused, which the page draws under the fields. */
+export const listErrorId = (idPrefix: string) => `${idPrefix}-error`;
+
 /**
  * The three fields of a list, for the form that creates one and the form that changes one
  * (SAG-113): the name, a description and who may see it. The limits and the levels come from the
- * route, which knows the server's rules; `error` marks the field that was refused.
+ * route, which knows the server's rules; `error` marks the field that was refused and links it to the message
+ * of the page (SAG-319).
  */
 export function ListFields({
   idPrefix,
@@ -27,7 +39,7 @@ export function ListFields({
   /** Makes the ids of the fields different when two forms are on one page. */
   idPrefix: string;
   values: ListValues;
-  error: "invalid_request" | "duplicate" | "limit" | "not_found" | null;
+  error: ListFieldsError | null;
   levels: readonly Level[];
   maxTitle: number;
   maxDescription: number;
@@ -36,6 +48,11 @@ export function ListFields({
   const chosen = levels.find((level) => level === values.visibility);
   const titleId = `${idPrefix}-title`;
   const descriptionId = `${idPrefix}-description`;
+  const titleFailed = error === "invalid_title" || error === "duplicate";
+  const descriptionFailed = error === "invalid_description";
+  // A field that failed is also described by the message, so a screen reader says why.
+  const describedBy = (id: string, failed: boolean) =>
+    failed ? `${id}-hint ${listErrorId(idPrefix)}` : `${id}-hint`;
 
   return (
     <>
@@ -49,12 +66,8 @@ export function ListFields({
           required
           autoComplete="off"
           defaultValue={values.title}
-          aria-describedby={`${titleId}-hint`}
-          aria-invalid={
-            error === "duplicate" || error === "invalid_request"
-              ? true
-              : undefined
-          }
+          aria-describedby={describedBy(titleId, titleFailed)}
+          aria-invalid={titleFailed ? true : undefined}
           className={inputClass}
         />
         <p id={`${titleId}-hint`} className="text-fg-muted mt-1 text-sm">
@@ -72,7 +85,8 @@ export function ListFields({
           rows={3}
           max={maxDescription}
           defaultValue={values.description}
-          aria-describedby={`${descriptionId}-hint`}
+          aria-describedby={describedBy(descriptionId, descriptionFailed)}
+          aria-invalid={descriptionFailed ? true : undefined}
           className={inputClass}
         />
         <p id={`${descriptionId}-hint`} className="text-fg-muted mt-1 text-sm">
