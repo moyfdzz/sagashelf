@@ -1025,7 +1025,7 @@
       "notes": "Notas privadas",
       "notesHint": "Solo tú las ves. Hasta {{max}} caracteres.",
       "visibility": "Quién puede ver esta entrada",
-      "visibilityHint": "Por ahora solo tú ves tu biblioteca. Esta elección se aplicará cuando haya perfiles públicos.",
+      "visibilityHint": "Manda la opción más estricta entre esta y la privacidad de tu perfil. Todas las personas: quien pueda ver tu perfil ve la entrada ahí y su actividad en Social. Solo amistades: solo tus amistades, que son las personas que se siguen entre sí contigo. Solo yo: nadie más.",
       "visibilityOptions": {
         "public": "Todas las personas",
         "friends": "Solo amistades",

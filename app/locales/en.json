@@ -1025,7 +1025,7 @@
       "notes": "Private notes",
       "notesHint": "Only you see them. Up to {{max}} characters.",
       "visibility": "Who can see this entry",
-      "visibilityHint": "For now only you see your library. This choice will apply once there are public profiles.",
+      "visibilityHint": "The stricter of this choice and your profile privacy applies. Everyone: anyone who can see your profile sees the entry there and its activity in Social. Friends only: only your friends, the people who follow each other with you. Only me: nobody else.",
       "visibilityOptions": {
         "public": "Everyone",
         "friends": "Friends only",
