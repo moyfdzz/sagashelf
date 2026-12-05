@@ -1848,7 +1848,8 @@
         "label": "Nombre de usuario",
         "search": "Buscar",
         "notFound": "No encontramos a nadie con el usuario «{{username}}».",
-        "note": "Nota interna (opcional, solo queda en el registro)"
+        "note": "Nota interna (opcional, solo queda en el registro)",
+        "noteError": "La nota puede tener hasta {{max}} caracteres."
       },
       "accounts": {
         "title": "Cuentas suspendidas o baneadas",
@@ -1974,7 +1975,8 @@
         "published": "Se publicó la saga.",
         "deleted": "Se borró la saga.",
         "renamed": "Se guardaron los nombres."
-      }
+      },
+      "nameError": "Cada nombre debe tener entre 1 y {{max}} caracteres. Corrige el campo marcado."
     },
     "errors": {
       "invalid_request": "Los datos no son válidos. Revisa los campos e inténtalo de nuevo.",

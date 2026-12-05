@@ -227,6 +227,67 @@ describe("the changes to a saga (SAG-92)", () => {
     ).toBe(`/admin/sagas/${id}?error=not_found`);
   });
 
+  // The fields have no maxLength, since the browser counts an emoji as two (SAG-326).
+  it("renames to names of 80 emoji each", async () => {
+    const name = "🐉".repeat(80);
+
+    const { to } = await submit({
+      intent: "rename",
+      titleEs: name,
+      titleEn: name,
+    });
+
+    expect(to).toBe(`/admin/sagas/${id}?notice=renamed`);
+    expect(mocks.renameSaga).toHaveBeenCalledWith(
+      db,
+      id,
+      { es: name, en: name },
+      "admin-1",
+    );
+  });
+
+  it("gives back both names as they were typed when one is too long, and marks it", async () => {
+    const form = { intent: "rename", titleEs: "Uno", titleEn: "🐉".repeat(81) };
+
+    mocks.readAdminWrite.mockResolvedValue({ user: { id: "admin-1" }, form });
+
+    const answer = (await action({
+      request: new Request(`https://sagashelf.app/admin/sagas/${id}`, {
+        method: "POST",
+      }),
+      params: { id },
+      context: {},
+    } as unknown as Route.ActionArgs)) as unknown as {
+      data: unknown;
+      init: { status: number; headers: Record<string, string> };
+    };
+    expect(answer.data).toEqual({
+      error: "invalid_name",
+      fields: ["titleEn"],
+      values: { titleEs: "Uno", titleEn: form.titleEn },
+    });
+    expect(answer.init.status).toBe(400);
+    expect(answer.init.headers["Cache-Control"]).toContain("no-store");
+    expect(mocks.renameSaga).not.toHaveBeenCalled();
+  });
+
+  it("refuses a bad name in a form that is wrong in another way as a plain request", async () => {
+    const forms: Record<string, string>[] = [
+      {
+        intent: "rename",
+        titleEs: "🐉".repeat(81),
+        titleEn: "x",
+        role: "admin",
+      },
+      { intent: "rename", titleEs: "🐉".repeat(81) },
+    ];
+    for (const form of forms) {
+      const { to } = await submit(form);
+
+      expect(to).toBe(`/admin/sagas/${id}?error=invalid_request`);
+    }
+  });
+
   it("writes nothing for a form it does not understand, or one that carries a field it does not know", async () => {
     const forms: Record<string, string>[] = [
       { intent: "delete" },

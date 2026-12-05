@@ -1848,7 +1848,8 @@
         "label": "Username",
         "search": "Search",
         "notFound": "Nobody has the username «{{username}}».",
-        "note": "Internal note (optional, kept only in the log)"
+        "note": "Internal note (optional, kept only in the log)",
+        "noteError": "The note can be up to {{max}} characters long."
       },
       "accounts": {
         "title": "Suspended or banned accounts",
@@ -1974,7 +1975,8 @@
         "published": "The saga was published.",
         "deleted": "The saga was deleted.",
         "renamed": "Names saved."
-      }
+      },
+      "nameError": "Each name must be 1 to {{max}} characters long. Fix the marked field."
     },
     "errors": {
       "invalid_request": "The data is not valid. Check the fields and try again.",

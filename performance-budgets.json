@@ -7,7 +7,7 @@
     "routes/admin.moderation": 187,
     "routes/admin.moderation.titles": 184,
     "routes/admin.sagas": 185,
-    "routes/admin.sagas.$id": 183,
+    "routes/admin.sagas.$id": 184,
     "routes/admin.stats": 185,
     "routes/admin.stats.traffic": 187,
     "routes/admin.stats.favorites": 184,

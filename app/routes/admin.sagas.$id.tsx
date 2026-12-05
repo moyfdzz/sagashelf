@@ -8,6 +8,7 @@ import type { Route } from "./+types/admin.sagas.$id";
 import { noindexMeta } from "~/lib/meta";
 import { BackLink } from "~/components/BackLink";
 import { ClerkSession } from "~/components/ClerkSession";
+import { SagaNameFields } from "~/components/SagaNameFields";
 import { StatusRegion } from "~/components/StatusRegion";
 import {
   inputClass,
@@ -31,10 +32,12 @@ import {
   asAdminError,
   asSagaPageNotice,
   maxAdminFormBytes,
+  maxSagaName,
+  nameRefusal,
   sagaActionSchema,
 } from "~server/sagas/admin-schema";
 import { getClerkKeys, getDb } from "~server/runtime-env";
-import { privateRouteHeaders } from "~server/http/cache";
+import { privateHeaders, privateRouteHeaders } from "~server/http/cache";
 
 const idSchema = z.uuid();
 
@@ -58,6 +61,7 @@ export async function loader(args: Route.LoaderArgs) {
     notice: asSagaPageNotice(params.get("notice")),
     saga: page.saga,
     members: page.members,
+    maxName: maxSagaName,
   }));
 }
 
@@ -66,7 +70,8 @@ export async function loader(args: Route.LoaderArgs) {
  * person is the administrator of the session and the saga is the one in the address. Every answer
  * is a redirect back to the page (with the reason in the address when the change did not happen,
  * and a notice after a rename, whose only sign would otherwise be the heading), so the page works
- * without JavaScript.
+ * without JavaScript. Only a name refused is answered in place, with both names as they were typed
+ * (SAG-326).
  */
 export async function action(args: Route.ActionArgs) {
   const { user, form } = await readAdminWrite(args, "sagas", maxAdminFormBytes);
@@ -79,7 +84,12 @@ export async function action(args: Route.ActionArgs) {
   const back = (error?: string) => backTo(error ? `error=${error}` : "");
 
   const parsed = sagaActionSchema.safeParse(form);
-  if (!parsed.success) return back("invalid_request");
+  if (!parsed.success) {
+    const refused = nameRefusal(form, parsed.error);
+    return refused
+      ? data(refused, { status: 400, headers: privateHeaders })
+      : back("invalid_request");
+  }
   const action = parsed.data;
   const db = await getDb();
 
@@ -159,7 +169,10 @@ function ChangeForm({
   );
 }
 
-export default function AdminSaga({ loaderData }: Route.ComponentProps) {
+export default function AdminSaga({
+  loaderData,
+  actionData,
+}: Route.ComponentProps) {
   const { t, i18n } = useTranslation();
   const location = useLocation();
   const lp = useLocalizedPath();
@@ -167,6 +180,10 @@ export default function AdminSaga({ loaderData }: Route.ComponentProps) {
   const other = lang === "en" ? "es" : "en";
   const { saga, members } = loaderData;
   const published = saga.status === "published";
+  // The notice or error of the address is from before: a refused name is the answer now.
+  const { notice, error } = actionData
+    ? { notice: null, error: null }
+    : loaderData;
 
   return (
     <ClerkSession
@@ -190,22 +207,18 @@ export default function AdminSaga({ loaderData }: Route.ComponentProps) {
         </p>
 
         <StatusRegion
-          message={
-            loaderData.notice
-              ? t(`admin.sagas.notices.${loaderData.notice}`)
-              : null
-          }
+          message={notice ? t(`admin.sagas.notices.${notice}`) : null}
           // A second rename lands on the same address with the same text: the key of the
           // navigation tells the toast it is a new result.
-          messageKey={loaderData.notice ? location.key : undefined}
+          messageKey={notice ? location.key : undefined}
         />
 
-        {loaderData.error ? (
+        {error ? (
           <p
             role="alert"
             className="border-danger-edge bg-danger-bg text-danger-fg mt-4 rounded-md border px-4 py-3 font-semibold"
           >
-            {t(`admin.errors.${loaderData.error}`)}
+            {t(`admin.errors.${error}`)}
           </p>
         ) : null}
 
@@ -248,30 +261,15 @@ export default function AdminSaga({ loaderData }: Route.ComponentProps) {
           </h2>
           <Form method="post" className="mt-3 grid gap-3 sm:grid-cols-2">
             <input type="hidden" name="intent" value="rename" />
-            <label className="block">
-              <span className="font-semibold">
-                {t("admin.sagas.create.titleEs")}
-              </span>
-              <input
-                name="titleEs"
-                required
-                maxLength={80}
-                defaultValue={saga.titles.es ?? saga.title}
-                className={inputClass}
-              />
-            </label>
-            <label className="block">
-              <span className="font-semibold">
-                {t("admin.sagas.create.titleEn")}
-              </span>
-              <input
-                name="titleEn"
-                required
-                maxLength={80}
-                defaultValue={saga.titles.en ?? saga.title}
-                className={inputClass}
-              />
-            </label>
+            <SagaNameFields
+              idPrefix="rename"
+              values={{
+                titleEs: saga.titles.es ?? saga.title,
+                titleEn: saga.titles.en ?? saga.title,
+              }}
+              refusal={actionData ?? null}
+              max={loaderData.maxName}
+            />
             <p className="text-fg-muted text-sm sm:col-span-2">
               {t("admin.sagas.edit.slug", { slug: saga.slug })}
             </p>

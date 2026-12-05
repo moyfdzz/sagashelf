@@ -84,6 +84,33 @@ export const moderationActionSchema = z.discriminatedUnion("intent", [
   }),
 ]);
 
+/** The actions on a person with no report, which carry an internal note. */
+const noteIntents = ["warn_person", "suspend_person", "ban_person"] as const;
+type NoteIntent = (typeof noteIntents)[number];
+
+/**
+ * An action on a person refused only for its note (SAG-326): the note as it was typed and the
+ * action that sent it, and the reason of a warning, so the page gives them back in that form. The field has no `maxLength`, since
+ * the browser counts an emoji as two, so a note over the limit reaches here. Null when anything
+ * else failed: no form of the panel sends that, so it stays a plain refusal.
+ */
+export function noteRefusal(
+  form: Record<string, FormDataEntryValue>,
+  error: z.ZodError,
+): {
+  error: "note_too_long";
+  intent: NoteIntent;
+  note: string;
+  reason: string | null;
+} | null {
+  const intent = noteIntents.find((value) => value === form.intent);
+  const onlyNote = error.issues.every((issue) => issue.path[0] === "note");
+  if (!intent || !onlyNote || typeof form.note !== "string") return null;
+  // Only the note failed, so a reason sent is one the schema knows.
+  const reason = typeof form.reason === "string" ? form.reason : null;
+  return { error: "note_too_long", intent, note: form.note, reason };
+}
+
 /** The actions that ask to be confirmed in a modal first, because they cannot be taken back here. */
 const confirmedActions = ["remove", "remove_review", "suspend", "ban"] as const;
 type ConfirmedAction = (typeof confirmedActions)[number];
