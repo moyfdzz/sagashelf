@@ -180,6 +180,23 @@ describe("sending a report of a review", () => {
     );
   });
 
+  // Over the limit, the details come back whole with the reason (SAG-320).
+  it("gives back details over the limit, whole, with the reason", async () => {
+    const details = "🎬".repeat(1001);
+    const response = await send({
+      intent: "report",
+      kind: "review",
+      reason: "spam",
+      details,
+    });
+
+    expect((response as { data: unknown }).data).toEqual({
+      error: "details_too_long",
+      values: { reason: "spam", details },
+    });
+    expect(mocks.createReport).not.toHaveBeenCalled();
+  });
+
   it.each(["spoiler", "other"])(
     "asks for the details of the reason %s",
     async (reason) => {
@@ -187,6 +204,7 @@ describe("sending a report of a review", () => {
       expect(await status(Promise.resolve(response))).toBe(400);
       expect((response as { data: unknown }).data).toEqual({
         error: "details_required",
+        values: { reason, details: "" },
       });
       expect(mocks.createReport).not.toHaveBeenCalled();
     },

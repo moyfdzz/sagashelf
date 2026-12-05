@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Form, Link } from "react-router";
 
+import { CountedTextarea } from "~/components/CountedTextarea";
 import {
   inputClass,
   largeIconButtonClass,
@@ -22,6 +23,9 @@ type ListTitle = {
   note: string | null;
 };
 
+/** The id of the message above the titles that says why a form of a title was refused. */
+export const itemErrorId = "list-item-error";
+
 /**
  * The titles of one list of the person (SAG-113): in the order they chose, each with buttons to
  * take it out and to move it up and down, and a note. Every control is a plain form that posts to
@@ -32,9 +36,12 @@ type ListTitle = {
 export function ListTitles({
   titles,
   maxNote,
+  typedNote = null,
 }: {
   titles: readonly ListTitle[];
   maxNote: number;
+  /** A note that was refused, as it was typed, and the title it was for (SAG-320). */
+  typedNote?: { mediaId: string; text: string } | null;
 }) {
   const { t } = useTranslation();
 
@@ -118,12 +125,23 @@ export function ListTitles({
             >
               {t("lists.titles.note", { name: item.title })}
             </label>
-            <textarea
+            {/* No maxLength: the browser counts an emoji as two (SAG-320). */}
+            <CountedTextarea
               id={`note-${item.mediaId}`}
               name="note"
               rows={2}
-              maxLength={maxNote}
-              defaultValue={item.note ?? ""}
+              max={maxNote}
+              defaultValue={
+                typedNote?.mediaId === item.mediaId
+                  ? typedNote.text
+                  : (item.note ?? "")
+              }
+              aria-invalid={
+                typedNote?.mediaId === item.mediaId ? true : undefined
+              }
+              aria-describedby={
+                typedNote?.mediaId === item.mediaId ? itemErrorId : undefined
+              }
               className={inputClass}
             />
             <button type="submit" className={`${secondaryButtonClass} mt-2`}>

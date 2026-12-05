@@ -54,7 +54,7 @@ const inputTag = (html: string, name: string) =>
   "";
 
 describe("the contact page (SAG-110)", () => {
-  it("offers the three kinds, with the first chosen, and a text of at most 2000 characters", async () => {
+  it("offers the three kinds, with the first chosen, and a text of at most 2000 characters with no maxLength", async () => {
     const html = await render(<Contact {...props()} />);
 
     expect(html).toContain("Contacto");
@@ -73,7 +73,8 @@ describe("the contact page (SAG-110)", () => {
     expect(radios.filter((r) => r.includes('checked=""'))).toHaveLength(1);
     expect(radios[0]).toContain('checked=""');
     const body = inputTag(html, "body");
-    expect(body).toContain('maxLength="2000"');
+    // The browser counts an emoji as two, so the limit is the server's and the counter's (SAG-320).
+    expect(body).not.toContain("maxLength");
     expect(body).toContain("required");
     expect(html).toContain("Hasta 2000 caracteres");
   });

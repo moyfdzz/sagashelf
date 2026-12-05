@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-import { cleanLongText, countCharacters } from "../http/form-text";
+import {
+  cleanLongText,
+  countCharacters,
+  withNewLines,
+} from "../http/form-text";
 import {
   maxReportDetails,
   profileReportKinds,
@@ -47,3 +51,34 @@ const reportForm = <Kinds extends readonly [ReportKind, ...ReportKind[]]>(
 
 export const reportFormSchema = reportForm(profileReportKinds);
 export const reviewReportFormSchema = reportForm(["review"] as const);
+
+/** Why a report form was refused, for the message of the page and the field it marks. */
+type ReportFormError =
+  "details_required" | "details_too_long" | "invalid_request";
+
+/**
+ * The answer to a report form the schema refused: why, and what was chosen and typed, so a mistake
+ * does not cost the details (SAG-320). The details come back whole, even over the limit: the field
+ * has no `maxLength` (an emoji is two units for the browser), and its counter shows the excess.
+ */
+export function reportRefusal(
+  error: z.ZodError,
+  fields: Record<string, FormDataEntryValue>,
+): {
+  error: ReportFormError;
+  values: { reason: string; details: string };
+} {
+  const reason = typeof fields.reason === "string" ? fields.reason : "";
+  const details = typeof fields.details === "string" ? fields.details : "";
+  const failed = (test: (issue: z.core.$ZodIssue) => boolean) =>
+    error.issues.some(test);
+  return {
+    // The missing details first: that rule must win even if it ever points at the field.
+    error: failed((issue) => issue.message === "details_required")
+      ? "details_required"
+      : failed((issue) => issue.path[0] === "details")
+        ? "details_too_long"
+        : "invalid_request",
+    values: { reason, details: withNewLines(details) },
+  };
+}

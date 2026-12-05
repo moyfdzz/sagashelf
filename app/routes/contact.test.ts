@@ -189,7 +189,9 @@ describe("sending a message", () => {
     expect(mocks.createContactMessage).not.toHaveBeenCalled();
   });
 
-  it("does not echo more than the limits allow", async () => {
+  // The message comes back whole, even over the limit: the field has no maxLength, since the
+  // browser counts an emoji as two, and its counter shows the excess (SAG-320).
+  it("gives the message back whole and the address at most at its limit", async () => {
     const result = asData(
       await submit({
         kind: "help",
@@ -199,7 +201,7 @@ describe("sending a message", () => {
     );
 
     const values = result.data.values as { body: string; replyEmail: string };
-    expect(values.body).toHaveLength(2000);
+    expect(values.body).toBe("x".repeat(2500));
     expect(values.replyEmail).toHaveLength(254);
   });
 

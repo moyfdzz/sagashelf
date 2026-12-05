@@ -99,7 +99,11 @@ function submit(
 }
 
 type Answer = {
-  data: { error?: string; values?: Record<string, string> };
+  data: {
+    error?: string;
+    values?: Record<string, string>;
+    note?: { mediaId: string; text: string } | null;
+  };
   init?: { status?: number };
 };
 const answer = (value: unknown) => value as Answer;
@@ -493,17 +497,19 @@ describe("the page of one list (SAG-113)", () => {
       );
     });
 
-    it("refuses a note over 500 characters with its own error, and saves nothing", async () => {
+    // The note comes back whole, with its title, so it is not lost (SAG-320).
+    it("refuses a note over 500 characters with its own error, gives it back, and saves nothing", async () => {
+      const note = "🎬".repeat(500) + "a\r\nb";
       const result = answer(
-        await submit({
-          intent: "note_item",
-          mediaId: media,
-          note: "a".repeat(501),
-        }),
+        await submit({ intent: "note_item", mediaId: media, note }),
       );
 
       expect(result.init?.status).toBe(400);
       expect(result.data.error).toBe("invalid_note");
+      expect(result.data.note).toEqual({
+        mediaId: media,
+        text: "🎬".repeat(500) + "a\nb",
+      });
       expect(result.data.values).toBeUndefined();
       expect(mocks.saveListItemNote).not.toHaveBeenCalled();
     });
