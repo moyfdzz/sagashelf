@@ -27,6 +27,20 @@ updates:
       - dependency-name: react-i18next
         update-types: ["version-update:semver-major"]
 
+  # The Postgres image of compose.yaml is pinned to a digest, and the daily backup
+  # runs that same image (SAG-209). ci.yml keeps the bare tag: no secret reaches it.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(SAG-5)"
+    ignore:
+      # Neon and ci.yml are on 18, and the local data volume cannot start under
+      # another major. A new major is a ticket of its own.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

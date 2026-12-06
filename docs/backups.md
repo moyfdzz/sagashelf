@@ -113,13 +113,15 @@ $env:DATABASE_URL = Read-Host "Address"
 Remove-Item Env:DATABASE_URL
 ```
 
-The expected answer is `backup_reader` and then `permission denied for table users`. If it shows another user (for example `neondb_owner`) or `DELETE` and a number, stop: the rollback kept the data, but that address can write, so it must not go in GitHub. Fix the note of step 2 and try again.
+The image is `postgres:18` here for short; the workflow runs the image of `compose.yaml`, pinned to a digest. The expected answer is `backup_reader` and then `permission denied for table users`. If it shows another user (for example `neondb_owner`) or `DELETE` and a number, stop: the rollback kept the data, but that address can write, so it must not go in GitHub. Fix the note of step 2 and try again.
 
 ### 5. The secrets in GitHub
 
 The copies run in GitHub Actions, so these go **only in GitHub**, not in the variables of the Worker in Cloudflare.
 
-GitHub, the repository, **Settings, Secrets and variables, Actions, Repository secrets, New repository secret**. Six of them, with these exact names:
+They are **environment secrets** of the environment `backup`, never repository secrets (SAG-209): a repository secret can be read by any workflow of any branch that someone with write access pushes, and the job that reads these runs `pg_dump` with the production address. First the environment: GitHub, the repository, **Settings, Environments, New environment**, name `backup`, **Deployment branches and tags, Selected branches and tags**, add `main`. No reviewers: the run is daily and nobody would be there to approve it. The job declares `deployment: false`, so its daily runs are not listed as deployments; the run from another branch below checks that the branch rule still holds with it. On the Free plan environment secrets exist only while the repository is public, as for the migration environments ([migrations](migrations.md)).
+
+Then, in that environment, **Environment secrets, Add secret**. Six of them, with these exact names:
 
 | Name                          | Value                                       |
 | ----------------------------- | ------------------------------------------- |
@@ -129,6 +131,8 @@ GitHub, the repository, **Settings, Secrets and variables, Actions, Repository s
 | `BACKUP_R2_BUCKET`            | The bucket name                             |
 | `BACKUP_R2_ACCESS_KEY_ID`     | From the R2 token                           |
 | `BACKUP_R2_SECRET_ACCESS_KEY` | From the R2 token                           |
+
+**Moving them from repository secrets (SAG-209, once).** GitHub never shows a secret again, so the values come from the password manager. A value that was not saved is made again: a new R2 token (then delete the old token in Cloudflare), a new password for `backup_reader` (`ALTER ROLE`, step 2), the public key exported again (step 1). Then run the workflow from a branch that is not `main`: the job must stop before it starts, refused by the environment. After the merge, run it from `main`, delete the six **repository** secrets, and run it from `main` once more: only that last green run proves the environment secrets are the ones used. **Until the repository secrets are deleted, nothing is protected**: any branch can still read them, and an environment secret only hides the repository secret of the same name, so delete them the same day.
 
 ### 6. The first run and the restore test
 
@@ -189,6 +193,8 @@ Remove-Item -Recurse -Force key.asc, check.dump, sagashelf-<date>.dump.gpg, "$HO
 **To bring data back into production:** make a new database or branch in Neon, load the copy there with `pg_restore` (direct address, in your terminal), compare, and then copy back only what is missing or swap the address. Ask for help before doing this; it depends on what was lost.
 
 ## Looking after it
+
+- **The image.** `scripts/db-backup.sh` runs `pg_dump` from the Postgres image of `compose.yaml`, pinned to a digest, and stops if the pin is gone (SAG-209): a tag can be moved to other code, and that code would see the production address. A test keeps the pin. Dependabot proposes the new digest weekly (`docker-compose`); the merge of that PR is what changes the image the backup runs, so read which version it moves to. `ci.yml` keeps the bare `postgres:18`: no secret reaches that container.
 
 - A failed run emails you. A run that never happens does not: look at **Actions, Database backup** once a month, and at the bucket for a file from this week.
 - In a public repository GitHub turns off scheduled workflows after 60 days without repository activity ([GitHub docs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows), read 2026-11-05). The project is active, but if it is ever left alone, turn the workflow on again in the Actions tab.

@@ -6,6 +6,8 @@
 - **Tickets:** SAG-135, SAG-29
 - **Related:** [ADR-006](006-security-model.md), [ADR-012](012-neon-over-supabase.md), [ADR-002](002-data-postgres-neon-drizzle.md)
 
+> **Note, 2026-12-06 (SAG-209):** the six secrets moved from repository secrets to the environment `backup`, which only `main` may use, and `scripts/db-backup.sh` runs the Postgres image of `compose.yaml`, pinned to a digest that Dependabot updates. A run from another branch cannot read the production address, and a moved tag cannot run other code with it. The rest of this decision stands ([backups](../backups.md)).
+
 ## Context
 
 ADR-006 named Neon's point-in-time restore as the answer to data loss. The security review (SAG-29, finding S-7) found that on the Free plan the history window is **6 hours**, and that the plan includes 1 manual snapshot (Neon docs, read 2026-11-04). A bad migration, a bug that deletes rows or an account erased by mistake can be undone only if it is noticed within 6 hours, and nothing else holds a copy. The database holds the viewing history, the libraries and the social graph of the people who signed up.

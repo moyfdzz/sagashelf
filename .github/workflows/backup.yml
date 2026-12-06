@@ -23,6 +23,12 @@ jobs:
     if: github.repository == 'moyfdzz/sagashelf'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The six BACKUP_* secrets live in this environment, which only main may use
+    # (SAG-209): a run from another branch cannot read them. deployment: false keeps
+    # the daily run out of the repository's list of deployments.
+    environment:
+      name: backup
+      deployment: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
