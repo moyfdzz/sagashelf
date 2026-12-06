@@ -618,13 +618,53 @@ describe("answering a report (SAG-143)", () => {
       { intent: "ban_person", username: "a b" },
       { intent: "warn_person", username: "bob_reads" },
       { intent: "suspend_person", username: "bob_reads", reason: "spam" },
-      { intent: "ban_person", username: "bob_reads", note: "x".repeat(201) },
+      // A long note in a form that is wrong in another way stays a plain refusal (SAG-326).
+      { intent: "ban_person", username: "a b", note: "x".repeat(201) },
     ];
     for (const form of forms) {
       const response = await submit(form);
       expect(response.headers.get("Location")).toBe(
         "/admin/moderation?error=invalid_request",
       );
+    }
+    expect(mocks.runModerationAction).not.toHaveBeenCalled();
+  });
+
+  // The note has no maxLength, since the browser counts an emoji as two (SAG-326): the server
+  // counts, and a refused note comes back to the form that sent it.
+  it("takes a note of 200 emoji", async () => {
+    const note = "📝".repeat(200);
+
+    await submit({ intent: "ban_person", username: "bob_reads", note });
+
+    expect(mocks.runModerationAction.mock.calls[0][3]).toEqual({
+      intent: "ban_person",
+      username: "bob_reads",
+      note,
+    });
+  });
+
+  it("gives a note over the limit back to the form that sent it, and does nothing", async () => {
+    const note = "📝".repeat(201);
+    const forms: Record<string, string>[] = [
+      { intent: "warn_person", username: "bob_reads", reason: "spam", note },
+      { intent: "suspend_person", username: "bob_reads", note },
+      { intent: "ban_person", username: "bob_reads", note },
+    ];
+    for (const form of forms) {
+      const answer = (await submit(form)) as unknown as {
+        data: unknown;
+        init: { status: number; headers: Record<string, string> };
+      };
+
+      expect(answer.data).toEqual({
+        error: "note_too_long",
+        intent: form.intent,
+        note,
+        reason: form.reason ?? null,
+      });
+      expect(answer.init.status).toBe(400);
+      expect(answer.init.headers["Cache-Control"]).toContain("no-store");
     }
     expect(mocks.runModerationAction).not.toHaveBeenCalled();
   });

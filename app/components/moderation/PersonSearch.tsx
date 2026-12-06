@@ -7,6 +7,7 @@ import {
   ActionButton,
   moderationPage,
 } from "~/components/moderation/ActionButton";
+import { NoteField, type NoteState } from "~/components/moderation/NoteField";
 import {
   PersonActions,
   type AccountStatus,
@@ -31,9 +32,11 @@ export type PanelPerson = {
 function Confirmation({
   person,
   action,
+  note,
 }: {
   person: PanelPerson;
   action: "suspend" | "ban";
+  note: NoteState;
 }) {
   const { t } = useTranslation();
   const formId = useId();
@@ -47,18 +50,14 @@ function Confirmation({
       cancelHref={`${moderationPage}?person=${encodeURIComponent(person.username)}`}
       cancelLabel={t("admin.moderation.confirm.no")}
       extra={
-        <label className="block">
-          <span className="text-sm font-semibold">
-            {t("admin.moderation.person.note")}
-          </span>
-          {/* Sent with the form of the button, which comes after it in the dialog. */}
-          <input
-            form={formId}
-            name="note"
-            maxLength={200}
-            className={inputClass}
-          />
-        </label>
+        // Sent with the form of the button, which comes after it in the dialog. A refused note
+        // shows its message here, since the page behind the dialog cannot be read (SAG-326).
+        <NoteField
+          id={`${formId}-note`}
+          form={formId}
+          intent={`${action}_person`}
+          note={note}
+        />
       }
     >
       <Form id={formId} method="post" reloadDocument>
@@ -81,12 +80,15 @@ export function PersonSearch({
   person,
   confirm,
   warn,
+  note,
 }: {
   /** What was searched, or null when nothing was. */
   query: string | null;
   person: PanelPerson | null;
   confirm: "suspend" | "ban" | null;
   warn: { options: { value: string; label: string }[]; selected: string };
+  /** The limit of an internal note, and the note of the last action if it was refused. */
+  note: NoteState;
 }) {
   const { t } = useTranslation();
   // A dialog asks only for an action that can be taken now.
@@ -156,6 +158,7 @@ export function PersonSearch({
             isProtected={person.protected}
             pictureHidden={false}
             warn={warn}
+            note={note}
           />
           {person.account !== "active" && !person.protected ? (
             <div className="mt-3">
@@ -169,7 +172,7 @@ export function PersonSearch({
             </div>
           ) : null}
           {asking && confirm ? (
-            <Confirmation person={person} action={confirm} />
+            <Confirmation person={person} action={confirm} note={note} />
           ) : null}
         </div>
       ) : null}

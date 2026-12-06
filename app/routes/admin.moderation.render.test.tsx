@@ -24,6 +24,8 @@ vi.mock("~/components/ClerkSession", () => ({
 async function render(
   element: ReactNode,
   locale: "es" | "en" = "es",
+  /** The address of the page, which a form with no action posts to. */
+  url = "/",
 ): Promise<string> {
   const i18n = createInstance();
   await i18n.use(initReactI18next).init({
@@ -32,8 +34,8 @@ async function render(
     fallbackLng: "es",
     interpolation: { escapeValue: false },
   });
-  const router = createMemoryRouter([{ path: "/", element }], {
-    initialEntries: ["/"],
+  const router = createMemoryRouter([{ path: "*", element }], {
+    initialEntries: [url],
   });
   return renderToString(
     <I18nextProvider i18n={i18n}>
@@ -97,6 +99,7 @@ const props = (extra: Record<string, unknown> = {}) =>
       person: null,
       personConfirm: null,
       personWarnReasons: userReasons,
+      maxNote: 200,
       reports: [report()],
       accounts: [],
       uploads: [],
@@ -551,7 +554,7 @@ describe("acting on a person with no report (SAG-146)", () => {
       expect(intents(dialog)).toEqual([intent]);
       expect(dialog).toContain('name="username" value="bob_reads"');
       expect(dialog).toContain('name="note"');
-      expect(dialog).toMatch(/maxLength="200"/);
+      expect(dialog).not.toContain("maxLength"); // SAG-326
       // The note sits above the buttons and still travels with the form of the confirm button.
       const noteInput =
         dialog.match(/<input [^>]*name="note"[^>]*>/)?.[0] ?? "";
@@ -917,5 +920,100 @@ describe("a report of a review (ADR-057)", () => {
       />,
     );
     expect(dialogOf(html)).toBe("");
+  });
+});
+
+// The note has no maxLength, since the browser counts an emoji as two (SAG-326): a refused one
+// comes back in the form that sent it, marked, with the message beside it.
+describe("a refused internal note (SAG-326)", () => {
+  const found = (extra: Record<string, unknown> = {}) =>
+    props({
+      personQuery: "bob_reads",
+      person: {
+        id: "0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e70",
+        username: "bob_reads",
+        displayName: null,
+        account: "active",
+        protected: false,
+      },
+      reports: [],
+      ...extra,
+    });
+  const note = "📝".repeat(201);
+  const noteInputs = (html: string) =>
+    html.match(/<input[^>]*name="note"[^>]*>/g) ?? [];
+
+  it("has no maxLength on the note, only on the username searched", async () => {
+    const html = await render(
+      <AdminModeration {...found({ personConfirm: "ban" })} />,
+    );
+
+    expect(noteInputs(html)).toHaveLength(2);
+    expect([...html.matchAll(/maxLength="(\d+)"/g)].map((m) => m[1])).toEqual([
+      "30",
+    ]);
+  });
+
+  it("gives a refused warning note back in the card, marked, with its reason and no notice from before", async () => {
+    const html = await render(
+      <AdminModeration
+        {...found({ notice: "warned", error: "failed" })}
+        actionData={{
+          error: "note_too_long",
+          intent: "warn_person",
+          note,
+          reason: "spam",
+        }}
+      />,
+    );
+
+    expect(html).toMatch(/<option value="spam" selected/);
+    expect(html).not.toContain("Aviso enviado");
+    expect(html).not.toMatch(/bg-success-bg|role="alert"[^>]*>(?!La nota)/);
+
+    const [input = ""] = noteInputs(html);
+    expect(input).toContain(`value="${note}"`);
+    expect(input).toContain('aria-invalid="true"');
+    expect(input).toContain('aria-describedby="warn-person-note-error"');
+    expect(html).toMatch(
+      /id="warn-person-note-error"[^>]*role="alert"[^>]*>La nota puede tener hasta 200 caracteres/,
+    );
+  });
+
+  it("gives a refused note back inside the dialog that sent it, and not in the card", async () => {
+    const html = await render(
+      <AdminModeration
+        {...found({ personConfirm: "suspend" })}
+        actionData={{
+          error: "note_too_long",
+          intent: "suspend_person",
+          note,
+          reason: null,
+        }}
+      />,
+      "en",
+    );
+
+    const dialog = dialogOf(html);
+    const [inDialog = ""] = noteInputs(dialog);
+    expect(inDialog).toContain(`value="${note}"`);
+    expect(inDialog).toContain('aria-invalid="true"');
+    expect(dialog).toContain("The note can be up to 200 characters long.");
+    const card = html.replace(dialog, "");
+    const [inCard = ""] = noteInputs(card);
+    expect(inCard).not.toContain("aria-invalid");
+    expect(inCard).toContain('value=""');
+  });
+
+  it("posts the dialog to the address of the card, so a refusal opens it again", async () => {
+    const html = await render(
+      <AdminModeration {...found({ personConfirm: "ban" })} />,
+      "es",
+      "/admin/moderation?person=bob_reads&do=ban",
+    );
+
+    expect(dialogOf(html)).toMatch(
+      /<form [^>]*action="\/admin\/moderation\?person=bob_reads&amp;do=ban"[^>]*method="post"/,
+    );
   });
 });

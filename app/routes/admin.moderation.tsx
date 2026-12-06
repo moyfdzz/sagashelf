@@ -34,7 +34,7 @@ import {
   queuePageSize,
 } from "~server/db/moderation";
 import { maxPage } from "~server/db/people-lists";
-import { privateRouteHeaders } from "~server/http/cache";
+import { privateHeaders, privateRouteHeaders } from "~server/http/cache";
 import { pageParam } from "~server/http/page-param";
 import {
   asConfirmedAction,
@@ -45,7 +45,9 @@ import {
   asPersonName,
   asReportId,
   maxModerationFormBytes,
+  maxNoteLength,
   moderationActionSchema,
+  noteRefusal,
 } from "~server/moderation/panel-schema";
 import { runModerationAction } from "~server/moderation/run-action";
 import { isMediaKind, mediaPath } from "~server/media/slug";
@@ -110,6 +112,7 @@ export async function loader(args: Route.LoaderArgs) {
     personConfirm:
       person && !confirmId ? asPersonConfirm(params.get("do")) : null,
     personWarnReasons: reasonsOf("user"),
+    maxNote: maxNoteLength,
     // A picture reported for minors is only sent when the reviewer asked for that one. The address
     // never reaches the browser otherwise, and only an https one is ever drawn.
     reports: reports.map((report) => {
@@ -178,6 +181,10 @@ export async function action(args: Route.ActionArgs) {
   );
   const parsed = moderationActionSchema.safeParse(form);
   if (!parsed.success) {
+    // A note over the limit comes back in its form, so it is not lost (SAG-326). The form posts to
+    // the address of the page, so the card of the person, and its dialog, are drawn again.
+    const refused = noteRefusal(form, parsed.error);
+    if (refused) return data(refused, { status: 400, headers: privateHeaders });
     return redirect(`${back}?error=invalid_request`, { status: 303 });
   }
   const keys = getClerkKeys();
@@ -202,7 +209,10 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: loaderData?.title }, noindexMeta];
 }
 
-export default function AdminModeration({ loaderData }: Route.ComponentProps) {
+export default function AdminModeration({
+  loaderData,
+  actionData,
+}: Route.ComponentProps) {
   const { t } = useTranslation();
   const { formatMoment, formatNumber } = useFormatters();
 
@@ -237,8 +247,16 @@ export default function AdminModeration({ loaderData }: Route.ComponentProps) {
       value: reason,
       label: t(`report.reasons.${reason}`),
     })),
-    selected: "harassment",
+    // A warning refused for its note comes back with the reason that was chosen (SAG-326).
+    selected:
+      actionData?.intent === "warn_person" && actionData.reason
+        ? actionData.reason
+        : "harassment",
   };
+  // The notice or error of the address is from before: a refused note is the answer now.
+  const { notice, error, detail } = actionData
+    ? { notice: null, error: null, detail: null }
+    : loaderData;
 
   return (
     <ClerkSession
@@ -256,34 +274,34 @@ export default function AdminModeration({ loaderData }: Route.ComponentProps) {
             text, and the rest are a toast. */}
         <StatusRegion
           message={
-            loaderData.notice && !loaderData.notice.endsWith("_no_clerk")
-              ? t(`admin.moderation.notices.${loaderData.notice}`)
+            notice && !notice.endsWith("_no_clerk")
+              ? t(`admin.moderation.notices.${notice}`)
               : null
           }
         />
-        {loaderData.notice?.endsWith("_no_clerk") ? (
+        {notice?.endsWith("_no_clerk") ? (
           <p className="border-input-edge bg-surface mt-4 rounded-md border px-4 py-3 font-semibold">
-            {t(`admin.moderation.notices.${loaderData.notice}`)}
+            {t(`admin.moderation.notices.${notice}`)}
           </p>
         ) : null}
         {/* Said once the page runs: it came with a reload (SAG-221). */}
         <LateStatus
           text={
-            loaderData.notice?.endsWith("_no_clerk")
-              ? t(`admin.moderation.notices.${loaderData.notice}`)
+            notice?.endsWith("_no_clerk")
+              ? t(`admin.moderation.notices.${notice}`)
               : null
           }
         />
-        {loaderData.error ? (
+        {error ? (
           <p
             role="alert"
             className="border-danger-edge bg-danger-bg text-danger-fg mt-4 rounded-md border px-4 py-3 font-semibold"
           >
-            {loaderData.error === "failed" && loaderData.detail
+            {error === "failed" && detail
               ? t("admin.moderation.errors.failedWith", {
-                  detail: loaderData.detail,
+                  detail: detail,
                 })
-              : t(`admin.moderation.errors.${loaderData.error}`)}
+              : t(`admin.moderation.errors.${error}`)}
           </p>
         ) : null}
 
@@ -292,6 +310,7 @@ export default function AdminModeration({ loaderData }: Route.ComponentProps) {
           person={person}
           confirm={loaderData.personConfirm}
           warn={personWarn}
+          note={{ max: loaderData.maxNote, refused: actionData ?? null }}
         />
 
         <section aria-labelledby="moderation-reports" className="mt-10">

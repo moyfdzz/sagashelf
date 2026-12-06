@@ -175,7 +175,6 @@ describe("creating a saga (SAG-92)", () => {
 
   it("writes nothing for a form that is not a saga, or that says another change", async () => {
     for (const form of [
-      { intent: "create", titleEs: "", titleEn: "x" },
       { intent: "create", titleEs: "x" },
       { intent: "publish" },
       { intent: "create", titleEs: "x", titleEn: "y", role: "admin" },
@@ -187,6 +186,51 @@ describe("creating a saga (SAG-92)", () => {
       expect(response.headers.get("Location")).toBe(
         "/admin/sagas?error=invalid_request",
       );
+    }
+    expect(mocks.createSaga).not.toHaveBeenCalled();
+  });
+
+  // The fields have no maxLength, since the browser counts an emoji as two (SAG-326): the server
+  // counts, and a refused name comes back as it was typed, with the field to fix.
+  it("creates a saga whose names are 80 emoji each", async () => {
+    const name = "🐉".repeat(80);
+    mocks.readAdminWrite.mockResolvedValue({
+      user: { id: "admin-1" },
+      form: { intent: "create", titleEs: name, titleEn: name },
+    });
+
+    const response = (await submit()) as Response;
+
+    expect(response.headers.get("Location")).toBe("/admin/sagas/new-id");
+    expect(mocks.createSaga).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ titles: { es: name, en: name } }),
+    );
+  });
+
+  it("gives back both names as they were typed when one is too long or empty, and marks it", async () => {
+    for (const [form, fields] of [
+      [{ titleEs: "🐉".repeat(81), titleEn: "Dune" }, ["titleEs"]],
+      [{ titleEs: "Dune", titleEn: "​ " }, ["titleEn"]],
+      [{ titleEs: "", titleEn: "🐉".repeat(81) }, ["titleEs", "titleEn"]],
+    ] as const) {
+      mocks.readAdminWrite.mockResolvedValue({
+        user: { id: "admin-1" },
+        form: { intent: "create", ...form },
+      });
+
+      const answer = (await submit()) as {
+        data: unknown;
+        init: { status: number; headers: Record<string, string> };
+      };
+
+      expect(answer.data).toEqual({
+        error: "invalid_name",
+        fields,
+        values: form,
+      });
+      expect(answer.init.status).toBe(400);
+      expect(answer.init.headers["Cache-Control"]).toContain("no-store");
     }
     expect(mocks.createSaga).not.toHaveBeenCalled();
   });

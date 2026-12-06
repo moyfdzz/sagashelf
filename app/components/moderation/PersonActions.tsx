@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Form, Link } from "react-router";
 
 import { moderationPage } from "~/components/moderation/ActionButton";
+import { NoteField, type NoteState } from "~/components/moderation/NoteField";
 import { dangerButtonClass, inputClass, secondaryButtonClass } from "~/lib/ui";
 
 /**
@@ -20,6 +21,7 @@ export function PersonActions({
   isProtected,
   pictureHidden,
   warn,
+  note,
 }: {
   target: PersonTarget;
   account: AccountStatus;
@@ -28,6 +30,8 @@ export function PersonActions({
   pictureHidden: boolean;
   /** The reasons a warning can give, and the one to start on. */
   warn: { options: { value: string; label: string }[]; selected: string };
+  /** The note of a person with no report; a report has none. */
+  note?: NoteState;
 }) {
   const { t } = useTranslation();
   const direct = target.kind === "person";
@@ -83,17 +87,13 @@ export function PersonActions({
                 ))}
               </select>
             </label>
-            {direct ? (
-              <label className="block">
-                <span className="text-sm font-semibold">
-                  {t("admin.moderation.person.note")}
-                </span>
-                <input
-                  name="note"
-                  maxLength={200}
-                  className={`${inputClass} w-auto`}
-                />
-              </label>
+            {direct && note ? (
+              <NoteField
+                id="warn-person-note"
+                intent="warn_person"
+                note={note}
+                className={`${inputClass} w-auto`}
+              />
             ) : null}
             <button type="submit" className={secondaryButtonClass}>
               {t("admin.moderation.reports.warn")}

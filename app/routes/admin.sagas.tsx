@@ -7,6 +7,7 @@ import { noindexMeta } from "~/lib/meta";
 import { AdminNav } from "~/components/AdminNav";
 import { ClerkSession } from "~/components/ClerkSession";
 import { SagaAdminRow } from "~/components/SagaAdminRow";
+import { SagaNameFields } from "~/components/SagaNameFields";
 import { StatusRegion } from "~/components/StatusRegion";
 import { getInstance } from "~/middleware/i18next";
 import { readAdminWrite } from "~server/auth/admin-write";
@@ -24,11 +25,13 @@ import {
   asSagaId,
   asSagaRowAction,
   maxAdminFormBytes,
+  maxSagaName,
+  nameRefusal,
   sagaListActionSchema,
 } from "~server/sagas/admin-schema";
 import { getClerkKeys, getDb } from "~server/runtime-env";
-import { inputClass, primaryButtonClass } from "~/lib/ui";
-import { privateRouteHeaders } from "~server/http/cache";
+import { primaryButtonClass } from "~/lib/ui";
+import { privateHeaders, privateRouteHeaders } from "~server/http/cache";
 
 export async function loader(args: Route.LoaderArgs) {
   await requireRole(args, "admin");
@@ -57,6 +60,7 @@ export async function loader(args: Route.LoaderArgs) {
     notice: asAdminNotice(params.get("notice")),
     confirm,
     sagas,
+    maxName: maxSagaName,
   }));
 }
 
@@ -71,7 +75,13 @@ const back = (query: string) =>
 export async function action(args: Route.ActionArgs) {
   const { user, form } = await readAdminWrite(args, "sagas", maxAdminFormBytes);
   const parsed = sagaListActionSchema.safeParse(form);
-  if (!parsed.success) return back("error=invalid_request");
+  if (!parsed.success) {
+    // A name refused comes back as it was typed, so it can be fixed (SAG-326).
+    const refused = nameRefusal(form, parsed.error);
+    return refused
+      ? data(refused, { status: 400, headers: privateHeaders })
+      : back("error=invalid_request");
+  }
   const db = await getDb();
   if (parsed.data.intent === "publish") {
     const published = await setSagaStatus(
@@ -105,9 +115,16 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: loaderData?.title }, noindexMeta];
 }
 
-export default function AdminSagas({ loaderData }: Route.ComponentProps) {
+export default function AdminSagas({
+  loaderData,
+  actionData,
+}: Route.ComponentProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language.startsWith("en") ? "en" : "es";
+  // The notice or error of the address is from before: a refused name is the answer now.
+  const { notice, error } = actionData
+    ? { notice: null, error: null }
+    : loaderData;
 
   return (
     <ClerkSession
@@ -120,19 +137,15 @@ export default function AdminSagas({ loaderData }: Route.ComponentProps) {
         <p className="text-fg-muted mt-2">{t("admin.sagas.description")}</p>
 
         <StatusRegion
-          message={
-            loaderData.notice
-              ? t(`admin.sagas.notices.${loaderData.notice}`)
-              : null
-          }
+          message={notice ? t(`admin.sagas.notices.${notice}`) : null}
         />
 
-        {loaderData.error ? (
+        {error ? (
           <p
             role="alert"
             className="border-danger-edge bg-danger-bg text-danger-fg mt-4 rounded-md border px-4 py-3 font-semibold"
           >
-            {t(`admin.errors.${loaderData.error}`)}
+            {t(`admin.errors.${error}`)}
           </p>
         ) : null}
 
@@ -142,28 +155,12 @@ export default function AdminSagas({ loaderData }: Route.ComponentProps) {
           </h2>
           <Form method="post" className="mt-3 grid gap-3 sm:grid-cols-2">
             <input type="hidden" name="intent" value="create" />
-            <label className="block">
-              <span className="font-semibold">
-                {t("admin.sagas.create.titleEs")}
-              </span>
-              <input
-                name="titleEs"
-                required
-                maxLength={80}
-                className={inputClass}
-              />
-            </label>
-            <label className="block">
-              <span className="font-semibold">
-                {t("admin.sagas.create.titleEn")}
-              </span>
-              <input
-                name="titleEn"
-                required
-                maxLength={80}
-                className={inputClass}
-              />
-            </label>
+            <SagaNameFields
+              idPrefix="create"
+              values={{ titleEs: "", titleEn: "" }}
+              refusal={actionData ?? null}
+              max={loaderData.maxName}
+            />
             <p className="text-fg-muted text-sm sm:col-span-2">
               {t("admin.sagas.create.hint")}
             </p>

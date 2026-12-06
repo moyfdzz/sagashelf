@@ -20,6 +20,33 @@ const name = z
       countCharacters(text) >= 1 && countCharacters(text) <= maxSagaName,
   );
 
+/** The two names of a saga, as its forms call them. */
+const nameFields = ["titleEs", "titleEn"] as const;
+type NameField = (typeof nameFields)[number];
+
+/**
+ * A create or rename refused only for its names (SAG-326): which of them failed, and both as they
+ * were typed, so the page gives them back and marks the one to fix. The fields have no
+ * `maxLength`, since the browser counts an emoji as two, so a name over the limit reaches here.
+ * Null when anything else failed: no form of the page sends that, so it stays a plain refusal.
+ */
+export function nameRefusal(
+  form: Record<string, FormDataEntryValue>,
+  error: z.ZodError,
+): {
+  error: "invalid_name";
+  fields: NameField[];
+  values: Record<NameField, string>;
+} | null {
+  const failed = new Set(error.issues.map((issue) => issue.path[0]));
+  const fields = nameFields.filter((field) => failed.has(field));
+  const { titleEs, titleEn } = form;
+  // A name missing from the form is not one typed wrong: no form of the page leaves one out.
+  if (typeof titleEs !== "string" || typeof titleEn !== "string") return null;
+  if (fields.length === 0 || failed.size !== fields.length) return null;
+  return { error: "invalid_name", fields, values: { titleEs, titleEn } };
+}
+
 /** A Wikidata item as a person pastes it: `Q42`, `q42` or its address. */
 const qid = z
   .string()

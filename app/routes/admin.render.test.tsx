@@ -48,6 +48,7 @@ const listProps = (extra: Record<string, unknown> = {}) =>
       error: null,
       notice: null,
       confirm: null,
+      maxName: 80,
       sagas: [
         {
           id: "id-draft",
@@ -113,6 +114,38 @@ describe("the list of sagas of the administration (SAG-92)", () => {
     expect(html).toContain('name="titleEs"');
     expect(html).toContain('name="titleEn"');
     expect(html).toContain("Crear borrador");
+  });
+
+  // The browser counts an emoji as two, so the names have no maxLength (SAG-326).
+  it("gives the names no maxLength", async () => {
+    const html = await render(<AdminSagas {...listProps()} />);
+
+    expect(html).not.toContain("maxLength");
+  });
+
+  it("gives back refused names as they were typed, marking only the one to fix", async () => {
+    const long = "🐉".repeat(81);
+    const html = await render(
+      <AdminSagas
+        {...listProps()}
+        actionData={{
+          error: "invalid_name",
+          fields: ["titleEs"],
+          values: { titleEs: long, titleEn: "Dune" },
+        }}
+      />,
+    );
+
+    const field = (name: string) =>
+      html.match(new RegExp(`<input[^>]*name="${name}"[^>]*>`))?.[0] ?? "";
+    expect(field("titleEs")).toContain(`value="${long}"`);
+    expect(field("titleEs")).toContain(`aria-invalid="true"`);
+    expect(field("titleEs")).toContain(`aria-describedby="create-names-error"`);
+    expect(field("titleEn")).toContain(`value="Dune"`);
+    expect(field("titleEn")).not.toContain("aria-invalid");
+    expect(html).toMatch(
+      /id="create-names-error"[^>]*role="alert"[^>]*>Cada nombre debe tener entre 1 y 80 caracteres/,
+    );
   });
 
   it("says why the last change did not happen", async () => {
@@ -221,6 +254,7 @@ const sagaProps = (
       publishableKey: "pk_test_x",
       error,
       notice,
+      maxName: 80,
       saga: {
         id: "id-1",
         slug: "dune",
@@ -339,6 +373,38 @@ describe("the page of a saga of the administration (SAG-92)", () => {
     expect(html).toContain('name="intent" value="rename"');
     expect(html).toContain('value="Dune ES"');
     expect(html).toContain("/sagas/dune");
+  });
+
+  it("gives back a refused rename as it was typed, with no maxLength but the Wikidata code's (SAG-326)", async () => {
+    const long = "🐉".repeat(81);
+    const html = await render(
+      <AdminSaga
+        {...sagaProps({}, null, "not_found", "renamed")}
+        actionData={{
+          error: "invalid_name",
+          fields: ["titleEn"],
+          values: { titleEs: "Dune ES", titleEn: long },
+        }}
+      />,
+      "en",
+    );
+
+    const field = (name: string) =>
+      html.match(new RegExp(`<input[^>]*name="${name}"[^>]*>`))?.[0] ?? "";
+    expect(field("titleEn")).toContain(`value="${long}"`);
+    expect(field("titleEn")).toContain(`aria-describedby="rename-names-error"`);
+    expect(field("titleEs")).not.toContain("aria-invalid");
+    expect(html).toContain("Each name must be 1 to 80 characters long.");
+    // The notice and the error of the address are from before the refusal.
+    expect(html).not.toContain("Names saved.");
+    expect(html.match(/role="alert"/g)).toHaveLength(1);
+    // A Wikidata code is plain letters and digits, so its limit stays in the browser.
+    expect([...html.matchAll(/maxLength="(\d+)"/g)].map((m) => m[1])).toEqual([
+      "200",
+    ]);
+    expect(html).toMatch(
+      /<input required="" maxLength="200"[^>]*name="qid"\/>/,
+    );
   });
 
   it("says why the last change did not happen, and says it in English", async () => {
