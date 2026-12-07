@@ -79,6 +79,7 @@ function detail(overrides: Partial<MediaDetail> = {}): MediaDetail {
     provider: "tmdb",
     externalId: "movie/603",
     seasons: [],
+    volumes: null,
     adult: false,
     ...overrides,
   };
@@ -702,6 +703,22 @@ describe("the detail page loader", () => {
     expect(response.headers.get("Location")).toBe(
       `/es/media/book/zlot-mlodych-w-lodzi-${id}`,
     );
+  });
+
+  it("hands the page the number of volumes of a manga and its source (SAG-68)", async () => {
+    mocks.getMediaDetail.mockResolvedValue(
+      detail({
+        type: "manga",
+        provider: "mangadex",
+        volumes: { count: 18, source: "mangaupdates" },
+      }),
+    );
+
+    const result = await load("manga", `matrix-${id}`);
+
+    expect(result).toMatchObject({
+      volumes: { count: 18, source: "mangaupdates" },
+    });
   });
 
   it("does not ask again for a language the source had no synopsis in", async () => {

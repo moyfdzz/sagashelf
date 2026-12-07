@@ -175,6 +175,14 @@
     "seasons": "Seasons",
     "season": "Season {{number}}",
     "episode": "Episode {{number}}",
+    "volumes": "Volumes",
+    "volumeCount_one": "{{count}} volume",
+    "volumeCount_other": "{{count}} volumes",
+    "volume": "Volume {{number}}",
+    "volumesSource": {
+      "mangaupdates": "Volumes of the original edition, according to <site>MangaUpdates</site>.",
+      "wikidata": "Volumes of the original edition, according to <site>Wikidata</site>."
+    },
     "viewOn": {
       "tmdb": "View on TMDB",
       "openLibrary": "View on Open Library",

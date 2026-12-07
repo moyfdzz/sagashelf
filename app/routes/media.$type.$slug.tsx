@@ -14,6 +14,7 @@ import type { Route } from "./+types/media.$type.$slug";
 import { AddToList } from "~/components/lists/AddToList";
 import { TitleReviews } from "~/components/reviews/TitleReviews";
 import { TitleLibrary } from "~/components/TitleLibrary";
+import { TitleVolumes } from "~/components/TitleVolumes";
 import { TvmazeLink } from "~/components/TvmazeLink";
 import { WayBack } from "~/components/WayBack";
 import { WikidataLink } from "~/components/WikidataLink";
@@ -250,6 +251,7 @@ export async function loader(args: Route.LoaderArgs) {
     description,
     poster,
     seasons: detail.seasons,
+    volumes: detail.volumes,
     related,
     sagas,
     nextEpisode,
@@ -527,6 +529,8 @@ export default function MediaDetail({ loaderData }: Route.ComponentProps) {
           </ul>
         </section>
       ) : null}
+
+      {item.volumes ? <TitleVolumes {...item.volumes} /> : null}
 
       {item.related.length > 0 ? (
         <section className="mt-10">

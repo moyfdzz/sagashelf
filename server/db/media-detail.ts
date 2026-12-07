@@ -5,6 +5,11 @@ import { adultShownSql, sharedTitleSql } from "./titles";
 import { type Genre, isGenre } from "../providers/genres";
 import type { MediaKind, MediaStatus, ProviderId } from "../providers/types";
 import type { LocalizedText } from "./schema/shared";
+import {
+  readVolumeCount,
+  type VolumeCount,
+  volumeCountSql,
+} from "./volume-counts";
 
 type MediaEpisode = {
   number: number;
@@ -38,6 +43,8 @@ export type MediaDetail = {
   provider: ProviderId;
   externalId: string;
   seasons: MediaSeason[];
+  /** The number of volumes of a manga and its source (SAG-68); null for any other title or none known. */
+  volumes: VolumeCount | null;
   /** Rated adult by its source (SAG-70): only a viewer who turned it on gets here at all. */
   adult: boolean;
 };
@@ -72,7 +79,8 @@ export async function getMediaDetail(
                     ORDER BY (p.kind = 'episode'), s.number NULLS FIRST, p.number)
              FROM media_parts p LEFT JOIN media_parts s ON s.id = p.parent_id
              WHERE p.media_id = m.id
-           ), '[]'::jsonb) AS parts
+           ), '[]'::jsonb) AS parts,
+           ${volumeCountSql("m")} AS volumes
     FROM media_items m
     JOIN LATERAL (
       SELECT provider, external_id FROM media_external_ids
@@ -120,6 +128,7 @@ export async function getMediaDetail(
     provider: row.provider as ProviderId,
     externalId: String(row.external_id),
     seasons,
+    volumes: readVolumeCount(row.volumes),
     adult: row.adult === true,
   };
 }
