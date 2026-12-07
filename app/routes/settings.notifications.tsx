@@ -42,7 +42,9 @@ import {
 import {
   episodeAiredEvent,
   type SubscribableEvent,
+  volumeReleasedEvent,
 } from "~server/webhooks/events";
+import { EndpointAlerts } from "~/components/EndpointAlerts";
 import { canWorkAgain } from "~server/webhooks/outcome";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
@@ -63,11 +65,12 @@ const formSchema = z.discriminatedUnion("intent", [
   z.strictObject({ intent: z.literal("test"), id: entryId }),
   z.strictObject({ intent: z.literal("remove"), id: entryId }),
   z.strictObject({ intent: z.literal("enable"), id: entryId }),
-  // A ticked box is sent and an unticked one is not, so "episodes" is there or it is not.
+  // A ticked box is sent and an unticked one is not, so each box is there or it is not.
   z.strictObject({
     intent: z.literal("alerts"),
     id: entryId,
     episodes: z.literal("on").optional(),
+    volumes: z.literal("on").optional(),
   }),
 ]);
 
@@ -115,6 +118,7 @@ export async function loader(args: Route.LoaderArgs) {
       disabledAt: endpoint.disabledAt?.toISOString() ?? null,
       disabledReason: endpoint.disabledReason,
       episodeAlerts: endpoint.eventTypes.includes(episodeAiredEvent),
+      volumeAlerts: endpoint.eventTypes.includes(volumeReleasedEvent),
     })),
     deliveries: deliveries.map((delivery) => ({
       id: delivery.id,
@@ -207,8 +211,9 @@ export async function action(args: Route.ActionArgs) {
       );
     }
     case "alerts": {
-      const types: SubscribableEvent[] =
-        form.episodes === "on" ? [episodeAiredEvent] : [];
+      const types: SubscribableEvent[] = [];
+      if (form.episodes === "on") types.push(episodeAiredEvent);
+      if (form.volumes === "on") types.push(volumeReleasedEvent);
       if (!(await setEndpointEvents(db, user.id, form.id, types))) {
         return fail("not_found", 404);
       }
@@ -429,54 +434,12 @@ export default function NotificationSettings({
                         </p>
                       ) : null}
                       {canWorkAgain(endpoint) ? (
-                        <Form
-                          method="post"
-                          // A key with the saved state puts the box back as saved after a save.
-                          key={`${endpoint.id}:${endpoint.episodeAlerts}`}
-                          className="mt-3"
-                        >
-                          <input type="hidden" name="intent" value="alerts" />
-                          <input type="hidden" name="id" value={endpoint.id} />
-                          <fieldset>
-                            <legend className="font-semibold">
-                              {t("settings.notifications.alerts.legend")}
-                            </legend>
-                            <div className="mt-2 flex items-start gap-3">
-                              <input
-                                id={`episodes-${endpoint.id}`}
-                                name="episodes"
-                                value="on"
-                                type="checkbox"
-                                defaultChecked={endpoint.episodeAlerts}
-                                className="mt-3 h-5 w-5 shrink-0"
-                                aria-describedby={`episodes-hint-${endpoint.id}`}
-                              />
-                              <div>
-                                <label
-                                  htmlFor={`episodes-${endpoint.id}`}
-                                  className="inline-block py-2"
-                                >
-                                  {t("settings.notifications.alerts.episodes")}
-                                </label>
-                                <p
-                                  id={`episodes-hint-${endpoint.id}`}
-                                  className="text-fg-muted text-sm"
-                                >
-                                  {t("settings.notifications.alerts.hint")}
-                                </p>
-                              </div>
-                            </div>
-                          </fieldset>
-                          <button
-                            type="submit"
-                            disabled={busy}
-                            className={`${secondaryButtonClass} mt-2`}
-                          >
-                            {busy
-                              ? t("settings.notifications.alerts.saving")
-                              : t("settings.notifications.alerts.save")}
-                          </button>
-                        </Form>
+                        <EndpointAlerts
+                          endpointId={endpoint.id}
+                          episodes={endpoint.episodeAlerts}
+                          volumes={endpoint.volumeAlerts}
+                          busy={busy}
+                        />
                       ) : null}
                       <div className="mt-3 flex flex-wrap gap-2">
                         {endpoint.enabled ? (

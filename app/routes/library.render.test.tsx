@@ -794,8 +794,19 @@ describe("the alerts of new episodes of a title (SAG-101)", () => {
     },
   );
 
-  it.each(["movie", "book", "manga"])(
-    "does not offer it for a %s, which has no episodes to be told about",
+  it("offers it for a manga as the alerts of new volumes (SAG-103)", async () => {
+    const es = await render("es", page("manga"));
+    const en = await render("en", page("manga"));
+
+    expect(es).toContain('name="intent" value="notify"');
+    expect(es).toContain("Avisarme de tomos nuevos de este título");
+    expect(es).toContain("la casilla de tomos nuevos");
+    expect(es).not.toContain("episodios nuevos de este título");
+    expect(en).toContain("Tell me about new volumes of this title");
+  });
+
+  it.each(["movie", "book"])(
+    "does not offer it for a %s, which has nothing new to be told about",
     async (type) => {
       const html = await render("es", page(type));
 

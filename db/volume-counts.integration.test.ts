@@ -69,6 +69,7 @@ const answer = (
 ): VolumeCountToSave => ({
   mediaId,
   seriesId,
+  followed: false,
   answered: true,
   volumeCount: 43,
   final: false,
@@ -92,7 +93,7 @@ describe("findSeriesToCheck (SAG-327)", () => {
     const id = await addManga("51239621230");
 
     expect(await findSeriesToCheck(db, 10)).toEqual([
-      { mediaId: id, seriesId: 51239621230 },
+      { mediaId: id, seriesId: 51239621230, followed: false },
     ]);
   });
 
@@ -136,7 +137,7 @@ describe("findSeriesToCheck (SAG-327)", () => {
     );
 
     expect(await findSeriesToCheck(db, 10)).toEqual([
-      { mediaId: id, seriesId: 2 },
+      { mediaId: id, seriesId: 2, followed: false },
     ]);
   });
 
@@ -155,6 +156,144 @@ describe("findSeriesToCheck (SAG-327)", () => {
     expect((await findSeriesToCheck(db, 1)).map((row) => row.mediaId)).toEqual([
       kept,
     ]);
+  });
+
+  describe("a series somebody reads with its alerts on (SAG-103)", () => {
+    const read = async (
+      mediaId: string,
+      entry: { status?: "in_progress" | "planned"; notify?: boolean } = {},
+    ) => {
+      const user = await newUser();
+      await db.insert(libraryEntries).values({
+        userId: user.id,
+        mediaId,
+        status: entry.status ?? "in_progress",
+        notifyNewEpisodes: entry.notify ?? true,
+      });
+    };
+
+    it("is due at once when it was set for a month, and says it is followed", async () => {
+      const id = await addManga("1");
+      await saveVolumeCounts(db, [answer(id, 1, { nextCheckAt: inDays(30) })]);
+      await read(id);
+
+      expect(await findSeriesToCheck(db, 10)).toEqual([
+        { mediaId: id, seriesId: 1, followed: true },
+      ]);
+    });
+
+    it("waits when it was set for a week or less, or failed and waits its day", async () => {
+      const week = await addManga("1");
+      const failed = await addManga("2");
+      await saveVolumeCounts(db, [
+        answer(week, 1, { nextCheckAt: inDays(6.9) }),
+        answer(failed, 2, { answered: false, nextCheckAt: inDays(1) }),
+      ]);
+      await read(week);
+      await read(failed);
+
+      expect(await due()).toEqual([]);
+    });
+
+    it("waits its month when it has no count, since it can give no alert", async () => {
+      const webtoon = await addManga("1");
+      await saveVolumeCounts(db, [
+        answer(webtoon, 1, { volumeCount: null, nextCheckAt: inDays(30) }),
+      ]);
+      await read(webtoon);
+
+      expect(await due()).toEqual([]);
+    });
+
+    it("goes before a series that is due later than a week after its own last check", async () => {
+      const followed = await addManga("1");
+      const library = await addManga("2");
+      await saveVolumeCounts(db, [
+        answer(followed, 1, { nextCheckAt: inDays(30) }),
+        answer(library, 2, { nextCheckAt: inDays(-0.5) }),
+      ]);
+      await db.execute(sql`
+        UPDATE media_mangaupdates SET checked_at = now() - interval '8 days'
+        WHERE media_id = ${followed}::uuid
+      `);
+      await read(followed);
+      await read(library, { status: "planned" });
+
+      expect(await due()).toEqual([followed, library]);
+    });
+
+    it("is not followed when it is only planned, its alerts are off, or its volumes are all out", async () => {
+      const planned = await addManga("1");
+      const muted = await addManga("2");
+      const done = await addManga("3");
+      await saveVolumeCounts(db, [
+        answer(planned, 1),
+        answer(muted, 2),
+        answer(done, 3, { final: true }),
+      ]);
+      await read(planned, { status: "planned" });
+      await read(muted, { notify: false });
+      await read(done);
+
+      expect(await due()).toEqual([]);
+    });
+  });
+});
+
+describe("the volume told (SAG-103)", () => {
+  const told = async (mediaId: string, count: number) =>
+    db.execute(
+      sql`UPDATE media_mangaupdates SET announced_count = ${count} WHERE media_id = ${mediaId}::uuid`,
+    );
+
+  it("starts empty, and stays while the same series is answered or fails", async () => {
+    const id = await addManga("1");
+    await saveVolumeCounts(db, [answer(id, 1, { volumeCount: 17 })]);
+    expect(await rowOf(id)).toMatchObject({ announcedCount: null });
+
+    await told(id, 17);
+    await saveVolumeCounts(db, [answer(id, 1, { volumeCount: 18 })]);
+    expect(await rowOf(id)).toMatchObject({
+      volumeCount: 18,
+      announcedCount: 17,
+    });
+    await saveVolumeCounts(db, [
+      answer(id, 1, { answered: false, volumeCount: null }),
+    ]);
+    expect(await rowOf(id)).toMatchObject({ announcedCount: 17 });
+  });
+
+  it("is forgotten when another series is answered, or fails", async () => {
+    const answered = await addManga("2");
+    const failed = await addManga("3");
+    await saveVolumeCounts(db, [answer(answered, 1), answer(failed, 1)]);
+    await told(answered, 43);
+    await told(failed, 43);
+
+    await saveVolumeCounts(db, [
+      answer(answered, 2, { volumeCount: 5 }),
+      answer(failed, 3, { answered: false, volumeCount: null }),
+    ]);
+
+    expect(await rowOf(answered)).toMatchObject({
+      seriesId: 2,
+      announcedCount: null,
+    });
+    expect(await rowOf(failed)).toMatchObject({
+      seriesId: 3,
+      announcedCount: null,
+    });
+  });
+
+  it("refuses a number out of range, through the table", async () => {
+    const id = await addManga("1");
+    await saveVolumeCounts(db, [answer(id, 1)]);
+
+    for (const count of [0, 1001]) {
+      expect((await failsWith(told(id, count))).constraint).toBe(
+        "media_mangaupdates_announced_count_check",
+      );
+    }
   });
 });
 

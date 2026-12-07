@@ -50,6 +50,7 @@ const on = {
   disabledAt: null,
   disabledReason: null,
   episodeAlerts: false,
+  volumeAlerts: false,
 };
 const off = {
   id: "0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e70",
@@ -58,6 +59,7 @@ const off = {
   disabledAt: "2026-11-02T12:30:00.000Z",
   disabledReason: "not_found",
   episodeAlerts: false,
+  volumeAlerts: false,
 };
 // Off after several failures in a row: the only kind that can be turned back on (SAG-105).
 const offAfterFailures = {
@@ -186,6 +188,43 @@ describe("the notifications page (SAG-27)", () => {
       expect(html).toContain("New episodes of what you are watching");
       expect(html).toContain("up to an hour after it comes out");
       expect(html).toContain("Save alerts");
+    });
+  });
+
+  describe("the alerts of new volumes (SAG-103)", () => {
+    const box = (html: string) =>
+      html.match(/<input [^>]*name="volumes"[^>]*>/)?.[0] ?? "";
+
+    it("offers a second box in the same form, named and described, unticked until it is ticked", async () => {
+      const unticked = await render(
+        page({ endpoints: [{ ...on, episodeAlerts: true }] }),
+      );
+      const ticked = await render(
+        page({ endpoints: [{ ...on, volumeAlerts: true }] }),
+      );
+
+      expect(box(unticked)).toContain('type="checkbox"');
+      expect(box(unticked)).toContain(`id="volumes-${endpointId}"`);
+      expect(box(unticked)).toContain(
+        `aria-describedby="volumes-hint-${endpointId}"`,
+      );
+      expect(box(unticked)).not.toContain("checked");
+      expect(box(ticked)).toContain("checked");
+      expect(unticked).toMatch(
+        new RegExp(
+          `<label [^>]*for="volumes-${endpointId}"[^>]*>Tomos nuevos del manga que estás leyendo</label>`,
+        ),
+      );
+      expect(unticked).toContain("hasta una semana después");
+      // One form and one button for both boxes.
+      expect(unticked.match(/name="intent" value="alerts"/g)).toHaveLength(1);
+    });
+
+    it("says the same in English", async () => {
+      const html = await render(page({ endpoints: [on] }), "en");
+
+      expect(html).toContain("New volumes of the manga you are reading");
+      expect(html).toContain("up to a week later");
     });
   });
 

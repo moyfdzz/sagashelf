@@ -358,6 +358,8 @@
         "legend": "Avisos de este canal",
         "episodes": "Episodios nuevos de lo que estás viendo",
         "hint": "Te avisamos cuando sale un episodio nuevo de los títulos que tienes en «En curso», en un solo mensaje por vez. Puede llegar hasta una hora después de que sale.",
+        "volumes": "Tomos nuevos del manga que estás leyendo",
+        "volumesHint": "Te avisamos cuando MangaUpdates cuenta un tomo nuevo de un manga que tienes en «En curso». No hay fecha de salida: el aviso puede llegar hasta una semana después.",
         "save": "Guardar avisos",
         "saving": "Guardando…"
       },
@@ -1074,8 +1076,14 @@
       },
       "alerts": {
         "title": "Avisos de este título",
-        "label": "Avisarme de episodios nuevos de este título",
-        "hint": "Solo recibes avisos de lo que tienes en «En curso», y si tu webhook de Discord tiene marcada la casilla de episodios nuevos.",
+        "label": {
+          "episodes": "Avisarme de episodios nuevos de este título",
+          "volumes": "Avisarme de tomos nuevos de este título"
+        },
+        "hint": {
+          "episodes": "Solo recibes avisos de lo que tienes en «En curso», y si tu webhook de Discord tiene marcada la casilla de episodios nuevos.",
+          "volumes": "Solo recibes avisos de lo que tienes en «En curso», y si tu webhook de Discord tiene marcada la casilla de tomos nuevos. Solo hay avisos de los manga cuyos tomos cuenta MangaUpdates."
+        },
         "link": "Ir a Avisos en Discord",
         "save": "Guardar avisos",
         "saved": "Avisos guardados."
@@ -1262,9 +1270,9 @@
   },
   "notifications": {
     "title": "Notificaciones",
-    "description": "Las solicitudes para seguirte, los episodios nuevos de lo que tienes \"En curso\" y el aviso cuando termina una importación. De los episodios se muestran los 50 más nuevos de los últimos 30 días.",
+    "description": "Las solicitudes para seguirte, los episodios y tomos nuevos de lo que tienes \"En curso\" y el aviso cuando termina una importación. De los episodios y tomos se muestran los 50 más nuevos de los últimos 30 días.",
     "listLabel": "Lista de notificaciones",
-    "empty": "Todavía no hay notificaciones. Cuando salga un episodio nuevo de algo que tienes \"En curso\", aparecerá aquí.",
+    "empty": "Todavía no hay notificaciones. Cuando salga un episodio o tomo nuevo de algo que tienes \"En curso\", aparecerá aquí.",
     "none": "No tienes notificaciones sin leer.",
     "unread_one": "Tienes {{count}} notificación sin leer.",
     "unread_other": "Tienes {{count}} notificaciones sin leer.",

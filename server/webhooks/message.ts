@@ -6,7 +6,7 @@
  * and using `allowed_mentions` to prevent unexpected mentions", read 2026-11-02).
  */
 
-import { episodeAiredEvent } from "./events";
+import { episodeAiredEvent, volumeReleasedEvent } from "./events";
 
 /** What Discord accepts in `content` ("up to 2000 characters", the same page and date). */
 export const maxContentLength = 2000;
@@ -114,16 +114,9 @@ export function episodeNotice(
   payload: Record<string, unknown>,
   locale: "es" | "en",
 ): { title: string; which: string | null; mediaId: string | null } | null {
-  const { title, titles, season, number, mediaId } = payload;
-  // The title of the language the person has NOW; the one written at creation is the fallback, so a
-  // row made before `titles` existed still shows (SAG-262).
-  const current =
-    typeof titles === "object" && titles !== null && !Array.isArray(titles)
-      ? (titles as Record<string, unknown>)[locale]
-      : undefined;
-  const shown =
-    typeof current === "string" && current.trim() !== "" ? current : title;
-  if (typeof shown !== "string" || shown.trim() === "") return null;
+  const { season, number, mediaId } = payload;
+  const shown = noticeTitle(payload, locale);
+  if (!shown) return null;
   return {
     title: shown,
     which: episodeLabel(locale, {
@@ -156,6 +149,113 @@ function episodesMessage(
   );
 }
 
+const volumeText = {
+  es: {
+    one: "SagaShelf: ya salió un tomo nuevo de lo que estás leyendo.",
+    several: "SagaShelf: ya salieron tomos nuevos de lo que estás leyendo.",
+    other: (total: number) =>
+      `SagaShelf: ya salieron tomos nuevos de ${total} títulos que estás leyendo.`,
+    volume: (number: number) => `tomo ${number}`,
+    volumes: (first: number, last: number) => `tomos ${first} a ${last}`,
+    more: (rest: number) => `… y ${rest} más.`,
+  },
+  en: {
+    one: "SagaShelf: a new volume of something you are reading is out.",
+    several: "SagaShelf: new volumes of something you are reading are out.",
+    other: (total: number) =>
+      `SagaShelf: new volumes of ${total} titles you are reading are out.`,
+    volume: (number: number) => `volume ${number}`,
+    volumes: (first: number, last: number) => `volumes ${first} to ${last}`,
+    more: (rest: number) => `… and ${rest} more.`,
+  },
+} as const;
+
+/**
+ * Which volumes a line is about, in words ("tomo 18", "tomos 18 a 19"), or null when the numbers
+ * say nothing (SAG-103). The Discord message and the notification inside the app both use it.
+ */
+export function volumeLabel(
+  locale: "es" | "en",
+  first: unknown,
+  last: unknown,
+): string | null {
+  const to = asCount(last);
+  if (to === null || to < 1) return null;
+  const from = asCount(first);
+  const text = volumeText[locale];
+  return from !== null && from >= 1 && from < to
+    ? text.volumes(from, to)
+    : text.volume(to);
+}
+
+/**
+ * The title of a notification in the language the person has NOW; the one written at creation is
+ * the fallback, so a row made before `titles` existed still shows (SAG-262).
+ */
+function noticeTitle(
+  payload: Record<string, unknown>,
+  locale: "es" | "en",
+): string | null {
+  const { title, titles } = payload;
+  const current =
+    typeof titles === "object" && titles !== null && !Array.isArray(titles)
+      ? (titles as Record<string, unknown>)[locale]
+      : undefined;
+  const shown =
+    typeof current === "string" && current.trim() !== "" ? current : title;
+  return typeof shown === "string" && shown.trim() !== "" ? shown : null;
+}
+
+/**
+ * What the notification inside the app shows for a `volume.released` row (SAG-103): the title and
+ * which volumes. Checked like `episodeNotice`; null means the row says nothing and is not shown.
+ */
+export function volumeNotice(
+  payload: Record<string, unknown>,
+  locale: "es" | "en",
+): { title: string; which: string; mediaId: string | null } | null {
+  const title = noticeTitle(payload, locale);
+  const which = volumeLabel(locale, payload.first, payload.last);
+  if (!title || !which) return null;
+  return {
+    title,
+    which,
+    mediaId: typeof payload.mediaId === "string" ? payload.mediaId : null,
+  };
+}
+
+/** One message for the new volumes of the moment, like the one of the episodes. */
+function volumesMessage(
+  payload: Record<string, unknown>,
+  locale: "es" | "en",
+): DiscordMessage | null {
+  if (!Array.isArray(payload.volumes)) return null;
+  const text = volumeText[locale];
+  const lines: string[] = [];
+  // Whether the one line names a single volume, so the first sentence says "a new volume".
+  let single = false;
+  for (const entry of payload.volumes) {
+    if (!entry || typeof entry !== "object") continue;
+    const { title, first, last } = entry as Record<string, unknown>;
+    const which = volumeLabel(locale, first, last);
+    if (typeof title !== "string" || title.trim() === "" || !which) continue;
+    lines.push(`• ${title}: ${which}`);
+    single = which === volumeLabel(locale, last, last);
+  }
+  if (lines.length === 0) return null;
+  const counted = asCount(payload.total);
+  const total =
+    counted !== null && counted >= lines.length ? counted : lines.length;
+  const rest = total - lines.length;
+  return message(
+    [
+      total === 1 ? (single ? text.one : text.several) : text.other(total),
+      ...lines,
+      ...(rest > 0 ? [text.more(rest)] : []),
+    ].join("\n"),
+  );
+}
+
 /**
  * The message of an event, in the language the event was queued with, or null for a type that
  * has none (it is then given up on, not sent).
@@ -170,6 +270,8 @@ export function discordMessage(
       return message(testText[locale]);
     case episodeAiredEvent:
       return episodesMessage(payload, locale);
+    case volumeReleasedEvent:
+      return volumesMessage(payload, locale);
     default:
       return null;
   }

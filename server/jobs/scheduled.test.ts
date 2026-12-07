@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   getWebhooksEnabled: vi.fn(),
   deliverDueEvents: vi.fn(),
   announceNewEpisodes: vi.fn(),
+  announceNewVolumes: vi.fn(),
   prunePictureUploads: vi.fn(),
   pruneContactMessages: vi.fn(),
   pruneImportJobs: vi.fn(),
@@ -68,6 +69,9 @@ vi.mock("./process-imports", () => ({
 vi.mock("../db/episode-alerts", () => ({
   announceNewEpisodes: mocks.announceNewEpisodes,
 }));
+vi.mock("../db/volume-alerts", () => ({
+  announceNewVolumes: mocks.announceNewVolumes,
+}));
 vi.mock("./deliver-outbox", () => ({
   deliverDueEvents: mocks.deliverDueEvents,
 }));
@@ -98,6 +102,11 @@ beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => undefined);
   // Nothing came out, unless a test says so.
   mocks.announceNewEpisodes.mockResolvedValue({ episodes: 0, messages: 0 });
+  mocks.announceNewVolumes.mockResolvedValue({
+    series: 0,
+    messages: 0,
+    notifications: 0,
+  });
   // Nothing to roll up or to delete, unless a test says so.
   mocks.rollUpAnalytics.mockResolvedValue({ days: 0, rows: 0, vitals: 0 });
   mocks.pruneAnalyticsEvents.mockResolvedValue(0);
@@ -715,6 +724,7 @@ describe("the third Cron Trigger (SAG-27)", () => {
     expect(mocks.getDb).not.toHaveBeenCalled();
     expect(mocks.deliverDueEvents).not.toHaveBeenCalled();
     expect(mocks.announceNewEpisodes).not.toHaveBeenCalled();
+    expect(mocks.announceNewVolumes).not.toHaveBeenCalled();
   });
 
   describe("the episodes that came out (SAG-28)", () => {
@@ -782,6 +792,71 @@ describe("the third Cron Trigger (SAG-27)", () => {
       );
       expect(JSON.stringify(vi.mocked(console.log).mock.calls)).not.toContain(
         "announced_stamp",
+      );
+      expect(mocks.deliverDueEvents).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("the new volumes of manga (SAG-103)", () => {
+    it("announces them after the episodes and before it delivers, on the same database", async () => {
+      const db = { execute: vi.fn() };
+      mocks.getWebhooksEnabled.mockReturnValue(true);
+      mocks.getDb.mockResolvedValue(db);
+      mocks.deliverDueEvents.mockResolvedValue({ found: 0 });
+
+      await runOutboxJobs();
+
+      expect(mocks.announceNewVolumes).toHaveBeenCalledWith(db);
+      expect(mocks.getDb).toHaveBeenCalledTimes(1);
+      const order = (mock: { mock: { invocationCallOrder: number[] } }) =>
+        mock.mock.invocationCallOrder[0] ?? 0;
+      expect(order(mocks.announceNewEpisodes)).toBeLessThan(
+        order(mocks.announceNewVolumes),
+      );
+      expect(order(mocks.announceNewVolumes)).toBeLessThan(
+        order(mocks.deliverDueEvents),
+      );
+    });
+
+    it("logs what it told only when a series had a new volume", async () => {
+      mocks.getWebhooksEnabled.mockReturnValue(true);
+      mocks.getDb.mockResolvedValue({ execute: vi.fn() });
+      mocks.deliverDueEvents.mockResolvedValue({ found: 0 });
+
+      await runOutboxJobs();
+      expect(JSON.stringify(vi.mocked(console.log).mock.calls)).not.toContain(
+        "volumes.announced",
+      );
+
+      const told = { series: 2, messages: 1, notifications: 3 };
+      mocks.announceNewVolumes.mockResolvedValue(told);
+      await runOutboxJobs();
+      expect(console.log).toHaveBeenCalledWith(
+        JSON.stringify({ event: "volumes.announced", ...told }),
+      );
+    });
+
+    it("logs a failure by name and still delivers, and a failure of the episodes does not stop it", async () => {
+      mocks.getWebhooksEnabled.mockReturnValue(true);
+      mocks.getDb.mockResolvedValue({ execute: vi.fn() });
+      mocks.announceNewEpisodes.mockRejectedValue(new TypeError("episodes"));
+      mocks.announceNewVolumes.mockRejectedValue(
+        new TypeError('column "announced_count" does not exist'),
+      );
+      mocks.deliverDueEvents.mockResolvedValue({ found: 1 });
+
+      await expect(runOutboxJobs()).resolves.toBeUndefined();
+
+      expect(mocks.announceNewVolumes).toHaveBeenCalledTimes(1);
+      expect(console.log).toHaveBeenCalledWith(
+        JSON.stringify({
+          event: "job.failed",
+          job: "announce-volumes",
+          error: "TypeError",
+        }),
+      );
+      expect(JSON.stringify(vi.mocked(console.log).mock.calls)).not.toContain(
+        "announced_count",
       );
       expect(mocks.deliverDueEvents).toHaveBeenCalledTimes(1);
     });

@@ -38,22 +38,44 @@ export function readVolumeCount(value: unknown): VolumeCount | null {
     : null;
 }
 
-/** A manga whose number of volumes is due, with the id of its series in MangaUpdates. */
-export type SeriesToCheck = { mediaId: string; seriesId: number };
+/**
+ * A manga whose number of volumes is due, with the id of its series in MangaUpdates, and whether
+ * somebody reads it with its alerts on (then it is asked again sooner, SAG-103).
+ */
+export type SeriesToCheck = {
+  mediaId: string;
+  seriesId: number;
+  followed: boolean;
+};
+
+/**
+ * How often a series somebody reads with its alerts on is asked about (SAG-103, ADR-082): its new
+ * volume is told at most this late. Any other series still coming out waits 30 days (the job).
+ */
+export const followedRecheckDays = 7;
 
 /**
  * The manga to ask MangaUpdates about (SAG-327, ADR-080): those MangaDex gave a series id for that
  * were never asked, or were asked about another id, or are due again and still coming out. Those
- * in somebody's library go first.
+ * in somebody's library go first. A series with a count that somebody reads with its alerts on
+ * (`followed`) is asked every `followedRecheckDays`, and is due a week after its last check even if
+ * it was set for 30 days before somebody started it (SAG-103); one with no count (a webtoon) waits
+ * its 30 days, since it can give no alert. One that failed waits its day like any other.
  */
 export async function findSeriesToCheck(
   db: SqlExecutor,
   limit: number,
 ): Promise<SeriesToCheck[]> {
   const { rows } = await db.execute(sql`
-    SELECT m.id AS media_id, (m.cross_ids->>'mangaupdates')::bigint AS series_id
+    SELECT m.id AS media_id, (m.cross_ids->>'mangaupdates')::bigint AS series_id, f.followed
     FROM media_items m
     LEFT JOIN media_mangaupdates mu ON mu.media_id = m.id
+    CROSS JOIN LATERAL (
+      SELECT EXISTS (
+        SELECT 1 FROM library_entries le
+        WHERE le.media_id = m.id AND le.status = 'in_progress' AND le.notify_new_episodes
+      ) AS followed
+    ) f
     WHERE ${sharedTitleSql("m")} AND m.type = 'manga'
       AND coalesce(m.cross_ids->>'mangaupdates', '') ~ '^[1-9][0-9]{0,14}$'
       AND (mu.media_id IS NULL
@@ -61,14 +83,22 @@ export async function findSeriesToCheck(
            -- not promise the order of the conditions of a WHERE (SAG-327's review).
            OR mu.series_id <> CASE WHEN m.cross_ids->>'mangaupdates' ~ '^[1-9][0-9]{0,14}$'
                                    THEN (m.cross_ids->>'mangaupdates')::bigint END
-           OR (NOT mu.final AND mu.next_check_at <= now()))
+           OR (NOT mu.final AND mu.next_check_at <= now())
+           OR (NOT mu.final AND f.followed AND mu.volume_count IS NOT NULL
+               AND mu.next_check_at > now() + make_interval(days => ${followedRecheckDays}::int)))
     ORDER BY EXISTS (SELECT 1 FROM library_entries le WHERE le.media_id = m.id) DESC,
-             mu.next_check_at NULLS FIRST, m.id
+             -- A followed series is due a week after its last check, not when its 30 days end.
+             CASE WHEN f.followed AND mu.volume_count IS NOT NULL
+                  THEN least(mu.next_check_at,
+                             mu.checked_at + make_interval(days => ${followedRecheckDays}::int))
+                  ELSE mu.next_check_at END NULLS FIRST,
+             m.id
     LIMIT ${limit}
   `);
   return rows.map((row) => ({
     mediaId: String(row.media_id),
     seriesId: Number(row.series_id),
+    followed: row.followed === true,
   }));
 }
 
@@ -113,7 +143,10 @@ export async function saveVolumeCounts(
         next_check_at timestamptz)
       ON CONFLICT (media_id) DO UPDATE SET
         series_id = EXCLUDED.series_id, volume_count = EXCLUDED.volume_count,
-        final = EXCLUDED.final, checked_at = now(), next_check_at = EXCLUDED.next_check_at
+        final = EXCLUDED.final, checked_at = now(), next_check_at = EXCLUDED.next_check_at,
+        -- The volume told is about the series asked; another series starts again (SAG-103).
+        announced_count = CASE WHEN media_mangaupdates.series_id = EXCLUDED.series_id
+                               THEN media_mangaupdates.announced_count END
       RETURNING 1
     )
     INSERT INTO media_mangaupdates (media_id, series_id, next_check_at)
@@ -124,6 +157,8 @@ export async function saveVolumeCounts(
       volume_count = CASE WHEN media_mangaupdates.series_id = EXCLUDED.series_id
                           THEN media_mangaupdates.volume_count END,
       final = media_mangaupdates.final AND media_mangaupdates.series_id = EXCLUDED.series_id,
+      announced_count = CASE WHEN media_mangaupdates.series_id = EXCLUDED.series_id
+                             THEN media_mangaupdates.announced_count END,
       series_id = EXCLUDED.series_id, next_check_at = EXCLUDED.next_check_at
   `);
 }

@@ -7,10 +7,15 @@ import { secondaryButtonClass } from "~/lib/ui";
 type Props = {
   entry: LibraryEntryData["entry"];
   saving: boolean;
+  /** What a title of this kind brings: episodes (a series, an anime) or volumes (a manga, SAG-103). */
+  news: "episodes" | "volumes";
 };
 
-/** The box that turns on the alerts of new episodes of this title (SAG-101). */
-export function AlertsSection({ entry, saving }: Props) {
+/**
+ * The box that turns on the alerts of this title (SAG-101): its new episodes, or the new volumes of
+ * a manga (SAG-103). One switch per title, `notify_new_episodes`, since a title has one or the other.
+ */
+export function AlertsSection({ entry, saving, news }: Props) {
   const { t } = useTranslation();
   return (
     <section aria-labelledby="alerts-title" className="mt-8">
@@ -26,23 +31,23 @@ export function AlertsSection({ entry, saving }: Props) {
         <input type="hidden" name="intent" value="notify" />
         <div className="flex items-start gap-3">
           <input
-            id="notify-new-episodes"
+            id={`notify-new-${news}`}
             name="notify"
             value="on"
             type="checkbox"
             defaultChecked={entry.notifyNewEpisodes}
             className="mt-3 h-5 w-5 shrink-0"
-            aria-describedby="notify-new-episodes-hint"
+            aria-describedby={`notify-new-${news}-hint`}
           />
           <div>
             <label
-              htmlFor="notify-new-episodes"
+              htmlFor={`notify-new-${news}`}
               className="inline-block py-2 font-semibold"
             >
-              {t("library.editor.alerts.label")}
+              {t(`library.editor.alerts.label.${news}`)}
             </label>
-            <p id="notify-new-episodes-hint" className="text-fg-muted text-sm">
-              {t("library.editor.alerts.hint")}
+            <p id={`notify-new-${news}-hint`} className="text-fg-muted text-sm">
+              {t(`library.editor.alerts.hint.${news}`)}
               {/* A plain link: the settings pages have a security policy of their own (ADR-018). */}
               <a href="/settings/notifications" className="ml-1 underline">
                 {t("library.editor.alerts.link")}

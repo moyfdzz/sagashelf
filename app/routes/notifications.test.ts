@@ -177,6 +177,37 @@ describe("the inbox of notifications (SAG-102)", () => {
       expect(result.items.map((item) => item.href)).toEqual([null, null, null]);
     });
 
+    it("tells a new volume of a manga with which ones, a link to its entry, in the language of the page (SAG-103)", async () => {
+      const volume = (payload: Record<string, unknown>) =>
+        row({ type: "volume.released", payload });
+      mocks.listNotifications.mockResolvedValue([
+        volume({ title: "Chainsaw Man", first: 24, last: 24, mediaId }),
+        volume({
+          title: "Frieren",
+          titles: { es: "Frieren", en: "Frieren: Beyond Journey's End" },
+          first: 14,
+          last: 15,
+          mediaId: "../../admin",
+        }),
+        volume({ title: "No count", first: 1, last: null, mediaId }),
+      ]);
+
+      const es = await load();
+      mocks.locale = "en";
+      const en = await load();
+
+      expect(
+        es.items.map(({ title, which, href }) => [title, which, href]),
+      ).toEqual([
+        ["Chainsaw Man", "tomo 24", `/library/${mediaId}`],
+        ["Frieren", "tomos 14 a 15", null],
+      ]);
+      expect(en.items.map(({ title, which }) => [title, which])).toEqual([
+        ["Chainsaw Man", "volume 24"],
+        ["Frieren: Beyond Journey's End", "volumes 14 to 15"],
+      ]);
+    });
+
     it("leaves out a row that says nothing readable, and a type it does not know", async () => {
       mocks.listNotifications.mockResolvedValue([
         row({ payload: {} }),

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../db/volume-counts", () => ({
+  followedRecheckDays: 7,
   findSeriesToCheck: mocks.findSeriesToCheck,
   saveVolumeCounts: mocks.saveVolumeCounts,
 }));
@@ -21,7 +22,11 @@ const db = { execute: vi.fn() };
 const now = () => new Date("2026-12-07T12:00:00Z");
 const day = 24 * 60 * 60 * 1000;
 
-const series = (id: number) => ({ mediaId: `media-${id}`, seriesId: id });
+const series = (id: number, followed = false) => ({
+  mediaId: `media-${id}`,
+  seriesId: id,
+  followed,
+});
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -110,6 +115,34 @@ describe("refreshVolumeCounts (SAG-327)", () => {
         final: true,
         nextCheckAt: new Date(now().getTime() + 30 * day),
       },
+    ]);
+  });
+
+  it("asks again in a week about a series somebody reads with its alerts on, and in a day when it failed (SAG-103)", async () => {
+    mocks.findSeriesToCheck.mockResolvedValue([
+      series(1, true),
+      series(2, true),
+      series(3, true),
+    ]);
+    const mangaupdates = {
+      getSeries: vi
+        .fn()
+        .mockResolvedValueOnce({ volumeCount: 24, final: false })
+        .mockRejectedValueOnce(new ProviderError("mangaupdates", "timeout"))
+        // A webtoon gives no count, so no alert: it waits its month.
+        .mockResolvedValueOnce({ volumeCount: null, final: false }),
+    };
+
+    await refreshVolumeCounts({ db, mangaupdates }, 8, now);
+
+    expect(
+      mocks.saveVolumeCounts.mock.calls[0]?.[1].map(
+        (row: { nextCheckAt: Date }) => row.nextCheckAt,
+      ),
+    ).toEqual([
+      new Date(now().getTime() + 7 * day),
+      new Date(now().getTime() + day),
+      new Date(now().getTime() + 30 * day),
     ]);
   });
 
