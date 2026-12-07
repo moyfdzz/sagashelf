@@ -103,6 +103,38 @@ describe("parseLookup, the show in TVmaze (SAG-90)", () => {
   });
 });
 
+describe("parseLookup, the number of volumes (SAG-327)", () => {
+  it("asks for the number of parts in the same query", () => {
+    const query = buildLookupQuery([{ scheme: "mal_manga", value: "116778" }]);
+
+    expect(query).toContain("wdt:P2635");
+    expect(query).toContain("(MAX(?parts) AS ?volumeCount)");
+  });
+
+  it("reads it as a whole number in range, and as null otherwise", () => {
+    const row = (volumeCount?: string) => ({
+      results: {
+        bindings: [
+          {
+            scheme: { value: "mal_manga" },
+            value: { value: "116778" },
+            item: { value: "http://www.wikidata.org/entity/Q65240543" },
+            ...(volumeCount === undefined
+              ? {}
+              : { volumeCount: { value: volumeCount } }),
+          },
+        ],
+      },
+    });
+
+    // Chainsaw Man, read 2026-12-07.
+    expect(parseLookup(row("24"))[0]?.volumeCount).toBe(24);
+    for (const value of [undefined, "0", "-3", "2.5", "1001", "lots"]) {
+      expect(parseLookup(row(value))[0]?.volumeCount, value).toBeNull();
+    }
+  });
+});
+
 describe("parseLookup", () => {
   it("reads the item, its labels, its franchise and the work it is based on", () => {
     const [hit] = parseLookup(lookupAnswer);
@@ -117,6 +149,7 @@ describe("parseLookup", () => {
         franchises: [franchiseQid],
         basedOn: [mangaQid],
       },
+      volumeCount: null,
     });
   });
 

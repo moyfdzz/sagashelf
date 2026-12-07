@@ -70,6 +70,7 @@ export async function enrichWithWikidata(
     mediaId: string;
     qid: string | null;
     tvmazeId: number | null;
+    volumeCount: number | null;
   }[] = [];
   for (const candidate of candidates) {
     const hit = hits.find((found) =>
@@ -83,6 +84,9 @@ export async function enrichWithWikidata(
       mediaId: candidate.mediaId,
       qid: hit?.item.qid ?? null,
       tvmazeId: hit?.item.ids.tvmaze ? Number(hit.item.ids.tvmaze) : null,
+      // The number of parts is the number of volumes only for a manga (SAG-327).
+      volumeCount:
+        candidate.type === "manga" ? (hit?.volumeCount ?? null) : null,
     });
     if (hit) {
       // The format of a title we hold is the one our own catalog gives it.

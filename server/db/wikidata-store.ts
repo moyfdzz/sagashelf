@@ -50,7 +50,9 @@ export async function findTitlesToLookUp(
            -- (SAG-90): the lookup now brings that id.
            OR (w.qid IS NOT NULL AND w.tvmaze_checked_at IS NULL
                AND m.type IN ('series', 'anime') AND e.provider = 'tmdb'
-               AND e.external_id LIKE 'tv/%'))
+               AND e.external_id LIKE 'tv/%')
+           -- A manga found before its number of volumes was read is looked up once more (SAG-327).
+           OR (w.qid IS NOT NULL AND w.volumes_checked_at IS NULL AND m.type = 'manga'))
     ORDER BY EXISTS (SELECT 1 FROM library_entries le WHERE le.media_id = m.id) DESC,
              w.checked_at NULLS FIRST, m.id
     LIMIT ${limit}
@@ -87,7 +89,12 @@ export async function findTitlesToLookUp(
 
 type WikidataSave = {
   /** What was found for each title: its item, or null when Wikidata does not know it. */
-  titles: { mediaId: string; qid: string | null; tvmazeId?: number | null }[];
+  titles: {
+    mediaId: string;
+    qid: string | null;
+    tvmazeId?: number | null;
+    volumeCount?: number | null;
+  }[];
   items: readonly WikidataItem[];
 };
 
@@ -130,6 +137,7 @@ export async function saveWikidata(
       media_id: title.mediaId,
       qid: title.qid,
       tvmaze_id: title.tvmazeId ?? null,
+      volume_count: title.volumeCount ?? null,
     })),
   );
   await db.execute(sql`
@@ -160,15 +168,18 @@ export async function saveWikidata(
       ON CONFLICT DO NOTHING
       RETURNING 1
     )
-    INSERT INTO media_wikidata (media_id, qid, checked_at, tvmaze_id, tvmaze_checked_at)
-    SELECT media_id, qid, now(), tvmaze_id, now()
+    INSERT INTO media_wikidata
+      (media_id, qid, checked_at, tvmaze_id, tvmaze_checked_at, volume_count, volumes_checked_at)
+    SELECT media_id, qid, now(), tvmaze_id, now(), volume_count, now()
     FROM jsonb_to_recordset(${titles}::jsonb)
-      AS x(media_id uuid, qid text, tvmaze_id int)
+      AS x(media_id uuid, qid text, tvmaze_id int, volume_count int)
     ON CONFLICT (media_id) DO UPDATE SET
       qid = EXCLUDED.qid, checked_at = now(),
       -- An answer that carries no id (Wikidata does not have it) never erases one we hold.
       tvmaze_id = coalesce(EXCLUDED.tvmaze_id, media_wikidata.tvmaze_id),
-      tvmaze_checked_at = now()
+      tvmaze_checked_at = now(),
+      -- The number of volumes is what Wikidata says now: a wrong one taken out is gone here too.
+      volume_count = EXCLUDED.volume_count, volumes_checked_at = now()
   `);
 }
 

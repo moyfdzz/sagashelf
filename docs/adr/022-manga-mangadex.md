@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-28
-- **Implementation:** Done (SAG-66). The volumes of a manga are SAG-68, the genres and tags SAG-71 (done, see [ADR-024](024-genres.md)) and the choice to show adult material SAG-70.
+- **Implementation:** Done (SAG-66). The volumes of a manga are SAG-68, and their number comes from MangaUpdates through the `mu` link of MangaDex (SAG-327, [ADR-080](080-mangaupdates.md)), the genres and tags SAG-71 (done, see [ADR-024](024-genres.md)) and the choice to show adult material SAG-70.
 - **Tickets:** SAG-66, SAG-68, SAG-70, SAG-71
 - **Related:** [ADR-005](005-providers-and-licensing.md), [ADR-016](016-provider-layer-and-tmdb.md), [ADR-017](017-media-pages-and-image-proxy.md), [ADR-021](021-books-open-library.md)
 

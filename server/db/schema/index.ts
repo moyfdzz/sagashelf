@@ -3,6 +3,7 @@ export * from "./contact";
 export * from "./imports";
 export * from "./library";
 export * from "./lists";
+export * from "./mangaupdates";
 export * from "./media";
 export * from "./moderation";
 export * from "./operations";

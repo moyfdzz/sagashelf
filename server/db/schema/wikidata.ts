@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
+import { maxVolumeCount } from "../../providers/volume-count";
 import { maxLabelLength } from "../../providers/wikidata/map";
 import { mediaItems } from "./media";
 import { type LocalizedText, timestamps } from "./shared";
@@ -22,6 +23,7 @@ import { type LocalizedText, timestamps } from "./shared";
  * The row is catalog data, not a person's, so the account erasure does not touch it.
  */
 const longestLabel = sql.raw(String(maxLabelLength));
+const mostVolumes = sql.raw(String(maxVolumeCount));
 
 export const wikidataItems = pgTable(
   "wikidata_items",
@@ -108,11 +110,21 @@ export const mediaWikidata = pgTable(
     // When Wikidata was last asked for it. Null: the title was looked up before the id was read,
     // so the job looks it up once more.
     tvmazeCheckedAt: timestamp("tvmaze_checked_at", { withTimezone: true }),
+    // The number of volumes Wikidata gives for a manga (`P2635`, SAG-327): the fallback of the one
+    // of MangaUpdates. Null: none, or the title is not a manga.
+    volumeCount: smallint("volume_count"),
+    // When Wikidata was last asked for it. Null: the title was looked up before the number was
+    // read, so a manga is looked up once more.
+    volumesCheckedAt: timestamp("volumes_checked_at", { withTimezone: true }),
   },
   (t) => [
     check(
       "media_wikidata_qid_check",
       sql`${t.qid} is null or ${t.qid} ~ '^Q[0-9]{1,12}$'`,
+    ),
+    check(
+      "media_wikidata_volume_count_check",
+      sql`${t.volumeCount} is null or ${t.volumeCount} between 1 and ${mostVolumes}`,
     ),
     index("media_wikidata_qid_idx").on(t.qid),
   ],

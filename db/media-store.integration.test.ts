@@ -3,6 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
   findMediaToRefresh,
+  mangaupdatesIdsSince,
   markRefreshAttempt,
   removeProviderData,
   refreshAfterDays,
@@ -1252,7 +1253,49 @@ describe("findMediaToRefresh and markRefreshAttempt", () => {
 
     await saveMedia(db, { ...manga, crossIds: {} }, "en");
     await makeAttemptOld(id);
+    // Saved after the day the id of MangaUpdates is asked for once more (SAG-327).
+    await db.execute(
+      sql`UPDATE media_items SET fetched_at = ${mangaupdatesIdsSince}::timestamptz WHERE id = ${id}::uuid`,
+    );
     expect(await findMediaToRefresh(db, 10, allProviders)).toEqual([]);
+  });
+
+  it("asks once more for a manga saved before the id of MangaUpdates was kept (SAG-327)", async () => {
+    const manga = (n: number) => ({
+      ...complete,
+      type: "manga" as const,
+      crossIds: { mal: String(n) } as NormalizedMedia["crossIds"],
+      externalId: {
+        provider: "mangadex" as const,
+        id: `00000000-0000-4000-8000-00000000000${n}`,
+      },
+    });
+    const saveBoth = async (media: ReturnType<typeof manga>) => {
+      await saveMedia(db, media, "es");
+      return saveMedia(db, media, "en");
+    };
+    const before = await saveBoth(manga(1));
+    const after = await saveBoth(manga(2));
+    const withId = await saveBoth({
+      ...manga(3),
+      crossIds: { mal: "3", mangaupdates: "51239621230" },
+    });
+    const fetchedAt = (id: string, offset: string) =>
+      db.execute(
+        sql`UPDATE media_items
+            SET fetched_at = ${mangaupdatesIdsSince}::timestamptz + ${offset}::interval
+            WHERE id = ${id}::uuid`,
+      );
+    await fetchedAt(before, "-1 day");
+    await fetchedAt(after, "0 seconds");
+    await fetchedAt(withId, "-1 day");
+    for (const id of [before, after, withId]) await makeAttemptOld(id);
+
+    expect(
+      (await findMediaToRefresh(db, 10, allProviders)).map(
+        (row) => row.mediaId,
+      ),
+    ).toEqual([before]);
   });
 
   it("never asks for the length of a title of another source (SAG-61)", async () => {

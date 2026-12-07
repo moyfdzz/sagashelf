@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-31
-- **Implementation:** Done (SAG-16). TVmaze and the next episode date were split into SAG-90.
+- **Implementation:** Done (SAG-16). TVmaze and the next episode date were split into SAG-90. The lookup also reads the number of volumes of a manga (`P2635`, SAG-327, [ADR-080](080-mangaupdates.md)).
 - **Tickets:** SAG-16, SAG-90, SAG-25, SAG-28
 - **Related:** [ADR-005](005-providers-and-licensing.md), [ADR-007](007-background-work-cron-and-outbox.md), [ADR-016](016-provider-layer-and-tmdb.md), [ADR-022](022-manga-mangadex.md), [ADR-024](024-genres.md)
 

@@ -7,6 +7,7 @@ import { prunePictureUploads } from "../db/picture-uploads";
 import { proposeSagaDrafts } from "../db/saga-drafts";
 import {
   getDb,
+  getMangaupdates,
   getMediaProviders,
   getTvmaze,
   getWebhooksEnabled,
@@ -14,6 +15,7 @@ import {
 } from "../runtime-env";
 import { deliverDueEvents } from "./deliver-outbox";
 import { refreshNextEpisodes } from "./refresh-next-episodes";
+import { refreshVolumeCounts } from "./refresh-volume-counts";
 import { enrichWithWikidata } from "./enrich-wikidata";
 import { processImportBatch } from "./process-imports";
 import { refreshStaleMedia } from "./refresh-stale-media";
@@ -115,8 +117,10 @@ export async function runScheduledJobs(): Promise<void> {
  * What the second Cron Trigger runs: the records of picture uploads, the messages of the contact
  * page, the finished import jobs and the ids of the Clerk events handled, past their time, the
  * analytics (the days that are over rolled up, then the raw events past 13 months deleted), then
- * the next episode of the series that are due. They go here because this one always runs, and the hourly one does not when the webhooks
- * are off. Six subrequests, on top of the 23 of the episodes: 29 of the 50.
+ * the next episode of the series that are due, then the number of volumes of the manga that are due
+ * (SAG-327). They go here because this one always runs, and the hourly one does not when the
+ * webhooks are off. Six subrequests, the 23 of the episodes and the 10 of the volumes: 39, and 40
+ * with the count of the provider calls.
  */
 export async function runTvmazeJobs(): Promise<void> {
   try {
@@ -177,11 +181,24 @@ export async function runTvmazeJobs(): Promise<void> {
   }
   try {
     const tvmaze = getTvmaze();
-    if (!tvmaze) return;
-    const summary = await refreshNextEpisodes({ db: await getDb(), tvmaze });
-    console.log(JSON.stringify({ event: "tvmaze.batch", ...summary }));
+    if (tvmaze) {
+      const summary = await refreshNextEpisodes({ db: await getDb(), tvmaze });
+      console.log(JSON.stringify({ event: "tvmaze.batch", ...summary }));
+    }
   } catch (error) {
     logJobFailed("refresh-next-episodes", error);
+  }
+  try {
+    const mangaupdates = getMangaupdates();
+    if (mangaupdates) {
+      const summary = await refreshVolumeCounts({
+        db: await getDb(),
+        mangaupdates,
+      });
+      console.log(JSON.stringify({ event: "volumes.batch", ...summary }));
+    }
+  } catch (error) {
+    logJobFailed("refresh-volume-counts", error);
   }
 }
 

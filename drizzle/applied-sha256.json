@@ -53,5 +53,6 @@
   "0051_saga_member_position_unique.sql": "8c579ce52c5cd274827cc8009cf1b42283830431990440c64720be79a4a540a2",
   "0052_wikidata_text_length.sql": "7b4d0e5cdf710fe7aeff0a1d581d8e7b1ff55db561386d472ebb2bd2426f7b8d",
   "0053_drop_unused_schema.sql": "90911a9ae0290c4fe28442bc3404c1325c93946fa8c3e273b6e1a2070bd7cfd7",
-  "0054_saga_suggestions.sql": "af813b006e58b5b9db5b45b7886b141bac030381f8a4982d6cc0433796c33624"
+  "0054_saga_suggestions.sql": "af813b006e58b5b9db5b45b7886b141bac030381f8a4982d6cc0433796c33624",
+  "0055_volume_counts.sql": "e42b996166f0f74bc42561b66fc21f82d0c55dc34102506e14c39be8a10e20f0"
 }

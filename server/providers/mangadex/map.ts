@@ -26,8 +26,11 @@ export type MangadexManga = {
     year?: number | null;
     contentRating?: string;
     tags?: MangadexTag[];
-    /** Ids in other catalogs: `al` is AniList, `mal` is MyAnimeList (read 2026-10-30). */
-    links?: { al?: string; mal?: string } | null;
+    /**
+     * Ids in other catalogs: `al` is AniList, `mal` is MyAnimeList (read 2026-10-30), `mu` is
+     * MangaUpdates, in base 36 (read 2026-12-07).
+     */
+    links?: { al?: string; mal?: string; mu?: string } | null;
   };
   relationships?: MangadexRelationship[];
 };
@@ -93,15 +96,31 @@ const readGroups = new Set(["genre", "theme"]);
 
 const numericId = /^[0-9]{1,9}$/;
 
-/** The AniList and MyAnimeList ids of a manga, which are the bridge to Wikidata (SAG-16). */
+/**
+ * A series of MangaUpdates is named on its site by its id in base 36, seven characters (`njeqwry`
+ * is 51239621230, the id its API takes; its staff said so, and 299 of the 300 manga MangaDex follows
+ * most had one, read 2026-12-07). The old ids of up to six digits are another numbering, and are
+ * left out.
+ */
+const mangaupdatesSlug = /^[0-9a-z]{7}$/;
+
+/**
+ * The ids of a manga in other catalogs: AniList and MyAnimeList are the bridge to Wikidata
+ * (SAG-16), and MangaUpdates gives its number of volumes (SAG-327), kept as the decimal id its API
+ * takes.
+ */
 export function crossIdsOfLinks(
   links: NonNullable<MangadexManga["attributes"]>["links"],
-): { mal?: string; anilist?: string } {
+): { mal?: string; anilist?: string; mangaupdates?: string } {
   const mal = links?.mal?.trim();
   const anilist = links?.al?.trim();
+  const mu = links?.mu?.trim().toLowerCase();
   return {
     ...(mal && numericId.test(mal) ? { mal } : {}),
     ...(anilist && numericId.test(anilist) ? { anilist } : {}),
+    ...(mu && mangaupdatesSlug.test(mu)
+      ? { mangaupdates: String(parseInt(mu, 36)) }
+      : {}),
   };
 }
 

@@ -11,7 +11,13 @@ export type MediaStatus =
 
 /** Where an external id comes from. The same names as the `external_provider` column. */
 export type ProviderId =
-  "tmdb" | "tvmaze" | "wikidata" | "open_library" | "google_books" | "mangadex";
+  | "tmdb"
+  | "tvmaze"
+  | "wikidata"
+  | "open_library"
+  | "google_books"
+  | "mangadex"
+  | "mangaupdates";
 
 /** One title in the shape the app uses, whichever source it came from. */
 export type NormalizedMedia = {
@@ -54,7 +60,7 @@ export type NormalizedMedia = {
    * Ids the source gives for the same title in other catalogs (SAG-16). Left out when the source
    * does not carry that field; an empty object says "asked, none given".
    */
-  crossIds?: { mal?: string; anilist?: string };
+  crossIds?: { mal?: string; anilist?: string; mangaupdates?: string };
   imageUrl: string | null;
   status: MediaStatus;
   popularity: number;
