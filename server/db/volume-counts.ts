@@ -1,7 +1,42 @@
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 
 import type { SqlExecutor } from "./clerk-sync";
 import { sharedTitleSql } from "./titles";
+
+/** Where the number of volumes a page shows comes from. */
+type VolumeSource = "mangaupdates" | "wikidata";
+
+/** The number of volumes of a manga and the source that gave it (SAG-68). */
+export type VolumeCount = { count: number; source: VolumeSource };
+
+/**
+ * The number of volumes of the manga `alias` (a `media_items` row), as a `jsonb` of `count` and
+ * `source`, or null (SAG-68). MangaUpdates first, but only while the series it answered for is the
+ * one MangaDex gives now (ADR-080: a row stays when MangaDex drops or changes the link); then
+ * Wikidata. The ids are compared as text: the job only asks for an id written without leading
+ * zeros, so the two texts are equal exactly when the numbers are, and no cast can fail.
+ */
+export function volumeCountSql(alias: string): SQL {
+  const m = sql.raw(alias);
+  return sql`CASE WHEN ${m}.type = 'manga' THEN coalesce(
+    (SELECT jsonb_build_object('count', mu.volume_count, 'source', 'mangaupdates')
+     FROM media_mangaupdates mu
+     WHERE mu.media_id = ${m}.id AND mu.volume_count IS NOT NULL
+       AND mu.series_id::text = ${m}.cross_ids->>'mangaupdates'),
+    (SELECT jsonb_build_object('count', w.volume_count, 'source', 'wikidata')
+     FROM media_wikidata w
+     WHERE w.media_id = ${m}.id AND w.volume_count IS NOT NULL)) END`;
+}
+
+/** The `jsonb` of `volumeCountSql` as read from a row. */
+export function readVolumeCount(value: unknown): VolumeCount | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { count, source } = value as { count?: unknown; source?: unknown };
+  return typeof count === "number" &&
+    (source === "mangaupdates" || source === "wikidata")
+    ? { count, source }
+    : null;
+}
 
 /** A manga whose number of volumes is due, with the id of its series in MangaUpdates. */
 export type SeriesToCheck = { mediaId: string; seriesId: number };

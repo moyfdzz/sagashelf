@@ -84,6 +84,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [078](078-node-24-minimum.md)                    | Node 24 is the minimum, written once in `.nvmrc`                                                 | Accepted | Done (SAG-208)                        |
 | [079](079-suggested-saga-works.md)               | A person suggests a missing work of a saga, and an administrator adds it                         | Accepted | Done (SAG-93)                         |
 | [080](080-mangaupdates.md)                       | The number of volumes of a manga, from MangaUpdates and Wikidata                                 | Accepted | Done (SAG-327)                        |
+| [081](081-manga-volumes.md)                      | The volumes of a manga are numbers only, with no titles from Open Library                        | Accepted | Done (SAG-68)                         |
 | [021](021-books-open-library.md)                 | Books through Open Library: authors column, covers by redirect, switched on by a variable        | Accepted | Done (SAG-14)                         |
 | [020](020-library-import.md)                     | Restoring the library from the data export (the CSV import is ADR-072)                           | Accepted | Done (SAG-41, SAG-52)                 |
 

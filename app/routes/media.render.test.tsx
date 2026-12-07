@@ -76,6 +76,7 @@ const props = (
       description: "",
       poster: null,
       seasons: [],
+      volumes: null,
       related: [],
       sagas: [],
       nextEpisode: null,
@@ -525,5 +526,52 @@ describe("the next episode line (SAG-90)", () => {
 
     expect(html).not.toContain("Próximo episodio");
     expect(html).not.toContain("tvmaze.com");
+  });
+});
+
+describe("the volumes of a manga (SAG-68)", () => {
+  const manga = (volumes: unknown) =>
+    props(null, null, { type: "manga", title: "Monster", volumes });
+
+  it("lists the volumes from 1 to the count, folded, with the source of the number", async () => {
+    const es = await render(
+      "es",
+      <MediaDetail {...manga({ count: 18, source: "mangaupdates" })} />,
+    );
+    const en = await render(
+      "en",
+      <MediaDetail {...manga({ count: 18, source: "mangaupdates" })} />,
+    );
+
+    expect(es).toContain(">Tomos</h2>");
+    expect(es).toMatch(/<summary[^>]*>18 tomos<\/summary>/);
+    expect(es).toContain("<li>Tomo 1</li>");
+    expect(es).toContain("<li>Tomo 18</li>");
+    expect(es).not.toContain("Tomo 19");
+    expect(es).toMatch(
+      /Tomos de la edición original, según <a href="https:\/\/www.mangaupdates.com\/"[^>]*>MangaUpdates<\/a>/,
+    );
+    expect(en).toMatch(/<summary[^>]*>18 volumes<\/summary>/);
+    expect(en).toContain("<li>Volume 18</li>");
+  });
+
+  it("says one volume in the singular, and credits Wikidata when the number is its own", async () => {
+    const html = await render(
+      "es",
+      <MediaDetail {...manga({ count: 1, source: "wikidata" })} />,
+    );
+
+    expect(html).toMatch(/<summary[^>]*>1 tomo<\/summary>/);
+    expect(html).toMatch(
+      /según <a href="https:\/\/www.wikidata.org\/"[^>]*>Wikidata<\/a>/,
+    );
+    expect(html).not.toContain("mangaupdates.com");
+  });
+
+  it("shows no section when no number is known", async () => {
+    const html = await render("es", <MediaDetail {...manga(null)} />);
+
+    expect(html).not.toContain(">Tomos</h2>");
+    expect(html).not.toContain("Tomo 1");
   });
 });

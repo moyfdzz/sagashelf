@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-07
-- **Implementation:** Done (SAG-327): the MangaUpdates client (`server/providers/mangaupdates`), the id of the series from MangaDex, the job of the second Cron Trigger, the number of Wikidata in its lookup, and the table `media_mangaupdates` (migration `0055_volume_counts`). Showing the volumes is SAG-68.
+- **Implementation:** Done (SAG-327): the MangaUpdates client (`server/providers/mangaupdates`), the id of the series from MangaDex, the job of the second Cron Trigger, the number of Wikidata in its lookup, and the table `media_mangaupdates` (migration `0055_volume_counts`). Showing the volumes is SAG-68 ([ADR-081](081-manga-volumes.md)).
 - **Tickets:** SAG-327, SAG-68
 - **Related:** [ADR-005](005-providers-and-licensing.md) (providers and their terms), [ADR-022](022-manga-mangadex.md) (manga through MangaDex), [ADR-021](021-books-open-library.md) (Open Library), [ADR-025](025-wikidata.md) (Wikidata), [ADR-027](027-tvmaze-next-episode.md) (the second Cron Trigger)
 

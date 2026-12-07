@@ -261,6 +261,8 @@ describe("a link on its own is not drawn as a link inside a sentence (SAG-114)",
   const insideASentence = [
     join("components", "ClerkAuthPage.tsx"),
     join("components", "TvmazeLink.tsx"),
+    // "According to <MangaUpdates>": the source of the number of volumes (SAG-68).
+    join("components", "MangaupdatesLink.tsx"),
     join("components", "WikidataLink.tsx"),
     join("routes", "account-restricted.tsx"),
     // The address to write to, inside a sentence, as on the page of a restricted account (SAG-317).

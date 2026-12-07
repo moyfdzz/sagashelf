@@ -175,6 +175,14 @@
     "seasons": "Temporadas",
     "season": "Temporada {{number}}",
     "episode": "Episodio {{number}}",
+    "volumes": "Tomos",
+    "volumeCount_one": "{{count}} tomo",
+    "volumeCount_other": "{{count}} tomos",
+    "volume": "Tomo {{number}}",
+    "volumesSource": {
+      "mangaupdates": "Tomos de la edición original, según <site>MangaUpdates</site>.",
+      "wikidata": "Tomos de la edición original, según <site>Wikidata</site>."
+    },
     "viewOn": {
       "tmdb": "Ver en TMDB",
       "openLibrary": "Ver en Open Library",
