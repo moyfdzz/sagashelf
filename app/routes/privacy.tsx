@@ -62,6 +62,7 @@ export default function Privacy() {
             t("privacy.data.reviews"),
             t("privacy.data.social"),
             t("privacy.data.reports"),
+            t("privacy.data.suggestions"),
             t("privacy.data.contact"),
             t("privacy.data.technical"),
             <Trans

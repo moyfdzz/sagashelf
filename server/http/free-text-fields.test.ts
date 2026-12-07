@@ -19,6 +19,7 @@ import { moderationActionSchema } from "../moderation/panel-schema";
 import { parseReviewFile } from "../reviews/import-file";
 import { normalizeReviewBody } from "../reviews/rules";
 import { createSagaSchema, sagaActionSchema } from "../sagas/admin-schema";
+import { suggestionFormSchema } from "../sagas/suggestion-schema";
 
 // SAG-191: every free text that is stored goes through the same cleaner. The characters nobody
 // sees are written as escapes, so a reader of this file can see them.
@@ -194,6 +195,16 @@ const fields: [string, Read, unknown][] = [
       { intent: "report", kind: "review", reason: "spam" },
       "details",
     ),
+    "",
+  ],
+  [
+    "the work suggested for a saga (SAG-93)",
+    field(suggestionFormSchema, {}, "work"),
+    "refused",
+  ],
+  [
+    "the note of a work suggested for a saga (SAG-93)",
+    field(suggestionFormSchema, { work: "Dune Messiah" }, "note"),
     "",
   ],
   [

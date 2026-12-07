@@ -267,7 +267,9 @@ const placeTaken = (error: unknown): boolean => {
   );
 };
 
-async function onceMoreIfPlaceTaken<T>(write: () => Promise<T>): Promise<T> {
+export async function onceMoreIfPlaceTaken<T>(
+  write: () => Promise<T>,
+): Promise<T> {
   try {
     return await write();
   } catch (error) {

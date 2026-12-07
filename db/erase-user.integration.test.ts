@@ -20,6 +20,8 @@ import {
   mediaItems,
   mutes,
   notifications,
+  sagaSuggestions,
+  sagas,
   users,
   webhookEndpoints,
 } from "../server/db/schema";
@@ -59,6 +61,7 @@ const exportedColumns: Readonly<
   "activity.actor_id": (data) => data.activity,
   "likes.user_id": (data) => data.likes,
   "reviews.user_id": (data) => data.reviews,
+  "saga_suggestions.author_id": (data) => data.sagaSuggestions,
 };
 
 /** The erased columns that the export leaves out, with the reason. */
@@ -212,6 +215,18 @@ async function personWithEverything() {
       dedupeKey: "episode:bob:1",
     },
   ]);
+  // A work they said a saga is missing (SAG-93). The saga is not theirs and stays.
+  const [saga] = await db
+    .insert(sagas)
+    .values({ slug: `erasure-${crypto.randomUUID()}`, title: "A saga" })
+    .returning();
+  if (!saga) throw new Error("The saga was not created");
+  await db.insert(sagaSuggestions).values({
+    sagaId: saga.id,
+    authorId: ana.id,
+    work: "A missing sequel",
+    note: "It continues the story",
+  });
   await db.insert(webhookEndpoints).values({
     userId: ana.id,
     kind: "discord",
@@ -239,6 +254,7 @@ describe("eraseAccount", () => {
       followRequests,
       likes,
       reviews,
+      sagaSuggestions,
     ]) {
       expect(await db.select().from(table), String(table)).toHaveLength(0);
     }

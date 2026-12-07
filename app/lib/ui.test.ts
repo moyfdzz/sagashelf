@@ -270,6 +270,8 @@ describe("a link on its own is not drawn as a link inside a sentence (SAG-114)",
     join("routes", "privacy.tsx"),
     join("routes", "terms.tsx"),
     join("routes", "media.$type.$slug.tsx"),
+    // "For <saga>": the saga a suggested work is for (SAG-93).
+    join("routes", "admin.moderation.sagas.tsx"),
   ];
 
   it("keeps the blue underlined link to the places that put it inside a sentence", () => {

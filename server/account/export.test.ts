@@ -35,6 +35,7 @@ const base: AccountExport = {
   activity: [],
   likes: [],
   reviews: [],
+  sagaSuggestions: [],
 };
 
 const lines = (csv: string) => csv.split("\r\n");

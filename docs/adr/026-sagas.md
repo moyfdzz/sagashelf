@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-31
-- **Implementation:** Partial. The page, the badge and the 21 curated sagas are done (SAG-25), and so are the curation screen and the drafts that Wikidata suggests (SAG-92) and its link in the account menu (SAG-95). The list and search of sagas and their sitemap are done (SAG-245). The quick actions of the list (publish and delete) are done (SAG-312). The suggestions of missing works by people are not (SAG-93).
+- **Implementation:** Partial. The page, the badge and the 21 curated sagas are done (SAG-25), and so are the curation screen and the drafts that Wikidata suggests (SAG-92) and its link in the account menu (SAG-95). The list and search of sagas and their sitemap are done (SAG-245). The quick actions of the list (publish and delete) are done (SAG-312). The suggestions of missing works by people are done (SAG-93, [ADR-079](079-suggested-saga-works.md)).
 - **Tickets:** SAG-25, SAG-92, SAG-93, SAG-95, SAG-245, SAG-312, SAG-16, SAG-87
 - **Related:** [ADR-025](025-wikidata.md), [ADR-007](007-background-work-cron-and-outbox.md), [ADR-018](018-personal-library.md)
 
@@ -70,12 +70,12 @@ Decided with the owner on 2026-12-03. Anyone can edit Wikidata, and the names of
 
 ## Dropping `saga_members` (SAG-195, 2026-12-03)
 
-The old `saga_members` never held a row: no code read it or wrote it, and production had 0 rows on 2026-12-03. Migration `0053_drop_unused_schema` drops it, with its enum `saga_role`, which only it used. The plan of the Decision above (it "stays for titles added by hand later") is not kept: a work a person or an administrator adds by hand (SAG-93) will be designed when that ticket starts, with what the curation screen needs then.
+The old `saga_members` never held a row: no code read it or wrote it, and production had 0 rows on 2026-12-03. Migration `0053_drop_unused_schema` drops it, with its enum `saga_role`, which only it used. The plan of the Decision above (it "stays for titles added by hand later") is not kept: a work a person or an administrator adds by hand (SAG-93) will be designed when that ticket starts, with what the curation screen needs then. (2026-12-06: it was designed in [ADR-079](079-suggested-saga-works.md); an accepted suggestion is a Wikidata item added through the same table as the curation screen, `saga_wikidata_members`.)
 
 ## What is not in this ticket, and why
 
 - **Automatic suggestions as drafts, and the curation screen** were left out of SAG-25 for want of an administrator, and are SAG-92 (above).
-- **Suggestions of a missing work by a person** (goes to moderation). It needs a place to review it, the same missing screen, and a new target type in `reports`.
+- **Suggestions of a missing work by a person** (goes to moderation). It needs a place to review it, the same missing screen, and a new target type in `reports`. (2026-12-06: done in SAG-93 with a table of its own instead of `reports`, see [ADR-079](079-suggested-saga-works.md).)
 - **A list of all sagas** (`/sagas`) and a sitemap. They were left out of SAG-25 and are SAG-245 (below).
 
 ## Alternatives considered

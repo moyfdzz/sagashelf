@@ -8,11 +8,18 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
 import { maxSagaName } from "../../sagas/admin-schema";
+import {
+  maxSuggestedWork,
+  maxSuggestionNote,
+} from "../../sagas/suggestion-values";
+import { moderationState } from "./lists";
 import { type LocalizedText, primaryId, timestamps } from "./shared";
+import { users } from "./users";
 
 const longestName = sql.raw(String(maxSagaName));
 
@@ -124,5 +131,52 @@ export const deletedSagas = pgTable(
       sql`array_to_string(${t.memberQids}, ',') ~ '^(Q[0-9]{1,12}(,Q[0-9]{1,12})*)?$'`,
     ),
     index("deleted_sagas_franchise_qid_idx").on(t.franchiseQid),
+  ],
+);
+
+const longestWork = sql.raw(String(maxSuggestedWork));
+const longestNote = sql.raw(String(maxSuggestionNote));
+
+/**
+ * A work a person says a saga is missing (SAG-93, ADR-079), waiting for an administrator who adds it
+ * (`approved`) or not (`rejected`). The work is what the person wrote, a title or a Wikidata address;
+ * `qid` is the item it names, or the one the administrator added. Gone with the saga and with the
+ * account of its author; who decided is in `audit_log`.
+ */
+export const sagaSuggestions = pgTable(
+  "saga_suggestions",
+  {
+    id: primaryId(),
+    sagaId: uuid("saga_id")
+      .notNull()
+      .references(() => sagas.id, { onDelete: "cascade" }),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    work: text("work").notNull(),
+    qid: text("qid"),
+    note: text("note"),
+    state: moderationState("state").notNull().default("pending"),
+    ...timestamps,
+  },
+  (t) => [
+    check(
+      "saga_suggestions_work_length_check",
+      sql`char_length(${t.work}) between 1 and ${longestWork}`,
+    ),
+    check(
+      "saga_suggestions_note_length_check",
+      sql`char_length(${t.note}) <= ${longestNote}`,
+    ),
+    check("saga_suggestions_qid_check", sql`${t.qid} ~ '^Q[0-9]{1,12}$'`),
+    index("saga_suggestions_author_idx").on(t.authorId),
+    // The queue: what still needs a decision, oldest first.
+    index("saga_suggestions_pending_idx")
+      .on(t.createdAt)
+      .where(sql`${t.state} = 'pending'`),
+    // A person cannot send the same work for the same saga twice while it waits.
+    uniqueIndex("saga_suggestions_pending_unique")
+      .on(t.sagaId, t.authorId, sql`lower(${t.work})`)
+      .where(sql`${t.state} = 'pending'`),
   ],
 );

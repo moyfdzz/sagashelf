@@ -765,6 +765,7 @@
       "analytics": "Usage statistics: we measure how the site is used with our own system, with no cookies and without storing your IP address or your account. The details are in <stats>“Usage statistics”</stats>.",
       "social": "Relationships: whom you follow, whom you blocked and whom you muted, and the follow requests you send and receive. The person you mute does not know.",
       "reports": "Reports and pictures: the reports you send, and for each picture you try to upload, the date, a fingerprint of the file (not the image), the result of the check and your IP address. We do not tell the person you report that it was you.",
+      "suggestions": "Suggestions: if you ask to show on your profile a title you added by hand, whoever runs the site reads it to approve or reject it. If you suggest a work a saga is missing, we keep the saga, the work, your note and the date; only whoever runs the site sees them, with your username, and if they accept the work, they add it to the saga without your name. Your suggestions are deleted when you delete your account and are in your data export, without the decision that was made.",
       "reviews": "Reviews: when you write a review of a title, we keep the text, whether you marked it as having spoilers, who may see it and when you wrote and edited it. Each review has its own level (everyone, friends only or only you); if your profile has Total privacy, only you see it. The reviews of an account less than 24 hours old are seen only by their author until the account is a day old. To detect repeated texts we keep a fingerprint of the text (a summary that cannot be read back). It is deleted when you delete it, when you remove the title from your library or when you delete your account, and it is in your data export."
     },
     "stats": {
@@ -1542,7 +1543,8 @@
     },
     "entry": "{{status}} · {{percent}}%",
     "notHeld": "Works with no link are not in the SagaShelf catalog yet: open them from the search to track them.",
-    "signIn": "Sign in to see your progress in this saga"
+    "signIn": "Sign in to see your progress in this saga",
+    "suggest": "Is this saga missing a work? Suggest it"
   },
   "trending": {
     "title": "Trending",
@@ -1729,7 +1731,8 @@
       "sagas": "Sagas",
       "moderation": "Moderation",
       "titles": "Suggested titles",
-      "messages": "Messages"
+      "messages": "Messages",
+      "sagaSuggestions": "Suggested works"
     },
     "messages": {
       "title": "Messages",
@@ -2209,6 +2212,28 @@
           "columnTitle": "{{date}}: {{count}}"
         }
       }
+    },
+    "sagaSuggestions": {
+      "title": "Works suggested for sagas",
+      "description": "Works people say a saga is missing, oldest first. If you accept one, its Wikidata item is added at the end of the story, the saga becomes the curation screen's, and the work shows on its page after the next reading of Wikidata. The person who suggested it is not told.",
+      "empty": "No works are waiting for review.",
+      "for": "For",
+      "by": "Suggested by {{username}}",
+      "search": "Search Wikidata",
+      "edit": "Edit the saga",
+      "qidLabel": "Wikidata item (Q123 or its address)",
+      "accept": "Accept and add",
+      "reject": "Reject",
+      "notices": {
+        "accepted": "The work was added to the saga. It will show on its page after the next reading of Wikidata.",
+        "already_there": "The saga already had that work. The suggestion was accepted.",
+        "rejected": "The suggestion was rejected."
+      },
+      "errors": {
+        "changed": "Someone already reviewed that suggestion, or it no longer exists. Check the list again.",
+        "invalid_qid": "To accept, write a Wikidata item, such as Q190192, or its address.",
+        "invalid_request": "We could not read the form. Reload the page and try again."
+      }
     }
   },
   "recommendations": {
@@ -2455,6 +2480,27 @@
       "removedWhich": "It breaks the community rules",
       "spoiler": "A moderator asks you to mark your review of {{title}} as a spoiler",
       "spoilerWhich": "Mark it as a spoiler, or it may be removed"
+    }
+  },
+  "sagaSuggest": {
+    "title": "Suggest a work for {{name}}",
+    "back": "Back to {{name}}",
+    "intro": "Tell us which work this saga is missing: a book, a film, a series, an anime or a manga. An administrator reviews it and, if they add it, it shows on the saga's page after the next reading of Wikidata, once a day. We do not tell you about the decision.",
+    "workLabel": "Work",
+    "workHint": "Its title, or better its Wikidata address if you know it. Up to {{max}} characters.",
+    "noteLabel": "Note (optional)",
+    "noteHint": "Why it is part of the saga, or where it goes in the story. Up to {{max}} characters.",
+    "submit": "Send suggestion",
+    "notices": {
+      "sent": "We sent your suggestion. Thank you.",
+      "duplicate": "You already suggested that work for this saga, and it is still being reviewed.",
+      "limit": "You have many suggestions being reviewed. You can send more once they are reviewed."
+    },
+    "errors": {
+      "work_required": "Write the missing work.",
+      "work_too_long": "The work can have up to {{work}} characters.",
+      "note_too_long": "The note can have up to {{note}} characters.",
+      "invalid_request": "We could not read the form. Reload the page and try again."
     }
   }
 }
