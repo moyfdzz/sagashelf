@@ -6,6 +6,10 @@ import { requesterCardShown } from "../db/person-visibility";
 import type { ProfileDb } from "../db/profile";
 import { reviewsForExport, type ExportedReview } from "../db/reviews";
 import {
+  suggestionsForExport,
+  type ExportedSuggestion,
+} from "../db/saga-suggestions";
+import {
   activity,
   contactMessages,
   customEntries,
@@ -168,6 +172,8 @@ export type AccountExport = {
    * before SAG-22 has no `reviews`; their own import is SAG-270.
    */
   reviews: ExportedReview[];
+  /** The works the person suggested for a saga (SAG-93), without the decision. Absent before it. */
+  sagaSuggestions: ExportedSuggestion[];
 };
 
 /**
@@ -228,6 +234,7 @@ export async function exportAccount(
     events,
     liked,
     written,
+    suggested,
   ] = await Promise.all([
     db
       .select({
@@ -432,6 +439,7 @@ export async function exportAccount(
       .orderBy(activity.createdAt, activity.id),
     likesForExport(db, userId),
     reviewsForExport(db, userId),
+    suggestionsForExport(db, userId),
   ]);
 
   const [earlier, items] = await Promise.all([
@@ -577,5 +585,6 @@ export async function exportAccount(
     })),
     likes: liked,
     reviews: written,
+    sagaSuggestions: suggested,
   };
 }

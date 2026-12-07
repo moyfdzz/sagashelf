@@ -765,6 +765,7 @@
       "analytics": "Estadísticas de uso: medimos cómo se usa el sitio con un sistema propio, sin cookies y sin guardar tu dirección IP ni tu cuenta. El detalle está en <stats>«Estadísticas de uso»</stats>.",
       "social": "Relaciones: a quién sigues, a quién has bloqueado y a quién has silenciado, y las solicitudes para seguir que envías y recibes. La persona a la que silencias no lo sabe.",
       "reports": "Reportes y fotos: los reportes que envías, y por cada foto que intentas subir, la fecha, una huella del archivo (no la imagen), el resultado de la revisión y tu dirección IP. A quien reportas no le decimos que fuiste tú.",
+      "suggestions": "Sugerencias: si pides mostrar en tu perfil un título que agregaste a mano, quien administra el sitio lo lee para aprobarlo o rechazarlo. Si sugieres una obra que le falta a una saga, guardamos la saga, la obra, tu nota y la fecha; solo las ve quien administra el sitio, junto con tu nombre de usuario, y si acepta la obra, la agrega a la saga sin tu nombre. Tus sugerencias se borran al eliminar tu cuenta y van en tu exportación de datos, sin la decisión que se tomó.",
       "reviews": "Reseñas: cuando escribes una reseña de un título, guardamos el texto, si marcaste que tiene spoilers, quién puede verla y las fechas en que la escribiste y la editaste. Cada reseña tiene su propio nivel (todas las personas, solo amistades o solo tú); si tu perfil tiene Privacidad total, solo tú la ves. Las reseñas de una cuenta con menos de 24 horas solo las ve quien las escribió hasta que la cuenta cumple un día. Para detectar textos repetidos guardamos una huella del texto (un resumen que no permite leerlo). Se borra cuando la borras, al quitar el título de tu biblioteca o al eliminar tu cuenta, y va en tu exportación de datos."
     },
     "stats": {
@@ -1542,7 +1543,8 @@
     },
     "entry": "{{status}} · {{percent}} %",
     "notHeld": "Las obras sin enlace todavía no están en el catálogo de SagaShelf: ábrelas desde la búsqueda para seguirlas.",
-    "signIn": "Inicia sesión para ver tu progreso en esta saga"
+    "signIn": "Inicia sesión para ver tu progreso en esta saga",
+    "suggest": "¿Le falta una obra a esta saga? Sugiérela"
   },
   "trending": {
     "title": "Tendencias",
@@ -1729,7 +1731,8 @@
       "sagas": "Sagas",
       "moderation": "Moderación",
       "titles": "Títulos sugeridos",
-      "messages": "Mensajes"
+      "messages": "Mensajes",
+      "sagaSuggestions": "Obras sugeridas"
     },
     "messages": {
       "title": "Mensajes",
@@ -2209,6 +2212,28 @@
           "columnTitle": "{{date}}: {{count}}"
         }
       }
+    },
+    "sagaSuggestions": {
+      "title": "Obras sugeridas para sagas",
+      "description": "Obras que la gente dice que le faltan a una saga, de la más antigua a la más reciente. Si aceptas una, su elemento de Wikidata se agrega al final de la historia, la saga pasa a ser de la pantalla de curaduría y la obra aparece en su página después de la siguiente lectura de Wikidata. Quien la sugirió no recibe aviso.",
+      "empty": "No hay obras esperando revisión.",
+      "for": "Para",
+      "by": "La sugirió {{username}}",
+      "search": "Buscar en Wikidata",
+      "edit": "Editar la saga",
+      "qidLabel": "Elemento de Wikidata (Q123 o su dirección)",
+      "accept": "Aceptar y agregar",
+      "reject": "Rechazar",
+      "notices": {
+        "accepted": "Se agregó la obra a la saga. Aparecerá en su página después de la siguiente lectura de Wikidata.",
+        "already_there": "La saga ya tenía esa obra. Se aceptó la sugerencia.",
+        "rejected": "Se rechazó la sugerencia."
+      },
+      "errors": {
+        "changed": "Alguien ya revisó esa sugerencia o ya no existe. Revisa la lista de nuevo.",
+        "invalid_qid": "Para aceptar, escribe un elemento de Wikidata, como Q190192, o su dirección.",
+        "invalid_request": "No pudimos leer el formulario. Recarga la página e inténtalo de nuevo."
+      }
     }
   },
   "recommendations": {
@@ -2455,6 +2480,27 @@
       "removedWhich": "No cumple las reglas de la comunidad",
       "spoiler": "Un moderador te pide marcar como spoiler tu reseña de {{title}}",
       "spoilerWhich": "Márcala como spoiler; si no, puede quitarse"
+    }
+  },
+  "sagaSuggest": {
+    "title": "Sugerir una obra para {{name}}",
+    "back": "Volver a {{name}}",
+    "intro": "Dinos qué obra le falta a esta saga: un libro, una película, una serie, un anime o un manga. Un administrador la revisa y, si la agrega, aparece en la página de la saga después de la siguiente lectura de Wikidata, una vez al día. No te avisamos de la decisión.",
+    "workLabel": "Obra",
+    "workHint": "Su título, o mejor su dirección de Wikidata si la conoces. Hasta {{max}} caracteres.",
+    "noteLabel": "Nota (opcional)",
+    "noteHint": "Por qué es parte de la saga o en qué parte de la historia va. Hasta {{max}} caracteres.",
+    "submit": "Enviar sugerencia",
+    "notices": {
+      "sent": "Enviamos tu sugerencia. Gracias.",
+      "duplicate": "Ya sugeriste esa obra para esta saga y todavía está en revisión.",
+      "limit": "Tienes muchas sugerencias en revisión. Podrás enviar más cuando se revisen."
+    },
+    "errors": {
+      "work_required": "Escribe la obra que falta.",
+      "work_too_long": "La obra puede tener hasta {{work}} caracteres.",
+      "note_too_long": "La nota puede tener hasta {{note}} caracteres.",
+      "invalid_request": "No pudimos leer el formulario. Recarga la página e inténtalo de nuevo."
     }
   }
 }

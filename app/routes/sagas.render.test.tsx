@@ -188,6 +188,20 @@ describe("the saga page (SAG-25)", () => {
     );
   });
 
+  it("offers a signed-in person to suggest a missing work, and a visitor not (SAG-93)", async () => {
+    const visitor = await render("es", <SagaPage {...props()} />);
+    const signedIn = await render(
+      "en",
+      <SagaPage {...props({ signedIn: true, signInPath: null })} />,
+    );
+
+    expect(visitor).not.toContain("/suggest");
+    // A session page of its own: a plain anchor, without the language of the saga page.
+    expect(signedIn).toMatch(
+      /<a href="\/sagas\/attack-on-titan\/suggest"[^>]*>Is this saga missing a work\? Suggest it<\/a>/,
+    );
+  });
+
   it("names Wikidata as the source of the relations, with a link", async () => {
     const html = await render("en", <SagaPage {...props()} />);
 

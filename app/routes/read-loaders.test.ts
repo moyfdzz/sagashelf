@@ -100,6 +100,7 @@ const rows: Row[] = [
   row("admin.stats.providers.tsx", "admin", "/admin/stats/providers"),
   row("admin.moderation.tsx", "admin", "/admin/moderation"),
   row("admin.moderation.titles.tsx", "admin", "/admin/moderation/titles"),
+  row("admin.moderation.sagas.tsx", "admin", "/admin/moderation/sagas"),
   row("admin.messages.tsx", "admin", "/admin/messages"),
   row("admin.sagas.tsx", "admin", "/admin/sagas"),
   row("admin.sagas.$id.tsx", "admin", `/admin/sagas/${uuid}`, { id: uuid }),
@@ -108,6 +109,9 @@ const rows: Row[] = [
   row("u.$username.tsx", "visitor", "/u/ana", { username: "ana" }),
   row("u.$username.report.tsx", "session", "/u/ana/report?target=user", {
     username: "ana",
+  }),
+  row("sagas.$slug.suggest.tsx", "session", "/sagas/dune/suggest", {
+    slug: "dune",
   }),
   row("reviews.$reviewId.report.tsx", "session", `/reviews/${uuid}/report`, {
     reviewId: uuid,

@@ -82,6 +82,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [076](076-append-only-audit-log.md)              | The audit log is append-only, enforced by the database                                           | Accepted | Done (SAG-203)                        |
 | [077](077-knip-in-the-checks.md)                 | knip blocks dead code in `npm run check`                                                         | Accepted | Done (SAG-199)                        |
 | [078](078-node-24-minimum.md)                    | Node 24 is the minimum, written once in `.nvmrc`                                                 | Accepted | Done (SAG-208)                        |
+| [079](079-suggested-saga-works.md)               | A person suggests a missing work of a saga, and an administrator adds it                         | Accepted | Done (SAG-93)                         |
 | [021](021-books-open-library.md)                 | Books through Open Library: authors column, covers by redirect, switched on by a variable        | Accepted | Done (SAG-14)                         |
 | [020](020-library-import.md)                     | Restoring the library from the data export (the CSV import is ADR-072)                           | Accepted | Done (SAG-41, SAG-52)                 |
 

@@ -307,6 +307,13 @@ const rows: Row[] = [
     limitKey: "report:user-1",
   },
   {
+    file: "sagas.$slug.suggest.tsx",
+    path: "/sagas/dune/suggest",
+    params: { slug: "dune" },
+    who: "user",
+    limitKey: "suggest:user-1",
+  },
+  {
     file: "reviews.$reviewId.report.tsx",
     path: "/reviews/0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e6f/report",
     params: { reviewId: "0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e6f" },
@@ -338,6 +345,13 @@ const rows: Row[] = [
   {
     file: "admin.moderation.titles.tsx",
     path: "/admin/moderation/titles",
+    params: {},
+    who: "admin",
+    limitKey: "admin:moderation:user-1",
+  },
+  {
+    file: "admin.moderation.sagas.tsx",
+    path: "/admin/moderation/sagas",
     params: {},
     who: "admin",
     limitKey: "admin:moderation:user-1",

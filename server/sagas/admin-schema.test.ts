@@ -100,6 +100,10 @@ describe("sagaActionSchema", () => {
       "  Q22126305 ",
       "https://www.wikidata.org/wiki/Q22126305",
       "https://www.wikidata.org/entity/q22126305",
+      // As a browser shows it (SAG-93): read the same way as a suggested work.
+      "https://www.wikidata.org/wiki/Q22126305?uselang=es",
+      "https://m.wikidata.org/wiki/Q22126305#sitelinks-wikipedia",
+      "www.wikidata.org/wiki/Q22126305/",
     ]) {
       expect(sagaActionSchema.parse({ intent: "add", qid: pasted })).toEqual({
         intent: "add",
@@ -117,6 +121,8 @@ describe("sagaActionSchema", () => {
       "42",
       "Q1234567890123",
       "https://example.test/not-an-item",
+      "https://example.test/wiki/Q42",
+      "https://www.wikidata.org/wiki/Property:P31",
       "x".repeat(201),
     ]) {
       expect(

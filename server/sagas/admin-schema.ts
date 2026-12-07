@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { cleanLine, countCharacters, formBytesFor } from "../http/form-text";
+import { wikidataItem } from "./wikidata-item";
 
 /** The longest name of a saga, in characters: an emoji is one. Only this form limits it. */
 export const maxSagaName = 80;
@@ -47,13 +48,13 @@ export function nameRefusal(
   return { error: "invalid_name", fields, values: { titleEs, titleEn } };
 }
 
-/** A Wikidata item as a person pastes it: `Q42`, `q42` or its address. */
-const qid = z
+/** A Wikidata item as a person pastes it: `Q42`, `q42` or its address. Also the queue of suggestions. */
+export const qid = z
   .string()
   .trim()
   .max(200)
-  .transform((value) => (value.split("/").pop() ?? "").toUpperCase())
-  .pipe(z.string().regex(/^Q[0-9]{1,12}$/));
+  .transform((value) => wikidataItem(value) ?? "")
+  .pipe(z.string().min(1));
 
 export const createSagaSchema = z.strictObject({
   intent: z.literal("create"),

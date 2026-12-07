@@ -60,6 +60,7 @@ beforeEach(() => {
     kind: "reviews",
     exportedAt: "2026-10-24T01:00:00.000Z",
     reviews: [],
+    sagaSuggestions: [],
   });
   mocks.limit.mockReset().mockResolvedValue({ success: true });
 });

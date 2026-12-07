@@ -26,15 +26,14 @@ import {
 } from "~server/sagas/view";
 import { mediaPath } from "~server/media/slug";
 import { privateRouteHeaders } from "~server/http/cache";
+import { isSagaSlug } from "~server/sagas/saga-slug";
 
 // The two orders are targets of 40 px like every other control (SAG-258).
 const orderLinkClass = "inline-flex min-h-10 items-center";
 
-const slugShape = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-
 export async function loader(args: Route.LoaderArgs) {
   const { params, request, context } = args;
-  if (params.slug.length > 80 || !slugShape.test(params.slug)) {
+  if (!isSagaSlug(params.slug)) {
     throw data(null, { status: 404 });
   }
 
@@ -249,6 +248,15 @@ export default function SagaPage({ loaderData }: Route.ComponentProps) {
       ))}
 
       <p className="text-fg-muted mt-10 text-sm">{t("saga.notHeld")}</p>
+      {/* A signed-in person can say what is missing (SAG-93); a visitor is offered to sign in above.
+          A plain anchor: the page reads the session, so it is a document of its own (ADR-018). */}
+      {saga.signedIn ? (
+        <p className="mt-2 text-sm">
+          <a href={`/sagas/${saga.slug}/suggest`} className={linkClass}>
+            {t("saga.suggest")}
+          </a>
+        </p>
+      ) : null}
       <p className="text-fg-muted mt-2 text-sm">
         <Trans
           i18nKey="media.relationsSource"
