@@ -375,21 +375,22 @@ function post(row: Row, headers: Record<string, string> = {}) {
   });
 }
 
-// Every route file, loaded only when a test asks for it.
+// Every route file, loaded while this file is read (SAG-266). Loaded inside the first test of each
+// route, it used 1.1-1.4 s of that test's 5 s on an idle machine, and over 5 s when the whole suite
+// ran at the same time; loading has no timeout. It holds every route, so `action` may be missing.
 const routeModules = import.meta.glob<{
-  action: (args: unknown) => Promise<unknown>;
+  action?: (args: unknown) => Promise<unknown>;
   headers?: (args: object) => HeadersInit;
-}>(["./*.ts", "./*.tsx", "!./*.test.ts", "!./*.test.tsx"]);
+}>(["./*.ts", "./*.tsx", "!./*.test.ts", "!./*.test.tsx"], { eager: true });
 
 /** Runs the action of a route and says what came out: a status, or the thing it threw. */
 async function run(row: Row, request: Request) {
-  const load = routeModules[`./${row.file}`];
-  if (!load) throw new Error(`no route file ${row.file}`);
-  const module = await load();
+  const action = routeModules[`./${row.file}`]?.action;
+  if (!action) throw new Error(`no action in a route file ${row.file}`);
   try {
     return {
       threw: false as const,
-      value: await module.action({ request, params: row.params, context: {} }),
+      value: await action({ request, params: row.params, context: {} }),
     };
   } catch (error) {
     return { threw: true as const, value: error };
@@ -419,9 +420,9 @@ async function expectPrivate(row: Row, value: unknown) {
     expect(cacheOf(value)).toBe("private, no-store");
     return;
   }
-  const load = routeModules[`./${row.file}`];
-  if (!load) throw new Error(`no route file ${row.file}`);
-  const { headers } = await load();
+  const module = routeModules[`./${row.file}`];
+  if (!module) throw new Error(`no route file ${row.file}`);
+  const { headers } = module;
   expect(headers).toBeTypeOf("function");
   expect(new Headers(headers?.({})).get("Cache-Control")).toBe(
     "private, no-store",

@@ -177,20 +177,21 @@ const rows: Row[] = [
 
 const origin = "https://sagashelf.app";
 
-// Every route file, loaded only when a test asks for it.
+// Every route file, loaded while this file is read (SAG-266). Loaded inside the first test of each
+// route, it used 1.1-1.4 s of that test's 5 s on an idle machine, and over 5 s when the whole suite
+// ran at the same time; loading has no timeout. It holds every route, so `loader` may be missing.
 const routeModules = import.meta.glob<{
-  loader: (args: unknown) => unknown;
-}>(["./*.ts", "./*.tsx", "!./*.test.ts", "!./*.test.tsx"]);
+  loader?: (args: unknown) => unknown;
+}>(["./*.ts", "./*.tsx", "!./*.test.ts", "!./*.test.tsx"], { eager: true });
 
 /** Runs the loader of a route and says what came out: a value, or the thing it threw. */
 async function run(r: Row) {
-  const load = routeModules[`./${r.file}`];
-  if (!load) throw new Error(`no route file ${r.file}`);
-  const module = await load();
+  const loader = routeModules[`./${r.file}`]?.loader;
+  if (!loader) throw new Error(`no loader in a route file ${r.file}`);
   try {
     return {
       threw: false as const,
-      value: await module.loader({
+      value: await loader({
         request: new Request(`${origin}${r.path}`),
         params: r.params,
         context: {},

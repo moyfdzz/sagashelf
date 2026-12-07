@@ -228,6 +228,9 @@ test.describe("language selector", () => {
   test("the saved choice wins over the browser language", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "English" }).click();
+    // The choice is saved by a request: a new page asked for before it ends stops it, and the
+    // cookie is never set (SAG-266, seen with 8 workers). The page in English says it was saved.
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
 
     // The browser still asks for Spanish; the cookie decides.
     await page.goto("/");
