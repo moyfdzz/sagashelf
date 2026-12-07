@@ -3,7 +3,10 @@
 # Start it with `npm run db:up`. The data lives in a Docker volume and survives restarts.
 services:
   db:
-    image: postgres:18
+    # Pinned to the digest of the multi-arch index (SAG-209): the daily backup runs pg_dump
+    # from this exact image with the production database address in its environment, so a
+    # changed tag cannot run other code with it. Dependabot proposes the new digest.
+    image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     ports:
       - "127.0.0.1:5432:5432"
     environment:
