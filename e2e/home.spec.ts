@@ -57,6 +57,9 @@ test.describe("on a short screen", () => {
   }) => {
     await page.goto("/");
     const stage = sagaStage(page);
+    // Armed only once React runs. Scrolled before that, the saga is on the screen when it is
+    // hydrated, so it stays still and never plays (SAG-266, seen with 8 workers).
+    await expect(stage).toHaveAttribute("data-reveal", "armed");
     await stage.scrollIntoViewIfNeeded();
     await expect(stage).toHaveAttribute("data-reveal", "play");
 

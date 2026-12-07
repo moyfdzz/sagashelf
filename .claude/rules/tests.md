@@ -24,6 +24,7 @@ paths:
 - **Fake secrets stay obviously fake and low entropy**: gitleaks scans every commit of a PR and flags a made-up token.
 - The lint forbids `!` in tests too (`no-non-null-assertion`).
 - **`getFullYear`, `getDate` and `getHours` read the local time zone** (Mexico City, UTC-6): `2999-01-01T00:00:00Z` is still 2998 there, and a test that compared the year passed without the code it tested (SAG-112's mutation check). Compare `getTime()` or use the `getUTC...` methods.
+- **A test that loads a module inside its body pays the load in its 5 s** (SAG-266): `write-actions` and `read-loaders` loaded each route in its first test, 1.1 to 1.4 s on an idle machine and over 5 s with the whole suite running beside them. They load every route while the file is read (`import.meta.glob(..., { eager: true })`), which has no timeout; do the same for a new table of modules. Measure under load: run the files while `npx vitest run` runs beside them.
 - **Vitest strips types without checking them**: a test that lost a type import still passes, and only `npm run typecheck` fails (SAG-272, after moving helpers to another file). Run the typecheck after moving code between test files.
 - **Vitest 5 cannot print an error thrown by a `globalSetup`**: it shows "No test files found" and `code.charCodeAt is not a function` instead. Write the reason with `console.error` before throwing (`stopRun` in `db/global-setup.ts`), and read the lines above that message.
 

@@ -49,8 +49,9 @@ test.describe("the menu of a phone or a tablet", () => {
     await expect(button).toHaveAttribute("aria-expanded", "false");
     await expect(search).toBeHidden();
 
-    await button.click();
-    await expect(button).toHaveAttribute("aria-expanded", "true");
+    // The first click can land before the page is hydrated and do nothing (SAG-266): this one
+    // repeats it until the panel opens. React runs from then on, so the clicks below are plain.
+    await openMenuIfCollapsed(page);
     await expect(search).toBeVisible();
     await expect(header.getByRole("link", { name: "Inicio" })).toBeVisible();
 
@@ -81,7 +82,11 @@ test.describe("the menu of a phone or a tablet", () => {
           document.documentElement.clientWidth,
       );
     expect(await overflow()).toBeLessThanOrEqual(0);
-    await page.locator("header").getByRole("button", { name: "Menú" }).click();
+    // A plain click before hydration did nothing, and the "open" measure was of a closed panel.
+    await openMenuIfCollapsed(page);
+    await expect(
+      page.locator("header").getByRole("link", { name: "Buscar" }),
+    ).toBeVisible();
     expect(await overflow()).toBeLessThanOrEqual(0);
   });
 
