@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ProviderError } from "../providers/http";
-import { refreshVolumeCounts, seriesPerRun } from "./refresh-volume-counts";
+import {
+  refreshVolumeCounts,
+  seriesPerRun,
+  seriesWithinBudget,
+} from "./refresh-volume-counts";
 
 const mocks = vi.hoisted(() => ({
   findSeriesToCheck: vi.fn(),
@@ -151,5 +155,16 @@ describe("refreshVolumeCounts (SAG-327)", () => {
     await refreshVolumeCounts({ db, mangaupdates: { getSeries: vi.fn() } });
     expect(mocks.findSeriesToCheck).toHaveBeenCalledWith(db, seriesPerRun);
     expect(seriesPerRun).toBe(8);
+  });
+});
+
+describe("seriesWithinBudget (SAG-327)", () => {
+  it("asks 8 series on a normal run, fewer when the jobs before spent more, and none past 47", () => {
+    expect(seriesWithinBudget(29)).toBe(8);
+    expect(seriesWithinBudget(39)).toBe(8);
+    expect(seriesWithinBudget(40)).toBe(7);
+    expect(seriesWithinBudget(46)).toBe(1);
+    expect(seriesWithinBudget(47)).toBe(0);
+    expect(seriesWithinBudget(60)).toBe(0);
   });
 });

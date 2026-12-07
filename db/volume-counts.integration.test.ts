@@ -312,6 +312,21 @@ describe("the number of volumes of Wikidata (SAG-327)", () => {
     expect(await findTitlesToLookUp(db, 10)).toEqual([]);
   });
 
+  it("keeps the item of a manga looked up again when the lookup misses", async () => {
+    const id = await addManga(null);
+    await resolve(id, 24);
+
+    await saveWikidata(db, {
+      titles: [{ mediaId: id, qid: null, tvmazeId: null, volumeCount: null }],
+      items: [],
+    });
+    expect(await wikidataRow(id)).toMatchObject({
+      qid: "Q65240543",
+      volumeCount: null,
+    });
+    expect(await findTitlesToLookUp(db, 10)).toEqual([]);
+  });
+
   it("refuses a count out of range, through the table", async () => {
     const id = await addManga(null);
     await resolve(id, null);

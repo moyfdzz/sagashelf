@@ -17,13 +17,17 @@ import { volumeCountOrNull } from "../volume-count";
 export type MangaupdatesSeries = {
   /** The number of volumes, or null when the text gives none. */
   volumeCount: number | null;
-  /** The volumes are all out: the line of the count says `(Complete)`. */
+  /** The volumes are all out: the first parenthesis of the line of the count says `(Complete)`. */
   final: boolean;
 };
 
 /** A line that starts with the number of volumes: `43 Volumes (Ongoing)`, `1 Volume`. */
 const volumeLine = /^(\d{1,4})\s+volumes?\b(.*)$/i;
-const complete = /\(\s*complete\s*\)/i;
+/**
+ * The first parenthesis of the line says whether the volumes are all out: a later one can be about
+ * something else (`12 Volumes (Ongoing) + 1 Side Story (Complete)`).
+ */
+const complete = /^[^(]*\(\s*complete\s*\)/i;
 
 /** No status of a series is this long; a longer text is cut before it is read. */
 const maxStatusLength = 2000;

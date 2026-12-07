@@ -50,7 +50,9 @@ export function createMangaupdatesClientWithDefaults(
       ratePerSecond: requestsPerSecond,
       timeoutMs: 10_000,
       // A 5xx may be a blip; a 429 is never insisted on: its staff banned apps that asked too often.
-      retries: 1,
+      // No retry: a failed series waits a day, and each retry would be a subrequest more of the
+      // second Cron Trigger (SAG-327).
+      retries: 0,
       stopOnStatus: [429],
       stopMs: 5 * 60_000,
       ...overrides,

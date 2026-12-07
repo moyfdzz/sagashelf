@@ -47,6 +47,16 @@ describe("the volumes in the status of a series (SAG-327)", () => {
     ).toEqual({ volumeCount: 15, final: false });
   });
 
+  it("reads all out only from the first parenthesis of the line (SAG-327's review)", () => {
+    expect(
+      volumesOfStatus("12 Volumes (Ongoing) + 1 Side Story (Complete)"),
+    ).toEqual({ volumeCount: 12, final: false });
+    expect(volumesOfStatus("4 Volumes | 29 Chapters (Complete)")).toEqual({
+      volumeCount: 4,
+      final: true,
+    });
+  });
+
   it("never reads a count from a part, a sentence or a number out of range", () => {
     for (const status of [
       "Ongoing\n\nPart 1: 11 Volumes (Complete)",

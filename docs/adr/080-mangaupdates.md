@@ -24,11 +24,11 @@ MangaUpdates (Baka-Updates Manga) had the right number on the three series check
 
 **The number is read from the text of `status`.** `GET /v1/series/<id>` has no field for it. Editors write it in `status`, for example `116 Volumes (Ongoing)`, or `24 Volumes (Complete)` followed by a blank line and one line per part, or `200 Chapters + Prologue (Complete)` with `15 Volumes (Complete)` on the next line. The rule: in the first block of the text (before its first blank line), the first line that starts with a number and "Volume" or "Volumes". The number must be a whole number from 1 to 1,000, or it is not kept. A webtoon counts chapters only and gets no number. On the 40 manga MangaDex follows most (2026-12-07) the rule read a number for all 40, among them lines such as `4 Volumes // 124 Chapters (Ongoing)` and `17 Volumes | 94b Chapters (Ongoing)`, and 10 were complete. The field `completed` is about the scanlation, not the volumes (a series of two volumes that are out said `false`), so "all out" is `(Complete)` on that same line.
 
-**A job of the second Cron Trigger asks 8 series a run** (`refreshVolumeCounts`): the list, one call per series and one save are 10 subrequests, so that invocation goes from 30 to 40 of its 50. That is 32 series a day; those in somebody's library go first. A series is asked again in 30 days while it is coming out, never once its volumes are all out, and at once when MangaDex gives another id. A failure keeps what we knew and waits a day. A 429 stops the run, since the staff banned an app that asked the same series every few seconds.
+**A job of the second Cron Trigger asks 8 series a run** (`refreshVolumeCounts`): the list, one call per series and one save are 10 subrequests, so that invocation goes from 30 to 40 of its 50. The client does not retry, and the job takes only the series that fit in what the jobs before it spent (`seriesWithinBudget`): on a bad day TVmaze's retries can take 43, and then no series is asked (`volumes.budget_spent`). That is 32 series a day; those in somebody's library go first. A series is asked again in 30 days while it is coming out, never once its volumes are all out, and at once when MangaDex gives another id. A failure keeps what we knew and waits a day. A 429 stops the run, since the staff banned an app that asked the same series every few seconds.
 
 **The manga saved before** get the id from the refresh job, which asks MangaDex once more for a manga fetched before `mangaupdatesIdsSince` (2027-01-01) that has none. A manga saved after the change without a link is asked once a day until that day; none is left out if the change is deployed before it.
 
-**Wikidata's number comes with the lookup** that already runs (`P2635`, in the same query, so no new subrequest) and is kept in `media_wikidata.volume_count` for a manga only. A manga found before is looked up once more (`volumes_checked_at`), like the TVmaze id of SAG-90.
+**Wikidata's number comes with the lookup** that already runs (`P2635`, in the same query, so no new subrequest; `wdt:` gives only the statements of the best rank, and of several the largest is kept) and is kept in `media_wikidata.volume_count` for a manga only. A manga found before is looked up once more (`volumes_checked_at`), like the TVmaze id of SAG-90; a lookup that misses keeps the item we held, and the sagas built on it.
 
 **Switched on by `MANGAUPDATES_ENABLED=true`**, a plain Workers variable like the other providers, unset in CI and in previews. No new origin in the CSP: only the server calls it.
 
@@ -59,6 +59,9 @@ Its terms of use (version 1.0 of 2016-12-01, at <https://kitsu.app/terms>, paste
 
 - MangaUpdates is a new dependency that can change its policy at any time. If it says 429, the job stops for the run; if it changed its terms, setting the variable to `false` stops every call and the numbers already kept stay.
 - The number is what editors type in a free text. A new way of writing it gives no number, never a wrong one, as long as it does not start a line with a number and "Volumes".
+- A row of `media_mangaupdates` stays when MangaDex drops the `mu` link of a manga. The page of SAG-68 shows its count only while `series_id` is the id that `cross_ids` holds.
+- A finished webtoon (no number of volumes) is asked again every month, like a series coming out: the status gives nothing to tell it apart. Watch `noCount` in `volumes.batch`.
+- A manga MangaDex gives without a `mu` link is asked of MangaDex once a day until `mangaupdatesIdsSince`, a few weeks; the titles past their time go first, so it delays no refresh.
 - The number of MangaUpdates is the one of the original edition (Japanese for a manga). A Spanish or English edition can have fewer volumes out.
 
 ## Open questions

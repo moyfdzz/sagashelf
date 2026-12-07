@@ -4,6 +4,7 @@ import { mswServer } from "../../testing/msw";
 import {
   berserkSeriesId,
   brokenSeriesId,
+  failingSeriesId,
   chainsawManSeriesId,
   limitedSeriesId,
   mangaupdatesHandlers,
@@ -50,6 +51,15 @@ describe("the MangaUpdates client (SAG-327)", () => {
     await expect(setup().getSeries(brokenSeriesId)).rejects.toMatchObject({
       kind: "invalid",
     });
+  });
+
+  it("never tries a failed series again in the same run (SAG-327: each try is a subrequest)", async () => {
+    const seen: SeenSeries[] = [];
+    await expect(setup(seen).getSeries(failingSeriesId)).rejects.toMatchObject({
+      provider: "mangaupdates",
+      status: 503,
+    });
+    expect(seen).toHaveLength(1);
   });
 
   it("never asks about an id that is not a plain number", async () => {

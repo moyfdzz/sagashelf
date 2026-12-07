@@ -9,10 +9,31 @@ import type { MangaupdatesClient } from "../providers/mangaupdates";
 
 /**
  * Series asked about in one run (SAG-327, ADR-080). The job runs in the second Cron Trigger, which
- * used 30 of its 50 subrequests: the list, one call per series and one save come to 10 more, 40.
+ * used 30 of its 50 subrequests: the list, one call per series and one save come to 10 more, 40
+ * (fewer when the jobs before it spent more: `seriesWithinBudget`).
  * Every six hours that is 32 series a day, and a series still coming out is asked once a month.
  */
 export const seriesPerRun = 8;
+
+/**
+ * The subrequests of the second Cron Trigger (ADR-001), less the count of the provider calls it
+ * writes at its end (ADR-052).
+ */
+const secondTriggerBudget = 49;
+
+/** The list and the save of this job. */
+const jobStatements = 2;
+
+/**
+ * How many series fit in what the jobs before this one spent (`spent`, statements and calls). A
+ * series costs one call, since the client does not retry. On a bad day TVmaze's retries can take
+ * 43 of the 50 (SAG-327's review), and then no series is asked.
+ */
+export const seriesWithinBudget = (spent: number): number =>
+  Math.max(
+    0,
+    Math.min(seriesPerRun, secondTriggerBudget - spent - jobStatements),
+  );
 
 const dayMs = 24 * 60 * 60 * 1000;
 

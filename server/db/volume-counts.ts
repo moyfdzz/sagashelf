@@ -22,7 +22,10 @@ export async function findSeriesToCheck(
     WHERE ${sharedTitleSql("m")} AND m.type = 'manga'
       AND coalesce(m.cross_ids->>'mangaupdates', '') ~ '^[1-9][0-9]{0,14}$'
       AND (mu.media_id IS NULL
-           OR mu.series_id <> (m.cross_ids->>'mangaupdates')::bigint
+           -- A CASE, so the cast runs only on a text the pattern above accepted: Postgres does
+           -- not promise the order of the conditions of a WHERE (SAG-327's review).
+           OR mu.series_id <> CASE WHEN m.cross_ids->>'mangaupdates' ~ '^[1-9][0-9]{0,14}$'
+                                   THEN (m.cross_ids->>'mangaupdates')::bigint END
            OR (NOT mu.final AND mu.next_check_at <= now()))
     ORDER BY EXISTS (SELECT 1 FROM library_entries le WHERE le.media_id = m.id) DESC,
              mu.next_check_at NULLS FIRST, m.id

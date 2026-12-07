@@ -174,7 +174,9 @@ export async function saveWikidata(
     FROM jsonb_to_recordset(${titles}::jsonb)
       AS x(media_id uuid, qid text, tvmaze_id int, volume_count int)
     ON CONFLICT (media_id) DO UPDATE SET
-      qid = EXCLUDED.qid, checked_at = now(),
+      -- A title with an item is looked up again only to read something new of it (the TVmaze id,
+      -- the volumes); a miss then keeps the item and the sagas built on it (SAG-327's review).
+      qid = coalesce(EXCLUDED.qid, media_wikidata.qid), checked_at = now(),
       -- An answer that carries no id (Wikidata does not have it) never erases one we hold.
       tvmaze_id = coalesce(EXCLUDED.tvmaze_id, media_wikidata.tvmaze_id),
       tvmaze_checked_at = now(),

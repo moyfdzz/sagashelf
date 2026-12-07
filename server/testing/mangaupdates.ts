@@ -15,6 +15,7 @@ const levelingUpAloneSeriesId = 2031887203;
 export const missingSeriesId = 1;
 export const limitedSeriesId = 429429;
 export const brokenSeriesId = 500500;
+export const failingSeriesId = 503503;
 
 export const berserkSeries = {
   series_id: berserkSeriesId,
@@ -74,6 +75,9 @@ export function mangaupdatesHandlers(seen: SeenSeries[] = []) {
       if (series) return HttpResponse.json(series);
       if (id === String(limitedSeriesId)) {
         return new HttpResponse(null, { status: 429 });
+      }
+      if (id === String(failingSeriesId)) {
+        return new HttpResponse(null, { status: 503 });
       }
       if (id === String(brokenSeriesId)) {
         return HttpResponse.json({ reason: "not a series" });

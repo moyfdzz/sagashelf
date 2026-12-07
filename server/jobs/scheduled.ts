@@ -5,6 +5,7 @@ import { announceNewEpisodes } from "../db/episode-alerts";
 import { pruneImportJobs } from "../db/import-queue";
 import { prunePictureUploads } from "../db/picture-uploads";
 import { proposeSagaDrafts } from "../db/saga-drafts";
+import { countOutgoingCalls } from "../providers/http";
 import {
   getDb,
   getMangaupdates,
@@ -15,7 +16,10 @@ import {
 } from "../runtime-env";
 import { deliverDueEvents } from "./deliver-outbox";
 import { refreshNextEpisodes } from "./refresh-next-episodes";
-import { refreshVolumeCounts } from "./refresh-volume-counts";
+import {
+  refreshVolumeCounts,
+  seriesWithinBudget,
+} from "./refresh-volume-counts";
 import { enrichWithWikidata } from "./enrich-wikidata";
 import { processImportBatch } from "./process-imports";
 import { refreshStaleMedia } from "./refresh-stale-media";
@@ -123,6 +127,9 @@ export async function runScheduledJobs(): Promise<void> {
  * with the count of the provider calls.
  */
 export async function runTvmazeJobs(): Promise<void> {
+  const callsAtStart = countOutgoingCalls();
+  // The six statements of the clean-ups, which always run.
+  let statements = 6;
   try {
     const deleted = await prunePictureUploads(await getDb());
     if (deleted > 0) {
@@ -182,6 +189,8 @@ export async function runTvmazeJobs(): Promise<void> {
   try {
     const tvmaze = getTvmaze();
     if (tvmaze) {
+      // The list and at most two saves (`showsPerRun`).
+      statements += 3;
       const summary = await refreshNextEpisodes({ db: await getDb(), tvmaze });
       console.log(JSON.stringify({ event: "tvmaze.batch", ...summary }));
     }
@@ -190,11 +199,16 @@ export async function runTvmazeJobs(): Promise<void> {
   }
   try {
     const mangaupdates = getMangaupdates();
-    if (mangaupdates) {
-      const summary = await refreshVolumeCounts({
-        db: await getDb(),
-        mangaupdates,
-      });
+    const limit = seriesWithinBudget(
+      statements + countOutgoingCalls() - callsAtStart,
+    );
+    if (mangaupdates && limit === 0) {
+      console.log(JSON.stringify({ event: "volumes.budget_spent" }));
+    } else if (mangaupdates) {
+      const summary = await refreshVolumeCounts(
+        { db: await getDb(), mangaupdates },
+        limit,
+      );
       console.log(JSON.stringify({ event: "volumes.batch", ...summary }));
     }
   } catch (error) {
