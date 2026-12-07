@@ -8,6 +8,7 @@ import {
 import { parseEnv, type AppEnv } from "./env";
 import type { ModerationKeys } from "./moderation/sightengine";
 import { buildBookFallback, buildProviders } from "./providers/registry";
+import { getMangaupdatesClient } from "./providers/mangaupdates";
 import { getTvmazeClient } from "./providers/tvmaze";
 import { getWikidataClient } from "./providers/wikidata";
 import { createSearchCache } from "./search/cache";
@@ -147,6 +148,13 @@ export function getWikidata() {
 /** The TVmaze client, or null when this deployment has not switched it on (TVMAZE_ENABLED). */
 export function getTvmaze() {
   return getEnv().TVMAZE_ENABLED === "true" ? getTvmazeClient() : null;
+}
+
+/** The MangaUpdates client, or null when this deployment has not switched it on (MANGAUPDATES_ENABLED). */
+export function getMangaupdates() {
+  return getEnv().MANGAUPDATES_ENABLED === "true"
+    ? getMangaupdatesClient()
+    : null;
 }
 
 /** Whether this deployment lets people connect a Discord webhook and delivers their events (WEBHOOKS_ENABLED). */

@@ -5,6 +5,7 @@
 
 import { titleYear } from "../../db/storable-dates";
 import { firstCharacters, providerLineOrNull } from "../../http/form-text";
+import { volumeCountOrNull } from "../volume-count";
 
 /** The ids a title has in a source we use, as Wikidata names them. */
 export type WikidataScheme =
@@ -146,6 +147,16 @@ export type WikidataItem = {
   detailed?: boolean;
 };
 
+/**
+ * The item a source resolved to, and its number of parts (`P2635`), which for a manga is its
+ * number of volumes (SAG-327). Only the lookup of a title asks for it; null: Wikidata has none.
+ */
+export type LookupHit = {
+  source: WikidataSource;
+  item: WikidataItem;
+  volumeCount: number | null;
+};
+
 /** A SPARQL answer, reduced to what is read. */
 export type SparqlResult = {
   results?: {
@@ -205,12 +216,13 @@ SELECT ?scheme ?value ?item
   (SAMPLE(?es) AS ?labelEs) (SAMPLE(?en) AS ?labelEn)
   (GROUP_CONCAT(DISTINCT STRAFTER(STR(?fr), "entity/"); separator=" ") AS ?franchises)
   (GROUP_CONCAT(DISTINCT STRAFTER(STR(?base), "entity/"); separator=" ") AS ?basedOn)
-  (SAMPLE(?tvmaze) AS ?idTvmaze)
+  (SAMPLE(?tvmaze) AS ?idTvmaze) (MAX(?parts) AS ?volumeCount)
 WHERE {
   ${blocks.join("\n  UNION\n  ")}
   OPTIONAL { ?item wdt:P8345 ?fr }
   OPTIONAL { ?item wdt:P144 ?base }
   OPTIONAL { ?item wdt:P8600 ?tvmaze }
+  OPTIONAL { ?item wdt:P2635 ?parts }
   OPTIONAL { ?item rdfs:label ?es . FILTER(LANG(?es) = "es") }
   OPTIONAL { ?item rdfs:label ?en . FILTER(LANG(?en) = "en") }
 }
@@ -219,8 +231,6 @@ LIMIT 200`;
 }
 
 /** The item each source resolved to. A source Wikidata does not know has no entry. */
-export type LookupHit = { source: WikidataSource; item: WikidataItem };
-
 export function parseLookup(answer: SparqlResult): LookupHit[] {
   const hits: LookupHit[] = [];
   for (const row of answer.results?.bindings ?? []) {
@@ -244,6 +254,7 @@ export function parseLookup(answer: SparqlResult): LookupHit[] {
         franchises: qidsOf(bindingText(row, "franchises")),
         basedOn: qidsOf(bindingText(row, "basedOn")),
       },
+      volumeCount: volumeCountOrNull(bindingText(row, "volumeCount")),
     });
   }
   return hits;

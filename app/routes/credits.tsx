@@ -91,6 +91,16 @@ export default function Credits() {
           />
         </p>
       </LegalSection>
+      <LegalSection title={t("credits.mangaupdates.title")}>
+        <p>
+          <Trans
+            i18nKey="credits.mangaupdates.body"
+            components={{
+              site: <SourceLink href="https://www.mangaupdates.com/" />,
+            }}
+          />
+        </p>
+      </LegalSection>
       <LegalSection title={t("credits.wikidata.title")}>
         <p>
           <Trans

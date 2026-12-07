@@ -59,7 +59,7 @@ The three sources do not agree:
 ## Open questions
 
 - **Not verified:** the numbers of the TMDB genres. They are TMDB's published list for movies and series, written from it, and were not read from a live answer because that needs the TMDB token. If a number is wrong, its genre is dropped or wrong; after the first runs of the job, look at the genres of a few well-known titles.
-- **Not built:** the niche genres of anime and series. TMDB has keywords (for example the ones that say a series is an isekai) that could feed them. It is a ticket of its own (SAG-88): it asks one more call per title and its terms and numbers must be read first.
+- **Decided against:** the niche genres of anime and series from TMDB's keywords (for example the ones that say a series is an isekai). It was SAG-88, which the owner closed as not planned on 2026-12-07; only manga get them, from MangaDex's tags.
 - **Not built:** recommendations by similar genres (SAG-87). The statistics by genre and the filter `genre=X` of the library are done (SAG-86).
 - Whether to show the genres in the search results; today only the title page does.
 

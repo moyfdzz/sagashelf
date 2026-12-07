@@ -15,6 +15,14 @@ const providerDataMaxAgeDays = 180;
 export const refreshAfterDays = providerDataMaxAgeDays - 30;
 
 /**
+ * A manga MangaDex gave us before this day was saved before the id of its series in MangaUpdates
+ * was kept (SAG-327), so the refresh asks MangaDex once more for one that has none. It is a few
+ * weeks after that change reached production: a manga saved since then without the id is asked
+ * once a day until this day, and none is left out.
+ */
+export const mangaupdatesIdsSince = "2027-01-01T00:00:00Z";
+
+/**
  * Writes a title the first time we see its external id and refreshes it afterwards, and returns
  * its id. One statement: the external id is claimed first, so two requests that bring the same
  * new title together end up with one row (the second waits on the unique index and then
@@ -266,8 +274,11 @@ export async function findMediaToRefresh(
         OR (e.provider = 'tmdb' AND m.runtime_minutes IS NULL)
         -- Saved before the genres were kept (SAG-71): asked once, and then it is a list.
         OR m.genres IS NULL
-        -- A manga saved before its ids in other catalogs were kept (SAG-16).
+        -- A manga saved before its ids in other catalogs were kept (SAG-16), or before the one
+        -- of MangaUpdates was (SAG-327).
         OR (e.provider = 'mangadex' AND m.cross_ids IS NULL)
+        OR (e.provider = 'mangadex' AND m.fetched_at < ${mangaupdatesIdsSince}::timestamptz
+            AND NOT jsonb_exists(m.cross_ids, 'mangaupdates'))
       )
     ORDER BY (m.fetched_at < now() - make_interval(days => ${refreshAfterDays})) DESC,
              EXISTS (SELECT 1 FROM library_entries le WHERE le.media_id = m.id) DESC,

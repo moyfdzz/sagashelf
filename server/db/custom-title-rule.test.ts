@@ -217,6 +217,8 @@ const showsEveryTitle = [
   // A review is read through `reviewShown` (in `reviews.ts`, which uses the rule); the reporter's
   // own report and the moderation actions are the administration.
   "db/review-reports.ts",
+  // The job that asks MangaUpdates for the volumes of a manga by its id (SAG-327); it shows nothing.
+  "db/volume-counts.ts",
 ];
 
 // Reads of `media_items` that do not call the rule themselves, per file, as they were checked when

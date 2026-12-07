@@ -174,7 +174,23 @@ describe("the ids in other catalogs (SAG-16)", () => {
     expect(mapManga(berserk, "en")?.crossIds).toEqual({
       mal: "2",
       anilist: "30002",
+      mangaupdates: "51239621230",
     });
+  });
+
+  it("reads the MangaUpdates id from base 36 (SAG-327)", () => {
+    expect(crossIdsOfLinks({ mu: "ylx5wzn" })).toEqual({
+      mangaupdates: "75336092483",
+    });
+    expect(crossIdsOfLinks({ mu: " PB8UWDS " })).toEqual({
+      mangaupdates: "55099564912",
+    });
+  });
+
+  it("leaves out an old MangaUpdates id and anything that is not one", () => {
+    for (const mu of ["153285", "abc", "ylx5wzn1", "ylx-5wz", "../../x", ""]) {
+      expect(crossIdsOfLinks({ mu }), mu).toEqual({});
+    }
   });
 
   it("says 'asked, none given' for a manga with no links", () => {
@@ -275,7 +291,7 @@ describe("mapManga", () => {
         en: "Guts, a former mercenary, hunts demons.",
       },
       creators: ["Miura Kentarou"],
-      crossIds: { mal: "2", anilist: "30002" },
+      crossIds: { mal: "2", anilist: "30002", mangaupdates: "51239621230" },
       genres: [
         "action",
         "adventure",

@@ -64,6 +64,7 @@ export const externalProvider = pgEnum("external_provider", [
   "google_books",
   "mangadex",
   "isbn",
+  "mangaupdates",
 ]);
 
 export const partKind = pgEnum("part_kind", [

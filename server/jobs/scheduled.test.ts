@@ -23,6 +23,9 @@ const mocks = vi.hoisted(() => ({
   proposeSagaDrafts: vi.fn(),
   getTvmaze: vi.fn(),
   refreshNextEpisodes: vi.fn(),
+  getMangaupdates: vi.fn(),
+  refreshVolumeCounts: vi.fn(),
+  countOutgoingCalls: vi.fn(() => 0),
   getWebhooksEnabled: vi.fn(),
   deliverDueEvents: vi.fn(),
   announceNewEpisodes: vi.fn(),
@@ -40,6 +43,7 @@ vi.mock("../runtime-env", () => ({
   getMediaProviders: mocks.getMediaProviders,
   getWikidata: mocks.getWikidata,
   getTvmaze: mocks.getTvmaze,
+  getMangaupdates: mocks.getMangaupdates,
   getWebhooksEnabled: mocks.getWebhooksEnabled,
 }));
 vi.mock("../db/picture-uploads", () => ({
@@ -69,6 +73,14 @@ vi.mock("./deliver-outbox", () => ({
 }));
 vi.mock("./refresh-next-episodes", () => ({
   refreshNextEpisodes: mocks.refreshNextEpisodes,
+}));
+vi.mock("./refresh-volume-counts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./refresh-volume-counts")>()),
+  refreshVolumeCounts: mocks.refreshVolumeCounts,
+}));
+vi.mock("../providers/http", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../providers/http")>()),
+  countOutgoingCalls: mocks.countOutgoingCalls,
 }));
 vi.mock("./sync-sagas", () => ({ syncSagas: mocks.syncSagas }));
 vi.mock("../db/saga-drafts", () => ({
@@ -544,6 +556,100 @@ describe("the second Cron Trigger (SAG-90)", () => {
       JSON.stringify({
         event: "job.failed",
         job: "refresh-next-episodes",
+        error: "TypeError",
+      }),
+    );
+  });
+
+  it("asks MangaUpdates for the volumes after the episodes, with TVmaze off too (SAG-327)", async () => {
+    const db = { execute: vi.fn() };
+    const mangaupdates = { getSeries: vi.fn() };
+    const order: string[] = [];
+    mocks.getTvmaze.mockReturnValue({});
+    mocks.getMangaupdates.mockReturnValue(mangaupdates);
+    mocks.getDb.mockResolvedValue(db);
+    mocks.refreshNextEpisodes.mockImplementation(async () => {
+      order.push("episodes");
+      return {};
+    });
+    const summary = {
+      found: 3,
+      counted: 2,
+      noCount: 1,
+      failed: 0,
+      stopped: false,
+    };
+    mocks.refreshVolumeCounts.mockImplementation(async () => {
+      order.push("volumes");
+      return summary;
+    });
+
+    await runTvmazeJobs();
+
+    expect(order).toEqual(["episodes", "volumes"]);
+    expect(mocks.refreshVolumeCounts).toHaveBeenCalledWith(
+      { db, mangaupdates },
+      8,
+    );
+    expect(console.log).toHaveBeenCalledWith(
+      JSON.stringify({ event: "volumes.batch", ...summary }),
+    );
+
+    mocks.getTvmaze.mockReturnValue(null);
+    mocks.refreshVolumeCounts.mockClear();
+    await runTvmazeJobs();
+    expect(mocks.refreshVolumeCounts).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks MangaUpdates only for the series that fit in what TVmaze left (SAG-327)", async () => {
+    const db = { execute: vi.fn() };
+    mocks.getDb.mockResolvedValue(db);
+    mocks.getTvmaze.mockReturnValue({});
+    mocks.getMangaupdates.mockReturnValue({});
+    mocks.refreshVolumeCounts.mockResolvedValue({});
+    // TVmaze's calls, retries included: 6 clean-ups, its 3 statements and these.
+    let calls = 100;
+    mocks.countOutgoingCalls.mockImplementation(() => calls);
+    mocks.refreshNextEpisodes.mockImplementation(async () => {
+      calls += 35;
+      return {};
+    });
+
+    await runTvmazeJobs();
+    // 49 - (6 + 3 + 35) - 2 = 3.
+    expect(mocks.refreshVolumeCounts).toHaveBeenCalledWith(
+      expect.anything(),
+      3,
+    );
+
+    mocks.refreshVolumeCounts.mockClear();
+    mocks.refreshNextEpisodes.mockImplementation(async () => {
+      calls += 40;
+      return {};
+    });
+    await runTvmazeJobs();
+    expect(mocks.refreshVolumeCounts).not.toHaveBeenCalled();
+    expect(console.log).toHaveBeenCalledWith(
+      JSON.stringify({ event: "volumes.budget_spent" }),
+    );
+    mocks.countOutgoingCalls.mockImplementation(() => 0);
+  });
+
+  it("asks MangaUpdates nothing when it is off, and survives its failure", async () => {
+    mocks.getTvmaze.mockReturnValue(null);
+    mocks.getMangaupdates.mockReturnValue(null);
+    mocks.getDb.mockResolvedValue({ execute: vi.fn() });
+
+    await runTvmazeJobs();
+    expect(mocks.refreshVolumeCounts).not.toHaveBeenCalled();
+
+    mocks.getMangaupdates.mockReturnValue({});
+    mocks.refreshVolumeCounts.mockRejectedValue(new TypeError("no table"));
+    await expect(runTvmazeJobs()).resolves.toBeUndefined();
+    expect(console.log).toHaveBeenCalledWith(
+      JSON.stringify({
+        event: "job.failed",
+        job: "refresh-volume-counts",
         error: "TypeError",
       }),
     );

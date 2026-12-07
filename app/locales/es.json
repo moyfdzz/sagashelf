@@ -723,6 +723,10 @@
       "title": "MangaDex",
       "body": "Los datos de manga (títulos, autores, estado y sinopsis) y sus portadas vienen de <site>MangaDex</site>. Solo se usan metadatos: SagaShelf no muestra capítulos, ni tiene anuncios ni funciones de pago. Las portadas se muestran a través de SagaShelf y no se guardan."
     },
+    "mangaupdates": {
+      "title": "MangaUpdates",
+      "body": "El número de tomos de cada manga viene de <site>MangaUpdates</site>. SagaShelf lo guarda y vuelve a preguntar cada mes mientras la serie sigue publicándose."
+    },
     "nonCommercial": {
       "title": "Proyecto sin fines de lucro",
       "body": "SagaShelf es un proyecto personal sin fines de lucro: no muestra anuncios ni cobra por nada. TMDB y MangaDex no permiten el uso comercial sin licencia, por lo que antes de añadir cualquier función de pago se revisarán los términos de cada fuente."
@@ -733,7 +737,7 @@
     },
     "wikidata": {
       "title": "Wikidata",
-      "body": "Las relaciones entre títulos (de qué historia forma parte cada uno y en qué otros formatos existe) vienen de <site>Wikidata</site>, de dominio público (CC0). Powered by Wikidata."
+      "body": "Las relaciones entre títulos (de qué historia forma parte cada uno y en qué otros formatos existe) y el número de tomos de algunos manga vienen de <site>Wikidata</site>, de dominio público (CC0). Powered by Wikidata."
     },
     "tvmaze": {
       "title": "TVmaze",
