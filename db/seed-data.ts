@@ -28,6 +28,9 @@ const {
 /** The id of the book Dune of the seed (a UUID v7 of 2024-06-10), which Lighthouse opens. */
 export const seedDuneBookId = "01900000-0000-7000-8000-000000000001";
 
+/** The id of the movie Dune of the seed, which has no synopsis: Lighthouse opens it too (SAG-328). */
+export const seedDuneMovieId = "01900000-0000-7000-8000-000000000002";
+
 /** Inserts the synthetic world into an empty database and returns a one-line summary. */
 export async function insertSyntheticData(
   db: NodePgDatabase<typeof schema>,
@@ -79,11 +82,17 @@ export async function insertSyntheticData(
         },
       },
       {
+        // Asked in both languages and given no synopsis by the provider, so its page describes
+        // it by its type, year and creator (SAG-328).
+        id: seedDuneMovieId,
         type: "movie",
         title: "Dune",
+        titles: { en: "Dune", es: "Dune" },
         year: 2021,
+        creators: ["Denis Villeneuve"],
         status: "finished",
         popularity: 85,
+        synopsis: { en: "", es: "" },
       },
       {
         type: "movie",

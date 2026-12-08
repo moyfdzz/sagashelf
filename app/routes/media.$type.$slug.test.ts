@@ -898,6 +898,44 @@ describe("the detail page meta", () => {
       ]),
     );
   });
+  it("says what the title is when it has no synopsis in any language (SAG-328)", async () => {
+    mocks.getMediaDetail.mockResolvedValue(detail({ synopsis: {} }));
+    const loaderData = (await load(
+      "movie",
+      `matrix-${id}`,
+    )) as Route.MetaArgs["loaderData"];
+
+    const tags = meta({ loaderData } as unknown as Route.MetaArgs);
+
+    // The test's `t` gives the key: a movie with a year and no creator.
+    expect(tags).toContainEqual({
+      name: "description",
+      content: "media.about.year",
+    });
+    expect(tags).toContainEqual({
+      property: "og:description",
+      content: "media.about.year",
+    });
+    // The data block has the type and the year already: it keeps only a real synopsis.
+    expect(loaderData?.jsonLd).not.toHaveProperty("description");
+  });
+
+  it("describes the title by its synopsis when it has one", async () => {
+    const loaderData = (await load(
+      "movie",
+      `matrix-${id}`,
+    )) as Route.MetaArgs["loaderData"];
+
+    const tags = meta({ loaderData } as unknown as Route.MetaArgs);
+
+    expect(tags).toContainEqual({
+      name: "description",
+      content: "Un programador descubre la verdad.",
+    });
+    expect(loaderData?.jsonLd).toMatchObject({
+      description: "Un programador descubre la verdad.",
+    });
+  });
 });
 
 describe("the meta of an adult title (SAG-70)", () => {

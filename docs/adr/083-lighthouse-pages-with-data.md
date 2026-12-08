@@ -46,6 +46,6 @@ The numbers of CI are on its runner, not these; the budgets have room. The data 
 ## Consequences
 
 - The job takes about a minute more (the service, the migrations, the seed and four pages).
-- A title with no synopsis has no meta description, so its page scores 0.92 in SEO (the movie Dune of the seed did). Production titles nearly always have one; not changed here.
+- A title with no synopsis has no meta description, so its page scores 0.92 in SEO (the movie Dune of the seed did). Production titles nearly always have one; not changed here. **Update (SAG-328, 2026-12-07):** such a page is now described by its type, year and creators (5 production titles had no synopsis in any language), and the movie Dune of the seed is measured too, with the full SEO assertion.
 - The proxy serves the one database it was started with, whatever the port in `DATABASE_URL`: two local databases cannot be told apart through it. Only the Lighthouse job uses it.
 - `lighthouserc.json` now needs the database: `npx lhci autorun` on a computer without it measures four 500s.
