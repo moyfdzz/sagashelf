@@ -101,8 +101,28 @@ jobs:
     name: Lighthouse
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    # The pages that need no database (SAG-250). A page over its budget fails the job; to make it block
-    # the merge, add the check to the ruleset of main.
+    # The pages that need no database (SAG-250), and a search, a title, a saga and a profile read from
+    # a throwaway Postgres with the synthetic data of the seed (SAG-255, ADR-083). A page over its
+    # budget fails the job; to make it block the merge, add the check to the ruleset of main.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: sagashelf
+          POSTGRES_DB: sagashelf_lighthouse
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sagashelf -d sagashelf_lighthouse"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # The Worker talks to Postgres over HTTP, like to Neon; for a local host the driver goes
+      # through the proxy started below (`sqlEndpoint` of server/db/client.ts). The password is
+      # only there because the proxy asks for one: the database trusts every local connection.
+      LIGHTHOUSE_DATABASE_URL: postgres://sagashelf:lighthouse@localhost:5432/sagashelf_lighthouse
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -112,6 +132,27 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: Migrate and seed the throwaway database
+        run: |
+          npm run db:migrate
+          npm run db:seed
+        env:
+          DATABASE_URL: ${{ env.LIGHTHOUSE_DATABASE_URL }}
+      # Neon's HTTP protocol in front of the local Postgres (community image, pinned to its digest,
+      # read 2026-12-07). Started after the migrations, because it writes its own schema at start.
+      - name: Start the HTTP proxy for Postgres
+        run: |
+          docker run -d --name neon-proxy --network host \
+            -e PG_CONNECTION_STRING="$LIGHTHOUSE_DATABASE_URL" \
+            ghcr.io/timowilhelm/local-neon-http-proxy@sha256:cd2ae14edf2feafbc3330492de5c80506f77274c3bd013154cdef697bdeb768a
+          for i in $(seq 1 30); do
+            curl -s -o /dev/null http://localhost:4444/ && exit 0
+            sleep 1
+          done
+          docker logs neon-proxy
+          exit 1
+      # The build copies `.dev.vars` next to the Worker; this one holds only the local address.
+      - run: printf 'DATABASE_URL=%s\n' "$LIGHTHOUSE_DATABASE_URL" > .dev.vars
       - run: npx lhci autorun
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

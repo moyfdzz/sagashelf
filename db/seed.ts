@@ -24,7 +24,7 @@ const db = drizzle(pool, { schema });
 
 async function main() {
   await db.execute(
-    sql`TRUNCATE users, media_items, sagas, outbox, processed_webhooks RESTART IDENTITY CASCADE`,
+    sql`TRUNCATE users, media_items, sagas, wikidata_items, outbox, processed_webhooks RESTART IDENTITY CASCADE`,
   );
 
   console.log(await insertSyntheticData(db));
