@@ -117,6 +117,7 @@
     "server/db/titles.ts",
     "server/db/username.ts",
     "server/db/viewings.ts",
+    "server/db/volume-alerts.ts",
     "server/db/volume-counts.ts",
     "server/db/webhooks.ts",
     "server/db/wikidata-store.ts",

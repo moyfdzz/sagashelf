@@ -6,6 +6,8 @@ import {
   episodeNotice,
   maxContentLength,
   plain,
+  volumeLabel,
+  volumeNotice,
 } from "./message";
 
 describe("plain (SAG-27)", () => {
@@ -261,4 +263,80 @@ describe("episodeLabel and episodeNotice (SAG-102)", () => {
       expect(episodeNotice(payload, "es")).toBeNull();
     },
   );
+});
+
+describe("the new volumes of a manga (SAG-103)", () => {
+  it("names one volume, or a range when several came out", () => {
+    expect(volumeLabel("es", 24, 24)).toBe("tomo 24");
+    expect(volumeLabel("es", 14, 15)).toBe("tomos 14 a 15");
+    expect(volumeLabel("en", 14, 15)).toBe("volumes 14 to 15");
+    expect(volumeLabel("en", null, 3)).toBe("volume 3");
+  });
+
+  it("says nothing when the last volume is not a count", () => {
+    for (const last of [null, 0, -1, 1.5, "3"]) {
+      expect(volumeLabel("es", 1, last)).toBeNull();
+    }
+  });
+
+  it("writes one message with every series, the rest counted, and no mention", () => {
+    const message = discordMessage("volume.released", {
+      locale: "en",
+      total: 3,
+      volumes: [
+        { title: "@everyone Frieren", first: 14, last: 15 },
+        { title: "Chainsaw Man", first: 24, last: 24 },
+        { title: "", first: 1, last: 2 },
+      ],
+    });
+
+    expect(message?.content).toBe(
+      [
+        "SagaShelf: new volumes of 3 titles you are reading are out.",
+        "• @​everyone Frieren: volumes 14 to 15",
+        "• Chainsaw Man: volume 24",
+        "… and 1 more.",
+      ].join("\n"),
+    );
+    expect(message?.allowed_mentions).toEqual({ parse: [] });
+  });
+
+  it("says a volume or volumes came out by what the one line names", () => {
+    const first = (volumes: { first: number; last: number }) =>
+      discordMessage("volume.released", {
+        locale: "es",
+        total: 1,
+        volumes: [{ title: "Frieren", ...volumes }],
+      })?.content.split("\n")[0];
+
+    expect(first({ first: 14, last: 14 })).toBe(
+      "SagaShelf: ya salió un tomo nuevo de lo que estás leyendo.",
+    );
+    expect(first({ first: 14, last: 15 })).toBe(
+      "SagaShelf: ya salieron tomos nuevos de lo que estás leyendo.",
+    );
+  });
+
+  it("gives up on a payload with no volume it can name", () => {
+    expect(discordMessage("volume.released", { volumes: [] })).toBeNull();
+    expect(discordMessage("volume.released", { volumes: "x" })).toBeNull();
+  });
+
+  it("shows the notice in the language the person has now, with which volumes", () => {
+    const payload = {
+      title: "Ataque a los titanes",
+      titles: { es: "Ataque a los titanes", en: "Attack on Titan" },
+      first: 34,
+      last: 34,
+      mediaId: "m1",
+    };
+
+    expect(volumeNotice(payload, "en")).toEqual({
+      title: "Attack on Titan",
+      which: "volume 34",
+      mediaId: "m1",
+    });
+    expect(volumeNotice({ ...payload, last: null }, "en")).toBeNull();
+    expect(volumeNotice({ first: 1, last: 2 }, "en")).toBeNull();
+  });
 });

@@ -38,11 +38,18 @@ export const mediaMangaupdates = pgTable(
       .defaultNow(),
     // When the series is asked about again: in 30 days, or a day after a call that failed.
     nextCheckAt: timestamp("next_check_at", { withTimezone: true }).notNull(),
+    // The last volume people were told about (SAG-103, ADR-082). Null: not set yet for this series,
+    // so the hourly job takes the count as it is, with no alert, and only a later rise is news.
+    announcedCount: smallint("announced_count"),
   },
   (t) => [
     check(
       "media_mangaupdates_volume_count_check",
       sql`${t.volumeCount} is null or ${t.volumeCount} between 1 and ${mostVolumes}`,
+    ),
+    check(
+      "media_mangaupdates_announced_count_check",
+      sql`${t.announcedCount} is null or ${t.announcedCount} between 1 and ${mostVolumes}`,
     ),
     check("media_mangaupdates_series_id_check", sql`${t.seriesId} > 0`),
     index("media_mangaupdates_check_idx").on(t.nextCheckAt),

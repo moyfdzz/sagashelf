@@ -88,6 +88,8 @@ const ownRowsOnly = [
   "db/lists.ts",
   "db/next-episodes.ts",
   "db/stats.ts",
+  // The new volumes of the manga in a person's own library, like the episodes (SAG-103).
+  "db/volume-alerts.ts",
 ];
 
 describe("the rule for a custom title (SAG-196)", () => {
@@ -232,6 +234,8 @@ const readsWithoutTheAdultRule: Record<string, number> = {
   "db/site-favorites.ts": 1,
   // Every read of the statistics goes through `ofType`, which uses the rule.
   "db/stats.ts": 8,
+  // The manga whose count rose, kept by type and series id; who hears goes through the rule (SAG-103).
+  "db/volume-alerts.ts": 1,
   // The job that picks the titles to look up in Wikidata.
   "db/wikidata-store.ts": 1,
 };

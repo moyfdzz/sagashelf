@@ -507,10 +507,13 @@ export default function LibraryEntry({
           </p>
         )}
 
-        {/* Only a series or an anime of the catalog has new episodes to be told about (SAG-101). */}
+        {/* A series or an anime of the catalog has new episodes to be told about (SAG-101), a manga
+            new volumes (SAG-103); nothing else has news. */}
         {!media.custom &&
         (media.type === "series" || media.type === "anime") ? (
-          <AlertsSection entry={entry} saving={saving} />
+          <AlertsSection entry={entry} saving={saving} news="episodes" />
+        ) : !media.custom && media.type === "manga" ? (
+          <AlertsSection entry={entry} saving={saving} news="volumes" />
         ) : null}
 
         <RemoveEntry />

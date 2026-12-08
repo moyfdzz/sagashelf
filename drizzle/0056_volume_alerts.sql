@@ -1,0 +1,4 @@
+ALTER TABLE "notifications" DROP CONSTRAINT "notifications_type_check";--> statement-breakpoint
+ALTER TABLE "media_mangaupdates" ADD COLUMN "announced_count" smallint;--> statement-breakpoint
+ALTER TABLE "media_mangaupdates" ADD CONSTRAINT "media_mangaupdates_announced_count_check" CHECK ("media_mangaupdates"."announced_count" is null or "media_mangaupdates"."announced_count" between 1 and 1000);--> statement-breakpoint
+ALTER TABLE "notifications" ADD CONSTRAINT "notifications_type_check" CHECK ("notifications"."type" in ('episode.aired', 'volume.released', 'report.created', 'moderation.warning', 'moderation.review_removed', 'moderation.review_spoiler', 'contact.created', 'import.finished', 'follow.created', 'follow.accepted', 'like.received'));

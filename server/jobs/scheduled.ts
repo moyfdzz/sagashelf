@@ -2,6 +2,7 @@ import { pruneAnalyticsEvents, rollUpAnalytics } from "../db/analytics-rollup";
 import { pruneProcessedWebhooks } from "../db/clerk-sync";
 import { pruneContactMessages } from "../db/contact-messages";
 import { announceNewEpisodes } from "../db/episode-alerts";
+import { announceNewVolumes } from "../db/volume-alerts";
 import { pruneImportJobs } from "../db/import-queue";
 import { prunePictureUploads } from "../db/picture-uploads";
 import { proposeSagaDrafts } from "../db/saga-drafts";
@@ -217,13 +218,14 @@ export async function runTvmazeJobs(): Promise<void> {
 }
 
 /**
- * What the third Cron Trigger runs: the episodes that came out are announced, and then the webhook
- * events that are due are delivered, the new ones included (ADR-029, ADR-030). With the webhooks
- * switched off it does not even open the database, so a deployment without them costs nothing.
+ * What the third Cron Trigger runs: the episodes that came out and the new volumes of manga are
+ * announced, and then the webhook events that are due are delivered, the new ones included (ADR-029,
+ * ADR-030, ADR-082). With the webhooks switched off it does not even open the database, so a
+ * deployment without them costs nothing.
  *
- * The announcement is one statement, so it adds 1 subrequest to the 42 of a full delivery: 43 of the
- * 50. It runs first so an episode that came out is delivered in this same run, and a failure of it
- * is logged and never stops the delivery of what was already waiting.
+ * Each announcement is one statement, so they add 2 subrequests to the 42 of a full delivery: 44 of
+ * the 50. They run first so what came out is delivered in this same run, and a failure of one is
+ * logged and never stops the other or the delivery of what was already waiting.
  */
 export async function runOutboxJobs(): Promise<void> {
   try {
@@ -238,6 +240,16 @@ export async function runOutboxJobs(): Promise<void> {
       }
     } catch (error) {
       logJobFailed("announce-episodes", error);
+    }
+    try {
+      const announced = await announceNewVolumes(db);
+      if (announced.series > 0) {
+        console.log(
+          JSON.stringify({ event: "volumes.announced", ...announced }),
+        );
+      }
+    } catch (error) {
+      logJobFailed("announce-volumes", error);
     }
     const summary = await deliverDueEvents({ db });
     console.log(JSON.stringify({ event: "webhooks.batch", ...summary }));

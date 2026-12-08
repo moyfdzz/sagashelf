@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-03
-- **Implementation:** Done (SAG-28) for the episodes of series and anime, delivered to Discord. New volumes of manga and books are left out (see "What is not here"). "Do not tell me about this series" was added by SAG-101, and the inbox inside the app by SAG-102.
+- **Implementation:** Done (SAG-28) for the episodes of series and anime, delivered to Discord. New volumes of manga and books are left out (see "What is not here"); those of manga came with SAG-103 ([ADR-082](082-volume-alerts.md)). "Do not tell me about this series" was added by SAG-101, and the inbox inside the app by SAG-102.
 - **Tickets:** SAG-28, SAG-27, SAG-90
 - **Amended by:** [ADR-040](040-warn-suspend-ban.md) (SAG-168: no alert for a suspended or banned account)
 - **Related:** [ADR-007](007-background-work-cron-and-outbox.md), [ADR-018](018-personal-library.md), [ADR-027](027-tvmaze-next-episode.md), [ADR-029](029-discord-webhooks.md), [ADR-012](012-neon-over-supabase.md)

@@ -154,6 +154,7 @@ describe("the notifications page (SAG-27)", () => {
           disabledAt: "2026-11-02T12:00:00.000Z",
           disabledReason: "not_found",
           episodeAlerts: false,
+          volumeAlerts: false,
         },
       ]);
       expect(JSON.stringify(result)).not.toContain(fakeWebhookToken);
@@ -175,6 +176,29 @@ describe("the notifications page (SAG-27)", () => {
       expect(result.endpoints.map((e) => e.episodeAlerts)).toEqual([
         true,
         false,
+      ]);
+    });
+
+    it("says on its own whether a webhook has asked for the alerts of new volumes (SAG-103)", async () => {
+      const [stored] = await mocks.listEndpoints();
+      mocks.listEndpoints.mockResolvedValue([
+        { ...stored, eventTypes: ["volume.released"] },
+        {
+          ...stored,
+          id: "both",
+          eventTypes: ["episode.aired", "volume.released"],
+        },
+        { ...stored, id: "episodes", eventTypes: ["episode.aired"] },
+      ]);
+
+      const result = await load();
+
+      expect(
+        result.endpoints.map((e) => [e.episodeAlerts, e.volumeAlerts]),
+      ).toEqual([
+        [false, true],
+        [true, true],
+        [true, false],
       ]);
     });
 
@@ -476,6 +500,27 @@ describe("the notifications page (SAG-27)", () => {
       expect(result.data).toEqual({ ok: true, intent: "alerts" });
     });
 
+    it.each([
+      ["only the volumes", { volumes: "on" }, ["volume.released"]],
+      [
+        "both boxes",
+        { episodes: "on", volumes: "on" },
+        ["episode.aired", "volume.released"],
+      ],
+    ])(
+      "saves the alerts of new volumes with %s ticked (SAG-103)",
+      async (_name, boxes, saved) => {
+        await submit({ intent: "alerts", id: endpointId, ...boxes });
+
+        expect(mocks.setEndpointEvents).toHaveBeenCalledWith(
+          db,
+          "user-from-session",
+          endpointId,
+          saved,
+        );
+      },
+    );
+
     it("turns them off when the box is not ticked, since an unticked box is not sent at all", async () => {
       await submit({ intent: "alerts", id: endpointId });
 
@@ -501,6 +546,7 @@ describe("the notifications page (SAG-27)", () => {
     it.each([
       ["a value other than the one of the box", { episodes: "off" }],
       ["an event type typed by hand", { episodes: "webhook.test" }],
+      ["a value other than the one of the box of volumes", { volumes: "yes" }],
       ["a field the form does not have", { events: "episode.aired" }],
     ])("refuses %s", async (_name, extra) => {
       const result = answer(

@@ -52,8 +52,11 @@ import {
 } from "~server/library/import-notice";
 import { followNotice } from "~server/social/follow-notice";
 import { likeNotice } from "~server/social/like-notice";
-import { episodeAiredEvent } from "~server/webhooks/events";
-import { episodeNotice } from "~server/webhooks/message";
+import {
+  episodeAiredEvent,
+  volumeReleasedEvent,
+} from "~server/webhooks/events";
+import { episodeNotice, volumeNotice } from "~server/webhooks/message";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 
@@ -255,8 +258,13 @@ export async function loader(args: Route.LoaderArgs) {
           },
         ];
       }
-      if (row.type !== episodeAiredEvent) return [];
-      const notice = episodeNotice(row.payload, locale);
+      // A new episode (SAG-102) or a new volume (SAG-103): the title and which ones.
+      const notice =
+        row.type === episodeAiredEvent
+          ? episodeNotice(row.payload, locale)
+          : row.type === volumeReleasedEvent
+            ? volumeNotice(row.payload, locale)
+            : null;
       if (!notice) return [];
       return [
         {

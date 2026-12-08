@@ -1,7 +1,9 @@
 import type { SqlExecutor } from "../db/clerk-sync";
 import {
   findSeriesToCheck,
+  followedRecheckDays,
   saveVolumeCounts,
+  type SeriesToCheck,
   type VolumeCountToSave,
 } from "../db/volume-counts";
 import { ProviderError } from "../providers/http";
@@ -37,8 +39,16 @@ export const seriesWithinBudget = (spent: number): number =>
 
 const dayMs = 24 * 60 * 60 * 1000;
 
-/** A series that answered (or that MangaUpdates does not know) is asked again in a month. */
-const recheckAfterMs = 30 * dayMs;
+/**
+ * A series that answered (or that MangaUpdates does not know) is asked again in a month, or in
+ * `followedRecheckDays` while somebody reads it with its alerts on, so a new volume is told within
+ * a week (SAG-103, ADR-082).
+ */
+const recheckAfter = (
+  series: SeriesToCheck,
+  volumeCount: number | null,
+): number =>
+  (series.followed && volumeCount !== null ? followedRecheckDays : 30) * dayMs;
 
 /** A series that could not be answered about waits a day before it is tried again. */
 const retryAfterMs = dayMs;
@@ -93,7 +103,9 @@ export async function refreshVolumeCounts(
         answered: true,
         volumeCount: answer?.volumeCount ?? null,
         final: answer?.final ?? false,
-        nextCheckAt: new Date(now().getTime() + recheckAfterMs),
+        nextCheckAt: new Date(
+          now().getTime() + recheckAfter(series, answer?.volumeCount ?? null),
+        ),
       });
       if (answer?.volumeCount) summary.counted += 1;
       else summary.noCount += 1;

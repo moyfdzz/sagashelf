@@ -358,6 +358,8 @@
         "legend": "Alerts for this channel",
         "episodes": "New episodes of what you are watching",
         "hint": "We tell you when a new episode comes out for the titles you have as \"In progress\", in a single message. It can arrive up to an hour after it comes out.",
+        "volumes": "New volumes of the manga you are reading",
+        "volumesHint": "We tell you when MangaUpdates counts a new volume of a manga you have as \"In progress\". There is no release date: the alert can arrive up to a week later.",
         "save": "Save alerts",
         "saving": "Saving…"
       },
@@ -1074,8 +1076,14 @@
       },
       "alerts": {
         "title": "Alerts for this title",
-        "label": "Tell me about new episodes of this title",
-        "hint": "You only get alerts for what you have as \"In progress\", and when your Discord webhook has the new episodes box ticked.",
+        "label": {
+          "episodes": "Tell me about new episodes of this title",
+          "volumes": "Tell me about new volumes of this title"
+        },
+        "hint": {
+          "episodes": "You only get alerts for what you have as \"In progress\", and when your Discord webhook has the new episodes box ticked.",
+          "volumes": "You only get alerts for what you have as \"In progress\", and when your Discord webhook has the new volumes box ticked. Only manga whose volumes MangaUpdates counts have alerts."
+        },
         "link": "Go to Discord alerts",
         "save": "Save alerts",
         "saved": "Alerts saved."
@@ -1262,9 +1270,9 @@
   },
   "notifications": {
     "title": "Notifications",
-    "description": "The requests to follow you, the new episodes of what you have as \"In progress\" and the notice when an import finishes. Of the episodes, the 50 newest of the last 30 days are shown.",
+    "description": "The requests to follow you, the new episodes and volumes of what you have as \"In progress\" and the notice when an import finishes. Of the episodes and volumes, the 50 newest of the last 30 days are shown.",
     "listLabel": "List of notifications",
-    "empty": "No notifications yet. When a new episode of something you have as \"In progress\" comes out, it will show up here.",
+    "empty": "No notifications yet. When a new episode or volume of something you have as \"In progress\" comes out, it will show up here.",
     "none": "You have no unread notifications.",
     "unread_one": "You have {{count}} unread notification.",
     "unread_other": "You have {{count}} unread notifications.",
