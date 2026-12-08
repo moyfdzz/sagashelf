@@ -17,10 +17,16 @@ const {
   mediaItems,
   mediaParts,
   outbox,
+  mediaWikidata,
   reports,
+  sagaWikidataMembers,
   sagas,
   users,
+  wikidataItems,
 } = schema;
+
+/** The id of the book Dune of the seed (a UUID v7 of 2024-06-10), which Lighthouse opens. */
+export const seedDuneBookId = "01900000-0000-7000-8000-000000000001";
 
 /** Inserts the synthetic world into an empty database and returns a one-line summary. */
 export async function insertSyntheticData(
@@ -57,8 +63,13 @@ export async function insertSyntheticData(
     .insert(mediaItems)
     .values([
       {
+        // A fixed id, so the address of its page is known before the seed runs: the Lighthouse
+        // job of CI measures it (SAG-255, `lighthouserc.json`).
+        id: seedDuneBookId,
         type: "book",
         title: "Dune",
+        // Both languages, so its page is not taken for a title never asked in one of them.
+        titles: { en: "Dune", es: "Dune" },
         year: 1965,
         status: "finished",
         popularity: 90,
@@ -171,10 +182,43 @@ export async function insertSyntheticData(
     { mediaId: aotManga.id, kind: "volume", number: 2 },
   ]);
 
-  await db.insert(sagas).values([
-    { slug: "dune", title: "Dune" },
-    { slug: "attack-on-titan", title: "Attack on Titan" },
-  ]);
+  const [duneSaga] = await db
+    .insert(sagas)
+    .values([
+      { slug: "dune", title: "Dune" },
+      { slug: "attack-on-titan", title: "Attack on Titan" },
+    ])
+    .returning();
+  if (!duneSaga) throw new Error("Seed saga missing: dune");
+
+  // The works of the saga Dune, so its page has something to show (SAG-255: Lighthouse measures
+  // it). The QIDs are made up: high numbers that no item of Wikidata is meant to have.
+  const duneWorks = [
+    { qid: "Q990000001", media: dune, format: "book", year: 1965 },
+    { qid: "Q990000002", media: dune2021, format: "movie", year: 2021 },
+    { qid: "Q990000003", media: duneTwo, format: "movie", year: 2024 },
+  ];
+  await db.insert(wikidataItems).values(
+    duneWorks.map((work) => ({
+      qid: work.qid,
+      labels: { es: work.media.title, en: work.media.title },
+      format: work.format,
+      year: work.year,
+      detailsAt: new Date(),
+    })),
+  );
+  await db
+    .insert(mediaWikidata)
+    .values(
+      duneWorks.map((work) => ({ mediaId: work.media.id, qid: work.qid })),
+    );
+  await db.insert(sagaWikidataMembers).values(
+    duneWorks.map((work, position) => ({
+      sagaId: duneSaga.id,
+      qid: work.qid,
+      position,
+    })),
+  );
 
   await db.insert(libraryEntries).values([
     {
@@ -270,5 +314,5 @@ export async function insertSyntheticData(
     idempotencyKey: "seed-library-completed-1",
   });
 
-  return `Seeded 3 users, ${media.length + 1} titles, 2 sagas, 5 library entries, a list, 3 follows, an activity with a like, a report and an outbox event.`;
+  return `Seeded 3 users, ${media.length + 1} titles, 2 sagas (Dune with 3 works), 5 library entries, a list, 3 follows, an activity with a like, a report and an outbox event.`;
 }
