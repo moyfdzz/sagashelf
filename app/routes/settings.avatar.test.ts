@@ -48,7 +48,7 @@ vi.mock("~server/db/avatar", () => ({
   applyAvatar: mocks.apply,
   applyStoredPicture: mocks.applyStored,
   clearStoredPicture: mocks.clearStored,
-  findPictureKey: mocks.findKey,
+  findPictureFiles: mocks.findKey,
 }));
 vi.mock("~server/db/picture-uploads", () => ({
   recordPictureUpload: mocks.record,
@@ -107,8 +107,10 @@ beforeEach(() => {
   mocks.applyStored
     .mockReset()
     .mockResolvedValue({ applied: true, replacedKey: null });
-  mocks.clearStored.mockReset().mockResolvedValue(true);
-  mocks.findKey.mockReset().mockResolvedValue(null);
+  mocks.clearStored.mockReset().mockResolvedValue("delete");
+  mocks.findKey
+    .mockReset()
+    .mockResolvedValue({ pictureKey: null, hiddenUrl: null });
   mocks.put.mockReset().mockResolvedValue(undefined);
   mocks.deleteFile.mockReset().mockResolvedValue(undefined);
   mocks.store.mockReset().mockReturnValue(pictures);
@@ -493,7 +495,7 @@ describe("POST /settings/avatar, removing", () => {
 
 describe("POST /settings/avatar, removing a picture of R2 (SAG-329)", () => {
   beforeEach(() => {
-    mocks.findKey.mockResolvedValue(oldKey);
+    mocks.findKey.mockResolvedValue({ pictureKey: oldKey, hiddenUrl: null });
   });
 
   it("goes back to the picture of Clerk, leaves it there, and deletes the file after", async () => {
@@ -519,8 +521,11 @@ describe("POST /settings/avatar, removing a picture of R2 (SAG-329)", () => {
     );
   });
 
-  it("keeps the file when it was no longer the one shown", async () => {
-    mocks.clearStored.mockResolvedValue(false);
+  it.each([
+    ["it was no longer the one shown", null],
+    ["a report hid it, and it waits for the answer", "keep"],
+  ])("keeps the file when %s", async (_why, cleared) => {
+    mocks.clearStored.mockResolvedValue(cleared);
 
     expect(answer(await send(formOf({ intent: "remove" }))).data.ok).toBe(true);
     expect(mocks.deleteFile).not.toHaveBeenCalled();

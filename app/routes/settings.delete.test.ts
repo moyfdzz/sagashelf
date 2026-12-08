@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   eraseAccount: vi.fn(),
   deleteUser: vi.fn(),
   deleteUserProfileImage: vi.fn(),
-  findPictureKey: vi.fn(),
+  findPictureFiles: vi.fn(),
   deleteFile: vi.fn(),
   store: vi.fn(),
   limit: vi.fn<(options: { key: string }) => Promise<{ success: boolean }>>(),
@@ -38,7 +38,9 @@ vi.mock("~server/runtime-env", () => ({
   getPictureStore: mocks.store,
   getWriteLimiter: () => ({ limit: mocks.limit }),
 }));
-vi.mock("~server/db/avatar", () => ({ findPictureKey: mocks.findPictureKey }));
+vi.mock("~server/db/avatar", () => ({
+  findPictureFiles: mocks.findPictureFiles,
+}));
 vi.mock("~server/db/profile", () => ({ getProfile: mocks.getProfile }));
 vi.mock("~server/db/erase-user", () => ({
   eraseAccount: mocks.eraseAccount,
@@ -55,7 +57,9 @@ beforeEach(() => {
   mocks.getProfile.mockReset().mockResolvedValue({ username: "Ana_Reads" });
   mocks.eraseAccount.mockReset().mockResolvedValue(true);
   mocks.deleteUser.mockReset().mockResolvedValue({});
-  mocks.findPictureKey.mockReset().mockResolvedValue(null);
+  mocks.findPictureFiles
+    .mockReset()
+    .mockResolvedValue({ pictureKey: null, hiddenUrl: null });
   mocks.deleteFile.mockReset().mockResolvedValue(undefined);
   mocks.store.mockReset().mockReturnValue({
     bucket: { put: vi.fn(), delete: mocks.deleteFile },
@@ -110,25 +114,42 @@ describe("POST /settings/delete", () => {
     expect(mocks.eraseAccount).toHaveBeenCalled();
   });
 
-  it("deletes the file of a picture uploaded to R2, after the erasure (SAG-329)", async () => {
+  it("deletes the files of R2, the one shown and a hidden one, after the erasure (SAG-329)", async () => {
     const key = "p/00000000-0000-4000-8000-000000000001.jpg";
-    mocks.findPictureKey.mockResolvedValue(key);
+    const hidden = "p/00000000-0000-4000-8000-000000000002.jpg";
+    mocks.findPictureFiles.mockResolvedValue({
+      pictureKey: key,
+      hiddenUrl: `https://img.sagashelf.app/${hidden}`,
+    });
 
     await submit({ ...confirmed });
 
-    expect(mocks.findPictureKey).toHaveBeenCalledWith(db, "clerk_1");
-    expect(mocks.deleteFile).toHaveBeenCalledWith(key);
+    expect(mocks.findPictureFiles).toHaveBeenCalledWith(db, "clerk_1");
+    expect(mocks.deleteFile.mock.calls).toEqual([[key], [hidden]]);
     expect(mocks.eraseAccount.mock.invocationCallOrder[0] ?? 0).toBeLessThan(
       mocks.deleteFile.mock.invocationCallOrder[0] ?? 0,
     );
   });
 
   it("keeps the file when this request did not erase the account: Clerk's event does", async () => {
-    mocks.findPictureKey.mockResolvedValue("p/a.jpg");
+    mocks.findPictureFiles.mockResolvedValue({
+      pictureKey: "p/00000000-0000-4000-8000-000000000001.jpg",
+      hiddenUrl: null,
+    });
     mocks.eraseAccount.mockResolvedValue(false);
 
     await submit({ ...confirmed });
 
+    expect(mocks.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it("still sends the person home when the files cannot be read: Clerk has deleted the account", async () => {
+    mocks.findPictureFiles.mockRejectedValue(new Error("database"));
+
+    const result = await submit({ ...confirmed });
+
+    expect((result as Response).status).toBe(302);
+    expect((result as Response).headers.get("Location")).toBe("/");
     expect(mocks.deleteFile).not.toHaveBeenCalled();
   });
 

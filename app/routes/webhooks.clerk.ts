@@ -3,9 +3,9 @@ import { verifyWebhook } from "@clerk/backend/webhooks";
 import type { Route } from "./+types/webhooks.clerk";
 import { planClerkEvent } from "~server/auth/clerk-user";
 import { readBodyWithin } from "~server/http/body";
-import { findPictureKey } from "~server/db/avatar";
+import { findPictureFiles } from "~server/db/avatar";
 import { applyClerkOperation } from "~server/db/clerk-sync";
-import { deletePicture } from "~server/pictures/store";
+import { deletePicture, filesOfAccount } from "~server/pictures/store";
 import { rateLimit } from "~server/rate-limit";
 import {
   getClerkWebhookSecret,
@@ -72,16 +72,18 @@ export async function action({ request }: Route.ActionArgs) {
 
   try {
     const db = await getDb();
-    // An account erased in Clerk takes its picture of R2 along (SAG-329): the name is read before
-    // the erasure forgets it.
-    const pictureKey =
+    // An account erased in Clerk takes its files of R2 along (SAG-329): their names are read before
+    // the erasure forgets them.
+    const files =
       operation.kind === "delete"
-        ? await findPictureKey(db, operation.clerkId)
+        ? await findPictureFiles(db, operation.clerkId)
         : null;
     const status = await applyClerkOperation(db, eventId, operation);
     const store = getPictureStore();
-    if (status === "applied" && pictureKey && store) {
-      await deletePicture(store, pictureKey);
+    if (status === "applied" && files && store) {
+      for (const key of filesOfAccount(store, files)) {
+        await deletePicture(store, key);
+      }
     }
     return Response.json({ status });
   } catch (error) {

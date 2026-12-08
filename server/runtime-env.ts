@@ -178,8 +178,10 @@ export function getModerationKeys(): ModerationKeys | null {
 
 /**
  * The bucket of uploaded profile pictures and the origin that serves it (SAG-329, ADR-084), or null
- * when this deployment has no bucket and takes no pictures. Local development and previews never
- * take one, even with the binding, because the origin of production would not serve their files.
+ * when this deployment has no bucket and takes no pictures. The dev server and previews never take
+ * one, even with the binding. A local production build (`npm run preview`, the e2e suite) does, with
+ * a simulated bucket that the origin of production does not serve, but it takes a picture only with
+ * the keys of Sightengine, which `npm run test:e2e:local` moves aside.
  */
 export function getPictureStore(): PictureStore | null {
   const { APP_ENV, PICTURES_ORIGIN } = getEnv();

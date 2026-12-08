@@ -32,10 +32,17 @@ import {
   removeReview,
 } from "../db/review-reports";
 import type { moderationActionSchema } from "./panel-schema";
-import { deletePicture, type PictureStore } from "../pictures/store";
+import {
+  deletePicture,
+  storedKeyOf,
+  type PictureStore,
+} from "../pictures/store";
 import { runPersonAction } from "./run-person-action";
 
 export type { ClerkUsers } from "./clerk-steps";
+
+/** Where Clerk serves its pictures, the one origin of a report that is not a file of ours. */
+const clerkImages = "https://img.clerk.com/";
 
 export type ModerationForm = z.infer<typeof moderationActionSchema>;
 
@@ -87,10 +94,15 @@ export async function runModerationAction(
     const report = await findPictureReport(db, id);
     if (!report) return error("not_found");
     if (!report.current) return error("outdated");
-    const { pictureKey } = report;
-    // A picture uploaded here is a file of R2 (SAG-329): the person goes back to the picture Clerk
-    // has, and the file is deleted once nothing shows it. Without the bucket it could not be.
-    if (pictureKey && !pictures) return failed("pictures_not_configured");
+    // A picture uploaded here is a file of R2 (SAG-329), read from the address that was reported,
+    // never from the file the person has now: it is deleted once nothing shows it, and Clerk keeps
+    // its own picture. Without the bucket a file of R2 cannot be told from a picture of Clerk.
+    if (!pictures && !report.pictureUrl?.startsWith(clerkImages)) {
+      return failed("pictures_not_configured");
+    }
+    const pictureKey = pictures
+      ? storedKeyOf(pictures, report.pictureUrl)
+      : null;
     let changed: Awaited<ReturnType<ClerkUsers["deleteUserProfileImage"]>>;
     try {
       changed = pictureKey

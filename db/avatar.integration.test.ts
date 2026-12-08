@@ -7,7 +7,7 @@ import {
   avatarUploadsPerDay,
   claimAvatarUpload,
   clearStoredPicture,
-  findPictureKey,
+  findPictureFiles,
 } from "../server/db/avatar";
 import { applyClerkOperation } from "../server/db/clerk-sync";
 import { eraseAccount } from "../server/db/erase-user";
@@ -232,7 +232,10 @@ describe("a picture uploaded to R2 (SAG-329)", () => {
       pictureKey: keyA,
       hasOwnPicture: true,
     });
-    expect(await findPictureKey(db, ana.clerkId)).toBe(keyA);
+    expect(await findPictureFiles(db, ana.clerkId)).toEqual({
+      pictureKey: keyA,
+      hiddenUrl: null,
+    });
   });
 
   it("gives back the name of the file it replaces", async () => {
@@ -309,7 +312,7 @@ describe("a picture uploaded to R2 (SAG-329)", () => {
         hasOwnPicture: true,
         updatedAt: later,
       }),
-    ).toBe(true);
+    ).toBe("delete");
 
     expect(await rowOf(ana.id)).toMatchObject({
       avatarUrl: google,
@@ -317,7 +320,7 @@ describe("a picture uploaded to R2 (SAG-329)", () => {
       hasOwnPicture: true,
       clerkUpdatedAt: later,
     });
-    expect(await findPictureKey(db, ana.clerkId)).toBeNull();
+    expect((await findPictureFiles(db, ana.clerkId)).pictureKey).toBeNull();
   });
 
   it("is not taken away when a newer upload replaced that file", async () => {
@@ -331,7 +334,7 @@ describe("a picture uploaded to R2 (SAG-329)", () => {
         hasOwnPicture: true,
         updatedAt: later,
       }),
-    ).toBe(false);
+    ).toBeNull();
     expect((await rowOf(ana.id))?.avatarUrl).toBe(urlB);
   });
 
@@ -352,7 +355,63 @@ describe("a picture uploaded to R2 (SAG-329)", () => {
     const bob = await withClerkImage();
     await applyStoredPicture(db, ana.id, keyA, urlA);
 
-    expect(await findPictureKey(db, bob.clerkId)).toBeNull();
-    expect(await findPictureKey(db, "user_nobody")).toBeNull();
+    const none = { pictureKey: null, hiddenUrl: null };
+    expect(await findPictureFiles(db, bob.clerkId)).toEqual(none);
+    expect(await findPictureFiles(db, "user_nobody")).toEqual(none);
+  });
+
+  /** Ana's picture A, hidden by a report of minors (`createReport` does this). */
+  async function hiddenByReport() {
+    const ana = await withClerkImage();
+    await applyStoredPicture(db, ana.id, keyA, urlA);
+    await db
+      .update(users)
+      .set({ avatarUrl: null, hiddenAvatarUrl: urlA })
+      .where(eq(users.id, ana.id));
+    return ana;
+  }
+
+  it("keeps a hidden file when a new picture replaces it: the report decides", async () => {
+    const ana = await hiddenByReport();
+
+    expect(await applyStoredPicture(db, ana.id, keyB, urlB)).toEqual({
+      applied: true,
+      replacedKey: null,
+    });
+    expect(await findPictureFiles(db, ana.clerkId)).toEqual({
+      pictureKey: keyB,
+      hiddenUrl: urlA,
+    });
+  });
+
+  it("keeps a hidden file when the person removes it", async () => {
+    const ana = await hiddenByReport();
+
+    expect(
+      await clearStoredPicture(db, ana.id, keyA, {
+        avatarUrl: google,
+        hasOwnPicture: true,
+        updatedAt: later,
+      }),
+    ).toBe("keep");
+    expect(await rowOf(ana.id)).toMatchObject({
+      avatarUrl: google,
+      pictureKey: null,
+      hiddenAvatarUrl: urlA,
+    });
+  });
+
+  it("gives back the file replaced when the hidden one is another picture", async () => {
+    const ana = await hiddenByReport();
+    await applyStoredPicture(db, ana.id, keyB, urlB);
+
+    expect(
+      await applyStoredPicture(
+        db,
+        ana.id,
+        "p/00000000-0000-4000-8000-00000000000c.jpg",
+        "https://img.sagashelf.app/p/00000000-0000-4000-8000-00000000000c.jpg",
+      ),
+    ).toEqual({ applied: true, replacedKey: keyB });
   });
 });

@@ -28,6 +28,23 @@ const newPictureKey = () => `p/${crypto.randomUUID()}.jpg`;
 const pictureUrl = (store: PictureStore, key: string) =>
   `${store.origin}/${key}`;
 
+const storedKeyPattern = /^p\/[0-9a-f-]{36}\.jpg$/;
+
+/**
+ * The name of the file of the bucket that `url` shows, or null when it is not one of ours (a
+ * picture of Clerk, or nothing). A report keeps the address of the picture, which can be an older
+ * file than the one the person has now, so the file to act on is read from the address.
+ */
+export function storedKeyOf(
+  store: PictureStore,
+  url: string | null,
+): string | null {
+  const prefix = `${store.origin}/`;
+  if (!url?.startsWith(prefix)) return null;
+  const key = url.slice(prefix.length);
+  return storedKeyPattern.test(key) ? key : null;
+}
+
 /**
  * Saves a JPEG that was already checked, under a new name, with what the cache needs: its type and
  * a public `Cache-Control`. A response the cache does not keep is not scanned.
@@ -44,6 +61,18 @@ export async function savePicture(
     },
   });
   return { key, url: pictureUrl(store, key) };
+}
+
+/**
+ * The files of R2 to delete with an account: the picture it has and a hidden one, once each. The
+ * erasure forgets both addresses, so nothing would ever find them again.
+ */
+export function filesOfAccount(
+  store: PictureStore,
+  files: { pictureKey: string | null; hiddenUrl: string | null },
+): string[] {
+  const keys = [files.pictureKey, storedKeyOf(store, files.hiddenUrl)];
+  return [...new Set(keys.filter((key): key is string => key !== null))];
 }
 
 /**

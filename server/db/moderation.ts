@@ -164,8 +164,8 @@ type ReportToAnswer = {
   clerkId: string;
   /** The reported picture is still the person's, hidden or not. */
   current: boolean;
-  /** Its name in R2 when it was uploaded here and is still the person's (SAG-329), else null. */
-  pictureKey: string | null;
+  /** The address that was reported: a file of R2 or a picture of Clerk (SAG-329). */
+  pictureUrl: string | null;
 };
 
 /** What an action needs to know about an open report of a picture, or null for anything else. */
@@ -176,8 +176,7 @@ export async function findPictureReport(
   const { rows } = await db.execute(sql`
     SELECT r.id, u.clerk_id,
            (u.avatar_url = r.picture_url OR u.hidden_avatar_url = r.picture_url) AS current,
-           CASE WHEN u.avatar_url = r.picture_url OR u.hidden_avatar_url = r.picture_url
-                THEN u.picture_key END AS picture_key
+           r.picture_url
     FROM reports r
     JOIN users u ON u.id = r.target_id
     WHERE r.id = ${id}::uuid AND r.target_type = 'picture'
@@ -190,8 +189,8 @@ export async function findPictureReport(
         id: String(row.id),
         clerkId: String(row.clerk_id),
         current: row.current === true,
-        pictureKey:
-          typeof row.picture_key === "string" ? row.picture_key : null,
+        pictureUrl:
+          typeof row.picture_url === "string" ? row.picture_url : null,
       }
     : null;
 }
@@ -276,10 +275,12 @@ export async function restorePicture(
 }
 
 /**
- * Written after the picture was deleted: in Clerk, and the person has the generated image now; or
- * in R2 (`storedKey`, SAG-329), and the person has the picture Clerk has again. The hidden address is
- * forgotten and the reports about this picture are closed as resolved. It follows `applyAvatar`: an
- * event of Clerk newer than this one is not overwritten, and neither is a newer upload to R2.
+ * Written when the reported picture is removed: deleted in Clerk, and the person has the generated
+ * image now; or a file of R2 (`storedKey`, SAG-329, deleted after this), and if the person still has
+ * it they get the picture Clerk has again. Only the reported picture is touched: a newer upload stays,
+ * and a hidden address that is another picture stays hidden. The reports about this picture are
+ * closed as resolved. It follows `applyAvatar`: an event of Clerk newer than this one is not
+ * overwritten.
  */
 export async function recordPictureRemoved(
   db: SqlExecutor,
@@ -289,9 +290,14 @@ export async function recordPictureRemoved(
   storedKey: string | null,
 ): Promise<boolean> {
   const at = change.updatedAt.toISOString();
-  // The file removed is still the one shown, or there is none of R2 and Clerk's time decides.
-  const replaces = sql`(picture_key IS NOT DISTINCT FROM ${storedKey}::text
-                        AND (picture_key IS NOT NULL OR clerk_updated_at <= ${at}::timestamptz))`;
+  // The person still has the file removed; or, for a picture of Clerk, has no file of R2 and
+  // Clerk's time decides.
+  const replaces = sql`(picture_key = ${storedKey}::text
+                        OR (${storedKey}::text IS NULL AND picture_key IS NULL
+                            AND clerk_updated_at <= ${at}::timestamptz))`;
+  // What Clerk gives must not show a picture that another report hid.
+  const shown = sql`CASE WHEN hidden_avatar_url IS NOT DISTINCT FROM ${change.avatarUrl}
+                         THEN NULL ELSE ${change.avatarUrl} END`;
   const { rows } = await db.execute(sql`
     WITH rep AS (
       SELECT r.id, r.target_id, r.picture_url
@@ -301,13 +307,14 @@ export async function recordPictureRemoved(
     ),
     changed AS (
       UPDATE users SET
-        avatar_url = CASE WHEN ${replaces} THEN ${change.avatarUrl} ELSE avatar_url END,
+        avatar_url = CASE WHEN ${replaces} THEN ${shown} ELSE avatar_url END,
         has_own_picture = CASE WHEN ${replaces}
                                THEN ${change.hasOwnPicture ? sql`TRUE` : sql`FALSE`}
                                ELSE has_own_picture END,
-        picture_key = CASE WHEN picture_key IS NOT DISTINCT FROM ${storedKey}::text
+        picture_key = CASE WHEN picture_key = ${storedKey}::text
                            THEN NULL ELSE picture_key END,
-        hidden_avatar_url = NULL,
+        hidden_avatar_url = CASE WHEN hidden_avatar_url = (SELECT picture_url FROM rep)
+                                 THEN NULL ELSE hidden_avatar_url END,
         clerk_updated_at = GREATEST(clerk_updated_at, ${at}::timestamptz),
         updated_at = now()
       WHERE id IN (SELECT target_id FROM rep)

@@ -27,7 +27,9 @@ vi.mock("~server/runtime-env", () => ({
 vi.mock("~server/db/clerk-sync", () => ({
   applyClerkOperation: mocks.apply,
 }));
-vi.mock("~server/db/avatar", () => ({ findPictureKey: mocks.findPictureKey }));
+vi.mock("~server/db/avatar", () => ({
+  findPictureFiles: mocks.findPictureKey,
+}));
 
 const db = { fake: "database" };
 
@@ -36,7 +38,9 @@ beforeEach(() => {
   mocks.getSecret.mockReset().mockReturnValue(secret);
   mocks.getDb.mockReset().mockResolvedValue(db);
   mocks.apply.mockReset().mockResolvedValue("applied");
-  mocks.findPictureKey.mockReset().mockResolvedValue(null);
+  mocks.findPictureKey
+    .mockReset()
+    .mockResolvedValue({ pictureKey: null, hiddenUrl: null });
   mocks.deleteFile.mockReset().mockResolvedValue(undefined);
   mocks.store.mockReset().mockReturnValue({
     bucket: { put: vi.fn(), delete: mocks.deleteFile },
@@ -133,6 +137,7 @@ describe("POST /webhooks/clerk: a valid event", () => {
 
   describe("an account deleted in Clerk with a picture of R2 (SAG-329)", () => {
     const key = "p/00000000-0000-4000-8000-000000000001.jpg";
+    const hidden = "p/00000000-0000-4000-8000-000000000002.jpg";
     const userDeleted = JSON.stringify({
       type: "user.deleted",
       object: "event",
@@ -141,14 +146,17 @@ describe("POST /webhooks/clerk: a valid event", () => {
     });
 
     beforeEach(() => {
-      mocks.findPictureKey.mockResolvedValue(key);
+      mocks.findPictureKey.mockResolvedValue({
+        pictureKey: key,
+        hiddenUrl: `https://img.sagashelf.app/${hidden}`,
+      });
     });
 
-    it("reads the name before the erasure and deletes the file after it", async () => {
+    it("reads the names before the erasure and deletes the files after it, the hidden one too", async () => {
       await post(userDeleted);
 
       expect(mocks.findPictureKey).toHaveBeenCalledWith(db, "user_ana");
-      expect(mocks.deleteFile).toHaveBeenCalledWith(key);
+      expect(mocks.deleteFile.mock.calls).toEqual([[key], [hidden]]);
       expect(
         mocks.findPictureKey.mock.invocationCallOrder[0] ?? 0,
       ).toBeLessThan(mocks.apply.mock.invocationCallOrder[0] ?? 0);

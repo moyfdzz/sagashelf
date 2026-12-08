@@ -28,11 +28,12 @@ The owner decided on 2026-12-08 to move uploads to R2. There are no real users y
 **The order of the writes** keeps a file that nothing shows from being linked, and leaves at worst a file nobody links:
 
 - Upload: Sightengine, the record, the file, then the row (`applyStoredPicture`), which gives back the name it replaced in the same statement; that file is deleted afterwards. If the row cannot be written, or the account was erased meanwhile, the new file is deleted.
-- Removal by the person or by an administrator: Clerk is asked for its own picture (`getUser`), the row goes back to it and forgets the name (`clearStoredPicture`, `recordPictureRemoved` with the key), and only then is the file deleted. A newer upload is never undone. A picture of Clerk is still deleted in Clerk.
-- Erasing the account: the name is read before the erasure, which sets `picture_key` to null, and the file goes after it, from the settings or from Clerk's `user.deleted`.
+- Removal by the person: Clerk is asked for its own picture (`getUser`), the row goes back to it and forgets the name (`clearStoredPicture`), and only then is the file deleted.
+- Removal by an administrator acts on **the address that was reported**, never on the file the person has now: a report keeps the address, and the person may have uploaded another picture since. If that address is a file of the bucket (`storedKeyOf`), the person goes back to the picture of Clerk only while that file is still theirs, the file is deleted, and Clerk keeps its own picture; otherwise the picture is deleted in Clerk, as before, and a file of R2 the person has now stays. Only the hidden address that was reported is forgotten, and the picture of Clerk is not shown if another report hid it.
+- Erasing the account: the name of the file and the hidden address are read before the erasure, which forgets both, and their files go after it, from the settings or from Clerk's `user.deleted`.
 - A failed delete is logged (`picture.delete_failed`, the name only) and the request still succeeds.
 
-**A hidden picture keeps its file**, as it kept it in Clerk: restoring it needs the file. Its address stays reachable for whoever has it; if it matches, the tool blocks it.
+**A hidden picture keeps its file until the report is answered**, as it kept it in Clerk: restoring it needs the file, and a real case must be kept (SAG-330). A new upload or the person's own removal does not delete it (`keyIsHiddenSql`, the one place that says whether `picture_key` is the hidden file); removing it from the panel does. Its address stays reachable for whoever has it; if it matches, the tool blocks it. Restoring it after the person uploaded another picture leaves its file unlinked.
 
 **The CSP** adds the `PICTURES_ORIGIN` of the deployment to `img-src`, and keeps `https://img.clerk.com` for the pictures that come with an account. Staging has its own bucket and `img-staging.sagashelf.app`. Previews and local development declare no bucket or get none (`getPictureStore` answers null outside production and staging), so the upload is not offered there, like without the keys of Sightengine.
 
@@ -52,7 +53,7 @@ The owner decided on 2026-12-08 to move uploads to R2. There are no real users y
 - An uploaded picture is compared with the lists of known CSAM, if the community answer is right. It still recognizes no new material, drawings or AI images: those depend on Sightengine, reports and the panel.
 - The browser of whoever sees an uploaded picture connects to our domain, not to Clerk. Pictures that came with the account still go to `img.clerk.com`.
 - A deleted picture can still be opened for up to a day by whoever kept its exact address.
-- Removing an uploaded picture shows the picture of Clerk again (the one of Google, or a generated image), not nothing.
+- Removing an uploaded picture shows the picture of Clerk again: the one of Google, a generated image, or a picture uploaded to Clerk before SAG-329, which was not deleted and is not scanned. Only test accounts had those.
 - A deploy fails while a bucket of `wrangler.jsonc` does not exist: they are created before the merge.
 - Cloudflare says a site owner likely must keep the content and the records of a match for one year; today the records go after 90 days (SAG-330).
 

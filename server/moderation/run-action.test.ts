@@ -98,7 +98,7 @@ beforeEach(() => {
     id,
     clerkId: "clerk_9",
     current: true,
-    pictureKey: null,
+    pictureUrl: "https://img.clerk.com/reported",
   });
   mocks.recordPictureRemoved.mockResolvedValue(true);
   mocks.deleteUserProfileImage.mockResolvedValue({
@@ -229,7 +229,7 @@ describe("removing a picture uploaded to R2 (SAG-329)", () => {
       id,
       clerkId: "clerk_9",
       current: true,
-      pictureKey: key,
+      pictureUrl: `https://img.sagashelf.app/${key}`,
     });
     mocks.getUser.mockResolvedValue({
       imageUrl: "https://img.clerk.com/google",
@@ -277,6 +277,32 @@ describe("removing a picture uploaded to R2 (SAG-329)", () => {
     );
     expect(mocks.getUser).not.toHaveBeenCalled();
     expect(mocks.recordPictureRemoved).not.toHaveBeenCalled();
+  });
+
+  it("asks Clerk to delete a reported picture of Clerk, even when the person has a file of R2 now", async () => {
+    mocks.findPictureReport.mockResolvedValue({
+      id,
+      clerkId: "clerk_9",
+      current: true,
+      pictureUrl: "https://img.clerk.com/reported",
+    });
+
+    await run({ intent: "remove", id }, pictures);
+
+    expect(mocks.deleteUserProfileImage).toHaveBeenCalledWith("clerk_9");
+    expect(mocks.recordPictureRemoved.mock.calls[0]?.[4]).toBeNull();
+    expect(bucket.delete).not.toHaveBeenCalled();
+  });
+
+  it("still removes a picture of Clerk without the bucket", async () => {
+    mocks.findPictureReport.mockResolvedValue({
+      id,
+      clerkId: "clerk_9",
+      current: true,
+      pictureUrl: "https://img.clerk.com/reported",
+    });
+
+    expect(await run({ intent: "remove", id }, null)).toBe("notice=removed");
   });
 
   it("answers removed even when the file could not be deleted", async () => {

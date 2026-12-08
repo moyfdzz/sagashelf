@@ -14,7 +14,7 @@ import {
   applyStoredPicture,
   claimAvatarUpload,
   clearStoredPicture,
-  findPictureKey,
+  findPictureFiles,
 } from "~server/db/avatar";
 import { recordPictureUpload, sha256Hex } from "~server/db/picture-uploads";
 import { readFormWithin } from "~server/http/body";
@@ -103,7 +103,7 @@ export async function action(args: Route.ActionArgs) {
   if (intent === "remove") {
     // A picture uploaded here is a file of R2 (SAG-329): the person goes back to the picture Clerk
     // has, and the file is deleted once nothing shows it.
-    const key = await findPictureKey(db, user.clerkId);
+    const key = (await findPictureFiles(db, user.clerkId)).pictureKey;
     if (key) {
       if (!store) return fail("failed", 502);
       try {
@@ -112,6 +112,7 @@ export async function action(args: Route.ActionArgs) {
         console.error("picture removal: Clerk refused", (error as Error).name);
         return fail("failed", 502);
       }
+      // A file a report hid stays until the report is answered (ADR-084).
       const cleared = await clearStoredPicture(db, user.id, key, {
         avatarUrl: changed.imageUrl.startsWith("https://")
           ? changed.imageUrl
@@ -119,7 +120,7 @@ export async function action(args: Route.ActionArgs) {
         hasOwnPicture: changed.hasImage,
         updatedAt: new Date(changed.updatedAt),
       });
-      if (cleared) await deletePicture(store, key);
+      if (cleared === "delete") await deletePicture(store, key);
       return saved();
     }
     try {
