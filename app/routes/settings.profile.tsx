@@ -40,6 +40,7 @@ import {
   getClerkKeys,
   getDb,
   getModerationKeys,
+  getPictureStore,
   getWriteLimiter,
 } from "~server/runtime-env";
 import { readFormWithin } from "~server/http/body";
@@ -127,7 +128,8 @@ export async function loader(args: Route.LoaderArgs) {
     timeZones: timeZoneNames(),
     nextUsernameChange: nextUsernameChange?.toISOString() ?? null,
     // A yes or no, never the keys.
-    canUploadPicture: getModerationKeys() !== null,
+    canUploadPicture:
+      getModerationKeys() !== null && getPictureStore() !== null,
     title: t("settings.profile.title"),
     publishableKey: keys.publishableKey,
   }));

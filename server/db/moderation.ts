@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import { hidingReason } from "../account/report-values";
+import type { ClerkPictureChange } from "./avatar";
 import type { SqlExecutor } from "./clerk-sync";
 import { spoilerAskWaitingSql } from "./reviews";
 import { sharedTitleSql } from "./titles";
@@ -163,6 +164,8 @@ type ReportToAnswer = {
   clerkId: string;
   /** The reported picture is still the person's, hidden or not. */
   current: boolean;
+  /** Its name in R2 when it was uploaded here and is still the person's (SAG-329), else null. */
+  pictureKey: string | null;
 };
 
 /** What an action needs to know about an open report of a picture, or null for anything else. */
@@ -172,7 +175,9 @@ export async function findPictureReport(
 ): Promise<ReportToAnswer | null> {
   const { rows } = await db.execute(sql`
     SELECT r.id, u.clerk_id,
-           (u.avatar_url = r.picture_url OR u.hidden_avatar_url = r.picture_url) AS current
+           (u.avatar_url = r.picture_url OR u.hidden_avatar_url = r.picture_url) AS current,
+           CASE WHEN u.avatar_url = r.picture_url OR u.hidden_avatar_url = r.picture_url
+                THEN u.picture_key END AS picture_key
     FROM reports r
     JOIN users u ON u.id = r.target_id
     WHERE r.id = ${id}::uuid AND r.target_type = 'picture'
@@ -185,6 +190,8 @@ export async function findPictureReport(
         id: String(row.id),
         clerkId: String(row.clerk_id),
         current: row.current === true,
+        pictureKey:
+          typeof row.picture_key === "string" ? row.picture_key : null,
       }
     : null;
 }
@@ -268,25 +275,23 @@ export async function restorePicture(
   return Number(rows[0]?.changed) === 1;
 }
 
-/** What Clerk answered when the picture was deleted there. */
-type ClerkPictureChange = {
-  avatarUrl: string | null;
-  hasOwnPicture: boolean;
-  updatedAt: Date;
-};
-
 /**
- * Written after Clerk deleted the picture: the person has the generated image now, the hidden
- * address is forgotten and the reports about this picture are closed as resolved. It follows
- * `applyAvatar`: an event of Clerk newer than this one is not overwritten.
+ * Written after the picture was deleted: in Clerk, and the person has the generated image now; or
+ * in R2 (`storedKey`, SAG-329), and the person has the picture Clerk has again. The hidden address is
+ * forgotten and the reports about this picture are closed as resolved. It follows `applyAvatar`: an
+ * event of Clerk newer than this one is not overwritten, and neither is a newer upload to R2.
  */
 export async function recordPictureRemoved(
   db: SqlExecutor,
   actorId: string,
   id: string,
   change: ClerkPictureChange,
+  storedKey: string | null,
 ): Promise<boolean> {
   const at = change.updatedAt.toISOString();
+  // The file removed is still the one shown, or there is none of R2 and Clerk's time decides.
+  const replaces = sql`(picture_key IS NOT DISTINCT FROM ${storedKey}::text
+                        AND (picture_key IS NOT NULL OR clerk_updated_at <= ${at}::timestamptz))`;
   const { rows } = await db.execute(sql`
     WITH rep AS (
       SELECT r.id, r.target_id, r.picture_url
@@ -296,11 +301,12 @@ export async function recordPictureRemoved(
     ),
     changed AS (
       UPDATE users SET
-        avatar_url = CASE WHEN clerk_updated_at <= ${at}::timestamptz
-                          THEN ${change.avatarUrl} ELSE avatar_url END,
-        has_own_picture = CASE WHEN clerk_updated_at <= ${at}::timestamptz
+        avatar_url = CASE WHEN ${replaces} THEN ${change.avatarUrl} ELSE avatar_url END,
+        has_own_picture = CASE WHEN ${replaces}
                                THEN ${change.hasOwnPicture ? sql`TRUE` : sql`FALSE`}
                                ELSE has_own_picture END,
+        picture_key = CASE WHEN picture_key IS NOT DISTINCT FROM ${storedKey}::text
+                           THEN NULL ELSE picture_key END,
         hidden_avatar_url = NULL,
         clerk_updated_at = GREATEST(clerk_updated_at, ${at}::timestamptz),
         updated_at = now()

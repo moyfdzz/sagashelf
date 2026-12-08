@@ -11,6 +11,9 @@ const mocks = vi.hoisted(() => ({
   eraseAccount: vi.fn(),
   deleteUser: vi.fn(),
   deleteUserProfileImage: vi.fn(),
+  findPictureKey: vi.fn(),
+  deleteFile: vi.fn(),
+  store: vi.fn(),
   limit: vi.fn<(options: { key: string }) => Promise<{ success: boolean }>>(),
 }));
 
@@ -32,8 +35,10 @@ vi.mock("~server/runtime-env", () => ({
     publishableKey: "pk_test_for_the_tests",
     secretKey: "sk_test_for_the_tests",
   }),
+  getPictureStore: mocks.store,
   getWriteLimiter: () => ({ limit: mocks.limit }),
 }));
+vi.mock("~server/db/avatar", () => ({ findPictureKey: mocks.findPictureKey }));
 vi.mock("~server/db/profile", () => ({ getProfile: mocks.getProfile }));
 vi.mock("~server/db/erase-user", () => ({
   eraseAccount: mocks.eraseAccount,
@@ -50,6 +55,12 @@ beforeEach(() => {
   mocks.getProfile.mockReset().mockResolvedValue({ username: "Ana_Reads" });
   mocks.eraseAccount.mockReset().mockResolvedValue(true);
   mocks.deleteUser.mockReset().mockResolvedValue({});
+  mocks.findPictureKey.mockReset().mockResolvedValue(null);
+  mocks.deleteFile.mockReset().mockResolvedValue(undefined);
+  mocks.store.mockReset().mockReturnValue({
+    bucket: { put: vi.fn(), delete: mocks.deleteFile },
+    origin: "https://img.sagashelf.app",
+  });
   mocks.limit.mockReset().mockResolvedValue({ success: true });
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
@@ -97,6 +108,28 @@ describe("POST /settings/delete", () => {
     ).toBeLessThan(mocks.deleteUser.mock.invocationCallOrder[0] ?? 0);
     expect(mocks.deleteUser).toHaveBeenCalledWith("clerk_1");
     expect(mocks.eraseAccount).toHaveBeenCalled();
+  });
+
+  it("deletes the file of a picture uploaded to R2, after the erasure (SAG-329)", async () => {
+    const key = "p/00000000-0000-4000-8000-000000000001.jpg";
+    mocks.findPictureKey.mockResolvedValue(key);
+
+    await submit({ ...confirmed });
+
+    expect(mocks.findPictureKey).toHaveBeenCalledWith(db, "clerk_1");
+    expect(mocks.deleteFile).toHaveBeenCalledWith(key);
+    expect(mocks.eraseAccount.mock.invocationCallOrder[0] ?? 0).toBeLessThan(
+      mocks.deleteFile.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it("keeps the file when this request did not erase the account: Clerk's event does", async () => {
+    mocks.findPictureKey.mockResolvedValue("p/a.jpg");
+    mocks.eraseAccount.mockResolvedValue(false);
+
+    await submit({ ...confirmed });
+
+    expect(mocks.deleteFile).not.toHaveBeenCalled();
   });
 
   it("asks for the username without regard to case, and refuses a different one", async () => {

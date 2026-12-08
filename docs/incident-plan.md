@@ -80,19 +80,25 @@ The check `npm audit (production)` (`.github/workflows/dependency-audit.yml`) fa
 
 ### G. A profile picture breaks the rules, or may be illegal
 
-Reports reach the notifications of the administrator in the app, and complaints reach `contact@sagashelf.app`. There is no page to review them yet (SAG-143). The check before saving ([ADR-037](adr/037-profile-pictures.md)) makes mistakes and does not recognize known illegal material. The records are in `picture_uploads` ([ADR-038](adr/038-reports-and-picture-records.md)), for 90 days.
+Reports reach the notifications of the administrator in the app, and complaints reach `contact@sagashelf.app`; they are answered in `/admin/moderation` ([ADR-039](adr/039-moderation-panel.md)). The check before saving ([ADR-037](adr/037-profile-pictures.md)) makes mistakes and does not recognize new illegal material. Since SAG-329 a picture uploaded here is a file of R2 on `img.sagashelf.app`, and Cloudflare's CSAM Scanning Tool compares it with the lists of known material ([ADR-084](adr/084-profile-pictures-in-r2.md)); a picture that came with the account (Google, Clerk) is still on `img.clerk.com`, where nothing of ours scans it. The records are in `picture_uploads` ([ADR-038](adr/038-reports-and-picture-records.md)), for 90 days.
 
 **A picture that breaks the rules (sexual content of an adult, a picture of somebody without permission):**
 
-1. In the Clerk dashboard, open the user and remove the picture. The page of the profile follows when Clerk sends `user.updated`.
+1. In `/admin/moderation`, remove the reported picture: a file of R2 is deleted and the person gets the picture of Clerk back; one of Clerk is deleted in Clerk. Without a report, the Clerk dashboard removes a picture of Clerk only.
 2. Write to the person if it is worth it. If it happens again, delete the account, as the terms allow.
 
-**A report of "sexual content with minors":** the picture stopped showing by itself, and it is still in Clerk. It comes back if the account changes something in Clerk, so do not wait.
+**A report of "sexual content with minors":** the picture stopped showing by itself, and its file is still there (in R2 or in Clerk). A picture of Clerk comes back if the account changes something in Clerk, so do not wait.
 
 1. **Do not open the address of the picture, download it, copy it or send it to anybody, not even as proof,** unless it is needed to decide. Keeping or sharing it can be a crime in itself. The owner decided on 2026-11-05 to seek no legal advice beforehand, so this caution has not been confirmed by a lawyer.
 2. Note the username and the time. From the Neon SQL Editor, the report and the records of that account are in `reports` and `picture_uploads`.
 3. **If it is real, report it to the authorities, and call them first if a child is in immediate danger.** The [CyberTipline of NCMEC](https://report.cybertip.org) takes reports from the public (its page does not address people outside the United States). Cloudflare says that a site owner who finds this likely has to report it to NCMEC, keep the content and the records (it mentions one year), and remove it. That is about the United States. What Mexico asks was not looked at, so a real case is also the moment to ask a lawyer.
 4. Delete the account as the rules say, after reporting, and do not remove the records.
+
+**Cloudflare's daily email says the CSAM Scanning Tool matched a file** (SAG-329): the address of the file is blocked with a `451` if Cloudflare could, and the email says whether it could.
+
+1. Do not open the address. Find the account from the name of the file only: `SELECT username, id FROM users WHERE picture_key = 'p/<the name>.jpg' OR hidden_avatar_url LIKE '%<the name>%'` in the Neon SQL Editor.
+2. Follow steps 2 to 4 above: report it, then act on the account. Deleting the account, or removing the picture from the panel, deletes the file, so report first; Cloudflare speaks of keeping the content and the records (one year), and today the records of `picture_uploads` go after 90 days (SAG-330).
+3. In the dashboard, Blocked Content lists the block. Ask for a review only for a mistake, which needs your word that the file is not CSAM or was removed.
 
 **If it was a mistake or a false report,** put the picture back from the Neon SQL Editor, with the address the report kept, using the owner role:
 

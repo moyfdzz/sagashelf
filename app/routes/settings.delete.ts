@@ -10,10 +10,17 @@ import {
 import { clearSessionCookies } from "~server/auth/clear-session-cookies";
 import { requireUser } from "~server/auth/require";
 import { cameFrom } from "~server/http/came-from";
+import { findPictureKey } from "~server/db/avatar";
 import { eraseAccount } from "~server/db/erase-user";
 import { getProfile } from "~server/db/profile";
 import { rateLimit } from "~server/rate-limit";
-import { getClerkKeys, getDb, getWriteLimiter } from "~server/runtime-env";
+import { deletePicture } from "~server/pictures/store";
+import {
+  getClerkKeys,
+  getDb,
+  getPictureStore,
+  getWriteLimiter,
+} from "~server/runtime-env";
 import { readFormWithin } from "~server/http/body";
 import { privateHeaders, refusal } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
@@ -107,8 +114,13 @@ export async function action(args: Route.ActionArgs) {
     console.error("account deletion: Clerk refused", (error as Error).name);
     return fail("failed", 502);
   }
+  // A picture uploaded here is a file of R2 (SAG-329): its name is read before the erasure forgets
+  // it, and the file goes once the account is erased. If the erasure fails, Clerk's event does both.
+  const pictureKey = await findPictureKey(db, user.clerkId);
   try {
-    await eraseAccount(db, user.clerkId);
+    const erased = await eraseAccount(db, user.clerkId);
+    const store = getPictureStore();
+    if (erased && pictureKey && store) await deletePicture(store, pictureKey);
   } catch (error) {
     console.error(
       "account deletion: local erasure failed",

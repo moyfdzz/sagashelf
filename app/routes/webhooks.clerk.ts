@@ -3,11 +3,14 @@ import { verifyWebhook } from "@clerk/backend/webhooks";
 import type { Route } from "./+types/webhooks.clerk";
 import { planClerkEvent } from "~server/auth/clerk-user";
 import { readBodyWithin } from "~server/http/body";
+import { findPictureKey } from "~server/db/avatar";
 import { applyClerkOperation } from "~server/db/clerk-sync";
+import { deletePicture } from "~server/pictures/store";
 import { rateLimit } from "~server/rate-limit";
 import {
   getClerkWebhookSecret,
   getDb,
+  getPictureStore,
   getWriteLimiter,
 } from "~server/runtime-env";
 
@@ -68,7 +71,18 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   try {
-    const status = await applyClerkOperation(await getDb(), eventId, operation);
+    const db = await getDb();
+    // An account erased in Clerk takes its picture of R2 along (SAG-329): the name is read before
+    // the erasure forgets it.
+    const pictureKey =
+      operation.kind === "delete"
+        ? await findPictureKey(db, operation.clerkId)
+        : null;
+    const status = await applyClerkOperation(db, eventId, operation);
+    const store = getPictureStore();
+    if (status === "applied" && pictureKey && store) {
+      await deletePicture(store, pictureKey);
+    }
     return Response.json({ status });
   } catch (error) {
     // Svix retries on a 5xx. Only the event id, its type and the kind of error are logged:

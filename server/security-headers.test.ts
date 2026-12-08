@@ -63,6 +63,46 @@ describe("buildContentSecurityPolicy", () => {
   });
 });
 
+describe("buildContentSecurityPolicy with a bucket of pictures (SAG-329)", () => {
+  const origin = "https://img.sagashelf.app";
+  const imagesOf = (policy: string) =>
+    policy
+      .split("; ")
+      .find((part) => part.startsWith("img-src "))
+      ?.split(" ")
+      .slice(1);
+
+  it.each([
+    ["a page", buildContentSecurityPolicy("n", undefined, "auth", origin)],
+    [
+      "the sign-in pages",
+      buildContentSecurityPolicy(
+        "n",
+        "clerk.example.accounts.dev",
+        "auth",
+        origin,
+      ),
+    ],
+    [
+      "the session pages",
+      buildContentSecurityPolicy(
+        "n",
+        "clerk.example.accounts.dev",
+        "session",
+        origin,
+      ),
+    ],
+  ])("adds exactly its origin to the images of %s", (_name, policy) => {
+    expect(imagesOf(policy)).toEqual([
+      "'self'",
+      "data:",
+      "https://img.clerk.com",
+      origin,
+    ]);
+    expect(policy.split(origin)).toHaveLength(2);
+  });
+});
+
 describe("buildContentSecurityPolicy for the sign-in pages", () => {
   const policy = buildContentSecurityPolicy(
     "abc123",

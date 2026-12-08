@@ -32,6 +32,7 @@ import {
   removeReview,
 } from "../db/review-reports";
 import type { moderationActionSchema } from "./panel-schema";
+import { deletePicture, type PictureStore } from "../pictures/store";
 import { runPersonAction } from "./run-person-action";
 
 export type { ClerkUsers } from "./clerk-steps";
@@ -43,12 +44,14 @@ export type ModerationForm = z.infer<typeof moderationActionSchema>;
  * as the query of the address the page goes back to. `actorId` is the administrator of the session.
  * Where Clerk has a part, it goes first: if it refuses, nothing is written here, and if the write
  * here fails after Clerk did, asking again repeats Clerk's call, which changes nothing, and writes.
+ * `pictures` is the bucket of uploaded pictures, or null when this deployment has none.
  */
 export async function runModerationAction(
   db: SqlExecutor,
   clerk: ClerkUsers,
   actorId: string,
   form: ModerationForm,
+  pictures: PictureStore | null,
 ): Promise<string> {
   // A person named by username, with no report.
   if (
@@ -79,29 +82,42 @@ export async function runModerationAction(
   }
 
   if (intent === "remove") {
-    // Removing deletes the picture in Clerk, so it cannot come back with a later event. Only the
-    // picture that was reported: a newer one is the person's and this report says nothing about it.
+    // Removing deletes the picture, so it cannot come back with a later event. Only the picture
+    // that was reported: a newer one is the person's and this report says nothing about it.
     const report = await findPictureReport(db, id);
     if (!report) return error("not_found");
     if (!report.current) return error("outdated");
+    const { pictureKey } = report;
+    // A picture uploaded here is a file of R2 (SAG-329): the person goes back to the picture Clerk
+    // has, and the file is deleted once nothing shows it. Without the bucket it could not be.
+    if (pictureKey && !pictures) return failed("pictures_not_configured");
     let changed: Awaited<ReturnType<ClerkUsers["deleteUserProfileImage"]>>;
     try {
-      changed = await clerk.deleteUserProfileImage(report.clerkId);
+      changed = pictureKey
+        ? await clerk.getUser(report.clerkId)
+        : await clerk.deleteUserProfileImage(report.clerkId);
     } catch (thrown) {
       const detail = refusalDetail(thrown);
       console.error("moderation: Clerk refused", detail);
       return failed(detail);
     }
-    return done(
-      await recordPictureRemoved(db, actorId, id, {
+    const removed = await recordPictureRemoved(
+      db,
+      actorId,
+      id,
+      {
         avatarUrl: changed.imageUrl.startsWith("https://")
           ? changed.imageUrl
           : null,
         hasOwnPicture: changed.hasImage,
         updatedAt: new Date(changed.updatedAt),
-      }),
-      "removed",
+      },
+      pictureKey,
     );
+    if (removed && pictureKey && pictures) {
+      await deletePicture(pictures, pictureKey);
+    }
+    return done(removed, "removed");
   }
 
   if (intent === "lift") {

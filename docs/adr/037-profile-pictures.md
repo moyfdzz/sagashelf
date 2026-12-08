@@ -4,6 +4,7 @@
 - **Date:** 2026-11-05
 - **Implementation:** Done (SAG-109), not tried in production yet
 - **Tickets:** SAG-109, SAG-141
+- **Superseded in part by:** [ADR-084](084-profile-pictures-in-r2.md) (an uploaded picture is stored in R2 on our domain, not in Clerk, since SAG-329; the checks before saving stay)
 - **Related:** [ADR-003](003-auth-clerk.md), [ADR-006](006-security-model.md), [ADR-014](014-account-deletion-erases-everything.md)
 
 ## Context

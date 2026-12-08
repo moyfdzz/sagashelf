@@ -104,26 +104,33 @@ test.describe("security headers", () => {
       expect(dataBlocks).toHaveLength(1);
     });
 
-    test("the home page keeps the strict CSP, with Clerk only for the profile pictures", async ({
+    test("the home page keeps the strict CSP, with Clerk and our bucket only for the profile pictures", async ({
       request,
     }) => {
       const csp =
         (await request.get("/")).headers()["content-security-policy"] ?? "";
 
       expect(csp).toContain("style-src 'self';");
-      expect(csp).toContain("img-src 'self' data: https://img.clerk.com;");
+      // The bucket of uploaded pictures is the PICTURES_ORIGIN of wrangler.jsonc (SAG-329).
+      expect(csp).toContain(
+        "img-src 'self' data: https://img.clerk.com https://img.sagashelf.app;",
+      );
       expect(csp.replace("https://img.clerk.com", "")).not.toContain("clerk");
       expect(csp).not.toContain("cloudflare.com");
     });
 
-    test("a page loads a profile picture of Clerk and blocks an image of another site (SAG-138)", async ({
+    test("a page loads a profile picture of Clerk or of our bucket and blocks an image of another site (SAG-138, SAG-329)", async ({
       page,
     }) => {
       const pixel = Buffer.from(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
         "base64",
       );
-      for (const origin of ["https://img.clerk.com", "https://example.com"]) {
+      for (const origin of [
+        "https://img.clerk.com",
+        "https://img.sagashelf.app",
+        "https://example.com",
+      ]) {
         await page.route(`${origin}/**`, (route) =>
           route.fulfill({ contentType: "image/png", body: pixel }),
         );
@@ -143,6 +150,9 @@ test.describe("security headers", () => {
         );
 
       expect(await loads("https://img.clerk.com/a-picture")).toBe(true);
+      expect(await loads("https://img.sagashelf.app/p/a-picture.jpg")).toBe(
+        true,
+      );
       expect(await loads("https://example.com/a-picture")).toBe(false);
     });
 

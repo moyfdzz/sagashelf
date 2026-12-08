@@ -5,10 +5,15 @@ export function generateNonce(): string {
 }
 
 /**
- * Where images may come from, the same on every page. Profile pictures are served by Clerk and are
- * drawn on public profiles, on the search of people and in the settings (SAG-138).
+ * Where images may come from, the same on every page. Profile pictures are drawn on public profiles,
+ * on the search of people and in the settings: the ones of Clerk come from `img.clerk.com`
+ * (SAG-138), and the ones uploaded here from the custom domain of their R2 bucket, the
+ * `PICTURES_ORIGIN` of the deployment (SAG-329, ADR-084).
  */
-const imageSources = "img-src 'self' data: https://img.clerk.com";
+const imageSources = (pictureOrigin: string | undefined) =>
+  ["img-src 'self' data: https://img.clerk.com", pictureOrigin]
+    .filter(Boolean)
+    .join(" ");
 
 /**
  * Content Security Policy for HTML pages. Only the site's own origin is allowed,
@@ -21,18 +26,23 @@ export function buildContentSecurityPolicy(
   nonce: string,
   clerkFrontendApi?: string,
   clerkUse: "auth" | "session" = "auth",
+  pictureOrigin?: string,
 ): string {
   if (clerkFrontendApi) {
     return clerkUse === "session"
-      ? buildSessionContentSecurityPolicy(nonce, clerkFrontendApi)
-      : buildAuthContentSecurityPolicy(nonce, clerkFrontendApi);
+      ? buildSessionContentSecurityPolicy(
+          nonce,
+          clerkFrontendApi,
+          pictureOrigin,
+        )
+      : buildAuthContentSecurityPolicy(nonce, clerkFrontendApi, pictureOrigin);
   }
 
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}'`,
     "style-src 'self'",
-    imageSources,
+    imageSources(pictureOrigin),
     "font-src 'self'",
     "connect-src 'self'",
     "frame-src 'none'",
@@ -54,13 +64,14 @@ export function buildContentSecurityPolicy(
 function buildAuthContentSecurityPolicy(
   nonce: string,
   frontendApi: string,
+  pictureOrigin: string | undefined,
 ): string {
   const fapi = `https://${frontendApi}`;
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' ${fapi} https://challenges.cloudflare.com https://*.protect.clerk.com`,
     "style-src 'self' 'unsafe-inline'",
-    imageSources,
+    imageSources(pictureOrigin),
     "font-src 'self'",
     `connect-src 'self' ${fapi} https://*.protect.clerk.com:*`,
     "frame-src https://challenges.cloudflare.com https://*.protect.clerk.com",
@@ -102,13 +113,14 @@ export function isSessionPage(pathname: string): boolean {
 function buildSessionContentSecurityPolicy(
   nonce: string,
   frontendApi: string,
+  pictureOrigin: string | undefined,
 ): string {
   const fapi = `https://${frontendApi}`;
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' ${fapi}`,
     "style-src 'self'",
-    imageSources,
+    imageSources(pictureOrigin),
     "font-src 'self'",
     `connect-src 'self' ${fapi}`,
     "frame-src 'none'",

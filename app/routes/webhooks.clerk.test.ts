@@ -13,16 +13,21 @@ const mocks = vi.hoisted(() => ({
   getSecret: vi.fn<() => string | null>(),
   getDb: vi.fn(),
   apply: vi.fn(),
+  findPictureKey: vi.fn(),
+  deleteFile: vi.fn(),
+  store: vi.fn(),
 }));
 
 vi.mock("~server/runtime-env", () => ({
   getWriteLimiter: () => ({ limit: mocks.limit }),
   getClerkWebhookSecret: mocks.getSecret,
   getDb: mocks.getDb,
+  getPictureStore: mocks.store,
 }));
 vi.mock("~server/db/clerk-sync", () => ({
   applyClerkOperation: mocks.apply,
 }));
+vi.mock("~server/db/avatar", () => ({ findPictureKey: mocks.findPictureKey }));
 
 const db = { fake: "database" };
 
@@ -31,6 +36,12 @@ beforeEach(() => {
   mocks.getSecret.mockReset().mockReturnValue(secret);
   mocks.getDb.mockReset().mockResolvedValue(db);
   mocks.apply.mockReset().mockResolvedValue("applied");
+  mocks.findPictureKey.mockReset().mockResolvedValue(null);
+  mocks.deleteFile.mockReset().mockResolvedValue(undefined);
+  mocks.store.mockReset().mockReturnValue({
+    bucket: { put: vi.fn(), delete: mocks.deleteFile },
+    origin: "https://img.sagashelf.app",
+  });
 });
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
@@ -117,6 +128,51 @@ describe("POST /webhooks/clerk: a valid event", () => {
     expect(operation).toMatchObject({
       kind: "upsert",
       user: { clerkId: "user_ana", username: "ana_reads" },
+    });
+  });
+
+  describe("an account deleted in Clerk with a picture of R2 (SAG-329)", () => {
+    const key = "p/00000000-0000-4000-8000-000000000001.jpg";
+    const userDeleted = JSON.stringify({
+      type: "user.deleted",
+      object: "event",
+      timestamp: 1_761_000_000_000,
+      data: { id: "user_ana", deleted: true, object: "user" },
+    });
+
+    beforeEach(() => {
+      mocks.findPictureKey.mockResolvedValue(key);
+    });
+
+    it("reads the name before the erasure and deletes the file after it", async () => {
+      await post(userDeleted);
+
+      expect(mocks.findPictureKey).toHaveBeenCalledWith(db, "user_ana");
+      expect(mocks.deleteFile).toHaveBeenCalledWith(key);
+      expect(
+        mocks.findPictureKey.mock.invocationCallOrder[0] ?? 0,
+      ).toBeLessThan(mocks.apply.mock.invocationCallOrder[0] ?? 0);
+      expect(mocks.apply.mock.invocationCallOrder[0] ?? 0).toBeLessThan(
+        mocks.deleteFile.mock.invocationCallOrder[0] ?? 0,
+      );
+    });
+
+    it.each(["duplicate", "stale"])(
+      "keeps the file when the event was %s",
+      async (status) => {
+        mocks.apply.mockResolvedValue(status);
+
+        await post(userDeleted);
+
+        expect(mocks.deleteFile).not.toHaveBeenCalled();
+      },
+    );
+
+    it("does not look for a picture on an update", async () => {
+      await post(userCreated);
+
+      expect(mocks.findPictureKey).not.toHaveBeenCalled();
+      expect(mocks.deleteFile).not.toHaveBeenCalled();
     });
   });
 
