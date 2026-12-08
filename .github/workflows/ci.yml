@@ -110,6 +110,9 @@ jobs:
         env:
           POSTGRES_USER: sagashelf
           POSTGRES_DB: sagashelf_lighthouse
+          # The proxy reads the password of the role from the database and refuses a role with
+          # none, so it gets one; the database still trusts every local connection.
+          POSTGRES_PASSWORD: lighthouse
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 5432:5432
@@ -120,8 +123,8 @@ jobs:
           --health-retries 20
     env:
       # The Worker talks to Postgres over HTTP, like to Neon; for a local host the driver goes
-      # through the proxy started below (`sqlEndpoint` of server/db/client.ts). The password is
-      # only there because the proxy asks for one: the database trusts every local connection.
+      # through the proxy started below (`sqlEndpoint` of server/db/client.ts). The password is the
+      # one of the service above, which only the proxy asks for.
       LIGHTHOUSE_DATABASE_URL: postgres://sagashelf:lighthouse@localhost:5432/sagashelf_lighthouse
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -145,8 +148,17 @@ jobs:
           docker run -d --name neon-proxy --network host \
             -e PG_CONNECTION_STRING="$LIGHTHOUSE_DATABASE_URL" \
             ghcr.io/timowilhelm/local-neon-http-proxy@sha256:cd2ae14edf2feafbc3330492de5c80506f77274c3bd013154cdef697bdeb768a
+      # A query through the proxy with the driver of the Worker, so a fault shows here by name and
+      # not as a page that answers 500 (the search hides a failure of the database).
+      - name: Check a query through the proxy
+        run: |
           for i in $(seq 1 30); do
-            curl -s -o /dev/null http://localhost:4444/ && exit 0
+            node --input-type=module -e '
+              import { neon, neonConfig } from "@neondatabase/serverless";
+              neonConfig.fetchEndpoint = (host) => `http://${host}:4444/sql`;
+              const rows = await neon(process.env.LIGHTHOUSE_DATABASE_URL)`SELECT count(*)::int AS n FROM media_items`;
+              console.log(`Titles through the proxy: ${rows[0].n}`);
+            ' && exit 0
             sleep 1
           done
           docker logs neon-proxy
@@ -154,6 +166,9 @@ jobs:
       # The build copies `.dev.vars` next to the Worker; this one holds only the local address.
       - run: printf 'DATABASE_URL=%s\n' "$LIGHTHOUSE_DATABASE_URL" > .dev.vars
       - run: npx lhci autorun
+      - name: Logs of the proxy
+        if: failure()
+        run: docker logs neon-proxy 2>&1 | tail -50
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
