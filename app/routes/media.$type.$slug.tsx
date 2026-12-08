@@ -39,7 +39,7 @@ import { entryBackPath } from "~server/library/back";
 import { searchBackPath } from "~server/search/path";
 import { getDb, getMediaProviders, runInBackground } from "~server/runtime-env";
 import { pickTitle } from "~server/db/titles";
-import { mediaSource } from "~/lib/media";
+import { mediaSource, titleSummary } from "~/lib/media";
 import { privateRouteHeaders } from "~server/http/cache";
 import { titleReviews } from "~server/reviews/title-reviews";
 import { likeAction } from "~server/social/like-action";
@@ -213,7 +213,8 @@ export async function loader(args: Route.LoaderArgs) {
   );
 
   const { t } = getInstance(context);
-  const description = shortDescription(synopsis);
+  const synopsisDescription = shortDescription(synopsis);
+  const description = synopsisDescription ?? titleSummary(t, locale, detail);
   const poster = imageSrc(detail.imageUrl, "w342");
   const shareImage = imageSrc(detail.imageUrl, "w500");
   // Each language of a title is a page of its own (SAG-311, ADR-075), on the apex domain whatever
@@ -264,7 +265,7 @@ export async function loader(args: Route.LoaderArgs) {
       externalId: detail.externalId,
       title,
       originalTitle: detail.originalTitle,
-      description,
+      description: synopsisDescription,
       year: detail.year,
       creators: detail.creators,
       url: canonicalUrl,

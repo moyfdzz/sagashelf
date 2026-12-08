@@ -189,6 +189,12 @@
       "mangadex": "View on MangaDex"
     },
     "by": "by {{names}}",
+    "about": {
+      "kind": "{{kind}}.",
+      "year": "{{kind}} from {{year}}.",
+      "creators": "{{kind}} by {{names}}.",
+      "yearCreators": "{{kind}} from {{year}}, by {{names}}."
+    },
     "sources": "The data comes from {{source}}. More in <credits>Credits</credits>.",
     "library": {
       "add": "Add to my library",

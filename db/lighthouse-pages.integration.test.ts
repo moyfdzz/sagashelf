@@ -10,7 +10,11 @@ import { getSagaBySlug } from "../server/db/sagas";
 import { searchLocal } from "../server/db/search-local";
 import { isMissingLanguage } from "../server/media/import";
 import { idFromSlug } from "../server/media/slug";
-import { insertSyntheticData, seedDuneBookId } from "./seed-data";
+import {
+  insertSyntheticData,
+  seedDuneBookId,
+  seedDuneMovieId,
+} from "./seed-data";
 import { createTestDb } from "./test-database";
 
 // SAG-255 (ADR-083): the Lighthouse job of CI opens pages that read the synthetic data of the seed.
@@ -57,7 +61,9 @@ describe("the pages Lighthouse measures with the seed (SAG-255)", () => {
   });
 
   it("opens the book of the seed, which has a synopsis for its description", async () => {
-    const id = idFromSlug(pathOf("/media/").pathname.split("/").pop() ?? "");
+    const id = idFromSlug(
+      pathOf("/media/book/").pathname.split("/").pop() ?? "",
+    );
     expect(id).toBe(seedDuneBookId);
 
     const detail = await getMediaDetail(db, seedDuneBookId, null);
@@ -66,6 +72,23 @@ describe("the pages Lighthouse measures with the seed (SAG-255)", () => {
     expect(detail?.synopsis).toBeTruthy();
     // Known in both languages, so a visit does not ask a provider for the missing one first.
     for (const locale of ["en", "es"] as const) {
+      expect(detail && isMissingLanguage(detail, locale)).toBe(false);
+    }
+  });
+
+  it("opens the movie of the seed, which has no synopsis in any language (SAG-328)", async () => {
+    const id = idFromSlug(
+      pathOf("/media/movie/").pathname.split("/").pop() ?? "",
+    );
+    expect(id).toBe(seedDuneMovieId);
+
+    const detail = await getMediaDetail(db, seedDuneMovieId, null);
+
+    // Its page then describes it by its type, year and creator.
+    expect(detail).toMatchObject({ type: "movie", year: 2021 });
+    expect(detail?.creators.length).toBeGreaterThan(0);
+    for (const locale of ["en", "es"] as const) {
+      expect(detail?.synopsis[locale]).toBe("");
       expect(detail && isMissingLanguage(detail, locale)).toBe(false);
     }
   });

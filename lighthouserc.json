@@ -10,6 +10,7 @@
         "http://localhost:4173/credits",
         "http://localhost:4173/search?q=dune",
         "http://localhost:4173/media/book/dune-01900000-0000-7000-8000-000000000001",
+        "http://localhost:4173/media/movie/dune-01900000-0000-7000-8000-000000000002",
         "http://localhost:4173/sagas/dune",
         "http://localhost:4173/u/ana_demo"
       ],
