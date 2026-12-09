@@ -37,9 +37,14 @@ vi.mock("~server/db/account-actions", () => ({
 vi.mock("~server/moderation/run-action", () => ({
   runModerationAction: mocks.runModerationAction,
 }));
+const fakePictures = vi.hoisted(() => ({
+  bucket: { fake: "bucket" },
+  origin: "https://img.sagashelf.app",
+}));
 vi.mock("~server/runtime-env", () => ({
   getDb: async () => ({ fake: "database" }),
   getClerkKeys: mocks.getClerkKeys,
+  getPictureStore: () => fakePictures,
 }));
 vi.mock("~/middleware/i18next", () => ({
   getInstance: () => ({ t: (key: string) => key }),
@@ -529,7 +534,7 @@ describe("answering a report (SAG-143)", () => {
     );
   });
 
-  it("hands the form, the database, Clerk and the administrator of the session to the work", async () => {
+  it("hands the form, the database, Clerk, the bucket of pictures and the administrator of the session to the work", async () => {
     await submit({ intent: "ban", id: reportId });
 
     expect(mocks.runModerationAction).toHaveBeenCalledWith(
@@ -537,6 +542,7 @@ describe("answering a report (SAG-143)", () => {
       mocks.clerkUsers,
       "admin-1",
       { intent: "ban", id: reportId },
+      fakePictures,
     );
   });
 

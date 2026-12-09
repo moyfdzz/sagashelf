@@ -56,6 +56,13 @@ const envSchema = z.object({
   // picture, which is the case in CI and in previews, where nothing is ever sent.
   SIGHTENGINE_API_USER: z.string().min(1).optional(),
   SIGHTENGINE_API_SECRET: z.string().min(1).optional(),
+  // The origin of the custom domain of the R2 bucket of profile pictures (SAG-329, ADR-084), a plain
+  // variable in wrangler.jsonc. With it or the `PICTURES` binding missing nobody can upload a picture,
+  // which is the case in CI, in previews and in local development.
+  PICTURES_ORIGIN: z
+    .string()
+    .regex(/^https:\/\/[a-z0-9.-]+$/)
+    .optional(),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

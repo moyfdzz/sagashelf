@@ -35,11 +35,20 @@
   },
   "vars": {
     "APP_ENV": "production",
+    // The custom domain of the bucket of profile pictures (SAG-329, ADR-084), on this zone so the
+    // CSAM Scanning Tool of Cloudflare sees what its cache serves.
+    "PICTURES_ORIGIN": "https://img.sagashelf.app",
     // The Clerk production instance. The publishable key and the JWT public key are public (the
     // secret key and the webhook signing secret are Workers secrets).
     "CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsuc2FnYXNoZWxmLmFwcCQ",
     "CLERK_JWT_KEY": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtRPvSubjsb+JJPy9BFGj\nz8qsPo7puHpfAKu62iwR3L7FS5YB7+vP2h14uusJGpxrCrOBJYFrndX5F+78uWZz\nIYfmej4eUCjIVCE99eyYrYw3WNTPG0i81ITLvp7GjydQzQJSLZnakzixsknmBQ4B\nFxgHv/j64qIHRqcw/LrrcMrqlgn/pRy4+i31/H5WskBJ0f4v1wfsi/wuxzq7x6wQ\nIp0d9onW142/9ILrSdXGvt87HRdJUhVKMezemqaZZ7PvjYGjuoaDDuVvzrFxuBj2\ngzozsB9B60+eWfIqN9LhrluucMF4LXc8qQPv0jVVY/HLmek+Prv0A+2n+tfTuqSG\nFwIDAQAB\n-----END PUBLIC KEY-----",
   },
+  // Uploaded profile pictures (SAG-329, ADR-084). The bucket is public only through its custom
+  // domain, `img.sagashelf.app`, set in the dashboard of R2. Previews declare no bucket, so they take
+  // no pictures.
+  "r2_buckets": [
+    { "binding": "PICTURES", "bucket_name": "sagashelf-pictures" },
+  ],
   // App-level limit for write endpoints, counted per caller and per Cloudflare location.
   "ratelimits": [
     {
@@ -125,8 +134,12 @@
       "routes": [],
       "workers_dev": true,
       "triggers": { "crons": [] },
+      "r2_buckets": [
+        { "binding": "PICTURES", "bucket_name": "sagashelf-pictures-staging" },
+      ],
       "vars": {
         "APP_ENV": "staging",
+        "PICTURES_ORIGIN": "https://img-staging.sagashelf.app",
         "CLERK_PUBLISHABLE_KEY": "pk_test_bGl0ZXJhdGUtaGFtc3Rlci04MjQ0LmNsZXJrLmFjY291bnRzLmRldiQ",
         "CLERK_JWT_KEY": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2er+f8L/gIqGpXhKmnjg\nl4V/OfOfwRXg0BOlCMFftbEWIhAu/ViXLRrwugrLsYY2ZlBLFGQ0hBNVdFP4xT8C\nTF9eTWF6STs96SqF6pleJQ1VSl7Z1p3FGn224Q1KbF9x189gT6aq1yr5rRg9uqy0\nfPetqLuQ2W1zEmE+Db7/yvqHGEhlGZ9xtErBtoe+pcNPF2z+a6NoppdjDFNf8KOh\nG0zq2gF8YmqHJyQb3t3bGWcqdSPYAFhiclEtmfe9B37eks74Xg3s8fWRftLHD6AT\n+nE0gORgqO4S7EfHjsr+Oo016L1mUI/QuM31x4feJztSH2w1gSoJ/SjSOBoYO7Wl\nZQIDAQAB\n-----END PUBLIC KEY-----",
       },

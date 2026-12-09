@@ -1,5 +1,6 @@
 # Used by the Security workflow (gitleaks, pinned to 8.24.3 by the action). The default rules
-# stay on; this file only adds the exception below, which names the exact value it allows.
+# stay on; this file only adds the exceptions below: exact public values, and one shape that only
+# the checksums of migrations have.
 # The singular [allowlist] table is the one 8.24.3 reads: `[[allowlists]]` appeared in 8.25
 # and is silently ignored by older versions.
 title = "SagaShelf gitleaks config"
@@ -8,9 +9,11 @@ title = "SagaShelf gitleaks config"
 useDefault = true
 
 [allowlist]
-description = "Clerk publishable keys of the development and production instances. They are public by design (they are served in the page HTML to the browser) and are declared in wrangler.jsonc. The secret key is a Workers secret and never goes in the repository. A new publishable key is added here by its exact value."
+description = "Clerk publishable keys of the development and production instances. They are public by design (they are served in the page HTML to the browser) and are declared in wrangler.jsonc. The secret key is a Workers secret and never goes in the repository. A new publishable key is added here by its exact value. Also the SHA-256 of a migration in drizzle/applied-sha256.json (ADR-070): a name such as 0057_picture_key.sql made the generic-api-key rule take its 64 hex digits for a key (SAG-329)."
 regexTarget = "match"
 regexes = [
   '''pk_test_bGl0ZXJhdGUtaGFtc3Rlci04MjQ0LmNsZXJrLmFjY291bnRzLmRldiQ''',
   '''pk_live_Y2xlcmsuc2FnYXNoZWxmLmFwcCQ''',
+  # The checksum line of a migration file: `"NNNN_name.sql": "<64 hex digits>"`.
+  '''\.sql":\s*"[0-9a-f]{64}"''',
 ]

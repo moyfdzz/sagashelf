@@ -6,7 +6,7 @@ import { ServerRouter } from "react-router";
 
 import { getInstance } from "~/middleware/i18next";
 import { logUnhandled } from "~server/http/error-log";
-import { getClerkKeys } from "~server/runtime-env";
+import { getClerkKeys, getPictureStore } from "~server/runtime-env";
 import {
   buildContentSecurityPolicy,
   clerkFrontendApiHost,
@@ -66,6 +66,7 @@ export default async function handleRequest(
         nonce,
         frontendApi || undefined,
         clerkUse ?? undefined,
+        getPictureStore()?.origin,
       ),
     );
   }

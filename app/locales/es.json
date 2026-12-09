@@ -810,9 +810,9 @@
     "processors": {
       "title": "Con quién se comparten",
       "intro": "Usamos estos proveedores para operar el servicio:",
-      "clerk": "Clerk: gestiona las cuentas y el inicio de sesión, y aloja las fotos de perfil. Cuando ves una foto, tu navegador se conecta a Clerk, que recibe tu dirección IP, aunque no tengas cuenta.",
+      "clerk": "Clerk: gestiona las cuentas y el inicio de sesión, y aloja la foto que trae cada cuenta, como la de Google. Cuando ves una de esas fotos, tu navegador se conecta a Clerk, que recibe tu dirección IP, aunque no tengas cuenta.",
       "neon": "Neon: aloja la base de datos donde se guardan tu perfil y las estadísticas de uso.",
-      "cloudflare": "Cloudflare: aloja el sitio, entrega las páginas, lo protege contra abusos, nos indica el país y la región de cada visita y guarda por hasta un día una copia temporal de las búsquedas y de las portadas, sin relación con tu cuenta. También guarda las copias de seguridad cifradas de la base de datos.",
+      "cloudflare": "Cloudflare: aloja el sitio, entrega las páginas, lo protege contra abusos, nos indica el país y la región de cada visita y guarda por hasta un día una copia temporal de las búsquedas y de las portadas, sin relación con tu cuenta. También guarda las copias de seguridad cifradas de la base de datos, y las fotos de perfil que subes aquí, que compara con listas de material de abuso sexual infantil ya conocido.",
       "github": "GitHub: ejecuta la tarea diaria que crea las copias de seguridad cifradas. Las copias no se guardan en GitHub.",
       "sightengine": "Sightengine: revisa cada foto de perfil que subes, antes de guardarla, para detectar contenido sexual. Recibe solo la imagen, no tu nombre, tu correo ni tu cuenta. Según Sightengine, borra la imagen después de procesarla, y puede procesarla en la Unión Europea, Canadá o Estados Unidos.",
       "titles": "Fuentes de datos de títulos (TMDB, Open Library, MangaDex y Google Books): cuando buscas o abres un título, nuestros servidores les envían el texto de la búsqueda o el identificador del título para obtener sus datos. Google Books solo recibe la búsqueda de un libro cuando Open Library no lo encuentra o no responde. No reciben tu nombre, tu correo, tu cuenta ni tus cookies. Las portadas pasan por nuestro servidor, así que esas fuentes no ven quién visita el sitio.",
@@ -1799,7 +1799,7 @@
       "notices": {
         "dismissed": "Reporte descartado.",
         "restored": "La foto se muestra otra vez y los reportes quedaron cerrados.",
-        "removed": "La foto se quitó, también en Clerk, y los reportes quedaron resueltos.",
+        "removed": "La foto se quitó y se borró su archivo, y los reportes quedaron resueltos.",
         "warned": "Aviso enviado. El reporte quedó resuelto.",
         "suspended": "Cuenta suspendida. Los reportes sobre esta persona quedaron resueltos.",
         "banned": "Cuenta baneada. Su perfil ya no se ve y los reportes sobre esta persona quedaron resueltos.",
@@ -1852,7 +1852,7 @@
         "no": "No, volver",
         "remove": {
           "title": "Quitar la foto de {{username}}",
-          "message": "La foto se borra también en Clerk y no se puede deshacer.",
+          "message": "Se borra el archivo de la foto y no se puede deshacer.",
           "yes": "Sí, quitar la foto"
         },
         "suspend": {

@@ -9,17 +9,25 @@ import {
 } from "~server/account/picture-file";
 import { requireUser } from "~server/auth/require";
 import { cameFrom } from "~server/http/came-from";
-import { applyAvatar, claimAvatarUpload } from "~server/db/avatar";
+import {
+  applyAvatar,
+  applyStoredPicture,
+  claimAvatarUpload,
+  clearStoredPicture,
+  findPictureFiles,
+} from "~server/db/avatar";
 import { recordPictureUpload, sha256Hex } from "~server/db/picture-uploads";
 import { readFormWithin } from "~server/http/body";
 import { privateHeaders, refusal } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 import { moderatePicture } from "~server/moderation/sightengine";
+import { deletePicture, savePicture } from "~server/pictures/store";
 import { rateLimit } from "~server/rate-limit";
 import {
   getClerkKeys,
   getDb,
   getModerationKeys,
+  getPictureStore,
   getWriteLimiter,
 } from "~server/runtime-env";
 
@@ -89,9 +97,32 @@ export async function action(args: Route.ActionArgs) {
     publishableKey: keys.publishableKey,
   });
   const db = await getDb();
+  const store = getPictureStore();
 
   let changed: { imageUrl: string; hasImage: boolean; updatedAt: number };
   if (intent === "remove") {
+    // A picture uploaded here is a file of R2 (SAG-329): the person goes back to the picture Clerk
+    // has, and the file is deleted once nothing shows it.
+    const key = (await findPictureFiles(db, user.clerkId)).pictureKey;
+    if (key) {
+      if (!store) return fail("failed", 502);
+      try {
+        changed = await clerk.users.getUser(user.clerkId);
+      } catch (error) {
+        console.error("picture removal: Clerk refused", (error as Error).name);
+        return fail("failed", 502);
+      }
+      // A file a report hid stays until the report is answered (ADR-084).
+      const cleared = await clearStoredPicture(db, user.id, key, {
+        avatarUrl: changed.imageUrl.startsWith("https://")
+          ? changed.imageUrl
+          : null,
+        hasOwnPicture: changed.hasImage,
+        updatedAt: new Date(changed.updatedAt),
+      });
+      if (cleared === "delete") await deletePicture(store, key);
+      return saved();
+    }
     try {
       changed = await clerk.users.deleteUserProfileImage(user.clerkId);
     } catch (error) {
@@ -104,12 +135,15 @@ export async function action(args: Route.ActionArgs) {
     const bytes = new Uint8Array(await picture.arrayBuffer());
     // The real type, from the bytes, and a still picture of a sane size, from its header (SAG-193).
     // What the browser said about the file is not asked, and a refusal costs no try of the day.
+    // Only a JPEG is stored (ADR-084): the page always sends one, and whether Cloudflare's scan
+    // reads WebP is not said anywhere.
     const type = acceptedPictureType(bytes);
-    if (!type) return fail("invalid_type", 400);
+    if (type !== "image/jpeg") return fail("invalid_type", 400);
 
-    // With no moderation there are no uploads: a picture is never published unchecked.
+    // With no moderation or no bucket there are no uploads: a picture is never published unchecked,
+    // and never where the scan of known material cannot see it.
     const moderationKeys = getModerationKeys();
-    if (!moderationKeys) return fail("unavailable", 503);
+    if (!moderationKeys || !store) return fail("unavailable", 503);
 
     const claim = await claimAvatarUpload(db, user.id);
     if (claim === "gone") throw refusal({ error: "forbidden" }, 403);
@@ -138,14 +172,29 @@ export async function action(args: Route.ActionArgs) {
     if (verdict === "rejected") return fail("rejected", 422);
     if (verdict === "unavailable") return fail("unavailable", 503);
 
+    let stored: { key: string; url: string };
     try {
-      changed = await clerk.users.updateUserProfileImage(user.clerkId, {
-        file: new File([bytes], "picture", { type }),
-      });
+      stored = await savePicture(store, bytes);
     } catch (error) {
-      console.error("picture upload: Clerk refused", (error as Error).name);
+      console.error("picture upload: R2 refused", (error as Error).name);
       return fail("failed", 502);
     }
+    let applied: Awaited<ReturnType<typeof applyStoredPicture>>;
+    try {
+      applied = await applyStoredPicture(db, user.id, stored.key, stored.url);
+    } catch (error) {
+      console.error(
+        "picture upload: local write failed",
+        (error as Error).name,
+      );
+      await deletePicture(store, stored.key);
+      return fail("failed", 502);
+    }
+    // The file nobody shows any more: the one replaced, or the new one of an account erased meanwhile.
+    const unused = applied.applied ? applied.replacedKey : stored.key;
+    if (unused) await deletePicture(store, unused);
+    if (!applied.applied) throw refusal({ error: "forbidden" }, 403);
+    return saved();
   }
 
   // Our row follows now, with Clerk's time. If this write fails, the `user.updated` event of Clerk

@@ -13,6 +13,13 @@ const mocks = vi.hoisted(() => ({
   moderationKeys: vi.fn(),
   update: vi.fn(),
   remove: vi.fn(),
+  getUser: vi.fn(),
+  applyStored: vi.fn(),
+  clearStored: vi.fn(),
+  findKey: vi.fn(),
+  put: vi.fn(),
+  deleteFile: vi.fn(),
+  store: vi.fn(),
   limit: vi.fn<(options: { key: string }) => Promise<{ success: boolean }>>(),
 }));
 
@@ -22,6 +29,7 @@ vi.mock("@clerk/backend", () => ({
     users: {
       updateUserProfileImage: mocks.update,
       deleteUserProfileImage: mocks.remove,
+      getUser: mocks.getUser,
     },
   }),
 }));
@@ -32,11 +40,15 @@ vi.mock("~server/runtime-env", () => ({
     secretKey: "sk_test_for_the_tests",
   }),
   getModerationKeys: mocks.moderationKeys,
+  getPictureStore: mocks.store,
   getWriteLimiter: () => ({ limit: mocks.limit }),
 }));
 vi.mock("~server/db/avatar", () => ({
   claimAvatarUpload: mocks.claim,
   applyAvatar: mocks.apply,
+  applyStoredPicture: mocks.applyStored,
+  clearStoredPicture: mocks.clearStored,
+  findPictureFiles: mocks.findKey,
 }));
 vi.mock("~server/db/picture-uploads", () => ({
   recordPictureUpload: mocks.record,
@@ -50,6 +62,11 @@ const db = { fake: "database" };
 const session = { id: "user-from-session", clerkId: "clerk_1", role: "user" };
 const clerkTime = Date.UTC(2026, 10, 5, 12, 0, 0);
 const newAddress = "https://img.clerk.com/new-picture";
+const pictures = {
+  bucket: { put: mocks.put, delete: mocks.deleteFile },
+  origin: "https://img.sagashelf.app",
+};
+const oldKey = "p/00000000-0000-4000-8000-000000000001.jpg";
 const moderationKeys = { apiUser: "fake-user", apiSecret: "fake-secret" };
 // The start of the 512 px JPEG the page sends: its frame says the size (SAG-193).
 // prettier-ignore
@@ -82,6 +99,21 @@ beforeEach(() => {
     hasImage: true,
     updatedAt: clerkTime,
   });
+  mocks.getUser.mockReset().mockResolvedValue({
+    imageUrl: newAddress,
+    hasImage: true,
+    updatedAt: clerkTime,
+  });
+  mocks.applyStored
+    .mockReset()
+    .mockResolvedValue({ applied: true, replacedKey: null });
+  mocks.clearStored.mockReset().mockResolvedValue("delete");
+  mocks.findKey
+    .mockReset()
+    .mockResolvedValue({ pictureKey: null, hiddenUrl: null });
+  mocks.put.mockReset().mockResolvedValue(undefined);
+  mocks.deleteFile.mockReset().mockResolvedValue(undefined);
+  mocks.store.mockReset().mockReturnValue(pictures);
   mocks.limit.mockReset().mockResolvedValue({ success: true });
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
@@ -119,10 +151,20 @@ const answer = (value: unknown) => value as Answer;
 function expectNothingSaved() {
   expect(mocks.update).not.toHaveBeenCalled();
   expect(mocks.apply).not.toHaveBeenCalled();
+  expect(mocks.put).not.toHaveBeenCalled();
+  expect(mocks.applyStored).not.toHaveBeenCalled();
 }
 
+/** The name and the options the picture was saved with in R2. */
+const savedFile = () =>
+  mocks.put.mock.calls[0] as [
+    string,
+    Uint8Array,
+    { httpMetadata: { contentType: string; cacheControl: string } },
+  ];
+
 describe("POST /settings/avatar, uploading", () => {
-  it("checks the picture, gives it to Clerk, then writes the address here with Clerk's time", async () => {
+  it("checks the picture, saves it in R2 under a new name, then shows its address (SAG-329)", async () => {
     const result = answer(await upload());
 
     expect(result.data.ok).toBe(true);
@@ -132,29 +174,120 @@ describe("POST /settings/avatar, uploading", () => {
       "image/jpeg",
       moderationKeys,
     );
-    // The Clerk id comes from the session, never from the form.
-    const [clerkId, params] = mocks.update.mock.calls[0] as [
-      string,
-      { file: File },
-    ];
-    expect(clerkId).toBe("clerk_1");
-    expect(params.file.type).toBe("image/jpeg");
-    expect(new Uint8Array(await params.file.arrayBuffer())).toEqual(jpeg);
-    expect(mocks.apply).toHaveBeenCalledWith(
+    const [key, bytes, options] = savedFile();
+    expect(key).toMatch(/^p\/[0-9a-f-]{36}\.jpg$/);
+    expect(bytes).toEqual(jpeg);
+    // What the cache of Cloudflare needs to keep it, and so to scan it.
+    expect(options.httpMetadata).toEqual({
+      contentType: "image/jpeg",
+      cacheControl: "public, max-age=86400",
+    });
+    expect(mocks.applyStored).toHaveBeenCalledWith(
       db,
       "user-from-session",
-      newAddress,
-      true,
-      new Date(clerkTime),
+      key,
+      `https://img.sagashelf.app/${key}`,
+    );
+    // Clerk keeps its own picture: nothing is uploaded there any more.
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it("gives every picture a new name", async () => {
+    await upload();
+    await upload();
+
+    const [first, second] = mocks.put.mock.calls.map(([key]) => key as string);
+    expect(first).not.toBe(second);
+  });
+
+  it("deletes the file it replaced, once the new one is shown", async () => {
+    mocks.applyStored.mockResolvedValue({ applied: true, replacedKey: oldKey });
+
+    await upload();
+
+    expect(mocks.deleteFile).toHaveBeenCalledWith(oldKey);
+    expect(mocks.applyStored.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.deleteFile.mock.invocationCallOrder[0] ?? 0,
     );
   });
 
-  it("asks in order: the limit of the day, then the moderation, then Clerk", async () => {
+  it("deletes the new file when the account was erased meanwhile", async () => {
+    mocks.applyStored.mockResolvedValue({ applied: false, replacedKey: null });
+
+    await expect(upload()).rejects.toMatchObject({ init: { status: 403 } });
+    expect(mocks.deleteFile).toHaveBeenCalledWith(savedFile()[0]);
+  });
+
+  it("deletes the new file and tells the person when our write fails", async () => {
+    mocks.applyStored.mockRejectedValue(new Error("database"));
+
+    const result = answer(await upload());
+
+    expect(result.data.error).toBe("failed");
+    expect(result.init?.status).toBe(502);
+    expect(mocks.deleteFile).toHaveBeenCalledWith(savedFile()[0]);
+  });
+
+  it("tells the person when R2 refuses, and writes nothing here", async () => {
+    mocks.put.mockRejectedValue(new Error("r2"));
+
+    const result = answer(await upload());
+
+    expect(result.data.error).toBe("failed");
+    expect(result.init?.status).toBe(502);
+    expect(mocks.applyStored).not.toHaveBeenCalled();
+  });
+
+  it("saves nothing and spends nothing when this deployment has no bucket", async () => {
+    mocks.store.mockReturnValue(null);
+
+    const result = answer(await upload());
+
+    expect(result.data.error).toBe("unavailable");
+    expect(mocks.claim).not.toHaveBeenCalled();
+    expect(mocks.moderate).not.toHaveBeenCalled();
+    expectNothingSaved();
+  });
+
+  it.each([
+    [
+      "a PNG of 512 px",
+      // The signature, the IHDR with the size (its CRC is not read), then IDAT.
+      // prettier-ignore
+      () => new Uint8Array([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+        0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 2, 0, 0, 0, 2, 0, 8, 6, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 2, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0, 0, 0, 0,
+      ]),
+    ],
+    [
+      "a still WebP of 640 by 480",
+      // The first bytes of a lossy WebP written by libwebp.
+      // prettier-ignore
+      () => new Uint8Array([
+        0x52, 0x49, 0x46, 0x46, 0x70, 2, 0, 0, 0x57, 0x45, 0x42, 0x50,
+        0x56, 0x50, 0x38, 0x20, 0x64, 2, 0, 0, 0xf0, 0x43, 0, 0x9d, 0x01, 0x2a,
+        0x80, 0x02, 0xe0, 0x01, 0x3e, 0x6d,
+      ]),
+    ],
+  ])("refuses %s: only a JPEG is stored (ADR-084)", async (_name, make) => {
+    const result = answer(await upload(make()));
+
+    expect(result.data.error).toBe("invalid_type");
+    expect(mocks.claim).not.toHaveBeenCalled();
+    expectNothingSaved();
+  });
+
+  it("asks in order: the limit of the day, then the moderation, then R2, then the database", async () => {
     await upload();
 
-    const order = [mocks.claim, mocks.moderate, mocks.update].map(
-      (mock) => mock.mock.invocationCallOrder[0] ?? 0,
-    );
+    const order = [
+      mocks.claim,
+      mocks.moderate,
+      mocks.put,
+      mocks.applyStored,
+    ].map((mock) => mock.mock.invocationCallOrder[0] ?? 0);
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
@@ -313,40 +446,6 @@ describe("POST /settings/avatar, uploading", () => {
     expect(byField.data.error).toBe("too_large");
     expectNothingSaved();
   });
-
-  it("tells the person when Clerk refuses, and writes nothing here", async () => {
-    mocks.update.mockRejectedValue(new Error("no"));
-
-    const result = answer(await upload());
-
-    expect(result.data.error).toBe("failed");
-    expect(result.init?.status).toBe(502);
-    expect(mocks.apply).not.toHaveBeenCalled();
-  });
-
-  it("still answers well when our own write fails: the event of Clerk writes it later", async () => {
-    mocks.apply.mockRejectedValue(new Error("database"));
-
-    expect(answer(await upload()).data.ok).toBe(true);
-  });
-
-  it("does not write an address that is not HTTPS", async () => {
-    mocks.update.mockResolvedValue({
-      imageUrl: "http://img.clerk.com/picture",
-      hasImage: true,
-      updatedAt: clerkTime,
-    });
-
-    await upload();
-
-    expect(mocks.apply).toHaveBeenCalledWith(
-      db,
-      "user-from-session",
-      null,
-      true,
-      new Date(clerkTime),
-    );
-  });
 });
 
 describe("POST /settings/avatar, removing", () => {
@@ -391,6 +490,64 @@ describe("POST /settings/avatar, removing", () => {
 
     expect(result.data.error).toBe("failed");
     expect(mocks.apply).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /settings/avatar, removing a picture of R2 (SAG-329)", () => {
+  beforeEach(() => {
+    mocks.findKey.mockResolvedValue({ pictureKey: oldKey, hiddenUrl: null });
+  });
+
+  it("goes back to the picture of Clerk, leaves it there, and deletes the file after", async () => {
+    const result = answer(await send(formOf({ intent: "remove" })));
+
+    expect(result.data.ok).toBe(true);
+    expect(mocks.findKey).toHaveBeenCalledWith(db, "clerk_1");
+    expect(mocks.getUser).toHaveBeenCalledWith("clerk_1");
+    expect(mocks.remove).not.toHaveBeenCalled();
+    expect(mocks.clearStored).toHaveBeenCalledWith(
+      db,
+      "user-from-session",
+      oldKey,
+      {
+        avatarUrl: newAddress,
+        hasOwnPicture: true,
+        updatedAt: new Date(clerkTime),
+      },
+    );
+    expect(mocks.deleteFile).toHaveBeenCalledWith(oldKey);
+    expect(mocks.clearStored.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.deleteFile.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it.each([
+    ["it was no longer the one shown", null],
+    ["a report hid it, and it waits for the answer", "keep"],
+  ])("keeps the file when %s", async (_why, cleared) => {
+    mocks.clearStored.mockResolvedValue(cleared);
+
+    expect(answer(await send(formOf({ intent: "remove" }))).data.ok).toBe(true);
+    expect(mocks.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing when Clerk cannot say which picture it has", async () => {
+    mocks.getUser.mockRejectedValue(new Error("no"));
+
+    const result = answer(await send(formOf({ intent: "remove" })));
+
+    expect(result.data.error).toBe("failed");
+    expect(mocks.clearStored).not.toHaveBeenCalled();
+    expect(mocks.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing without the bucket, which could not delete the file", async () => {
+    mocks.store.mockReturnValue(null);
+
+    const result = answer(await send(formOf({ intent: "remove" })));
+
+    expect(result.data.error).toBe("failed");
+    expect(mocks.clearStored).not.toHaveBeenCalled();
   });
 });
 

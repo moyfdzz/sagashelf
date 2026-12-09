@@ -81,9 +81,11 @@ async function upsert(
       ON CONFLICT (clerk_id) DO UPDATE SET
         username = EXCLUDED.username,
         display_name = EXCLUDED.display_name,
-        avatar_url = CASE WHEN users.hidden_avatar_url IS NOT DISTINCT FROM EXCLUDED.avatar_url
+        avatar_url = CASE WHEN users.picture_key IS NOT NULL THEN users.avatar_url
+                          WHEN users.hidden_avatar_url IS NOT DISTINCT FROM EXCLUDED.avatar_url
                           THEN NULL ELSE EXCLUDED.avatar_url END,
-        has_own_picture = COALESCE(${ownPicture}, users.has_own_picture),
+        has_own_picture = CASE WHEN users.picture_key IS NOT NULL THEN users.has_own_picture
+                               ELSE COALESCE(${ownPicture}, users.has_own_picture) END,
         email_canonical = EXCLUDED.email_canonical,
         clerk_updated_at = EXCLUDED.clerk_updated_at,
         updated_at = now()

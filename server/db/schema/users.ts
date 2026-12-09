@@ -38,6 +38,10 @@ export const users = pgTable(
     // equals the address Clerk sends, `avatar_url` stays empty, so a `user.updated` cannot bring the
     // picture back. A different address is a new picture and is shown.
     hiddenAvatarUrl: text("hidden_avatar_url"),
+    // The name of the file in R2 of a picture uploaded here (SAG-329, ADR-084), served from our own
+    // domain so Cloudflare's CSAM Scanning Tool sees it. While it is set, `avatar_url` is the address
+    // of that file and an event of Clerk does not change it; null for a picture of Clerk.
+    pictureKey: text("picture_key"),
     // What an administrator did to the account (SAG-143, ADR-040). A suspended account cannot sign
     // in and stays visible. A banned one cannot either, and its profile is put at the level `private`
     // so every screen hides it with the one policy of ADR-031; the level it had is kept to be given

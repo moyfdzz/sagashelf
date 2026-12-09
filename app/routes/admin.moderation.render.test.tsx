@@ -306,7 +306,7 @@ describe("the modals (SAG-143, SAG-145)", () => {
 
     const dialog = dialogOf(html);
     expect(dialog).toContain("Quitar la foto de bob");
-    expect(dialog).toContain("también en Clerk");
+    expect(dialog).toContain("Se borra el archivo de la foto");
     expect(intents(dialog)).toEqual(["remove"]);
     expect(dialog).toContain("Sí, quitar la foto");
     expect(dialog).toMatch(

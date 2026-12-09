@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { PictureStore } from "../pictures/store";
 import { runModerationAction, type ClerkUsers } from "./run-action";
 
 const mocks = vi.hoisted(() => ({
@@ -68,8 +69,10 @@ const person = (fields: Record<string, unknown> = {}) => ({
   ...fields,
 });
 
-const run = (form: Record<string, string>) =>
-  runModerationAction(db, clerk, actor, form as never);
+const run = (
+  form: Record<string, string>,
+  pictures: PictureStore | null = null,
+) => runModerationAction(db, clerk, actor, form as never, pictures);
 
 /** The order in which the mocks were called, to say that Clerk goes first. */
 const order = (mock: ReturnType<typeof vi.fn>) =>
@@ -95,6 +98,7 @@ beforeEach(() => {
     id,
     clerkId: "clerk_9",
     current: true,
+    pictureUrl: "https://img.clerk.com/reported",
   });
   mocks.recordPictureRemoved.mockResolvedValue(true);
   mocks.deleteUserProfileImage.mockResolvedValue({
@@ -154,11 +158,17 @@ describe("removing a picture", () => {
     expect(await run({ intent: "remove", id })).toBe("notice=removed");
 
     expect(mocks.deleteUserProfileImage).toHaveBeenCalledWith("clerk_9");
-    expect(mocks.recordPictureRemoved).toHaveBeenCalledWith(db, actor, id, {
-      avatarUrl: "https://img.clerk.com/generated",
-      hasOwnPicture: false,
-      updatedAt: new Date(1_793_900_000_000),
-    });
+    expect(mocks.recordPictureRemoved).toHaveBeenCalledWith(
+      db,
+      actor,
+      id,
+      {
+        avatarUrl: "https://img.clerk.com/generated",
+        hasOwnPicture: false,
+        updatedAt: new Date(1_793_900_000_000),
+      },
+      null,
+    );
     expect(order(mocks.deleteUserProfileImage)).toBeLessThan(
       order(mocks.recordPictureRemoved),
     );
@@ -201,6 +211,106 @@ describe("removing a picture", () => {
       "error=failed&detail=Error",
     );
     expect(mocks.recordPictureRemoved).not.toHaveBeenCalled();
+  });
+});
+
+describe("removing a picture uploaded to R2 (SAG-329)", () => {
+  const key = "p/0199a3c2-7d4e-7b1a-8c3f-aaaaaaaaaaaa.jpg";
+  const bucket = { put: vi.fn(), delete: vi.fn() };
+  const pictures: PictureStore = {
+    bucket,
+    origin: "https://img.sagashelf.app",
+  };
+
+  beforeEach(() => {
+    bucket.put.mockReset();
+    bucket.delete.mockReset();
+    mocks.findPictureReport.mockResolvedValue({
+      id,
+      clerkId: "clerk_9",
+      current: true,
+      pictureUrl: `https://img.sagashelf.app/${key}`,
+    });
+    mocks.getUser.mockResolvedValue({
+      imageUrl: "https://img.clerk.com/google",
+      hasImage: true,
+      updatedAt: 1_793_900_000_000,
+    });
+  });
+
+  it("goes back to the picture of Clerk, without deleting it there, and deletes the file after", async () => {
+    expect(await run({ intent: "remove", id }, pictures)).toBe(
+      "notice=removed",
+    );
+
+    expect(mocks.deleteUserProfileImage).not.toHaveBeenCalled();
+    expect(mocks.getUser).toHaveBeenCalledWith("clerk_9");
+    expect(mocks.recordPictureRemoved).toHaveBeenCalledWith(
+      db,
+      actor,
+      id,
+      {
+        avatarUrl: "https://img.clerk.com/google",
+        hasOwnPicture: true,
+        updatedAt: new Date(1_793_900_000_000),
+      },
+      key,
+    );
+    expect(bucket.delete).toHaveBeenCalledWith(key);
+    expect(order(mocks.recordPictureRemoved)).toBeLessThan(
+      order(bucket.delete),
+    );
+  });
+
+  it("keeps the file when nothing was written here", async () => {
+    mocks.recordPictureRemoved.mockResolvedValue(false);
+
+    expect(await run({ intent: "remove", id }, pictures)).toBe(
+      "error=not_found",
+    );
+    expect(bucket.delete).not.toHaveBeenCalled();
+  });
+
+  it("refuses without the bucket, before changing anything", async () => {
+    expect(await run({ intent: "remove", id }, null)).toBe(
+      "error=failed&detail=pictures_not_configured",
+    );
+    expect(mocks.getUser).not.toHaveBeenCalled();
+    expect(mocks.recordPictureRemoved).not.toHaveBeenCalled();
+  });
+
+  it("asks Clerk to delete a reported picture of Clerk, even when the person has a file of R2 now", async () => {
+    mocks.findPictureReport.mockResolvedValue({
+      id,
+      clerkId: "clerk_9",
+      current: true,
+      pictureUrl: "https://img.clerk.com/reported",
+    });
+
+    await run({ intent: "remove", id }, pictures);
+
+    expect(mocks.deleteUserProfileImage).toHaveBeenCalledWith("clerk_9");
+    expect(mocks.recordPictureRemoved.mock.calls[0]?.[4]).toBeNull();
+    expect(bucket.delete).not.toHaveBeenCalled();
+  });
+
+  it("still removes a picture of Clerk without the bucket", async () => {
+    mocks.findPictureReport.mockResolvedValue({
+      id,
+      clerkId: "clerk_9",
+      current: true,
+      pictureUrl: "https://img.clerk.com/reported",
+    });
+
+    expect(await run({ intent: "remove", id }, null)).toBe("notice=removed");
+  });
+
+  it("answers removed even when the file could not be deleted", async () => {
+    bucket.delete.mockRejectedValue(new Error("r2 down"));
+
+    expect(await run({ intent: "remove", id }, pictures)).toBe(
+      "notice=removed",
+    );
   });
 });
 

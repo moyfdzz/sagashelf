@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { applyAvatar } from "../server/db/avatar";
+import { applyAvatar, applyStoredPicture } from "../server/db/avatar";
 import { applyClerkOperation } from "../server/db/clerk-sync";
 import { eraseAccount } from "../server/db/erase-user";
 import {
@@ -383,7 +383,7 @@ describe("recordPictureRemoved", () => {
     const [report] = await reportsNow();
 
     expect(
-      await recordPictureRemoved(db, admin.id, report?.id ?? "", change),
+      await recordPictureRemoved(db, admin.id, report?.id ?? "", change, null),
     ).toBe(true);
 
     const row = await rowOf(bob.id);
@@ -411,7 +411,7 @@ describe("recordPictureRemoved", () => {
     await userUpdated(bob, newer, new Date(Date.now() + 3_600_000));
     const [report] = await reportsNow();
 
-    await recordPictureRemoved(db, admin.id, report?.id ?? "", change);
+    await recordPictureRemoved(db, admin.id, report?.id ?? "", change, null);
 
     const row = await rowOf(bob.id);
     expect(row?.avatarUrl).toBe(newer);
@@ -424,12 +424,152 @@ describe("recordPictureRemoved", () => {
     const bob = await withPicture();
     await createReport(db, pictureReport(ana.id, bob.id));
     const [report] = await reportsNow();
-    await recordPictureRemoved(db, admin.id, report?.id ?? "", change);
+    await recordPictureRemoved(db, admin.id, report?.id ?? "", change, null);
 
     expect(
-      await recordPictureRemoved(db, admin.id, report?.id ?? "", change),
+      await recordPictureRemoved(db, admin.id, report?.id ?? "", change, null),
     ).toBe(false);
     expect(await db.select().from(auditLog)).toHaveLength(1);
+  });
+});
+
+describe("a reported picture of R2 (SAG-329)", () => {
+  const key = "p/00000000-0000-4000-8000-00000000000a.jpg";
+  const url = `https://img.sagashelf.app/${key}`;
+  const google = "https://img.clerk.com/google";
+  const change = {
+    avatarUrl: google,
+    hasOwnPicture: true,
+    updatedAt: new Date(Date.now() + 60_000),
+  };
+
+  /** Bob uploaded a picture here, and Ana reported it. */
+  async function reported(kind: "minors" | "other") {
+    const admin = await newUser({ role: "admin" });
+    const ana = await newUser();
+    const bob = await newUser({ avatarUrl: google });
+    await applyStoredPicture(db, bob.id, key, url);
+    await createReport(
+      db,
+      pictureReport(ana.id, bob.id, {
+        pictureUrl: url,
+        ...(kind === "minors" ? { reason: "sexual_minors" } : {}),
+      }),
+    );
+    const [report] = await reportsNow();
+    return { admin, bob, id: report?.id ?? "" };
+  }
+
+  const newerKey = "p/00000000-0000-4000-8000-00000000000b.jpg";
+  const newerUrl = `https://img.sagashelf.app/${newerKey}`;
+
+  it.each(["minors", "other"] as const)(
+    "gives the reported address for a report (%s), shown or hidden",
+    async (kind) => {
+      const { id } = await reported(kind);
+
+      expect(await findPictureReport(db, id)).toMatchObject({
+        current: true,
+        pictureUrl: url,
+      });
+    },
+  );
+
+  it("gives the reported address, not the newer file, when a hidden picture was replaced", async () => {
+    const { bob, id } = await reported("minors");
+    await applyStoredPicture(db, bob.id, newerKey, newerUrl);
+
+    expect(await findPictureReport(db, id)).toMatchObject({
+      current: true,
+      pictureUrl: url,
+    });
+  });
+
+  it("removes a hidden picture that was replaced, and leaves the newer one shown", async () => {
+    const { admin, bob, id } = await reported("minors");
+    await applyStoredPicture(db, bob.id, newerKey, newerUrl);
+
+    expect(await recordPictureRemoved(db, admin.id, id, change, key)).toBe(
+      true,
+    );
+
+    expect(await rowOf(bob.id)).toMatchObject({
+      avatarUrl: newerUrl,
+      pictureKey: newerKey,
+      hiddenAvatarUrl: null,
+    });
+  });
+
+  it("does not show a picture of Clerk that another report hid", async () => {
+    const admin = await newUser({ role: "admin" });
+    const ana = await newUser();
+    const bob = await withPicture();
+    // Bob's picture of Clerk is reported and hidden; then a file of R2, reported too.
+    await createReport(db, minors(ana.id, bob.id));
+    await applyStoredPicture(db, bob.id, key, url);
+    await createReport(
+      db,
+      pictureReport(ana.id, bob.id, { pictureUrl: url, reason: "violent" }),
+    );
+    const r2Report = (await reportsNow()).find((r) => r.pictureUrl === url);
+
+    await recordPictureRemoved(
+      db,
+      admin.id,
+      r2Report?.id ?? "",
+      { ...change, avatarUrl: photo },
+      key,
+    );
+
+    expect(await rowOf(bob.id)).toMatchObject({
+      avatarUrl: null,
+      pictureKey: null,
+      hiddenAvatarUrl: photo,
+    });
+  });
+
+  it("goes back to the picture of Clerk and forgets the file when it is removed", async () => {
+    const { admin, bob, id } = await reported("minors");
+
+    expect(await recordPictureRemoved(db, admin.id, id, change, key)).toBe(
+      true,
+    );
+
+    expect(await rowOf(bob.id)).toMatchObject({
+      avatarUrl: google,
+      pictureKey: null,
+      hiddenAvatarUrl: null,
+      hasOwnPicture: true,
+    });
+    expect((await reportsNow())[0]?.status).toBe("resolved");
+  });
+
+  it("does not undo a newer upload, even with Clerk's time in its favor", async () => {
+    const { admin, bob, id } = await reported("other");
+    await applyStoredPicture(db, bob.id, newerKey, newerUrl);
+
+    await recordPictureRemoved(db, admin.id, id, change, key);
+
+    expect(await rowOf(bob.id)).toMatchObject({
+      avatarUrl: newerUrl,
+      pictureKey: newerKey,
+    });
+  });
+
+  it("does not replace a picture of R2 when a picture of Clerk is removed", async () => {
+    const admin = await newUser({ role: "admin" });
+    const ana = await newUser();
+    const bob = await withPicture();
+    await createReport(db, pictureReport(ana.id, bob.id));
+    const [report] = await reportsNow();
+    await applyStoredPicture(db, bob.id, key, url);
+
+    await recordPictureRemoved(db, admin.id, report?.id ?? "", change, null);
+
+    expect(await rowOf(bob.id)).toMatchObject({
+      avatarUrl: url,
+      pictureKey: key,
+    });
   });
 });
 
@@ -444,6 +584,7 @@ describe("findPictureReport", () => {
       id: report?.id,
       clerkId: bob.clerkId,
       current: true,
+      pictureUrl: photo,
     });
 
     await userUpdated(bob, newer);

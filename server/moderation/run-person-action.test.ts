@@ -54,7 +54,7 @@ const person = (fields: Record<string, unknown> = {}) => ({
 });
 
 const run = (form: Record<string, unknown>) =>
-  runModerationAction(db, clerk, actor, form as never);
+  runModerationAction(db, clerk, actor, form as never, null);
 
 const order = (mock: ReturnType<typeof vi.fn>) =>
   mock.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY;

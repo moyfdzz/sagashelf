@@ -40,7 +40,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [034](034-cancel-a-declined-request.md)          | Cancelling a declined follow request, and no wait to ask again                                   | Accepted | Done (SAG-123)                        |
 | [035](035-saving-a-title-needs-a-session.md)     | Only a person with a session saves a title                                                       | Accepted | Done (SAG-130)                        |
 | [036](036-daily-encrypted-database-copy.md)      | A daily encrypted copy of the database, kept outside Neon                                        | Accepted | Done (SAG-135)                        |
-| [037](037-profile-pictures.md)                   | Uploading a profile picture, stored in Clerk and checked first                                   | Accepted | Done (SAG-109)                        |
+| [037](037-profile-pictures.md)                   | Uploading a profile picture, stored in Clerk and checked first (storage superseded by 084)       | Accepted | Done (SAG-109)                        |
 | [038](038-reports-and-picture-records.md)        | Reports of a picture or a person, and a record of uploads                                        | Accepted | Done (SAG-142)                        |
 | [039](039-moderation-panel.md)                   | The moderation panel, and a hidden picture that stays hidden                                     | Accepted | Done (SAG-143)                        |
 | [040](040-warn-suspend-ban.md)                   | Warning, suspending and banning an account                                                       | Accepted | Done (SAG-143)                        |
@@ -87,6 +87,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [081](081-manga-volumes.md)                      | The volumes of a manga are numbers only, with no titles from Open Library                        | Accepted | Done (SAG-68)                         |
 | [082](082-volume-alerts.md)                      | Alerts of new volumes of manga, from the count of MangaUpdates                                   | Accepted | Done (SAG-103)                        |
 | [083](083-lighthouse-pages-with-data.md)         | Lighthouse on the pages with data, from a throwaway Postgres in CI                               | Accepted | Done (SAG-255)                        |
+| [084](084-profile-pictures-in-r2.md)             | Uploaded profile pictures in R2 on our domain, compared with known CSAM by Cloudflare            | Accepted | Done (SAG-329)                        |
 | [021](021-books-open-library.md)                 | Books through Open Library: authors column, covers by redirect, switched on by a variable        | Accepted | Done (SAG-14)                         |
 | [020](020-library-import.md)                     | Restoring the library from the data export (the CSV import is ADR-072)                           | Accepted | Done (SAG-41, SAG-52)                 |
 

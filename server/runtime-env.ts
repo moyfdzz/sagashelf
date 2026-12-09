@@ -7,6 +7,7 @@ import {
 } from "./auth/clerk-options";
 import { parseEnv, type AppEnv } from "./env";
 import type { ModerationKeys } from "./moderation/sightengine";
+import type { PictureStore } from "./pictures/store";
 import { buildBookFallback, buildProviders } from "./providers/registry";
 import { getMangaupdatesClient } from "./providers/mangaupdates";
 import { getTvmazeClient } from "./providers/tvmaze";
@@ -173,6 +174,20 @@ export function getModerationKeys(): ModerationKeys | null {
   return SIGHTENGINE_API_USER && SIGHTENGINE_API_SECRET
     ? { apiUser: SIGHTENGINE_API_USER, apiSecret: SIGHTENGINE_API_SECRET }
     : null;
+}
+
+/**
+ * The bucket of uploaded profile pictures and the origin that serves it (SAG-329, ADR-084), or null
+ * when this deployment has no bucket and takes no pictures. The dev server and previews never take
+ * one, even with the binding. A local production build (`npm run preview`, the e2e suite) does, with
+ * a simulated bucket that the origin of production does not serve, but it takes a picture only with
+ * the keys of Sightengine, which `npm run test:e2e:local` moves aside.
+ */
+export function getPictureStore(): PictureStore | null {
+  const { APP_ENV, PICTURES_ORIGIN } = getEnv();
+  const bucket = (env as unknown as { PICTURES?: R2Bucket }).PICTURES;
+  if (APP_ENV !== "production" && APP_ENV !== "staging") return null;
+  return bucket && PICTURES_ORIGIN ? { bucket, origin: PICTURES_ORIGIN } : null;
 }
 
 /** The Clerk webhook signing secret, or null when this deployment has none. */

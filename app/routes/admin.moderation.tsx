@@ -51,7 +51,7 @@ import {
 } from "~server/moderation/panel-schema";
 import { runModerationAction } from "~server/moderation/run-action";
 import { isMediaKind, mediaPath } from "~server/media/slug";
-import { getClerkKeys, getDb } from "~server/runtime-env";
+import { getClerkKeys, getDb, getPictureStore } from "~server/runtime-env";
 
 const back = "/admin/moderation";
 
@@ -198,6 +198,7 @@ export async function action(args: Route.ActionArgs) {
     clerk.users,
     user.id,
     parsed.data,
+    getPictureStore(),
   );
   return redirect(`${back}?${result}`, { status: 303 });
 }
