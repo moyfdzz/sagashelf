@@ -88,6 +88,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [082](082-volume-alerts.md)                      | Alerts of new volumes of manga, from the count of MangaUpdates                                   | Accepted | Done (SAG-103)                        |
 | [083](083-lighthouse-pages-with-data.md)         | Lighthouse on the pages with data, from a throwaway Postgres in CI                               | Accepted | Done (SAG-255)                        |
 | [084](084-profile-pictures-in-r2.md)             | Uploaded profile pictures in R2 on our domain, compared with known CSAM by Cloudflare            | Accepted | Done (SAG-329)                        |
+| [085](085-reports-after-erasure.md)              | An erasure clears the text and picture of the reports about the person, and closes them          | Accepted | Done (SAG-235)                        |
 | [021](021-books-open-library.md)                 | Books through Open Library: authors column, covers by redirect, switched on by a variable        | Accepted | Done (SAG-14)                         |
 | [020](020-library-import.md)                     | Restoring the library from the data export (the CSV import is ADR-072)                           | Accepted | Done (SAG-41, SAG-52)                 |
 

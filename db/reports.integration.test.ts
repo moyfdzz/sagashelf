@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -804,8 +806,182 @@ describe("the export and the erasure", () => {
     await eraseAccount(db, ana.clerkId);
     await eraseAccount(db, bob.clerkId);
 
+    // The row stays; what it lost with Bob's erasure is tested below (SAG-235).
     const [row] = await db.select().from(reports);
-    expect(row?.pictureUrl).toBe(photo);
-    expect(row?.status).toBe("open");
+    expect(row).toMatchObject({
+      reporterId: ana.id,
+      targetId: bob.id,
+      reason: "violent",
+    });
+  });
+});
+
+describe("the reports about an erased person (SAG-235, ADR-085)", () => {
+  const otherPhoto = "https://img.clerk.com/photo-two";
+  const allReports = () =>
+    db.select().from(reports).orderBy(reports.createdAt, reports.id);
+
+  it("keep the reason and the dates, lose the text and the picture, and close", async () => {
+    const ana = await newUser();
+    const bob = await withPicture();
+    await createReport(db, {
+      ...userReport(ana.id, bob.id),
+      details: "Bob wrote my address",
+    });
+    await createReport(
+      db,
+      pictureReport(ana.id, bob.id, { details: "a photo of Bob's house" }),
+    );
+    const before = await allReports();
+
+    expect(await eraseAccount(db, bob.clerkId)).toBe(true);
+
+    const after = await allReports();
+    const [erased] = await db.select().from(users).where(eq(users.id, bob.id));
+    expect(after).toHaveLength(2);
+    after.forEach((row, index) => {
+      expect(row).toMatchObject({
+        reporterId: ana.id,
+        targetId: bob.id,
+        reason: before[index]?.reason,
+        createdAt: before[index]?.createdAt,
+        details: null,
+        pictureUrl: null,
+        status: "resolved",
+        resolvedBy: null,
+      });
+      // Closed by the erasure: no moderator, and the time of the erasure itself.
+      expect(row.resolvedAt).toEqual(erased?.deletedAt);
+      expect(row.resolvedAt).toBeInstanceOf(Date);
+    });
+    // The reporter still sees the report in their data, without the text.
+    expect((await exportAccount(db, ana.id))?.reportsMade).toEqual([
+      expect.objectContaining({ reason: "spam", details: null }),
+      expect.objectContaining({ reason: "violent", details: null }),
+    ]);
+  });
+
+  it("keep the text and address of a report of minors, which stays open", async () => {
+    const ana = await newUser();
+    const bob = await withPicture();
+    await createReport(
+      db,
+      pictureReport(ana.id, bob.id, {
+        reason: "sexual_minors",
+        details: "looks like a child",
+      }),
+    );
+
+    await eraseAccount(db, bob.clerkId);
+
+    const [row] = await allReports();
+    expect(row).toMatchObject({
+      details: "looks like a child",
+      pictureUrl: photo,
+      status: "open",
+      resolvedAt: null,
+    });
+  });
+
+  it("do not stop the erasure when one reporter has two open reports of two pictures", async () => {
+    const ana = await newUser();
+    const bob = await withPicture();
+    await createReport(db, pictureReport(ana.id, bob.id));
+    await db
+      .update(users)
+      .set({ avatarUrl: otherPhoto })
+      .where(eq(users.id, bob.id));
+    await createReport(
+      db,
+      pictureReport(ana.id, bob.id, { pictureUrl: otherPhoto }),
+    );
+
+    expect(await eraseAccount(db, bob.clerkId)).toBe(true);
+
+    expect(
+      (await allReports()).map(({ pictureUrl, status }) => ({
+        pictureUrl,
+        status,
+      })),
+    ).toEqual([
+      { pictureUrl: null, status: "resolved" },
+      { pictureUrl: null, status: "resolved" },
+    ]);
+  });
+
+  it("keep the answer of a report already answered, and do not answer a cancelled one", async () => {
+    const admin = await newUser({ role: "admin" });
+    const ana = await newUser();
+    const cat = await newUser();
+    const bob = await withPicture();
+    await createReport(db, userReport(ana.id, bob.id));
+    await createReport(db, userReport(cat.id, bob.id));
+    const [dismissed, cancelled] = await allReports();
+    await dismissReport(db, admin.id, dismissed?.id ?? "");
+    await cancelReport(db, cat.id, cancelled?.id ?? "");
+    const before = await allReports();
+
+    await eraseAccount(db, bob.clerkId);
+
+    const [first, second] = await allReports();
+    expect(first).toMatchObject({
+      status: "dismissed",
+      resolvedBy: admin.id,
+      resolvedAt: before[0]?.resolvedAt,
+    });
+    expect(second).toMatchObject({
+      status: "open",
+      resolvedAt: null,
+      cancelledAt: before[1]?.cancelledAt,
+    });
+  });
+
+  it("close one being reviewed and one about a review, which keeps its review", async () => {
+    const ana = await newUser();
+    const bob = await withPicture();
+    const reviewId = randomUUID();
+    await createReport(db, userReport(ana.id, bob.id));
+    await db.update(reports).set({ status: "reviewing" });
+    await createReport(db, {
+      reporterId: ana.id,
+      targetId: bob.id,
+      kind: "review",
+      reason: "spoiler",
+      details: "Says who dies at the end.",
+      pictureUrl: null,
+      reviewId,
+    });
+
+    await eraseAccount(db, bob.clerkId);
+
+    expect(
+      (await allReports()).map(({ status, details, reviewId: id }) => ({
+        status,
+        details,
+        reviewId: id,
+      })),
+    ).toEqual([
+      { status: "resolved", details: null, reviewId: null },
+      { status: "resolved", details: null, reviewId },
+    ]);
+  });
+
+  it("leave alone the reports about somebody else, even those the erased person made", async () => {
+    const ana = await newUser();
+    const bob = await newUser();
+    const cat = await withPicture();
+    await createReport(db, {
+      ...userReport(ana.id, cat.id),
+      details: "Ana about Cat",
+    });
+    await createReport(
+      db,
+      pictureReport(bob.id, cat.id, { details: "Bob about Cat" }),
+    );
+    const before = await allReports();
+
+    await eraseAccount(db, bob.clerkId);
+
+    expect(await allReports()).toEqual(before);
   });
 });

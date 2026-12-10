@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 
 import { erasedUsernamePrefix } from "../account/profile-values";
+import { hidingReason } from "../account/report-values";
 import type { SqlExecutor } from "./clerk-sync";
 import { followNoticeTypesSql } from "./notifications";
 import { reportCreatedType } from "./reports";
@@ -57,9 +58,22 @@ export const erasedColumns: readonly (readonly [string, string])[] = [
  * those notices stop counting them on their own. A person's own rows of `notifications` are
  * deleted by `erasedColumns`, never the rows this updates (nobody likes their own event).
  *
+ * The reports about this person stay, with their reason, status and dates, so a pattern can still
+ * be seen (SAG-235, ADR-085). What the reporter wrote and the address of the reported picture go:
+ * the text is about somebody who is gone, and the picture is deleted with the account. A report of
+ * minors keeps its text and address (only the address: its file goes with the account) and stays open,
+ * because it may have to be kept for legal reasons (SAG-330 decides how long). Every other open
+ * report is closed as resolved, with no moderator and no audit row (the erasure is not a moderator's act):
+ * nothing is left to act on, and two open reports of the same reporter about two pictures would
+ * otherwise both end with no address and break the unique index of open reports, which would
+ * stop the whole erasure.
+ *
  * It is one statement, and a statement is atomic: the account is erased whole or not at all.
  */
 export function erasureCtes(clerkUpdatedAt: SQL): SQL {
+  // An open report about the erased person that is not about minors (see above).
+  const closesSql = sql`(reason <> ${hidingReason}::report_reason
+    AND status IN ('open', 'reviewing') AND cancelled_at IS NULL)`;
   const deletes = erasedColumns.map(
     ([table, column], index) => sql`
       erase_${sql.raw(String(index))} AS (
@@ -93,6 +107,15 @@ export function erasureCtes(clerkUpdatedAt: SQL): SQL {
       )
       WHERE type = ${likeReceivedType}
         AND payload->'likerIds' @> (SELECT jsonb_build_array(id::text) FROM target)
+    ),
+    erase_report_texts AS (
+      UPDATE reports SET
+        details = CASE WHEN reason = ${hidingReason}::report_reason THEN details END,
+        picture_url = CASE WHEN reason = ${hidingReason}::report_reason THEN picture_url END,
+        status = CASE WHEN ${closesSql} THEN 'resolved'::report_status ELSE status END,
+        resolved_at = CASE WHEN ${closesSql} THEN now() ELSE resolved_at END,
+        updated_at = now()
+      WHERE target_id IN (SELECT id FROM target)
     ),
     erase_custom_titles AS (
       DELETE FROM media_items
