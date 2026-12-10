@@ -61,7 +61,7 @@ export const erasedColumns: readonly (readonly [string, string])[] = [
  * The reports about this person stay, with their reason, status and dates, so a pattern can still
  * be seen (SAG-235, ADR-085). What the reporter wrote and the address of the reported picture go:
  * the text is about somebody who is gone, and the picture is deleted with the account. A report of
- * minors keeps its address (only the address: its file goes with the account) and stays open,
+ * minors keeps its text and address (only the address: its file goes with the account) and stays open,
  * because it may have to be kept for legal reasons (SAG-330 decides how long). Every other open
  * report is closed as resolved, with no moderator and no audit row (the erasure is not a moderator's act):
  * nothing is left to act on, and two open reports of the same reporter about two pictures would
@@ -110,7 +110,7 @@ export function erasureCtes(clerkUpdatedAt: SQL): SQL {
     ),
     erase_report_texts AS (
       UPDATE reports SET
-        details = NULL,
+        details = CASE WHEN reason = ${hidingReason}::report_reason THEN details END,
         picture_url = CASE WHEN reason = ${hidingReason}::report_reason THEN picture_url END,
         status = CASE WHEN ${closesSql} THEN 'resolved'::report_status ELSE status END,
         resolved_at = CASE WHEN ${closesSql} THEN now() ELSE resolved_at END,

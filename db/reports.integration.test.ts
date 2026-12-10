@@ -861,7 +861,7 @@ describe("the reports about an erased person (SAG-235, ADR-085)", () => {
     ]);
   });
 
-  it("keep the address of a report of minors, which stays open", async () => {
+  it("keep the text and address of a report of minors, which stays open", async () => {
     const ana = await newUser();
     const bob = await withPicture();
     await createReport(
@@ -876,7 +876,7 @@ describe("the reports about an erased person (SAG-235, ADR-085)", () => {
 
     const [row] = await allReports();
     expect(row).toMatchObject({
-      details: null,
+      details: "looks like a child",
       pictureUrl: photo,
       status: "open",
       resolvedAt: null,
