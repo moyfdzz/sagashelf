@@ -37,7 +37,7 @@
     "routes/sagas": 182,
     "routes/sagas.$slug": 187,
     "routes/search": 184,
-    "routes/settings.import": 184,
+    "routes/settings.import": 185,
     "routes/settings.import-reviews": 183,
     "routes/settings.content": 184,
     "routes/settings.notifications": 185,

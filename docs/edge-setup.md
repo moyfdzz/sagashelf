@@ -329,7 +329,7 @@ The number of volumes of a manga comes from MangaUpdates, which needs no key ([A
 
 ## 22. Profile pictures in R2 (SAG-329)
 
-Uploaded profile pictures live in an R2 bucket served from a custom domain of the zone, straight through the Cloudflare cache, so the **CSAM Scanning Tool** compares them with the lists of known material ([ADR-084](adr/084-profile-pictures-in-r2.md)). `wrangler.jsonc` declares the binding `PICTURES` and the variable `PICTURES_ORIGIN`; a deploy fails while a bucket it names does not exist, so the buckets go first.
+Uploaded profile pictures live in an R2 bucket served from a custom domain of the zone, straight through the Cloudflare cache, so the **CSAM Scanning Tool** compares them with the lists of known material ([ADR-084](adr/084-profile-pictures-in-r2.md)). `wrangler.jsonc` declares the binding `PICTURES` and the variable `PICTURES_ORIGIN`. A deploy does not fail on a missing bucket: Wrangler creates an empty one with that name and default settings, and no custom domain (it made `sagashelf-pictures-staging` on 2026-12-09). Create the buckets first anyway, and after the first deploy check in each one that its custom domain is the right one.
 
 - [ ] **Before the merge:** create the buckets `sagashelf-pictures` and `sagashelf-pictures-staging` (R2, Overview, Create bucket; location automatic). Previews declare none.
 - [ ] **Before the merge:** in each bucket, Settings, Custom Domains, connect `img.sagashelf.app` (production) and `img-staging.sagashelf.app` (staging). Cloudflare writes the DNS record and the certificate. Set **Minimum TLS version** to **TLS 1.2** (1.0 and 1.1 are obsolete; no current browser needs them). Leave the `r2.dev` address **off**: it skips the cache, and so the scan.
