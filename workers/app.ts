@@ -1,5 +1,7 @@
+import { flush, withSentry } from "@sentry/cloudflare";
 import { createRequestHandler } from "react-router";
 
+import { sentryOptions } from "~server/errors/sentry";
 import { answerAndDrain } from "~server/http/drain-after";
 import { apexRedirectUrl, isIndexableHost } from "~server/host";
 import { jobsForCron } from "~server/jobs/scheduled";
@@ -13,7 +15,7 @@ const requestHandler = createRequestHandler(
   import.meta.env.MODE,
 );
 
-export default {
+const handler = {
   async fetch(request, env, ctx) {
     let response: Response;
     try {
@@ -50,8 +52,15 @@ export default {
           await jobsForCron(controller.cron)();
         } finally {
           await flushProviderCalls();
+          // The job runs after the handler returned, so Sentry's own flush may come too early.
+          await flush(2000);
         }
       })(),
     );
   },
 } satisfies ExportedHandler<Env>;
+
+// Sentry sees what the Worker throws and what `handleError` reports, where the deployment has a
+// `SENTRY_DSN`; with none it is off and sends nothing (SAG-260, ADR-087). The options keep the
+// personal data out (`server/errors/sentry.ts`).
+export default withSentry((env: Env) => sentryOptions(env), handler);

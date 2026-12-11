@@ -115,6 +115,7 @@ export default function Privacy() {
             t("privacy.processors.cloudflare"),
             t("privacy.processors.github"),
             t("privacy.processors.sightengine"),
+            t("privacy.processors.sentry"),
             t("privacy.processors.titles"),
           ]}
         />

@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   isSignedIn: vi.fn(),
   getHeaderState: vi.fn(),
   getAnalyticsEnabled: vi.fn(),
+  getErrorReportsEnabled: vi.fn<() => boolean>(() => false),
 }));
 
 vi.mock("~server/auth/signed-in", () => ({ isSignedIn: mocks.isSignedIn }));
@@ -12,6 +13,7 @@ vi.mock("~server/auth/header-facts", () => ({
 }));
 vi.mock("~server/runtime-env", () => ({
   getAnalyticsEnabled: mocks.getAnalyticsEnabled,
+  getErrorReportsEnabled: mocks.getErrorReportsEnabled,
 }));
 vi.mock("~/middleware/clerk", () => ({ authMiddleware: vi.fn() }));
 vi.mock("~/middleware/i18next", () => ({
@@ -58,6 +60,7 @@ describe("the loader of the root: what the header needs (SAG-95, SAG-102, SAG-11
     expect(Object.keys(root).sort()).toEqual([
       "analytics",
       "avatarUrl",
+      "errorReports",
       "isAdmin",
       "locale",
       "signedIn",
@@ -174,6 +177,16 @@ describe("the loader of the root: the tracker of the analytics (SAG-24)", () => 
     });
 
     expect(await load()).toMatchObject({ analytics: false });
+  });
+});
+
+describe("the loader of the root: the reports of errors (SAG-260)", () => {
+  it("lets the pages report their errors only where the deployment has Sentry", async () => {
+    mocks.getErrorReportsEnabled.mockReturnValue(false);
+    expect(await load()).toMatchObject({ errorReports: false });
+
+    mocks.getErrorReportsEnabled.mockReturnValue(true);
+    expect(await load()).toMatchObject({ errorReports: true });
   });
 });
 

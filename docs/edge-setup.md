@@ -240,7 +240,7 @@ Core Web Vitals go in the same system and under the same switch ([ADR-050](adr/0
 
 ## 17. Monitoring (SAG-260)
 
-Nobody is told today when the site fails or when a free plan limit is near. Items 1 to 3 of the ticket are here; error capture (Sentry) is a later pull request. Everything on this page is done by the owner in each dashboard, one step at a time. Write the date and the number you saw next to each box, and the source of any limit you did not read in this repository.
+Nobody is told today when the site fails or when a free plan limit is near. Items 1 to 3 of the ticket are here, and error capture with Sentry (items 4 and 5, [ADR-087](adr/087-error-capture-with-sentry.md)) at the end. Everything on this page is done by the owner in each dashboard, one step at a time. Write the date and the number you saw next to each box, and the source of any limit you did not read in this repository.
 
 ### The two health routes
 
@@ -259,6 +259,24 @@ Nobody is told today when the site fails or when a free plan limit is near. Item
 - [ ] **Cloudflare Notifications:** Notifications, add one for Workers usage and one for errors if the Free plan offers them. Write what the screen offered, the thresholds and the date.
 - [ ] **Clerk:** once a month look at the dashboard for monthly active users against the Free plan limit (read the limit in the Clerk pricing page and write it here with the date).
 - [ ] Check that a stopped database makes the database route fail: in a copy of the Neon branch you do not use (never production), or by reading the unit test, which makes the statement fail and the open fail and expects `503`. Do not stop the production database to test this.
+
+### Error capture (Sentry, ADR-087)
+
+The code sends errors to Sentry only where the Worker has the secret `SENTRY_DSN`; without it nothing is sent, so the site works the same before these steps. What Sentry receives is the name of the error, the lines of our scripts where it happened, the kind of page (`/u/:username`, never the name) and a few tags: never the message, the address, the person or the cookies. Browser errors come through `/api/errors` on our own site.
+
+- [ ] **Account and project.** Sign up at sentry.io on the free **Developer** plan (one user). When it asks for the data region, choose one and write it here with the date; it cannot be changed later. Create one project, platform **Cloudflare Workers**, named `sagashelf`. Read the error quota of the Developer plan on sentry.io/pricing and write it here with the date (third-party summaries said 5,000 a month on 2026-12-10).
+- [ ] **Privacy settings of the project** (Settings, Security & Privacy): turn on **Data Scrubber**, **Use Default Scrubbers** and **Prevent Storing of IP Addresses**. The code already leaves all of this out; these are a second guard. In the organization's settings, check that **Spike Protection** is on.
+- [ ] **The DSN** (project Settings, Client Keys (DSN)). Treat it like a secret: never paste it in a chat, a ticket or a file. In **your own PowerShell window** (not through Claude Code's `!`, which uploads an empty value): `npx wrangler secret put SENTRY_DSN` for production and `npx wrangler secret put SENTRY_DSN --env staging` for staging (same DSN; the events say `production` or `staging` in their environment). Check with `npx wrangler secret list` and `npx wrangler secret list --env staging` that the name is there.
+- [ ] **Alert rules** (item 5; Alerts, Create Alert, Issues): one rule "A new issue is created" that sends an email to you, and one "The issue is seen more than 20 times in 1 hour" that also sends an email. Write here what the free plan offered.
+- [ ] **Test alert, on staging.** Staging's pages report errors only when one happens, so send a made-up report from your PowerShell (it imitates a browser, since robots are not reported; replace the address with staging's):
+
+  ```powershell
+  $b = '<staging address>'; Invoke-WebRequest -Method Post -Uri "$b/api/errors" -Headers @{ Origin = $b } -UserAgent 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 Safari/537.36' -ContentType 'text/plain' -Body '{"kind":"window","name":"SagaShelfTestError","path":"/","frames":[{"file":"/assets/test.js","line":1,"col":1}]}'
+  ```
+
+  It answers `204`. Within a few minutes an issue `SagaShelfTestError` appears in Sentry with environment `staging`, and the email of the new-issue rule arrives. Open the event and check that it has no request, no user and no IP. Then resolve the issue.
+
+- [ ] Once staging passed, do the same against `https://sagashelf.app` only if you want to see production's environment (or wait for a real error). Write the date here.
 
 ## 18. Staging (SAG-268)
 

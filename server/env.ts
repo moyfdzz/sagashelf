@@ -51,6 +51,10 @@ const envSchema = z.object({
   // nothing is measured. It is turned on only once the privacy policy describes what is measured.
   // A plain variable, unset in CI and in previews.
   ANALYTICS_ENABLED: z.enum(["true", "false"]).optional(),
+  // The address Sentry gives to send errors to (SAG-260, ADR-087), a Workers secret. Its form is
+  // checked where it is used (`server/errors/sentry.ts`): a wrong one leaves Sentry off and the site
+  // up. Unset in CI, in previews and in local development, where nothing is ever sent.
+  SENTRY_DSN: z.string().optional(),
   // The moderation service that checks a profile picture before it is saved (SAG-109, ADR-037). The
   // user is an id and the secret a Workers secret. With either one missing nobody can upload a
   // picture, which is the case in CI and in previews, where nothing is ever sent.

@@ -14,6 +14,7 @@ import {
 } from "./scheduled";
 
 const mocks = vi.hoisted(() => ({
+  reportJobError: vi.fn(),
   getDb: vi.fn(),
   getMediaProviders: vi.fn(),
   getWikidata: vi.fn(),
@@ -39,6 +40,7 @@ const mocks = vi.hoisted(() => ({
   processImportBatch: vi.fn(),
 }));
 
+vi.mock("../errors/report", () => ({ reportJobError: mocks.reportJobError }));
 vi.mock("../runtime-env", () => ({
   getDb: mocks.getDb,
   getMediaProviders: mocks.getMediaProviders,
@@ -158,6 +160,20 @@ describe("runScheduledJobs", () => {
         job: "refresh-stale-media",
         error: "TypeError",
       }),
+    );
+  });
+
+  it("sends a failure to Sentry too, by the name of the job (SAG-260)", async () => {
+    mocks.getMediaProviders.mockReturnValue([{ id: "tmdb" }]);
+    const error = new TypeError("no database");
+    mocks.getDb.mockRejectedValue(error);
+    mocks.reportJobError.mockClear();
+
+    await runScheduledJobs();
+
+    expect(mocks.reportJobError).toHaveBeenCalledWith(
+      "refresh-stale-media",
+      error,
     );
   });
 

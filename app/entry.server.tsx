@@ -4,7 +4,9 @@ import { I18nextProvider } from "react-i18next";
 import type { EntryContext, RouterContextProvider } from "react-router";
 import { ServerRouter } from "react-router";
 
+import { pageOf } from "~/lib/tracker";
 import { getInstance } from "~/middleware/i18next";
+import { reportServerError } from "~server/errors/report";
 import { logUnhandled } from "~server/http/error-log";
 import { getClerkKeys, getPictureStore } from "~server/runtime-env";
 import {
@@ -22,12 +24,27 @@ export const streamTimeout = 5_000;
  * React Router's own handler, which prints the error whole. A failed database statement carries
  * the values it was sent in its message, so only the name, the status, the path and a few lines of
  * the stack are written (SAG-134). The development server also gets the message: its data is fake.
+ * The same error goes to Sentry where the deployment has it, by the page its path is, never the path
+ * itself (SAG-260, ADR-087).
  */
 export function handleError(
   error: unknown,
-  { request }: { request: Request },
+  {
+    request,
+    params = {},
+  }: {
+    request: Request;
+    params?: Readonly<Record<string, string | undefined>>;
+  },
 ): void {
   logUnhandled(error, request, { verbose: import.meta.env.DEV });
+  let page: string | null = null;
+  try {
+    page = pageOf(new URL(request.url).pathname, params);
+  } catch {
+    // A request with no usable address is reported without a page.
+  }
+  reportServerError(error, request, page);
 }
 
 export default async function handleRequest(

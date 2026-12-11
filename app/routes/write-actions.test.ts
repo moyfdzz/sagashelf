@@ -104,6 +104,13 @@ const rows: Row[] = [
     limitKey: "collect",
   },
   {
+    file: "api.errors.ts",
+    path: "/api/errors",
+    params: {},
+    who: "none",
+    limitKey: "errors",
+  },
+  {
     file: "api.locale.ts",
     path: "/api/locale",
     params: {},
