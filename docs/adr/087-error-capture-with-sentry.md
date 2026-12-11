@@ -30,7 +30,7 @@ Sentry's free plan (Developer) is for one user, with about 5,000 errors a month 
 - Browser frames are minified, with no source maps: uploading them needs a Sentry token in the build, a later ticket if the frames are not enough. Errors thrown before the reporter chunk loads (during hydration) are not reported from the browser.
 - The Worker grew by about 160 KB gzipped (1.13 to 1.29 MB, of the 3 MB of the free plan). Pages grew by up to 0.5 KB (the root's flag, the router's `onError` and the line of `/privacy`); 39 limits were raised by 1 KB.
 - A script that sets the `Origin` header by hand can still post to `/api/errors` and spend the monthly quota; the rate limit (30 a minute per address and location) slows it, and Sentry's own spike protection is the other guard.
-- `@sentry/cloudflare` brings `@sentry/bundler-plugins` and the `sentry` CLI into the production tree of `package-lock.json` (they are not bundled into the Worker). The daily `npm audit` of production dependencies covers them.
+- `@sentry/cloudflare` brings `@sentry/bundler-plugins` and the `sentry` CLI into the production tree of `package-lock.json` (they are not bundled into the Worker). Its optional peer `wrangler` also counts as production in the lockfile from now on, with `miniflare` and its `ws`, so an advisory of that local tooling now fails Dependency review and the daily `npm audit` of production dependencies (the first one, `ws` GHSA-37g9-w4hg-h9qr, was fixed by the wrangler update of the Dependabot PR of SAG-5).
 
 ## Alternatives
 

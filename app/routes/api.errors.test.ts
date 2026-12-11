@@ -121,8 +121,17 @@ describe("POST /api/errors", () => {
 
   it.each([
     ["text that is not JSON", "not json"],
-    ["a report with its message", report.replace("{", '{"message":"ana",')],
-    ["a frame of another site", report.replace("/assets/", "https://x.test/")],
+    [
+      "a report with its message",
+      JSON.stringify({ ...JSON.parse(report), message: "ana" }),
+    ],
+    [
+      "a frame of another site",
+      JSON.stringify({
+        ...JSON.parse(report),
+        frames: [{ file: "https://x.test/root-abc.js", line: 1, col: 1 }],
+      }),
+    ],
   ])("refuses %s", async (_, body) => {
     expect((await send(body)).status).toBe(400);
     expect(mocks.captureEvent).not.toHaveBeenCalled();
