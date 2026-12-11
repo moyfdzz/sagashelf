@@ -6,6 +6,7 @@ import { announceNewVolumes } from "../db/volume-alerts";
 import { pruneImportJobs } from "../db/import-queue";
 import { prunePictureUploads } from "../db/picture-uploads";
 import { proposeSagaDrafts } from "../db/saga-drafts";
+import { reportJobError } from "../errors/report";
 import { countOutgoingCalls } from "../providers/http";
 import {
   getDb,
@@ -51,7 +52,7 @@ export const outboxCron = "15 * * * *";
  */
 export const importCron = "5,20,35,50 * * * *";
 
-const logJobFailed = (job: string, error: unknown) =>
+const logJobFailed = (job: string, error: unknown) => {
   console.log(
     JSON.stringify({
       event: "job.failed",
@@ -59,6 +60,9 @@ const logJobFailed = (job: string, error: unknown) =>
       error: error instanceof Error ? error.name : "unknown",
     }),
   );
+  // Also to Sentry where the deployment has it (SAG-260, ADR-087).
+  reportJobError(job, error);
+};
 
 /**
  * What the Cron Trigger runs (ADR-007: one `scheduled` handler that dispatches small jobs). A

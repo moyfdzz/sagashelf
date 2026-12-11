@@ -6,6 +6,7 @@ import {
   type ClerkKeys,
 } from "./auth/clerk-options";
 import { parseEnv, type AppEnv } from "./env";
+import { sentryDsn } from "./errors/sentry";
 import type { ModerationKeys } from "./moderation/sightengine";
 import type { PictureStore } from "./pictures/store";
 import { buildBookFallback, buildProviders } from "./providers/registry";
@@ -166,6 +167,11 @@ export function getWebhooksEnabled(): boolean {
 /** Whether the pages load the tracker of the cookieless analytics (ANALYTICS_ENABLED, SAG-24). */
 export function getAnalyticsEnabled(): boolean {
   return getEnv().ANALYTICS_ENABLED === "true";
+}
+
+/** Whether this deployment sends its errors to Sentry (a valid SENTRY_DSN, SAG-260, ADR-087). */
+export function getErrorReportsEnabled(): boolean {
+  return sentryDsn(getEnv().SENTRY_DSN) !== undefined;
 }
 
 /** The keys of the moderation service, or null when this deployment has none and takes no pictures. */

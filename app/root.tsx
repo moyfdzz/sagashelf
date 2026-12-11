@@ -16,6 +16,7 @@ import type { Route } from "./+types/root";
 import "./app.css";
 import { Analytics } from "~/components/Analytics";
 import { ErrorPage } from "~/components/ErrorPage";
+import { ErrorReporting } from "~/components/ErrorReporting";
 import { Footer } from "~/components/Footer";
 import { SkipLink } from "~/components/SkipLink";
 import { Navbar } from "~/components/Navbar";
@@ -31,7 +32,10 @@ import { getLocale, i18nextMiddleware } from "~/middleware/i18next";
 import { zoneOrFallback } from "~server/account/time-zone";
 import { getHeaderState } from "~server/auth/header-facts";
 import { isSignedIn } from "~server/auth/signed-in";
-import { getAnalyticsEnabled } from "~server/runtime-env";
+import {
+  getAnalyticsEnabled,
+  getErrorReportsEnabled,
+} from "~server/runtime-env";
 
 export const middleware = [i18nextMiddleware, authMiddleware];
 
@@ -97,6 +101,9 @@ export async function loader(args: Route.LoaderArgs) {
     // Whether the pages load the tracker of the analytics (SAG-24, ADR-050): only where the
     // deployment switched it on, and never for an administrator, so the owner's visits are not counted.
     analytics: getAnalyticsEnabled() && !header?.isAdmin,
+    // Whether the pages report their errors to the Worker, which sends them on to Sentry (SAG-260,
+    // ADR-087): only where the deployment has Sentry.
+    errorReports: getErrorReportsEnabled(),
   });
 }
 
@@ -110,6 +117,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const username = rootData?.username ?? null;
   const avatarUrl = rootData?.avatarUrl ?? null;
   const analytics = rootData?.analytics ?? false;
+  const errorReports = rootData?.errorReports ?? false;
   const timeZone = rootData?.timeZone ?? fallbackTimeZone;
 
   return (
@@ -142,6 +150,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
         <Footer />
         {analytics && <Analytics />}
+        {errorReports && <ErrorReporting />}
         <ScrollRestoration />
         <Scripts />
       </body>

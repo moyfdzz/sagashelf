@@ -15,16 +15,20 @@ type UnsafeWrite = "too_large" | "foreign_origin";
  *
  * The bytes that really arrive are counted when the body is read (`readFormWithin` or
  * `readBodyWithin` of `server/http/body.ts`), since the header can be left out or lie (SAG-176).
+ *
+ * `requireOrigin` is for a route only a script of our pages calls (the reports of errors, SAG-260):
+ * a browser sends the `Origin` of every POST, so a request without one is not from a page here.
  */
 export function checkWrite(
   request: Request,
   maxBytes: number,
+  { requireOrigin = false }: { requireOrigin?: boolean } = {},
 ): UnsafeWrite | null {
   if (Number(request.headers.get("Content-Length") ?? 0) > maxBytes) {
     return "too_large";
   }
   const origin = request.headers.get("Origin");
-  if (origin && origin !== new URL(request.url).origin) {
+  if (origin ? origin !== new URL(request.url).origin : requireOrigin) {
     return "foreign_origin";
   }
   return null;

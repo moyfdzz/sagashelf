@@ -90,6 +90,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [084](084-profile-pictures-in-r2.md)               | Uploaded profile pictures in R2 on our domain, compared with known CSAM by Cloudflare            | Accepted | Done (SAG-329)                        |
 | [085](085-reports-after-erasure.md)                | An erasure clears the text and picture of the reports about the person, and closes them          | Accepted | Done (SAG-235)                        |
 | [086](086-hold-the-records-of-a-confirmed-case.md) | A confirmed case of minors holds the upload records of the account for a year                    | Accepted | Done (SAG-330)                        |
+| [087](087-error-capture-with-sentry.md)            | Errors go to Sentry through the Worker, without their message                                    | Accepted | Done in code (SAG-260)                |
 | [021](021-books-open-library.md)                   | Books through Open Library: authors column, covers by redirect, switched on by a variable        | Accepted | Done (SAG-14)                         |
 | [020](020-library-import.md)                       | Restoring the library from the data export (the CSV import is ADR-072)                           | Accepted | Done (SAG-41, SAG-52)                 |
 
