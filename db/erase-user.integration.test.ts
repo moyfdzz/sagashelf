@@ -38,7 +38,7 @@ const keptColumns: Readonly<Record<string, string>> = {
   "reports.resolved_by": "records which moderator closed a report",
   "audit_log.actor_id": "the audit log must not lose who did what",
   "picture_uploads.user_id":
-    "deleting an account must not erase the trace of what it tried to publish; deleted after 90 days",
+    "deleting an account must not erase the trace of what it tried to publish; deleted after 90 days, or a year after a confirmed case of minors (ADR-086)",
   "contact_messages.handled_by":
     "records which administrator handled a message, and is emptied when that account goes",
 };

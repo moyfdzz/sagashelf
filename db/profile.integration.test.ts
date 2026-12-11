@@ -188,9 +188,14 @@ describe("updateProfile", () => {
 
   it("moves updated_at forward when something changes", async () => {
     const ana = await newUser();
+    // The row was stamped by the clock of Postgres and the update stamps it from Node's, which is
+    // behind by a fraction of a second: start from an hour ago so the two clocks cannot cross.
+    await db
+      .update(users)
+      .set({ updatedAt: sql`now() - interval '1 hour'` })
+      .where(eq(users.id, ana.id));
     const [before] = await db.select().from(users).where(eq(users.id, ana.id));
 
-    await new Promise((resolve) => setTimeout(resolve, 10));
     await updateProfile(db, ana.id, form({ displayName: "New" }));
 
     const [after] = await db.select().from(users).where(eq(users.id, ana.id));

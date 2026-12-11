@@ -19,7 +19,8 @@ import {
   secondaryLinkClass,
 } from "~/lib/ui";
 
-type ConfirmAction = "remove" | "remove_review" | "suspend" | "ban";
+type ConfirmAction =
+  "remove" | "confirm_case" | "remove_review" | "suspend" | "ban";
 
 /** A report as the card draws it. The texts that depend on a reason are made by the page. */
 export type PanelReport = {
@@ -84,13 +85,22 @@ export function ReportCard({
   const isPicture = report.kind === "picture";
   // Only a picture that is still the person's can be judged, and a hidden one cannot be dismissed.
   const actionable = isPicture && report.current;
+  // A report of minors whose picture is gone (an erased account, a newer picture) is confirmed
+  // instead, which holds the records of the account (SAG-330).
+  const confirmable = isPicture && report.sensitive && !report.current;
   // A dialog asks only for an action that can be taken now.
   const asking =
     confirm === "remove"
       ? actionable
-      : confirm === "remove_review"
-        ? Boolean(report.review) && !report.review?.removed && !report.protected
-        : confirm !== null && !report.protected && report.account !== "banned";
+      : confirm === "confirm_case"
+        ? confirmable
+        : confirm === "remove_review"
+          ? Boolean(report.review) &&
+            !report.review?.removed &&
+            !report.protected
+          : confirm !== null &&
+            !report.protected &&
+            report.account !== "banned";
 
   return (
     <li className="border-border bg-surface-raised rounded-md border p-4">
@@ -190,6 +200,15 @@ export function ReportCard({
             className={`${dangerButtonClass} inline-block`}
           >
             {t("admin.moderation.reports.remove")}
+          </Link>
+        ) : null}
+        {confirmable ? (
+          <Link
+            to={`${moderationPage}?confirm=${report.id}&do=confirm_case`}
+            preventScrollReset
+            className={`${dangerButtonClass} inline-block`}
+          >
+            {t("admin.moderation.reports.confirmCase")}
           </Link>
         ) : null}
       </div>

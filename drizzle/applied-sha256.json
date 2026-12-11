@@ -56,5 +56,6 @@
   "0054_saga_suggestions.sql": "af813b006e58b5b9db5b45b7886b141bac030381f8a4982d6cc0433796c33624",
   "0055_volume_counts.sql": "e42b996166f0f74bc42561b66fc21f82d0c55dc34102506e14c39be8a10e20f0",
   "0056_volume_alerts.sql": "9dbac188709a8c72334b4d76200bc5a5481aa53330bfac80ed348d87ce39b010",
-  "0057_picture_key.sql": "e26c2e0f07ffbf3800ff69f95a58a59fed7c3f2c26c80a36ac0a574705db899b"
+  "0057_picture_key.sql": "e26c2e0f07ffbf3800ff69f95a58a59fed7c3f2c26c80a36ac0a574705db899b",
+  "0058_hold_upload_records.sql": "f0b45758bdf3bb8a489be7b0448a41ef85f952684fabca86b9931f7d5a46de8e"
 }

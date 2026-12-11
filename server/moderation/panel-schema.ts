@@ -48,6 +48,8 @@ export const moderationActionSchema = z.discriminatedUnion("intent", [
   answer("dismiss"),
   answer("restore"),
   answer("remove"),
+  // A report of minors whose picture cannot be removed any more (SAG-330).
+  answer("confirm_case"),
   answer("suspend"),
   answer("ban"),
   // A report of a review (ADR-057): remove it, ask its author to mark it as a spoiler, or close
@@ -112,7 +114,13 @@ export function noteRefusal(
 }
 
 /** The actions that ask to be confirmed in a modal first, because they cannot be taken back here. */
-const confirmedActions = ["remove", "remove_review", "suspend", "ban"] as const;
+const confirmedActions = [
+  "remove",
+  "confirm_case",
+  "remove_review",
+  "suspend",
+  "ban",
+] as const;
 type ConfirmedAction = (typeof confirmedActions)[number];
 
 export const asConfirmedAction = (
@@ -133,6 +141,7 @@ const moderationNotices = [
   "dismissed",
   "restored",
   "removed",
+  "case_confirmed",
   "warned",
   "suspended",
   "banned",

@@ -1,8 +1,9 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 
 import { hidingReason } from "../account/report-values";
 import type { ClerkPictureChange } from "./avatar";
 import type { SqlExecutor } from "./clerk-sync";
+import { holdUploadsSql } from "./picture-uploads";
 import { spoilerAskWaitingSql } from "./reviews";
 import { sharedTitleSql } from "./titles";
 
@@ -280,7 +281,9 @@ export async function restorePicture(
  * it they get the picture Clerk has again. Only the reported picture is touched: a newer upload stays,
  * and a hidden address that is another picture stays hidden. The reports about this picture are
  * closed as resolved. It follows `applyAvatar`: an event of Clerk newer than this one is not
- * overwritten.
+ * overwritten. Removing a picture that a report of minors is about confirms that case, from any of
+ * its reports: the records of the account's uploads are held for a year (SAG-330, ADR-086), in
+ * the same statement.
  */
 export async function recordPictureRemoved(
   db: SqlExecutor,
@@ -326,7 +329,7 @@ export async function recordPictureRemoved(
       WHERE r.target_type = 'picture'
         AND r.status IN ('open', 'reviewing') AND r.cancelled_at IS NULL
         AND (r.target_id, r.picture_url) IN (SELECT target_id, picture_url FROM rep)
-      RETURNING r.id
+      RETURNING r.id, r.reason = ${hidingReason}::report_reason AS minors
     ),
     logged AS (
       INSERT INTO audit_log (actor_id, action, target_type, target_id, metadata)
@@ -334,8 +337,81 @@ export async function recordPictureRemoved(
              jsonb_build_object('reportId', id::text, 'reports', (SELECT count(*) FROM closed))
       FROM rep
       RETURNING 1
-    )
+    ),
+    ${heldCtes(
+      actorId,
+      // Any report of minors this closes, not only the one clicked.
+      sql`SELECT id, target_id FROM rep WHERE EXISTS (SELECT 1 FROM closed WHERE minors)`,
+    )}
     SELECT (SELECT count(*) FROM changed)::int AS changed
+  `);
+  return Number(rows[0]?.changed) === 1;
+}
+
+/**
+ * Two CTEs, `held` and `held_logged`, that hold the upload records of the person of the report
+ * that `report` selects (its `id` and `target_id`, at most one row) and write who did it, with how
+ * many records were held. Nothing is written when `report` selects nothing.
+ */
+function heldCtes(actorId: string, report: SQL): SQL {
+  return sql`
+    held_report AS (${report}),
+    held AS (${holdUploadsSql(sql`SELECT target_id FROM held_report`)}),
+    held_logged AS (
+      INSERT INTO audit_log (actor_id, action, target_type, target_id, metadata)
+      SELECT ${actorId}::uuid, 'uploads.held', 'user', target_id,
+             jsonb_build_object('reportId', id::text, 'uploads', (SELECT count(*) FROM held),
+                                'heldUntil', (SELECT max(held_until) FROM held))
+      FROM held_report
+      RETURNING 1
+    )`;
+}
+
+/**
+ * Confirms a report of minors whose picture can no longer be removed here: the account was erased,
+ * or the person has another picture since (SAG-330, ADR-086). Every open report about that picture
+ * is closed as resolved, as a removal closes them, and the records of the account's uploads are
+ * held for a year. A picture that is still the person's is confirmed by removing it, so it is
+ * refused here (the test of `current` in `listOpenReports`, so the panel offers exactly this), and
+ * so is any other reason. The hold follows the reports this statement closed: a second click finds
+ * them closed and writes nothing.
+ */
+export async function confirmCase(
+  db: SqlExecutor,
+  actorId: string,
+  id: string,
+): Promise<boolean> {
+  const { rows } = await db.execute(sql`
+    WITH rep AS (
+      SELECT r.id, r.target_id, r.picture_url
+      FROM reports r
+      JOIN users u ON u.id = r.target_id
+      WHERE r.id = ${id}::uuid AND r.target_type = 'picture'
+        AND r.reason = ${hidingReason}::report_reason
+        AND r.status IN ('open', 'reviewing') AND r.cancelled_at IS NULL
+        AND NOT COALESCE(u.avatar_url = r.picture_url OR u.hidden_avatar_url = r.picture_url, FALSE)
+    ),
+    closed AS (
+      UPDATE reports r SET status = 'resolved', resolved_by = ${actorId}::uuid,
+                           resolved_at = now(), updated_at = now()
+      FROM rep
+      WHERE r.target_type = 'picture'
+        AND r.status IN ('open', 'reviewing') AND r.cancelled_at IS NULL
+        AND r.target_id = rep.target_id
+        AND (r.id = rep.id OR r.picture_url = rep.picture_url)
+      RETURNING r.id
+    ),
+    logged AS (
+      INSERT INTO audit_log (actor_id, action, target_type, target_id, metadata)
+      SELECT ${actorId}::uuid, 'report.confirmed', 'report', id,
+             jsonb_build_object('kind', 'picture', 'reason', ${hidingReason}::text,
+                                'reports', (SELECT count(*) FROM closed))
+      FROM rep
+      WHERE EXISTS (SELECT 1 FROM closed)
+      RETURNING 1
+    ),
+    ${heldCtes(actorId, sql`SELECT id, target_id FROM rep WHERE EXISTS (SELECT 1 FROM closed)`)}
+    SELECT (SELECT count(*) FROM closed WHERE id = ${id}::uuid)::int AS changed
   `);
   return Number(rows[0]?.changed) === 1;
 }

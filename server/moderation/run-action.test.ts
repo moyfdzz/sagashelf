@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   liftRestriction: vi.fn(),
   restrictAccount: vi.fn(),
   warnPerson: vi.fn(),
+  confirmCase: vi.fn(),
   dismissReport: vi.fn(),
   findPictureReport: vi.fn(),
   recordPictureRemoved: vi.fn(),
@@ -38,6 +39,7 @@ vi.mock("../db/account-actions", () => ({
   warnPerson: mocks.warnPerson,
 }));
 vi.mock("../db/moderation", () => ({
+  confirmCase: mocks.confirmCase,
   dismissReport: mocks.dismissReport,
   findPictureReport: mocks.findPictureReport,
   recordPictureRemoved: mocks.recordPictureRemoved,
@@ -93,6 +95,7 @@ beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   mocks.dismissReport.mockResolvedValue(true);
+  mocks.confirmCase.mockResolvedValue(true);
   mocks.restorePicture.mockResolvedValue(true);
   mocks.findPictureReport.mockResolvedValue({
     id,
@@ -141,6 +144,16 @@ describe("dismissing and restoring", () => {
 
     mocks.restorePicture.mockResolvedValue(false);
     expect(await run({ intent: "restore", id })).toBe("error=not_found");
+  });
+
+  it("confirms a case of minors as the administrator, and says not found when nothing changed (SAG-330)", async () => {
+    expect(await run({ intent: "confirm_case", id })).toBe(
+      "notice=case_confirmed",
+    );
+    expect(mocks.confirmCase).toHaveBeenCalledWith(db, actor, id);
+
+    mocks.confirmCase.mockResolvedValue(false);
+    expect(await run({ intent: "confirm_case", id })).toBe("error=not_found");
   });
 
   it("never calls Clerk for either", async () => {
