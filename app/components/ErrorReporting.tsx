@@ -10,6 +10,8 @@ import { askedNotToBeMeasured, pageOf } from "~/lib/tracker";
  * of a page does not carry it; an error thrown before that is not reported.
  */
 let reporter: Promise<typeof import("~/lib/error-report")> | undefined;
+/** Whether a page of this document rendered `ErrorReporting`: only then does anything load. */
+let wanted = false;
 
 function loadReporter() {
   reporter ??= import("~/lib/error-report");
@@ -27,6 +29,7 @@ export function reportRouterError(
     params: Readonly<Record<string, string | undefined>>;
   },
 ) {
+  if (!wanted) return;
   const path = pageOf(info.location.pathname, info.params);
   loadReporter()
     .then((module) => module.reportRouterError(error, path))
@@ -38,6 +41,7 @@ export function ErrorReporting() {
   const params = useParams();
 
   useEffect(() => {
+    wanted = true;
     const page = pageOf(location.pathname, params) ?? "/";
     const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
     const optedOut = askedNotToBeMeasured({

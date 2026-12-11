@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  errorReportUrl,
-  maxReportsPerPage,
-  reportOf,
-} from "~/lib/error-report";
+import * as page from "~/lib/error-report";
 import { errorReportSchema } from "~server/errors/report";
+import * as worker from "~server/errors/sentry";
+
+const { errorReportUrl, maxReportsPerPage, reportOf } = page;
 
 /**
  * The page builds a report (`app/lib/error-report.ts`) that the Worker checks
@@ -29,6 +28,11 @@ describe("the reports of errors of the page and of the Worker", () => {
 
     expect(report?.frames).toHaveLength(20);
     expect(errorReportSchema.safeParse(report).success).toBe(true);
+  });
+
+  it("the page and the Worker take the same names of errors and of functions", () => {
+    expect(page.safeName.source).toBe(worker.safeName.source);
+    expect(page.safeFunction.source).toBe(worker.safeFunction.source);
   });
 
   it("a page sends its reports to the Worker's route, a few each load", () => {

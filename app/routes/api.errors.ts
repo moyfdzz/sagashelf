@@ -11,16 +11,17 @@ import { drainBody, readBodyWithin } from "~server/http/body";
 import { privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 import { rateLimit } from "~server/rate-limit";
-import { getCollectLimiter } from "~server/runtime-env";
+import { getWriteLimiter } from "~server/runtime-env";
 
 const empty = (status: number) =>
   new Response(null, { status, headers: privateHeaders });
 
 /**
  * Where a page reports an error of its own scripts (SAG-260, ADR-087), sent on to Sentry. The page
- * sends it with `sendBeacon`, which ignores the answer, so every answer is empty. The checks come
- * first and in the order of the collector of the analytics: the size and the `Origin`, the rate limit
- * (its own count in the collector's limiter), the size of what really arrived, and then a deployment
+ * sends it with `sendBeacon`, which ignores the answer, so every answer is empty but the 429 of the
+ * rate limit. The checks come first and in the order of the collector of the analytics: the size and
+ * the `Origin` (which must be there), the rate limit (its own count in the limiter of the writes), the
+ * size of what really arrived, and then a deployment
  * without Sentry, a visitor who asked not to be tracked or a robot, answered as if it had been sent.
  */
 export async function action({ request }: Route.ActionArgs) {
@@ -33,13 +34,17 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   // A page on another site must not be able to fill the errors of this one.
-  const unsafe = checkWrite(request, maxErrorReportBytes);
+  // A request without an `Origin` is not a page of this site (a browser sends it with every POST,
+  // a beacon too), so it cannot spend the plan of Sentry.
+  const unsafe = checkWrite(request, maxErrorReportBytes, {
+    requireOrigin: true,
+  });
   if (unsafe) {
     await drainBody(request);
     return empty(unsafe === "too_large" ? 413 : 403);
   }
 
-  const limited = await rateLimit(getCollectLimiter(), request, "errors");
+  const limited = await rateLimit(getWriteLimiter(), request, "errors");
   if (limited) {
     await drainBody(request);
     return limited;

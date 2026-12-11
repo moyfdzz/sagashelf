@@ -18,7 +18,7 @@ vi.mock("@sentry/cloudflare", () => ({
   captureException: vi.fn(),
 }));
 vi.mock("~server/runtime-env", () => ({
-  getCollectLimiter: () => mocks.limiter,
+  getWriteLimiter: () => mocks.limiter,
 }));
 
 const browser =
@@ -85,6 +85,19 @@ describe("POST /api/errors", () => {
     ["a headless browser", { "User-Agent": `${browser} HeadlessChrome` }],
   ])("sends nothing for %s", async (_, headers) => {
     expect((await send(report, headers)).status).toBe(204);
+    expect(mocks.captureEvent).not.toHaveBeenCalled();
+  });
+
+  it("refuses a request with no Origin, which is not a page of this site", async () => {
+    const request = new Request("http://localhost/api/errors", {
+      method: "POST",
+      headers: { "User-Agent": browser, "CF-Connecting-IP": "203.0.113.7" },
+      body: report,
+    });
+    const response = (await action({
+      request,
+    } as Route.ActionArgs)) as Response;
+    expect(response.status).toBe(403);
     expect(mocks.captureEvent).not.toHaveBeenCalled();
   });
 

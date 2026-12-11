@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { optedOut } from "../analytics/event";
 import { describeError } from "../http/error-log";
+import { safeFunction, safeName } from "./sentry";
 
 /**
  * The errors that reach Sentry (SAG-260, ADR-087): one nobody handled on the server, one a page
@@ -34,19 +35,29 @@ export function reportServerError(
   // A response thrown by a loader keeps the error that caused it in `error` (see `describeError`).
   const cause =
     error instanceof Error ? error : (error as { error?: unknown })?.error;
-  captureException(
-    cause instanceof Error
-      ? cause
-      : Object.assign(new Error(), { name: line.error }),
-    { tags },
-  );
+  capture(cause, line.error, tags);
+}
+
+/**
+ * An error with its frames, or, for a value that is not an error, an event of its kind with no
+ * frames: an error made here would carry the frames of this file, and Sentry would group every
+ * such failure as one.
+ */
+function capture(error: unknown, kind: string, tags: Record<string, string>) {
+  if (error instanceof Error) {
+    captureException(error, { tags });
+    return;
+  }
+  captureEvent({
+    level: "error",
+    exception: { values: [{ type: kind }] },
+    tags,
+  });
 }
 
 /** A scheduled job that failed, by its name (`job.failed` in the log). */
 export function reportJobError(job: string, error: unknown): void {
-  captureException(error instanceof Error ? error : new Error(), {
-    tags: { source: "job", job },
-  });
+  capture(error, "NotAnError", { source: "job", job });
 }
 
 /** The biggest report a page may send. */
@@ -59,7 +70,7 @@ export const maxErrorReportBytes = 4096;
  */
 export const errorReportSchema = z.strictObject({
   kind: z.enum(["router", "window", "rejection"]),
-  name: z.string().regex(/^[A-Za-z][A-Za-z0-9_.$-]{0,59}$/),
+  name: z.string().regex(safeName),
   path: z
     .string()
     .max(200)
@@ -68,10 +79,7 @@ export const errorReportSchema = z.strictObject({
     .array(
       z.strictObject({
         file: z.string().regex(/^\/assets\/[A-Za-z0-9_.-]{1,120}\.js$/),
-        fn: z
-          .string()
-          .regex(/^[A-Za-z0-9_$.<>[\] /-]{1,120}$/)
-          .optional(),
+        fn: z.string().regex(safeFunction).optional(),
         line: z.number().int().min(1).max(10_000_000),
         col: z.number().int().min(0).max(10_000_000),
       }),

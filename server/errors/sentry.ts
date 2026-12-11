@@ -18,9 +18,13 @@ import type {
 /** A Sentry DSN: `https://<key>@<host>/<project>`. Anything else leaves Sentry off. */
 const dsnPattern = /^https:\/\/[0-9a-f]{16,64}@[a-z0-9.-]+\/\d{1,20}$/;
 /** An error name is a class name. Anything else is not trusted to be one. */
-const safeName = /^[A-Za-z][A-Za-z0-9_.$-]{0,59}$/;
-const safeFunction = /^[A-Za-z0-9_$.<>[\] /-]{1,120}$/;
+export const safeName = /^[A-Za-z][A-Za-z0-9_.$-]{0,59}$/;
+/** A function name of a frame; a copy lives in `app/lib/error-report.ts` (a test compares them). */
+export const safeFunction = /^[A-Za-z0-9_$.<>[\] /-]{1,120}$/;
 const maxFrames = 50;
+
+/** Where an error came from: every event we send says it (`server/errors/report.ts`). */
+const sources = new Set(["server", "job", "browser"]);
 
 /** The tags we set; any other one is dropped. */
 const keptTags = ["source", "path", "status", "pg_code", "job", "kind"];
@@ -96,6 +100,11 @@ function scrubException(exception: Exception): Exception {
 export function scrubEvent(event: ErrorEvent): ErrorEvent | null {
   const exceptions = event.exception?.values;
   if (!exceptions || exceptions.length === 0) return null;
+  // The SDK also captures by itself what the handlers throw. Those skip the rules of
+  // `server/errors/report.ts` (Global Privacy Control, the page, under 500), so only an event we
+  // sent, which says where it came from, goes.
+  const source = event.tags?.source;
+  if (typeof source !== "string" || !sources.has(source)) return null;
 
   const tags: Record<string, string> = {};
   for (const name of keptTags) {

@@ -29,8 +29,14 @@ export type ErrorReport = {
   frames: ReportFrame[];
 };
 
-const safeName = /^[A-Za-z][A-Za-z0-9_.$-]{0,59}$/;
-const safeFunction = /^[A-Za-z0-9_$.<>[\] /-]{1,120}$/;
+/** Copies of the patterns of `server/errors/sentry.ts`; `app/routes/error-report-limits.test.ts` compares them. */
+export const safeName = /^[A-Za-z][A-Za-z0-9_.$-]{0,59}$/;
+export const safeFunction = /^[A-Za-z0-9_$.<>[\] /-]{1,120}$/;
+/**
+ * What the router shows in the browser in place of an error of a loader or an action on the server,
+ * which `handleError` already sent with its real frames.
+ */
+const serverErrorText = "Unexpected Server Error";
 const assetFile = /^\/assets\/[A-Za-z0-9_.-]{1,120}\.js$/;
 /** Chrome and Safari 15+: `    at name (url:line:col)` or `    at url:line:col`. */
 const chromeLine = /^\s*at (?:(.+?) \()?(.+?):(\d+):(\d+)\)?$/;
@@ -74,7 +80,8 @@ export function reportOf(
   path: string,
   origin: string,
 ): ErrorReport | null {
-  if (!(error instanceof Error)) return null;
+  if (!(error instanceof Error) || error.message === serverErrorText)
+    return null;
   const frames = framesOf(error.stack, origin);
   if (frames.length === 0) return null;
   return {

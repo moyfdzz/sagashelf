@@ -148,6 +148,20 @@ describe("scrubEvent", () => {
     }
   });
 
+  it("drops an event we did not send: the SDK's own capture, with no source or another one", () => {
+    const none = fullEvent();
+    none.tags = {};
+    expect(scrubEvent(none)).toBeNull();
+    const other = fullEvent();
+    other.tags = { source: "console" };
+    expect(scrubEvent(other)).toBeNull();
+    for (const source of ["server", "job", "browser"]) {
+      const event = fullEvent();
+      event.tags = { source };
+      expect(scrubEvent(event)?.tags).toEqual({ source });
+    }
+  });
+
   it("drops an event that is not an error", () => {
     const event = fullEvent();
     delete event.exception;

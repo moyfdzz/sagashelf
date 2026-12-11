@@ -22,6 +22,22 @@ describe("checkWrite", () => {
     expect(checkWrite(post({ "Content-Length": "10" }), 1024)).toBeNull();
   });
 
+  it("refuses a request with no Origin when the route asks for one, and still takes its own (SAG-260)", () => {
+    const options = { requireOrigin: true };
+    expect(checkWrite(post({ "Content-Length": "10" }), 1024, options)).toBe(
+      "foreign_origin",
+    );
+    expect(
+      checkWrite(post({ Origin: "https://sagashelf.app" }), 1024, options),
+    ).toBeNull();
+    expect(
+      checkWrite(post({ Origin: "https://evil.test" }), 1024, options),
+    ).toBe("foreign_origin");
+    expect(checkWrite(post({ "Content-Length": "2048" }), 1024, options)).toBe(
+      "too_large",
+    );
+  });
+
   it("treats a request with no Content-Length as empty", () => {
     expect(checkWrite(post(), 1024)).toBeNull();
   });

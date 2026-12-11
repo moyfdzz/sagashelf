@@ -74,12 +74,29 @@ describe("reportServerError", () => {
     expect(mocks.captureException).not.toHaveBeenCalled();
   });
 
-  it("sends a value that is not an error as an error of its kind, without the value", () => {
+  it("sends a value that is not an error as an event of its kind, without the value or frames of ours", () => {
     reportServerError("ana@example.test", request(), "/");
-    const [sent] = mocks.captureException.mock.calls[0] ?? [];
-    expect(sent).toBeInstanceOf(Error);
-    expect((sent as Error).name).toBe("NotAnError");
-    expect((sent as Error).message).toBe("");
+    expect(mocks.captureException).not.toHaveBeenCalled();
+    expect(mocks.captureEvent).toHaveBeenCalledWith({
+      level: "error",
+      exception: { values: [{ type: "NotAnError" }] },
+      tags: { source: "server", path: "/" },
+    });
+  });
+
+  it("sends a 500 with no error behind it as an event of its kind", () => {
+    const response = {
+      status: 503,
+      statusText: "",
+      internal: false,
+      data: "x",
+    };
+    reportServerError(response, request(), null);
+    expect(mocks.captureEvent).toHaveBeenCalledWith({
+      level: "error",
+      exception: { values: [{ type: "ErrorResponse" }] },
+      tags: { source: "server", status: "503" },
+    });
   });
 });
 
@@ -88,6 +105,15 @@ describe("reportJobError", () => {
     const error = new Error("timeout");
     reportJobError("announce-volumes", error);
     expect(mocks.captureException).toHaveBeenCalledWith(error, {
+      tags: { source: "job", job: "announce-volumes" },
+    });
+  });
+
+  it("sends a value that is not an error as an event of its kind", () => {
+    reportJobError("announce-volumes", "timeout");
+    expect(mocks.captureEvent).toHaveBeenCalledWith({
+      level: "error",
+      exception: { values: [{ type: "NotAnError" }] },
       tags: { source: "job", job: "announce-volumes" },
     });
   });

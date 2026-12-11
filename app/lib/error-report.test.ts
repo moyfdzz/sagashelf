@@ -84,6 +84,12 @@ describe("reportOf", () => {
     expect(reportOf(foreign, "window", "/", origin)).toBeNull();
   });
 
+  it("reports nothing for an error of the server, which the router shows in its place and the Worker already sent", () => {
+    const error = new Error("Unexpected Server Error");
+    error.stack = chromeStack;
+    expect(reportOf(error, "router", "/", origin)).toBeNull();
+  });
+
   it("names an error whose name is not a class name 'Error'", () => {
     const error = new Error("x");
     error.name = "ana typed this";
