@@ -397,7 +397,9 @@ describe("the reviews file", () => {
     await db.execute(sql`DELETE FROM reviews`);
     await db.execute(sql`DELETE FROM activity`);
 
-    const parsed = parseReviewFile(text);
+    // The review was written with the clock of Postgres, ahead of Node's by a fraction of a
+    // second: read now, its time could be "after the import" and be skipped as invalid.
+    const parsed = parseReviewFile(text, new Date(Date.now() + 60_000));
     if (!parsed.ok) throw new Error(parsed.error);
     const result = await runReviewImport(db, ana.id, parsed.value, true);
 

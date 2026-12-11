@@ -10,6 +10,7 @@ import {
 } from "../db/account-actions";
 import type { SqlExecutor } from "../db/clerk-sync";
 import {
+  confirmCase,
   dismissReport,
   findPictureReport,
   recordPictureRemoved,
@@ -75,6 +76,10 @@ export async function runModerationAction(
   }
   if (intent === "restore") {
     return done(await restorePicture(db, actorId, id), "restored");
+  }
+  // A report of minors with no picture left to remove (SAG-330, ADR-086).
+  if (intent === "confirm_case") {
+    return done(await confirmCase(db, actorId, id), "case_confirmed");
   }
   // A review (ADR-057). Each is one statement that refuses a report that is not of a review, a
   // review gone or removed, and an author who is an administrator or the one asking.

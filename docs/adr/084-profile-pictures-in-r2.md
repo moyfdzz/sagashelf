@@ -55,7 +55,7 @@ The owner decided on 2026-12-08 to move uploads to R2. There are no real users y
 - A deleted picture can still be opened for up to a day by whoever kept its exact address.
 - Removing an uploaded picture shows the picture of Clerk again: the one of Google, a generated image, or a picture uploaded to Clerk before SAG-329, which was not deleted and is not scanned. Only test accounts had those.
 - A deploy fails while a bucket of `wrangler.jsonc` does not exist: they are created before the merge.
-- Cloudflare says a site owner likely must keep the content and the records of a match for one year; today the records go after 90 days (SAG-330).
+- Cloudflare says a site owner likely must keep the content and the records of a match for one year; a confirmed case now holds the records that long, while the file is still deleted ([ADR-086](086-hold-the-records-of-a-confirmed-case.md)).
 
 ## Open questions
 

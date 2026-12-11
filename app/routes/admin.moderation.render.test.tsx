@@ -154,6 +154,60 @@ describe("the moderation panel (SAG-143)", () => {
     expect(html).toContain("La foto está oculta para todos");
   });
 
+  it("offers to confirm a case of minors whose picture is gone, in a modal (SAG-330)", async () => {
+    const gone = report({
+      reason: "sexual_minors",
+      reasonKey: "sexual_minors",
+      pictureUrl: null,
+      current: false,
+      sensitive: true,
+    });
+    const html = await render(
+      <AdminModeration {...props({ reports: [gone] })} />,
+    );
+
+    const trigger = html.match(/<a [^>]*>Confirmar el caso<\/a>/)?.[0] ?? "";
+    expect(trigger).toContain(
+      `href="/admin/moderation?confirm=${id}&amp;do=confirm_case"`,
+    );
+    expect(html).not.toContain("do=remove");
+
+    const asked = await render(
+      <AdminModeration
+        {...props({
+          reports: [gone],
+          confirm: { id, action: "confirm_case" },
+        })}
+      />,
+    );
+    const dialog = dialogOf(asked);
+    expect(dialog).toContain("Confirmar el caso de bob");
+    expect(dialog).toContain("se conservan un año");
+    expect(intents(dialog)).toEqual(["confirm_case"]);
+  });
+
+  it("offers no confirmation for a picture that can be removed, nor for another reason", async () => {
+    const minorsShown = report({
+      reason: "sexual_minors",
+      reasonKey: "sexual_minors",
+      hidden: true,
+      sensitive: true,
+    });
+    const otherGone = report({ current: false, pictureUrl: null });
+    for (const one of [minorsShown, otherGone]) {
+      const html = await render(
+        <AdminModeration
+          {...props({
+            reports: [one],
+            confirm: { id, action: "confirm_case" },
+          })}
+        />,
+      );
+      expect(html).not.toContain("Confirmar el caso");
+      expect(html).not.toContain("<dialog");
+    }
+  });
+
   it("offers to restore a hidden picture and never to dismiss it or to warn before", async () => {
     const html = await render(
       <AdminModeration

@@ -824,7 +824,7 @@
     },
     "retention": {
       "title": "Cuánto tiempo los conservamos",
-      "body": "Conservamos tus datos mientras tu cuenta exista. Si eliminas tu cuenta, borramos tu perfil, tu nombre de usuario, tu correo y todo lo que creaste (tu biblioteca con sus notas y su historial de visualizaciones, y tus seguimientos, solicitudes de seguimiento, bloqueos y silencios), y Clerk elimina tus datos de inicio de sesión. Solo queda un registro interno, sin datos personales, para que la cuenta no pueda reactivarse por error. Hay dos excepciones, para investigar abusos: el registro de cada foto que intentaste subir se conserva 90 días, aunque elimines tu cuenta, y los reportes se conservan aunque se elimine la cuenta de quien reportó o de la persona reportada. Si se elimina la cuenta de la persona reportada, el reporte conserva su motivo y sus fechas, y borramos lo que escribió quien reportó y la dirección de la foto reportada, salvo en un reporte de contenido sexual con menores, que conserva lo que escribió quien reportó y la dirección de la foto. Los registros del servidor se conservan por un tiempo limitado. También guardamos copias de seguridad cifradas de la base de datos por hasta 30 días, y el proveedor de la base de datos puede conservar sus propias copias por un periodo corto. Si eliminas tu cuenta, tus datos pueden seguir en esas copias hasta que expiren."
+      "body": "Conservamos tus datos mientras tu cuenta exista. Si eliminas tu cuenta, borramos tu perfil, tu nombre de usuario, tu correo y todo lo que creaste (tu biblioteca con sus notas y su historial de visualizaciones, y tus seguimientos, solicitudes de seguimiento, bloqueos y silencios), y Clerk elimina tus datos de inicio de sesión. Solo queda un registro interno, sin datos personales, para que la cuenta no pueda reactivarse por error. Hay dos excepciones, para investigar abusos: el registro de cada foto que intentaste subir se conserva 90 días, aunque elimines tu cuenta (un año desde que confirmamos un reporte de contenido sexual con menores sobre una foto tuya), y los reportes se conservan aunque se elimine la cuenta de quien reportó o de la persona reportada. Si se elimina la cuenta de la persona reportada, el reporte conserva su motivo y sus fechas, y borramos lo que escribió quien reportó y la dirección de la foto reportada, salvo en un reporte de contenido sexual con menores, que conserva lo que escribió quien reportó y la dirección de la foto. Los registros del servidor se conservan por un tiempo limitado. También guardamos copias de seguridad cifradas de la base de datos por hasta 30 días, y el proveedor de la base de datos puede conservar sus propias copias por un periodo corto. Si eliminas tu cuenta, tus datos pueden seguir en esas copias hasta que expiren."
     },
     "rights": {
       "title": "Tus derechos",
@@ -1800,6 +1800,7 @@
         "dismissed": "Reporte descartado.",
         "restored": "La foto se muestra otra vez y los reportes quedaron cerrados.",
         "removed": "La foto se quitó y se borró su archivo, y los reportes quedaron resueltos.",
+        "case_confirmed": "Caso confirmado. El reporte quedó resuelto y los registros de las fotos que subió la cuenta se conservan un año.",
         "warned": "Aviso enviado. El reporte quedó resuelto.",
         "suspended": "Cuenta suspendida. Los reportes sobre esta persona quedaron resueltos.",
         "banned": "Cuenta baneada. Su perfil ya no se ve y los reportes sobre esta persona quedaron resueltos.",
@@ -1837,6 +1838,7 @@
         "dismiss": "Descartar",
         "restore": "Restaurar la foto",
         "remove": "Quitar la foto",
+        "confirmCase": "Confirmar el caso",
         "personActions": "Sobre la persona",
         "account": {
           "suspended": "Cuenta suspendida",
@@ -1852,8 +1854,13 @@
         "no": "No, volver",
         "remove": {
           "title": "Quitar la foto de {{username}}",
-          "message": "Se borra el archivo de la foto y no se puede deshacer.",
+          "message": "Se borra el archivo de la foto y no se puede deshacer. Si el reporte es de contenido sexual con menores, los registros de las fotos que subió la cuenta se conservan un año.",
           "yes": "Sí, quitar la foto"
+        },
+        "confirm_case": {
+          "title": "Confirmar el caso de {{username}}",
+          "message": "El reporte queda resuelto y los registros de las fotos que subió la cuenta se conservan un año, aunque la cuenta ya no exista. No se puede deshacer aquí.",
+          "yes": "Sí, confirmar el caso"
         },
         "suspend": {
           "title": "Suspender a {{username}}",

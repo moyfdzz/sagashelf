@@ -45,4 +45,4 @@ The privacy policy says so (section on retention).
 
 ## Open questions
 
-- Whether the erasure must keep the file of a picture hidden by a report of minors (today it deletes it): SAG-330.
+- Whether the erasure must keep the file of a picture hidden by a report of minors: no, decided in [ADR-086](086-hold-the-records-of-a-confirmed-case.md), which keeps the records and the hash instead.

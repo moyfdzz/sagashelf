@@ -396,11 +396,12 @@ describe("recordPictureRemoved", () => {
       status: "resolved",
       resolvedBy: admin.id,
     });
-    expect((await db.select().from(auditLog))[0]).toMatchObject({
-      actorId: admin.id,
-      action: "picture.removed",
-      targetId: bob.id,
-    });
+    // A report of minors also holds the upload records: tested in upload-hold (SAG-330).
+    const [removed] = await db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.action, "picture.removed"));
+    expect(removed).toMatchObject({ actorId: admin.id, targetId: bob.id });
   });
 
   it("does not overwrite a newer event of Clerk, but still forgets the hidden address", async () => {

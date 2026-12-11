@@ -110,7 +110,8 @@ export const reports = pgTable(
  * One row for each try to upload a profile picture that reached the moderation service (SAG-142,
  * ADR-038): who, when, the hash of the file and not the file, the answer and the IP address. It is
  * what a report of an upload would need. It is deleted after 90 days, also for an erased account, so
- * deleting an account does not erase the trace of what it tried to publish.
+ * deleting an account does not erase the trace of what it tried to publish. A confirmed case of
+ * minors holds every row of the account for a year (`held_until`, SAG-330, ADR-086).
  */
 export const pictureUploads = pgTable(
   "picture_uploads",
@@ -127,6 +128,8 @@ export const pictureUploads = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    // Kept past the 90 days until this time: a confirmed case of minors (SAG-330, ADR-086).
+    heldUntil: timestamp("held_until", { withTimezone: true }),
   },
   (t) => [
     check(
