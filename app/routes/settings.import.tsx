@@ -1,10 +1,12 @@
 import { rootAuthLoader } from "@clerk/react-router/server";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { data, Form, useNavigation } from "react-router";
+import { data, Form, useNavigation, useSubmit } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/settings.import";
 import { noindexMeta } from "~/lib/meta";
+import { withSmallerFile } from "~/lib/simkl-slim";
 import { BackLink } from "~/components/BackLink";
 import { ClerkSession } from "~/components/ClerkSession";
 import { MeterBar } from "~/components/Progress";
@@ -300,6 +302,17 @@ export default function SettingsImport({
 }: Route.ComponentProps) {
   const { t } = useTranslation();
   const navigation = useNavigation();
+  const submit = useSubmit();
+  // Reading a backup in the browser takes a moment before the sending starts.
+  const [preparing, setPreparing] = useState(false);
+  // A person who moved to another page while the file was read is not pulled back by its sending.
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
   const busy = navigation.state === "submitting";
 
   return (
@@ -489,6 +502,22 @@ export default function SettingsImport({
           method="post"
           encType="multipart/form-data"
           className="mt-8 space-y-4"
+          // Without JavaScript the form sends the whole file, which the server reads the same way.
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (preparing || busy) return;
+            setPreparing(true);
+            void withSmallerFile(new FormData(event.currentTarget))
+              .then((fields) =>
+                shown.current
+                  ? submit(fields, {
+                      method: "post",
+                      encType: "multipart/form-data",
+                    })
+                  : undefined,
+              )
+              .finally(() => setPreparing(false));
+          }}
         >
           <input type="hidden" name="intent" value="preview" />
           <div>
@@ -517,8 +546,12 @@ export default function SettingsImport({
               </a>
             </p>
           </div>
-          <button type="submit" disabled={busy} className={primaryButtonClass}>
-            {busy
+          <button
+            type="submit"
+            disabled={busy || preparing}
+            className={primaryButtonClass}
+          >
+            {busy || preparing
               ? t("settings.import.previewing")
               : t("settings.import.previewButton")}
           </button>
