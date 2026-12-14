@@ -20,6 +20,7 @@ paths:
 - **A test of the repo can pin a pending decision** (`app/styles.test.ts` forbade `scrollbar-gutter` until SAG-63 decided): read the ticket that wrote a test before changing it.
 - **A boolean read from a nullable column is mapped with `Boolean(...)`** so a missing value reads as off, and a test covers a row without the column (SAG-70: `!== null` read `undefined` as on).
 - **A test that something is not written or is hidden passes on the old code too**: prove it with a mutation that removes the one condition (SAG-160: two of eight mutations were missed until a test covered a follow whose notice was already cleaned up, and an account marked erased without the erasure).
+- **Node 24 has `File`, `Blob` and `FormData`**: code the browser runs on a form's fields takes a `FormData` (not the form element), so Vitest tests it without a DOM (`withSmallerFile`, SAG-244). A `catch` that falls back hides a read that should not happen: count the calls, do not only check the result.
 - **MSW** (`server/testing/`) fails any unhandled request, so tests never reach the network; each provider adds its fixtures there.
 - **Fake secrets stay obviously fake and low entropy**: gitleaks scans every commit of a PR and flags a made-up token.
 - The lint forbids `!` in tests too (`no-non-null-assertion`).
