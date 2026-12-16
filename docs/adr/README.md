@@ -6,7 +6,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 
 | ADR                                                | Decision                                                                                         | Status   | Implementation                        |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------- | ------------------------------------- |
-| [001](001-runtime-react-router-on-workers.md)      | React Router v8 (framework mode, SSR) on Cloudflare Workers (Node minimum superseded by ADR-078) | Accepted | Done (SAG-3)                          |
+| [001](001-runtime-react-router-on-workers.md)      | React Router v8 SSR on Cloudflare Workers (superseded: Node minimum by ADR-078, plan by ADR-088) | Accepted | Done (SAG-3)                          |
 | [002](002-data-postgres-neon-drizzle.md)           | Postgres on Neon with Drizzle (migrations by hand superseded by ADR-066)                         | Accepted | Done (SAG-9)                          |
 | [003](003-auth-clerk.md)                           | Clerk for accounts, local `users` mirror                                                         | Accepted | Done (SAG-10, SAG-11, SAG-12)         |
 | [004](004-search-strategy.md)                      | Search: local first, parallel typed fan-out, fallback chains, caching                            | Accepted | Partial (SAG-15)                      |
@@ -91,6 +91,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [085](085-reports-after-erasure.md)                | An erasure clears the text and picture of the reports about the person, and closes them          | Accepted | Done (SAG-235)                        |
 | [086](086-hold-the-records-of-a-confirmed-case.md) | A confirmed case of minors holds the upload records of the account for a year                    | Accepted | Done (SAG-330)                        |
 | [087](087-error-capture-with-sentry.md)            | Errors go to Sentry through the Worker, without their message                                    | Accepted | Done in code (SAG-260)                |
+| [088](088-workers-paid.md)                         | Workers Paid, with an account spending limit and no per-request CPU guard                        | Accepted | Done (SAG-321)                        |
 | [021](021-books-open-library.md)                   | Books through Open Library: authors column, covers by redirect, switched on by a variable        | Accepted | Done (SAG-14)                         |
 | [020](020-library-import.md)                       | Restoring the library from the data export (the CSV import is ADR-072)                           | Accepted | Done (SAG-41, SAG-52)                 |
 

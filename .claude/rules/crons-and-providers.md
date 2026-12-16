@@ -14,14 +14,14 @@ paths:
 
 ## Subrequest budget (read before adding a job)
 
-A scheduled invocation shares **50 subrequests** (every database statement and every outgoing call); each Cron Trigger is its own invocation. The CPU limit is 10 ms on the Free plan. Keep the **Neon compute hours** in mind (100 CU-hours a month, a pause after 5 minutes without a query).
+A scheduled invocation shares **50 subrequests** (every database statement and every outgoing call); each Cron Trigger is its own invocation. That was the Free plan's limit; since Workers Paid (2026-12-15, ADR-088) the platform allows 10,000 and 30 s of CPU, but the jobs keep the budget of 50 below until a job's own ticket measures and raises it. Keep the **Neon compute hours** in mind (100 CU-hours a month, a pause after 5 minutes without a query).
 
 - **First (`0 */6 * * *`):** the refresh of titles (the list and up to 40; a TMDB title asks once for both languages, so 3 for a movie and 5 for a series, SAG-307), Wikidata (4), the sagas sync (1 idle, 4 the first time), the saga drafts (1). An invocation that called a provider also writes the count of those calls (`flushProviderCalls`, ADR-052): 1 more, so `refreshSubrequestBudget` is **40** and the first one is at most **49 of 50**. Nothing else may be added without lowering that budget.
 - **Second (`30 */6 * * *`):** deletes old picture upload records, old contact messages, finished import jobs and the ids of Clerk events past 35 days, rolls up the analytics of the days that are over and deletes raw events past 13 months (1 each, always), then the next episodes (at most 23), then the number of volumes of the manga from MangaUpdates (8 series: the list, 8 calls without retries and one save, 10; fewer when TVmaze's retries spent more, `seriesWithinBudget`; SAG-327): 39, plus the provider count: **40 of 50**.
 - **Third (`15 * * * *`):** `announceNewEpisodes` (1), `announceNewVolumes` (1, SAG-103), then webhook delivery (claim 1, each event 2, clean-up 1; 20 events are 42): **44 of 50**, never measured under a full load. With the webhooks off it does not open the database. It calls no provider, so no count.
 - **Fourth (`5,20,35,50 * * * *`, ADR-047):** the import queue, at most **46** (claim, budget, providers, the lookups and writes of two people, finish), and **47** with the count. A movie or a series looked up by name and year (ADR-049) costs up to 8 requests more and takes 3 of the 5 places of a run (`matchRowWeight`); a book or a manga (SAG-297) costs at most 2 and 1 and takes one place: mind both before raising `rowsPerRun`.
 
-A new job that needs more goes in an invocation of its own (the Free plan allows 5 Cron Triggers; **4 are used**) or cuts something; fold database work into an existing statement as a CTE when you can.
+A new job that needs more goes in an invocation of its own (**4 Cron Triggers are used**; Workers Paid allows 1,000 per account, the Free plan allowed 5) or cuts something; fold database work into an existing statement as a CTE when you can.
 
 ## Jobs
 

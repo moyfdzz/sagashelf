@@ -68,3 +68,7 @@ A second Cron Trigger was added (`30 */6 * * *`) for the next episodes of the se
 ## Update (SAG-182, 2026-11-10)
 
 A retry of a provider call also spends a subrequest, which the plan above did not count. The provider clients now count every request they send (`countOutgoingCalls`). The refresh has a budget of 41 of the 50 and stops before a title when that title (12 allowed for, about 7 when nothing is retried) would no longer fit; the title waits for the next run. The priority of the first trigger is fixed by order: the refresh, then Wikidata, then the sagas sync, then the drafts. A title is saved in two statements (English, then Spanish) and only the last one marks it fresh, so a run that stops between them leaves it due again. The check is made before a title, so a title whose calls all retry can still pass the budget a little.
+
+## Update (SAG-321, 2026-12-16)
+
+The account is on Workers Paid since 2026-12-15 ([ADR-088](088-workers-paid.md)). The limits this ADR was built around are now higher: CPU per Cron Trigger 30 s by default (15 min for intervals of 1 hour or more) instead of 10 ms, 10,000 subrequests per invocation instead of 50, and 1,000 Cron Triggers per account instead of 5. The jobs keep their budgets and batches as they are; raising them is a separate decision, made per job with a measurement.
