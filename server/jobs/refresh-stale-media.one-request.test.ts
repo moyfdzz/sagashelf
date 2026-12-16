@@ -166,12 +166,13 @@ describe("refreshStaleMedia with one TMDB request for both languages (SAG-307)",
         0,
       );
 
-    it.each([
-      ["movie/603", 9],
-      ["tv/1430", 5],
-    ])(
-      "asks about as many %s as fit in the budget, and spends at most the budget",
-      async (externalId, fitting) => {
+    // Four runs a day must carry at least the 300 titles one person may save a day (ADR-035,
+    // SAG-332): a full batch of either kind fits in the budget.
+    it.each([["movie/603"], ["tv/1430"]])(
+      "asks about a full batch of %s, 300 or more a day, and spends at most the budget",
+      async (externalId) => {
+        const fitting = refreshBatchSize;
+        expect(fitting * 4).toBeGreaterThanOrEqual(300);
         mswServer.use(seriesWithTranslations, ...tmdbHandlers());
         mocks.findMediaToRefresh.mockResolvedValue(
           Array.from({ length: refreshBatchSize }, (_, index) =>

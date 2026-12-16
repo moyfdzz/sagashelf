@@ -72,3 +72,10 @@ A retry of a provider call also spends a subrequest, which the plan above did no
 ## Update (SAG-321, 2026-12-16)
 
 The account is on Workers Paid since 2026-12-15 ([ADR-088](088-workers-paid.md)). The limits this ADR was built around are now higher: CPU per Cron Trigger 30 s by default (15 min for intervals of 1 hour or more) instead of 10 ms, 10,000 subrequests per invocation instead of 50, and 1,000 Cron Triggers per account instead of 5. The jobs keep their budgets and batches as they are; raising them is a separate decision, made per job with a measurement.
+
+## Update (SAG-332, 2026-12-16)
+
+- The `scheduled` handler now **awaits** the job instead of leaving it in `ctx.waitUntil`. The runtime waits for the promise of `scheduled()` up to the 15 minutes of a Cron Trigger, while `waitUntil` has 30 s after the handler ends, which a bigger batch can pass. Sentry's wrapper flushes its events after that promise, so the handler no longer flushes on its own (ADR-087).
+- Each job that is raised gets a **time limit for its run** (`startRunTimer` in `server/jobs/run-timer.ts`) next to its budget: it starts a piece of work only when the worst case of that piece still fits, and leaves the rest for its next run. The refresh of titles is the first ([ADR-016](016-tmdb-cache-and-refresh.md)); the jobs of the second and third triggers follow in SAG-339.
+- The saga drafts run after every sync that did not fail, not only after a sync with nothing to do, which was a guard for the 50 subrequests of Workers Free. A failed sync still skips them, so a curated saga it could not save is not proposed again as a draft.
+- **Runs can overlap now.** The refresh may take up to 5 minutes from :00, and the import queue runs at :05, possibly in the same isolate. The count of outgoing calls (`countOutgoingCalls`) and the log of provider calls are per isolate: a job's budget then also counts the other's calls, so it stops earlier, never later, and the log is written by whichever flush comes first, with nothing lost or counted twice. Accepted as harmless; a budget that must be exact would need a count per invocation.
