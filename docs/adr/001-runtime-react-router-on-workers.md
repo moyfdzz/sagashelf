@@ -40,7 +40,7 @@ SagaShelf is a personal, non-commercial portfolio app. It needs server-rendered 
 
 **Costs and risks**
 
-- **The Free plan is tight.** The Workers documentation (read on 2026-10-20) lists, for the Free plan: **10 ms of CPU time per HTTP request** and per Cron Trigger, **50 subrequests per invocation** (calls to the Cache API count), and 5 Cron Triggers per account. Server rendering and every loader must stay light, and the observability data should be watched for requests close to the CPU limit. The paid plan is the fallback if the limit becomes a real problem.
+- **The Free plan is tight.** The Workers documentation (read on 2026-10-20) lists, for the Free plan: **10 ms of CPU time per HTTP request** and per Cron Trigger, **50 subrequests per invocation** (calls to the Cache API count), and 5 Cron Triggers per account. Server rendering and every loader must stay light, and the observability data should be watched for requests close to the CPU limit. The paid plan is the fallback if the limit becomes a real problem. **Superseded for the plan by [ADR-088](088-workers-paid.md) (SAG-321, 2026-12-16):** the account is on Workers Paid since 2026-12-15, with 30 s of CPU per request and per Cron Trigger by default.
 - **Bundle size.** The documentation states no compressed size limit and lists 64 MiB uncompressed for the Free plan. The Worker is about 190 kB compressed today.
 - **Commercial use of the Free plan is not addressed.** Cloudflare's Self-Serve Subscription Agreement and the Workers pricing page neither forbid nor expressly grant commercial use of the Free plan, and Cloudflare may suspend Free services at its discretion. This does not matter while the project is non-commercial (see ADR-005), but it must be re-checked before any commercial use.
 - **Newer major version.** There are fewer tutorials and answers for v8. The official documentation for the installed version is the reference, and `react-router-dom` must never be imported (removed in v8).
@@ -48,7 +48,7 @@ SagaShelf is a personal, non-commercial portfolio app. It needs server-rendered 
 
 ## Open questions
 
-- Whether real pages stay under the 10 ms CPU limit once they carry more data. Measure when the media pages (SAG-17) exist.
+- Whether real pages stay under the 10 ms CPU limit once they carry more data. Measure when the media pages (SAG-17) exist. **Answered in [ADR-088](088-workers-paid.md):** they did not, and bursts answered error 1102.
 
 ## References
 

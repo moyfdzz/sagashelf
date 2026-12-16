@@ -203,6 +203,8 @@ CPU in ms (first set, then second set, each `/` first, `/` second, `/sign-in`, `
 - **There is no clean cold and warm pattern.** The second `/` of a set cost more than the first in several rounds (68, 99 and 43 against 40, 41 and 19), so the extra cost is not always on the first request after a pause. The cause (more than one isolate, or the first visit of an isolate to a route) was not found.
 - **No request failed**: 0 errors in the 26 events of the window, although most of them are above the 10 ms of the Free plan. The paid plan would remove the limit, but nothing here shows the Free plan cutting a request.
 
+**Update (SAG-321, 2026-12-16):** the 10 ms limit stopped applying when the account moved to Workers Paid on 2026-12-15, after bursts of traffic answered error 1102 in staging and production. See [ADR-088](088-workers-paid.md).
+
 ## Changes made in SAG-198 (2026-12-03)
 
 `processed_webhooks` only grew: one row per Clerk event, for ever (26 rows in production on 2026-12-03, the oldest from 2026-10-23). The second Cron Trigger now deletes the ids handled more than **35 days** ago (`pruneProcessedWebhooks` and `keepEventIdDays` in `server/db/clerk-sync.ts`), one statement next to the other deletions of that trigger, which runs every 6 hours. It is a statement of its own, like those, so each deletion fails alone; the trigger has room (30 of 50 subrequests). Only Clerk's rows go: another provider would keep its ids by its own window. The number covers both ways an event comes back:

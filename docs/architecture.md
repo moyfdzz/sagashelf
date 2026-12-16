@@ -206,11 +206,12 @@ See [ADR-010](adr/010-ci-cd-and-repository-rules.md).
 
 ## Limits that shape the design
 
-These are Cloudflare Workers Free plan limits read on 2026-10-20 (see [ADR-001](adr/001-runtime-react-router-on-workers.md)):
+The account is on Workers Paid since 2026-12-15 ([ADR-088](adr/088-workers-paid.md); the Free plan of [ADR-001](adr/001-runtime-react-router-on-workers.md) allowed 10 ms of CPU, 50 subrequests and 5 Cron Triggers). Limits read on 2026-12-16:
 
-- 10 ms of CPU time per HTTP request and per Cron Trigger invocation
-- 50 subrequests per invocation, and Cache API calls count toward it
-- 5 Cron Triggers per account, and `waitUntil()` work can run for up to 30 seconds after the response
+- 30 s of CPU time per HTTP request and per Cron Trigger invocation by default (15 min for a Cron Trigger every hour or less often); `wrangler.jsonc` sets no `limits.cpu_ms`
+- 10,000 subrequests per invocation, and Cache API calls count toward it
+- 1,000 Cron Triggers per account, 128 MB of memory per isolate, and `waitUntil()` work can run for up to 30 seconds after the response
+- An account spending limit: when usage charges reach it, every Worker of the account answers error 1103 until the next billing period
 
 ## Three things to know when writing end-to-end tests
 
