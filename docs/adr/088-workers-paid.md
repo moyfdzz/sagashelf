@@ -22,7 +22,7 @@ It became a real problem:
 - **No `limits.cpu_ms` in `wrangler.jsonc`.** The 30 s default stays. A lower guard (300 ms was weighed) would bring back 1102 for a slow page under load, which is the failure this decision removes. The cost risk is handled per account instead, below.
 - **Spending controls in Billing > Spend Management** (the "Workers spending controls" dialog), set by the owner on 2026-12-16:
   - an **email alert** when usage charges reach a threshold;
-  - a **spending limit** ("Block usage") of **US$6** of usage charges per billing period, to watch the first months. The limit counts request and CPU charges beyond what the plan includes. It does not count the US$5 subscription.
+  - a **spending limit** ("Block usage") of **US$1** of usage charges per billing period, to watch the first months (set at US$6 on 2026-12-16, lowered to US$1 the same day). The limit counts request and CPU charges beyond what the plan includes. It does not count the US$5 subscription.
 - No code change. Pages stay as light as before; making them cheaper is still worth doing, but it is no longer what keeps the site up.
 
 ## Alternatives considered
@@ -42,7 +42,7 @@ It became a real problem:
 
 ## Open questions
 
-- **Whether US$6 is the right limit.** The owner reviews it after the first billing period, with the usage figures of Billing. Raise it if real traffic gets close to it: reaching it takes the whole account down.
+- **Whether US$1 is the right limit.** The owner reviews it after the first billing period, with the usage figures of Billing. Raise it if real traffic gets close to it: reaching it takes the whole account down.
 - **The threshold of the email alert.** It is set, but its amount is not recorded here.
 
 ## References
