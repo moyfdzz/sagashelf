@@ -26,6 +26,11 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: react-i18next
         update-types: ["version-update:semver-major"]
+      # @cloudflare/vite-plugin 2 reads cloudflare.config.ts instead of wrangler.jsonc and
+      # its builds deploy with the cf CLI, not Wrangler. 1.x keeps maintenance releases
+      # (`latest-1`). The move is SAG-338; until then only 1.x minors and patches come in.
+      - dependency-name: "@cloudflare/vite-plugin"
+        update-types: ["version-update:semver-major"]
 
   # The Postgres image of compose.yaml is pinned to a digest, and the daily backup
   # runs that same image (SAG-209). ci.yml keeps the bare tag: no secret reaches it.
