@@ -52,3 +52,7 @@ What was read on 2026-12-07:
 
 - MangaUpdates API, `GET https://api.mangaupdates.com/v1/series/51239621230` (Berserk), the fields of the record read 2026-12-07.
 - ADR-080 and ADR-081 for Wikidata and Open Library, with their dates.
+
+## Update (SAG-339, 2026-12-16)
+
+The second Cron Trigger now asks 50 series a run (ADR-080's update), so the series followed with their alerts on that fit in a week went from about 220 to about 1,400. The third trigger no longer counts against 50 subrequests (ADR-088).

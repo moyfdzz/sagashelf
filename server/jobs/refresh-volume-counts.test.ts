@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ProviderError } from "../providers/http";
+import { mangaupdatesCallMs } from "../providers/mangaupdates";
 import {
   refreshVolumeCounts,
   seriesPerRun,
-  seriesWithinBudget,
+  seriesTimeoutMs,
+  volumesTimeLimitMs,
 } from "./refresh-volume-counts";
 
 const mocks = vi.hoisted(() => ({
@@ -183,21 +185,58 @@ describe("refreshVolumeCounts (SAG-327)", () => {
     expect(mocks.saveVolumeCounts.mock.calls[0]?.[1]).toEqual([]);
   });
 
+  // The first call takes the limit less what is given here; a series starts only while its timeout
+  // is left.
+  it.each([
+    [seriesTimeoutMs, 3],
+    [seriesTimeoutMs - 1, 1],
+  ])(
+    "starts a series only while its timeout is left of the time limit (%i ms left, SAG-339)",
+    async (left, asked) => {
+      vi.spyOn(console, "log").mockImplementation(() => undefined);
+      let clock = now().getTime();
+      mocks.findSeriesToCheck.mockResolvedValue([
+        series(1),
+        series(2),
+        series(3),
+      ]);
+      const answer = { volumeCount: 43, final: false };
+      const getSeries = vi
+        .fn()
+        .mockImplementationOnce(async () => {
+          clock += volumesTimeLimitMs - left;
+          return answer;
+        })
+        .mockResolvedValue(answer);
+
+      const summary = await refreshVolumeCounts(
+        { db, mangaupdates: { getSeries } },
+        3,
+        () => new Date(clock),
+      );
+
+      expect(getSeries).toHaveBeenCalledTimes(asked);
+      expect(summary).toMatchObject({ found: 3, counted: asked, failed: 0 });
+      // A series not asked is not saved, so it keeps what we knew and its turn.
+      expect(mocks.saveVolumeCounts.mock.calls[0]?.[1]).toHaveLength(asked);
+      if (asked === 1) {
+        expect(console.log).toHaveBeenCalledWith(
+          JSON.stringify({ event: "volumes.time", left }),
+        );
+      }
+    },
+  );
+
+  it("gives a series the time of a call with its retry, so a MangaUpdates that hangs opens the circuit (SAG-339)", () => {
+    // Two tries of 10 s: a timeout that cut the retry short would read as a cancel, not a failure.
+    expect(mangaupdatesCallMs).toBeGreaterThan(2 * 10_000);
+    expect(seriesTimeoutMs).toBe(mangaupdatesCallMs);
+  });
+
   it("takes a few series a run by default", async () => {
     mocks.findSeriesToCheck.mockResolvedValue([]);
     await refreshVolumeCounts({ db, mangaupdates: { getSeries: vi.fn() } });
     expect(mocks.findSeriesToCheck).toHaveBeenCalledWith(db, seriesPerRun);
-    expect(seriesPerRun).toBe(8);
-  });
-});
-
-describe("seriesWithinBudget (SAG-327)", () => {
-  it("asks 8 series on a normal run, fewer when the jobs before spent more, and none past 47", () => {
-    expect(seriesWithinBudget(29)).toBe(8);
-    expect(seriesWithinBudget(39)).toBe(8);
-    expect(seriesWithinBudget(40)).toBe(7);
-    expect(seriesWithinBudget(46)).toBe(1);
-    expect(seriesWithinBudget(47)).toBe(0);
-    expect(seriesWithinBudget(60)).toBe(0);
+    expect(seriesPerRun).toBe(50);
   });
 });

@@ -7,21 +7,29 @@ import {
   type ShowToCheck,
 } from "../db/next-episodes";
 import { ProviderError } from "../providers/http";
-import type { TvmazeClient } from "../providers/tvmaze";
+import { tvmazeCallMs, type TvmazeClient } from "../providers/tvmaze";
 import { nextCheckAt } from "../providers/tvmaze/map";
+import { startRunTimer } from "./run-timer";
 
 /**
- * Shows asked about in one run (SAG-90, ADR-027). This job has an invocation of its own (its own
- * Cron Trigger), so it has the 50 subrequests of one: the list, one call to TVmaze per show and the
- * saves come to 20 + 3 at most. TVmaze allows 20 calls in 10 seconds and the client keeps to 2 a
- * second, so a run takes about ten seconds of waiting, which costs no CPU.
+ * Shows asked about in one run (SAG-90, ADR-027): 400 a day. It was 20 while a run had the 50
+ * subrequests of Workers Free; Workers Paid gives 10,000 (ADR-088, SAG-339). TVmaze allows 20 calls
+ * in 10 seconds and the client keeps to 2 a second, so a full run is about 50 seconds of waiting,
+ * which costs no CPU.
  */
-export const showsPerRun = 20;
+export const showsPerRun = 100;
+
+/**
+ * The wall time of a run (SAG-339). The clean-ups and the manga volumes share the second Cron Trigger
+ * and its 15 minutes, so this job keeps to 3. A show starts only while its timeout is still left.
+ */
+export const tvmazeTimeLimitMs = 3 * 60_000;
 
 /** A show that could not be answered about waits a day before it is tried again. */
 const retryAfterMs = 24 * 60 * 60 * 1000;
 
-const showTimeoutMs = 15_000;
+/** As long as a call with its retry (`tvmazeCallMs`), so a provider that hangs opens the circuit. */
+export const showTimeoutMs = tvmazeCallMs;
 
 type NextEpisodeSummary = {
   found: number;
@@ -59,10 +67,16 @@ export async function refreshNextEpisodes(
   };
   const shows = await findShowsToCheck(deps.db, limit);
   summary.found = shows.length;
+  const timer = startRunTimer(tvmazeTimeLimitMs, () => now().getTime());
 
   const answers: NextEpisodeToSave[] = [];
   const failed: ShowToCheck[] = [];
   for (const show of shows) {
+    // A show not asked keeps what we knew and its turn: it comes first in the next run.
+    if (timer.left() < showTimeoutMs) {
+      console.log(JSON.stringify({ event: "tvmaze.time", left: timer.left() }));
+      break;
+    }
     try {
       const answer = await deps.tvmaze.getShow(show.tvmazeId, {
         signal: AbortSignal.timeout(showTimeoutMs),

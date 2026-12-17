@@ -396,6 +396,31 @@ describe("circuit breaker", () => {
     expect(refused.kind).toBe("circuit_open");
   });
 
+  it("lets another call test the provider when the caller cancels the call that tested it (SAG-339)", async () => {
+    const fetchMock = vi.fn(async () => status(503));
+    const { client, advance } = setup(
+      fetchMock as unknown as typeof fetch,
+      breaker,
+    );
+    for (let i = 0; i < 3; i += 1) {
+      await failureOf(client.getJson("https://api.test/x"));
+    }
+
+    advance(30_001);
+    const controller = new AbortController();
+    fetchMock.mockImplementation(async () => {
+      controller.abort();
+      throw new DOMException("aborted", "AbortError");
+    });
+    await failureOf(
+      client.getJson("https://api.test/x", { signal: controller.signal }),
+    );
+
+    // Nothing was learned, so the next call tests the provider instead of being refused.
+    fetchMock.mockImplementation(async () => ok({ back: true }));
+    expect(await client.getJson("https://api.test/x")).toEqual({ back: true });
+  });
+
   it("is not opened by answers that say the request was wrong", async () => {
     const fetchMock = vi.fn(async () => status(404));
     const { client } = setup(fetchMock as unknown as typeof fetch, breaker);
