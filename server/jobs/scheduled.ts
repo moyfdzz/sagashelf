@@ -95,30 +95,32 @@ export async function runScheduledJobs(): Promise<void> {
   }
 
   // The curated sagas (SAG-25, ADR-026). With nothing to do it costs one subrequest.
-  let sagasIdle = false;
+  let sagasSynced = false;
   try {
     const wikidata = getWikidata();
     if (wikidata) {
       const summary = await syncSagas({ db: await getDb(), wikidata });
       console.log(JSON.stringify({ event: "sagas.sync", ...summary }));
-      sagasIdle = summary.sagas === 0 && summary.items === 0;
+      sagasSynced = true;
     }
   } catch (error) {
     logJobFailed("sync-sagas", error);
   }
 
-  // Drafts for an administrator to review (SAG-92). They cost one more subrequest, so they wait
-  // for a run in which the sync had nothing to do: the first run of the sync costs four, and with
-  // the other jobs the 50 of a scheduled invocation would be passed.
-  if (sagasIdle) {
-    try {
+  // Drafts for an administrator to review (SAG-92), from what Wikidata brought, so only where it is
+  // on: a deployment without it leaves the database asleep. Only after a sync that did not fail, so a
+  // curated saga it could not save is never proposed again as a draft. They also waited for a run in
+  // which the sync had nothing to do while a run had 50 subrequests; Workers Paid gives 10,000, and
+  // `saveSagas` saves the members of each saga, so items still to describe do not matter (SAG-332).
+  try {
+    if (sagasSynced) {
       const created = await proposeSagaDrafts(await getDb());
       if (created > 0) {
         console.log(JSON.stringify({ event: "sagas.drafts", created }));
       }
-    } catch (error) {
-      logJobFailed("propose-saga-drafts", error);
     }
+  } catch (error) {
+    logJobFailed("propose-saga-drafts", error);
   }
 }
 

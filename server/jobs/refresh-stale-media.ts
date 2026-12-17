@@ -16,31 +16,40 @@ import type {
   MediaProvider,
   NormalizedMedia,
 } from "../providers/types";
+import { startRunTimer } from "./run-timer";
 
 /**
- * Titles read for one run; the budget below decides how many are asked about. Workers Free allows
- * 50 subrequests per invocation (ADR-001). A TMDB title costs 1 request for the details (2 when the
- * answer lacks the other language, SAG-307), 1 save (2), 2 or 3 for the seasons of a series and 1
- * to save them: 3 for a movie and 5 for a series, so a run asks about up to 9 movies or 5 series
- * (counted by the test of the budget). Reading more rows than fit costs nothing: it is one query,
- * and a title left out waits for the next run.
+ * Titles asked about in one run, four runs a day: 400 a day, 12,000 in the 30 days between the 150
+ * days a title is refreshed from and the 180 TMDB lets us keep it (ADR-016). One person may save 300
+ * a day (ADR-035), so the refresh keeps up even with an import of that size every day (SAG-332). It
+ * was 10 while Workers Free allowed 50 subrequests a run; the account is on Workers Paid since
+ * 2026-12-15 (ADR-088). A title costs about 1 s (1 or 2 requests for the details, SAG-307, 2 for
+ * the seasons of a series, and 2 or 3 statements, one after the other), so a full run is about 2
+ * minutes.
  */
-export const refreshBatchSize = 10;
+export const refreshBatchSize = 100;
 
 /**
- * The share of the 50 subrequests of the first Cron Trigger that this job may spend: the rest is for
- * the Wikidata job (4), the sagas sync (4), the drafts (1) that run after it and the write of the count of the provider calls (1, SAG-26, ADR-052). A provider call
+ * The subrequests this job may spend, of the 10,000 a scheduled run has on Workers Paid; Wikidata,
+ * the sagas sync, the drafts and the write of the count of the provider calls run after it (SAG-26,
+ * ADR-052). It is a guard, not the size: a full batch of the worst titles fits in it. A provider call
  * that is retried spends one more, so the count is read from the clients, not guessed (SAG-182).
  * Before each title the job asks whether one more title still fits; if not it stops and the title
  * waits for the next run. `titleCost` is the worst title of up to 20 seasons: 2 requests for the
- * details and 2 for the seasons, each tried 3 times (12), 2 saves and 1 save of the seasons, so a
- * run never passes the budget (SAG-307). A title is usually 3 to 5. The check is made before a
- * title, not inside it, so only a series of more than 20 seasons whose calls are all retried can
- * pass the budget, by 3 for each 20 seasons more. Priority of the first trigger: this refresh, then
- * Wikidata, then the sagas sync, then the drafts.
+ * details and 2 for the seasons, each tried 3 times (12), 2 saves and 1 save of the seasons (SAG-307).
+ * A title is usually 3 to 5. The check is made before a title, not inside it, so only a series of
+ * more than 20 seasons whose calls are all retried can pass the budget, by 3 for each 20 seasons
+ * more. If the account went back to Workers Free, this run would pass its 50 subrequests.
  */
-export const refreshSubrequestBudget = 40;
+export const refreshSubrequestBudget = 1_600;
 const titleCost = 15;
+
+/**
+ * The wall time of a run (SAG-332). The first Cron Trigger runs Wikidata (50 s at most), the sagas
+ * sync and the drafts after this job, all inside the 15 minutes of a scheduled invocation, so the
+ * refresh keeps to 5. A title starts only when its worst case still fits (`titleTimeMs`).
+ */
+export const refreshTimeLimitMs = 5 * 60_000;
 
 /** The two languages of the app. `en` goes first so the title column ends in Spanish, the default. */
 const locales: readonly Locale[] = ["en", "es"];
@@ -50,6 +59,18 @@ const firstLocale: Locale = "es";
 
 /** The time of each step of a title (its details in a language, its seasons), retries included. */
 const requestTimeoutMs = 20_000;
+
+/** The longest a title can take: its details in both languages and its seasons, one after another. */
+const titleTimeMs = 3 * requestTimeoutMs;
+
+/**
+ * A call that was never sent because the provider is failing (its circuit is open) or asked us to
+ * slow down: the next titles of that provider would fail the same way, and each would be noted as
+ * tried for a day. Each provider has its own circuit, so the others go on.
+ */
+const providerStopped = (error: unknown): error is ProviderError =>
+  error instanceof ProviderError &&
+  (error.kind === "circuit_open" || error.kind === "rate_limited");
 
 type Answer = PromiseSettledResult<NormalizedMedia | null>;
 
@@ -153,6 +174,7 @@ export async function refreshStaleMedia(
   deps: { db: SqlExecutor; providers: readonly MediaProvider[] },
   limit: number = refreshBatchSize,
   budget: number = refreshSubrequestBudget,
+  now: () => number = Date.now,
 ): Promise<RefreshSummary> {
   const summary: RefreshSummary = { found: 0, refreshed: 0, failed: 0 };
   // A deployment with no provider secret has nothing to ask, so it does not wake the database.
@@ -165,15 +187,26 @@ export async function refreshStaleMedia(
   );
   summary.found = rows.length;
 
+  const timer = startRunTimer(refreshTimeLimitMs, now);
   const startedAt = countOutgoingCalls();
   // The list query, then the statements this loop runs.
   let statements = 1;
   const spent = () => countOutgoingCalls() - startedAt + statements;
 
+  // The providers that stopped this run (`providerStopped`): their titles keep their place.
+  const stopped = new Set<string>();
+
   for (const row of rows) {
+    if (stopped.has(row.provider)) continue;
     if (spent() + titleCost > budget) {
       console.log(
         JSON.stringify({ event: "media.refresh_budget", spent: spent() }),
+      );
+      break;
+    }
+    if (timer.left() < titleTimeMs) {
+      console.log(
+        JSON.stringify({ event: "media.refresh_time", left: timer.left() }),
       );
       break;
     }
@@ -323,6 +356,16 @@ export async function refreshStaleMedia(
       }
       summary.refreshed += 1;
     } catch (error) {
+      // The title was not asked: it keeps its place, not a note for a day, and so do the rest of
+      // that provider's titles in this run.
+      if (providerStopped(error)) {
+        stopped.add(row.provider);
+        logFailure("media.refresh_stopped", row.provider, {
+          error,
+          kind: error.kind,
+        });
+        continue;
+      }
       logFailure("media.refresh_failed", row.provider, { error });
       summary.failed += 1;
       statements += 1;

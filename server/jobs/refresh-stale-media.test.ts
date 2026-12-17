@@ -1,11 +1,17 @@
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { refreshBatchSize, refreshStaleMedia } from "./refresh-stale-media";
+import {
+  refreshBatchSize,
+  refreshStaleMedia,
+  refreshSubrequestBudget,
+  refreshTimeLimitMs,
+} from "./refresh-stale-media";
 import {
   refreshRow as row,
   refreshTmdb as provider,
 } from "./refresh-stale-media.fixtures";
+import { ProviderError } from "../providers/http";
 import type { MediaProvider } from "../providers/types";
 import { mswServer } from "../testing/msw";
 import { tmdbBase, tmdbHandlers, type SeenRequest } from "../testing/tmdb";
@@ -96,6 +102,122 @@ describe("refreshStaleMedia", () => {
 
     expect(summary).toEqual({ found: 0, refreshed: 0, failed: 0 });
     expect(mocks.findMediaToRefresh).not.toHaveBeenCalled();
+  });
+
+  it("starts no title its worst case would not finish inside the time of the run (SAG-332)", async () => {
+    mswServer.use(...tmdbHandlers());
+    mocks.findMediaToRefresh.mockResolvedValue([
+      row("movie/603", "first"),
+      row("movie/603", "second"),
+      row("movie/603", "third"),
+    ]);
+    // Each title moves the clock by half the time of the run: the third would start with no time.
+    let clock = 0;
+    mocks.saveMedia.mockImplementation(async () => {
+      clock += refreshTimeLimitMs / 2;
+      return "saved-id";
+    });
+
+    const summary = await refreshStaleMedia(
+      { db, providers: [provider()] },
+      refreshBatchSize,
+      refreshSubrequestBudget,
+      () => clock,
+    );
+
+    expect(summary).toEqual({ found: 3, refreshed: 2, failed: 0 });
+    expect(mocks.markRefreshAttempt).not.toHaveBeenCalled();
+    expect(console.log).toHaveBeenCalledWith(
+      expect.stringContaining('"event":"media.refresh_time"'),
+    );
+  });
+
+  it("starts a title while a minute, its worst case, is left (SAG-332)", async () => {
+    mswServer.use(...tmdbHandlers());
+    mocks.findMediaToRefresh.mockResolvedValue([
+      row("movie/603", "first"),
+      row("movie/603", "second"),
+    ]);
+    let clock = 0;
+    mocks.saveMedia.mockImplementation(async () => {
+      clock = refreshTimeLimitMs - 60_000;
+      return "saved-id";
+    });
+
+    const summary = await refreshStaleMedia(
+      { db, providers: [provider()] },
+      refreshBatchSize,
+      refreshSubrequestBudget,
+      () => clock,
+    );
+
+    expect(summary.refreshed).toBe(2);
+  });
+
+  it.each([["circuit_open"], ["rate_limited"]] as const)(
+    "stops the run, noting no title, when a call is not sent because of %s (SAG-332)",
+    async (kind) => {
+      mswServer.use(...tmdbHandlers());
+      mocks.findMediaToRefresh.mockResolvedValue([
+        row("movie/603", "fine"),
+        row("movie/604", "stopped"),
+        row("movie/605", "untouched"),
+      ]);
+      const tmdb = provider();
+      let calls = 0;
+      const stopping: MediaProvider = {
+        ...tmdb,
+        getById: (id, options) => {
+          calls += 1;
+          return calls === 1
+            ? tmdb.getById(id, options)
+            : Promise.reject(new ProviderError("tmdb", kind));
+        },
+      };
+
+      const summary = await refreshStaleMedia({ db, providers: [stopping] });
+
+      expect(summary).toEqual({ found: 3, refreshed: 1, failed: 0 });
+      expect(calls).toBe(2);
+      expect(mocks.markRefreshAttempt).not.toHaveBeenCalled();
+      expect(console.log).toHaveBeenCalledWith(
+        JSON.stringify({
+          event: "media.refresh_stopped",
+          provider: "tmdb",
+          kind,
+          error: "ProviderError",
+        }),
+      );
+    },
+  );
+
+  it("skips only the titles of the provider that stopped, and goes on with the others (SAG-332)", async () => {
+    mswServer.use(...tmdbHandlers());
+    const tmdb = provider();
+    let tmdbCalls = 0;
+    const stopping: MediaProvider = {
+      ...tmdb,
+      getById: () => {
+        tmdbCalls += 1;
+        return Promise.reject(new ProviderError("tmdb", "circuit_open"));
+      },
+    };
+    // Another provider, with a circuit of its own: it answers as TMDB would.
+    const other: MediaProvider = { ...tmdb, id: "open_library" };
+    mocks.findMediaToRefresh.mockResolvedValue([
+      row("movie/603", "stopped"),
+      row("movie/603", "skipped"),
+      { ...row("movie/603", "fine"), provider: "open_library" },
+    ]);
+
+    const summary = await refreshStaleMedia({
+      db,
+      providers: [stopping, other],
+    });
+
+    expect(summary).toEqual({ found: 3, refreshed: 1, failed: 0 });
+    expect(tmdbCalls).toBe(1);
+    expect(mocks.markRefreshAttempt).not.toHaveBeenCalled();
   });
 
   it("keeps going when the provider fails on one title, and notes the attempt", async () => {

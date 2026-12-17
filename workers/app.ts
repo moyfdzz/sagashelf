@@ -1,4 +1,4 @@
-import { getClient, withSentry } from "@sentry/cloudflare";
+import { withSentry } from "@sentry/cloudflare";
 import { createRequestHandler } from "react-router";
 
 import { reportServerError } from "~server/errors/report";
@@ -60,23 +60,17 @@ const handler = {
     }
   },
   // The trigger lives in wrangler.jsonc. Each job is a small function in server/jobs (ADR-007).
-  async scheduled(controller, _env, ctx) {
-    // Each Cron Trigger is an invocation with its own subrequests (ADR-027, ADR-029).
-    // The calls to the providers that the job made are written once it is done (one subrequest, which
-    // the budgets in docs/agent-notes.md leave room for).
-    ctx.waitUntil(
-      (async () => {
-        try {
-          await jobsForCron(controller.cron)();
-        } finally {
-          await flushProviderCalls();
-          // The job runs after the handler returned, so Sentry's own flush may come before it ends.
-          // The transport's flush sends what is waiting; the client's would wait on a lock that
-          // this very promise holds, until its timeout.
-          await getClient()?.getTransport()?.flush(2000);
-        }
-      })(),
-    );
+  async scheduled(controller) {
+    // The handler waits for the job: the runtime waits for the promise of `scheduled()` up to the 15
+    // minutes of a Cron Trigger, while what is left in `waitUntil` has 30 s after the handler ends,
+    // too little for the bigger batches of Workers Paid (SAG-332, ADR-088). Sentry's wrapper flushes
+    // its events after this promise, so a job's error is sent with no flush of our own.
+    // The calls to the providers that the job made are written once it is done (one subrequest).
+    try {
+      await jobsForCron(controller.cron)();
+    } finally {
+      await flushProviderCalls();
+    }
   },
 } satisfies ExportedHandler<Env>;
 

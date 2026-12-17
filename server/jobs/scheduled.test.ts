@@ -298,7 +298,7 @@ describe("runScheduledJobs", () => {
       mocks.syncSagas.mockResolvedValue(sync);
     };
 
-    it("proposes drafts in a run where the sync had nothing to do, and logs how many", async () => {
+    it("proposes drafts and logs how many", async () => {
       setUp({ sagas: 0, items: 0 });
       mocks.proposeSagaDrafts.mockResolvedValue(2);
 
@@ -321,13 +321,32 @@ describe("runScheduledJobs", () => {
       );
     });
 
-    it("waits for a quiet run, so the subrequests of a busy one are not passed", async () => {
-      setUp({ sagas: 21, items: 0 });
+    it("proposes them in a busy run too, now that a run has 10,000 subrequests (SAG-332)", async () => {
+      setUp({ sagas: 21, items: 160 });
+      mocks.proposeSagaDrafts.mockResolvedValue(0);
+
       await runScheduledJobs();
-      setUp({ sagas: 0, items: 160 });
+
+      expect(mocks.proposeSagaDrafts).toHaveBeenCalledWith(db);
+    });
+
+    it("waits for a sync that did not fail, so a saga it could not save is not drafted (SAG-332)", async () => {
+      setUp({ sagas: 0, items: 0 });
+      mocks.syncSagas.mockRejectedValue(new TypeError("down"));
+
       await runScheduledJobs();
 
       expect(mocks.proposeSagaDrafts).not.toHaveBeenCalled();
+    });
+
+    it("leaves the database asleep where Wikidata is off", async () => {
+      setUp({ sagas: 0, items: 0 });
+      mocks.getWikidata.mockReturnValue(undefined);
+
+      await runScheduledJobs();
+
+      expect(mocks.proposeSagaDrafts).not.toHaveBeenCalled();
+      expect(mocks.getDb).not.toHaveBeenCalled();
     });
 
     it("logs a failure by name and does not throw", async () => {
