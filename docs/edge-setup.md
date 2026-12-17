@@ -337,7 +337,7 @@ Google Books answers the book search only when Open Library fails or finds nothi
 
 ## 21. MangaUpdates (SAG-327)
 
-The number of volumes of a manga comes from MangaUpdates, which needs no key ([ADR-080](adr/080-mangaupdates.md)). MangaDex gives the id of the series, and a job of the **second Cron Trigger** asks 8 series a run. Like the other services it is switched on by a plain variable, `MANGAUPDATES_ENABLED`, so CI and previews never call the real service. Wikidata's number of volumes, the fallback, comes with the Wikidata job and needs no switch of its own.
+The number of volumes of a manga comes from MangaUpdates, which needs no key ([ADR-080](adr/080-mangaupdates.md)). MangaDex gives the id of the series, and a job of the **second Cron Trigger** asks 50 series a run (SAG-339). Like the other services it is switched on by a plain variable, `MANGAUPDATES_ENABLED`, so CI and previews never call the real service. Wikidata's number of volumes, the fallback, comes with the Wikidata job and needs no switch of its own.
 
 - [ ] **Migration `0055_volume_counts`** (a value of the enum `external_provider`, the table `media_mangaupdates` and two columns of `media_wikidata`, all additive) applied through **Database migrations** with the PR open and before the merge: the Wikidata job of the deployed code writes the new columns. Check: `SELECT count(*) FROM information_schema.columns WHERE table_name = 'media_wikidata' AND column_name IN ('volume_count', 'volumes_checked_at')` gives 2, and `SELECT to_regclass('media_mangaupdates')` is not null.
 - [ ] Local value in `.dev.vars`: `MANGAUPDATES_ENABLED=true` (name in `.env.example`).

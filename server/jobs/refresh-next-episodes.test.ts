@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ProviderError } from "../providers/http";
-import { refreshNextEpisodes, showsPerRun } from "./refresh-next-episodes";
+import { tvmazeCallMs } from "../providers/tvmaze";
+import {
+  refreshNextEpisodes,
+  showTimeoutMs,
+  showsPerRun,
+  tvmazeTimeLimitMs,
+} from "./refresh-next-episodes";
 
 const mocks = vi.hoisted(() => ({
   findShowsToCheck: vi.fn(),
@@ -149,13 +155,57 @@ describe("refreshNextEpisodes (SAG-90)", () => {
     expect(tvmaze.getShow).toHaveBeenCalledTimes(1);
   });
 
-  it("asks for at most the number of shows it is given, 20 by default", async () => {
+  it("asks for at most the number of shows it is given, 100 by default (SAG-339)", async () => {
     mocks.findShowsToCheck.mockResolvedValue([]);
 
     await refreshNextEpisodes({ db, tvmaze: { getShow: vi.fn() } });
 
-    expect(showsPerRun).toBe(20);
-    expect(mocks.findShowsToCheck).toHaveBeenCalledWith(db, 20);
+    expect(showsPerRun).toBe(100);
+    expect(mocks.findShowsToCheck).toHaveBeenCalledWith(db, 100);
+  });
+
+  // The first call takes the limit less what is given here; a show starts only while its timeout
+  // is left.
+  it.each([
+    [showTimeoutMs, 3],
+    [showTimeoutMs - 1, 1],
+  ])(
+    "starts a show only while its timeout is left of the time limit (%i ms left, SAG-339)",
+    async (left, asked) => {
+      vi.spyOn(console, "log").mockImplementation(() => undefined);
+      let clock = now().getTime();
+      mocks.findShowsToCheck.mockResolvedValue([show(1), show(2), show(3)]);
+      const getShow = vi
+        .fn()
+        .mockImplementationOnce(async () => {
+          clock += tvmazeTimeLimitMs - left;
+          return running;
+        })
+        .mockResolvedValue(running);
+
+      const summary = await refreshNextEpisodes(
+        { db, tvmaze: { getShow } },
+        3,
+        () => new Date(clock),
+      );
+
+      expect(getShow).toHaveBeenCalledTimes(asked);
+      expect(summary).toMatchObject({ found: 3, saved: asked, failed: 0 });
+      // A show not asked is neither saved nor put off: it keeps its turn.
+      expect(mocks.saveNextEpisodes.mock.calls[0]?.[1]).toHaveLength(asked);
+      expect(mocks.postponeShows.mock.calls[0]?.[1]).toEqual([]);
+      if (asked === 1) {
+        expect(console.log).toHaveBeenCalledWith(
+          JSON.stringify({ event: "tvmaze.time", left }),
+        );
+      }
+    },
+  );
+
+  it("gives a show the time of a call with its retry, so a TVmaze that hangs opens the circuit (SAG-339)", () => {
+    // Two tries of 8 s: a timeout that cut the retry short would read as a cancel, not a failure.
+    expect(tvmazeCallMs).toBeGreaterThan(2 * 8_000);
+    expect(showTimeoutMs).toBe(tvmazeCallMs);
   });
 
   it("lets a failure of the database through, so the run is logged as failed", async () => {

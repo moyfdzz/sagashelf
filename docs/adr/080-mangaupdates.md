@@ -76,3 +76,10 @@ Its terms of use (version 1.0 of 2016-12-01, at <https://kitsu.app/terms>, paste
 - MangaUpdates forum, "Tachiyomi users please read this", <https://www.mangaupdates.com/topic/ug4qow5/tachiyomi-users-please-read-this> (read 2026-12-07)
 - Kitsu terms of use, <https://kitsu.app/terms> (version 1.0, 2016-12-01; read 2026-12-07)
 - Wikidata properties `P2635` (number of parts of this work) and `P11149` (MangaUpdates manga ID), read through the query service on 2026-12-07
+
+## Update (SAG-339, bigger runs on Workers Paid, 2026-12-16)
+
+Workers Paid (ADR-088) took away the 50 subrequests the second Cron Trigger shared, so `seriesWithinBudget` and `volumes.budget_spent` are gone and a run asks **50 series** (`seriesPerRun`), 200 a day, about a minute at one call a second. The owner chose 50 and not more (2026-12-16): MangaUpdates publishes no limit and banned apps that asked too often, so going higher is the owner's call.
+
+- **One retry** on a 5xx, a timeout or a network failure (`retries: 1` in the client). Before, a failed series waited a day to save a subrequest. A 429 is still never retried: it opens the circuit at once (`stopOnStatus`) and stops the run.
+- **A time limit of 3 minutes** (`volumesTimeLimitMs`): a series starts only while its timeout is left (23 s, `mangaupdatesCallMs`: two tries of 10 s, the pause and the waits for a place, so a MangaUpdates that hangs still opens the circuit), and the series not asked keep their turn (`volumes.time` in the log).

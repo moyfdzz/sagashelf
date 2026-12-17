@@ -7,35 +7,26 @@ import {
   type VolumeCountToSave,
 } from "../db/volume-counts";
 import { ProviderError } from "../providers/http";
-import type { MangaupdatesClient } from "../providers/mangaupdates";
+import {
+  mangaupdatesCallMs,
+  type MangaupdatesClient,
+} from "../providers/mangaupdates";
+import { startRunTimer } from "./run-timer";
 
 /**
- * Series asked about in one run (SAG-327, ADR-080). The job runs in the second Cron Trigger, which
- * used 30 of its 50 subrequests: the list, one call per series and one save come to 10 more, 40
- * (fewer when the jobs before it spent more: `seriesWithinBudget`).
- * Every six hours that is 32 series a day, and a series still coming out is asked once a month.
+ * Series asked about in one run (SAG-327, ADR-080): 200 a day, so 1,400 series followed with their
+ * alerts on (asked weekly) fit. It was 8, and fewer when TVmaze spent more, while the second Cron
+ * Trigger had the 50 subrequests of Workers Free; Workers Paid gives 10,000 (ADR-088). The owner
+ * chose 50 (SAG-339, 2026-12-16): MangaUpdates blocks clients that ask too often without notice, and
+ * at 1 a second this is one address asking about 200 times a day. Ask the owner before going higher.
  */
-export const seriesPerRun = 8;
+export const seriesPerRun = 50;
 
 /**
- * The subrequests of the second Cron Trigger (ADR-001), less the count of the provider calls it
- * writes at its end (ADR-052).
+ * The wall time of a run (SAG-339): the job runs after the clean-ups and TVmaze in the same 15
+ * minutes, so it keeps to 3. A series starts only while its timeout is still left.
  */
-const secondTriggerBudget = 49;
-
-/** The list and the save of this job. */
-const jobStatements = 2;
-
-/**
- * How many series fit in what the jobs before this one spent (`spent`, statements and calls). A
- * series costs one call, since the client does not retry. On a bad day TVmaze's retries can take
- * 43 of the 50 (SAG-327's review), and then no series is asked.
- */
-export const seriesWithinBudget = (spent: number): number =>
-  Math.max(
-    0,
-    Math.min(seriesPerRun, secondTriggerBudget - spent - jobStatements),
-  );
+export const volumesTimeLimitMs = 3 * 60_000;
 
 const dayMs = 24 * 60 * 60 * 1000;
 
@@ -53,7 +44,8 @@ const recheckAfter = (
 /** A series that could not be answered about waits a day before it is tried again. */
 const retryAfterMs = dayMs;
 
-const seriesTimeoutMs = 15_000;
+/** As long as a call with its retry (`mangaupdatesCallMs`), so a provider that hangs opens the circuit. */
+export const seriesTimeoutMs = mangaupdatesCallMs;
 
 type VolumeCountSummary = {
   found: number;
@@ -91,9 +83,17 @@ export async function refreshVolumeCounts(
   };
   const due = await findSeriesToCheck(deps.db, limit);
   summary.found = due.length;
+  const timer = startRunTimer(volumesTimeLimitMs, () => now().getTime());
 
   const rows: VolumeCountToSave[] = [];
   for (const series of due) {
+    // A series not asked keeps what we knew and its turn: it comes first in the next run.
+    if (timer.left() < seriesTimeoutMs) {
+      console.log(
+        JSON.stringify({ event: "volumes.time", left: timer.left() }),
+      );
+      break;
+    }
     try {
       const answer = await deps.mangaupdates.getSeries(series.seriesId, {
         signal: AbortSignal.timeout(seriesTimeoutMs),

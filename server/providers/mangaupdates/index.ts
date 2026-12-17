@@ -8,6 +8,16 @@ const baseUrl = "https://api.mangaupdates.com/v1";
 // answers 429. One call a second, from a job that asks a few series every six hours.
 const requestsPerSecond = 1;
 
+const attemptTimeoutMs = 10_000;
+const retries = 1;
+
+/**
+ * The longest one call can take: each try, the pause before the retry and the waits for a place.
+ * A caller's own timeout must be at least this (SAG-339): one that cuts the retry short is read as
+ * a cancel, not a failure, so a provider that hangs would never open the circuit.
+ */
+export const mangaupdatesCallMs = (retries + 1) * attemptTimeoutMs + 3_000;
+
 export type MangaupdatesClient = {
   /** The volumes of a series, or null when MangaUpdates does not know it (a 404). */
   getSeries(
@@ -48,11 +58,11 @@ export function createMangaupdatesClientWithDefaults(
       provider: "mangaupdates",
       headers: { Accept: "application/json" },
       ratePerSecond: requestsPerSecond,
-      timeoutMs: 10_000,
-      // A 5xx may be a blip; a 429 is never insisted on: its staff banned apps that asked too often.
-      // No retry: a failed series waits a day, and each retry would be a subrequest more of the
-      // second Cron Trigger (SAG-327).
-      retries: 0,
+      timeoutMs: attemptTimeoutMs,
+      // A 5xx or a timeout may be a blip, so it is tried once more (SAG-339; with no retry it waited a
+      // day, to save a subrequest of Workers Free). A 429 is never insisted on: its staff banned apps
+      // that asked too often, so `stopOnStatus` opens the circuit at once, with no retry.
+      retries,
       stopOnStatus: [429],
       stopMs: 5 * 60_000,
       ...overrides,

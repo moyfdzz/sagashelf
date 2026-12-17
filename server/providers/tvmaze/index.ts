@@ -7,6 +7,16 @@ const baseUrl = "https://api.tvmaze.com";
 // 2026-10-31). Stay well under it: a Worker shares its address with others.
 const requestsPerSecond = 2;
 
+const attemptTimeoutMs = 8_000;
+const retries = 1;
+
+/**
+ * The longest one call can take: each try, the pause before the retry and the waits for a place.
+ * A caller's own timeout must be at least this (SAG-339): one that cuts the retry short is read as
+ * a cancel, not a failure, so a provider that hangs would never open the circuit.
+ */
+export const tvmazeCallMs = (retries + 1) * attemptTimeoutMs + 3_000;
+
 export type TvmazeClient = {
   /** The show with its next episode, or null when TVmaze does not know it (a 404). */
   getShow(
@@ -45,9 +55,9 @@ export function createTvmazeClientWithDefaults(
     createHttpClient({
       provider: "tvmaze",
       ratePerSecond: requestsPerSecond,
-      timeoutMs: 8000,
+      timeoutMs: attemptTimeoutMs,
       // A 5xx may be a blip; a 429 is never insisted on: the circuit opens and the run stops.
-      retries: 1,
+      retries,
       stopOnStatus: [429],
       stopMs: 60_000,
       ...overrides,

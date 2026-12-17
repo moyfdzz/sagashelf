@@ -26,7 +26,6 @@ const mocks = vi.hoisted(() => ({
   refreshNextEpisodes: vi.fn(),
   getMangaupdates: vi.fn(),
   refreshVolumeCounts: vi.fn(),
-  countOutgoingCalls: vi.fn(() => 0),
   getWebhooksEnabled: vi.fn(),
   deliverDueEvents: vi.fn(),
   announceNewEpisodes: vi.fn(),
@@ -83,10 +82,6 @@ vi.mock("./refresh-next-episodes", () => ({
 vi.mock("./refresh-volume-counts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./refresh-volume-counts")>()),
   refreshVolumeCounts: mocks.refreshVolumeCounts,
-}));
-vi.mock("../providers/http", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../providers/http")>()),
-  countOutgoingCalls: mocks.countOutgoingCalls,
 }));
 vi.mock("./sync-sagas", () => ({ syncSagas: mocks.syncSagas }));
 vi.mock("../db/saga-drafts", () => ({
@@ -631,10 +626,10 @@ describe("the second Cron Trigger (SAG-90)", () => {
     await runTvmazeJobs();
 
     expect(order).toEqual(["episodes", "volumes"]);
-    expect(mocks.refreshVolumeCounts).toHaveBeenCalledWith(
-      { db, mangaupdates },
-      8,
-    );
+    expect(mocks.refreshVolumeCounts).toHaveBeenCalledWith({
+      db,
+      mangaupdates,
+    });
     expect(console.log).toHaveBeenCalledWith(
       JSON.stringify({ event: "volumes.batch", ...summary }),
     );
@@ -643,40 +638,6 @@ describe("the second Cron Trigger (SAG-90)", () => {
     mocks.refreshVolumeCounts.mockClear();
     await runTvmazeJobs();
     expect(mocks.refreshVolumeCounts).toHaveBeenCalledTimes(1);
-  });
-
-  it("asks MangaUpdates only for the series that fit in what TVmaze left (SAG-327)", async () => {
-    const db = { execute: vi.fn() };
-    mocks.getDb.mockResolvedValue(db);
-    mocks.getTvmaze.mockReturnValue({});
-    mocks.getMangaupdates.mockReturnValue({});
-    mocks.refreshVolumeCounts.mockResolvedValue({});
-    // TVmaze's calls, retries included: 6 clean-ups, its 3 statements and these.
-    let calls = 100;
-    mocks.countOutgoingCalls.mockImplementation(() => calls);
-    mocks.refreshNextEpisodes.mockImplementation(async () => {
-      calls += 35;
-      return {};
-    });
-
-    await runTvmazeJobs();
-    // 49 - (6 + 3 + 35) - 2 = 3.
-    expect(mocks.refreshVolumeCounts).toHaveBeenCalledWith(
-      expect.anything(),
-      3,
-    );
-
-    mocks.refreshVolumeCounts.mockClear();
-    mocks.refreshNextEpisodes.mockImplementation(async () => {
-      calls += 40;
-      return {};
-    });
-    await runTvmazeJobs();
-    expect(mocks.refreshVolumeCounts).not.toHaveBeenCalled();
-    expect(console.log).toHaveBeenCalledWith(
-      JSON.stringify({ event: "volumes.budget_spent" }),
-    );
-    mocks.countOutgoingCalls.mockImplementation(() => 0);
   });
 
   it("asks MangaUpdates nothing when it is off, and survives its failure", async () => {

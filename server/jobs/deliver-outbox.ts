@@ -10,14 +10,23 @@ import { sendDiscord, type SendResult } from "../webhooks/discord";
 import { parseDiscordWebhookUrl } from "../webhooks/discord-url";
 import { discordMessage } from "../webhooks/message";
 import { decide, type Outcome } from "../webhooks/outcome";
+import { startRunTimer } from "./run-timer";
 
 /**
- * Events delivered in one run (SAG-27, ADR-029). A scheduled invocation shares 50 subrequests, and
- * this job has an invocation of its own (its own Cron Trigger): the claim is 1, each event is 2 (one
- * call to Discord and one statement that records it) and the clean-up is 1, so 20 events are 42 at
- * most. An event that is held back for a rate limit costs 1, not 2.
+ * Events delivered in one run (SAG-27, ADR-029): 480 a day, far more than are made. It was sized for
+ * the 50 subrequests of Workers Free (the claim, 2 for each event, the clean-up: 42); Workers Paid
+ * gives 10,000 (ADR-088), and the owner kept 20 until more are needed (SAG-339, 2026-12-16).
  */
 export const eventsPerRun = 20;
+
+/**
+ * The wall time of a run (SAG-339), well inside the 15 minutes of the third Cron Trigger and the 10
+ * minutes of the lease of a claimed event. An event starts only while `eventTimeMs` is left.
+ */
+export const deliveryTimeLimitMs = 3 * 60_000;
+
+/** The longest an event can take: the send to Discord (5 s) and the statement that records it. */
+const eventTimeMs = 10_000;
 
 export type DeliveryDeps = {
   db: SqlExecutor;
@@ -173,14 +182,27 @@ export async function deliverDueEvents(
 
   const events = await claimDueEvents(deps.db, limit, now());
   summary.found = events.length;
+  const timer = startRunTimer(deliveryTimeLimitMs, () => now().getTime());
 
   const pausedUntil = new Map<string, Date>();
   const turnedOff = new Set<string>();
+  let deferred = 0;
   for (const event of events) {
     // The statement that turned the endpoint off gave up on its other events, so this one is
     // already failed in the table: sending it now would post to an endpoint that is off.
     if (turnedOff.has(event.endpointId)) {
       summary.skipped += 1;
+      continue;
+    }
+    // Out of time: the event goes back as it was, due now and with the try that the claim counted
+    // given back, so a slow run never costs an event one of its tries.
+    if (timer.left() < eventTimeMs) {
+      try {
+        await releaseEvent(deps.db, event.id, now());
+        deferred += 1;
+      } catch (error) {
+        countError(error);
+      }
       continue;
     }
     const resumeAt = pausedUntil.get(event.endpointId);
@@ -208,6 +230,10 @@ export async function deliverDueEvents(
     } catch (error) {
       countError(error);
     }
+  }
+
+  if (deferred > 0) {
+    console.log(JSON.stringify({ event: "webhooks.time", deferred }));
   }
 
   // The log grows only when events are sent, so that is when it is trimmed.

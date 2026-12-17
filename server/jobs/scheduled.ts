@@ -7,7 +7,6 @@ import { pruneImportJobs } from "../db/import-queue";
 import { prunePictureUploads } from "../db/picture-uploads";
 import { proposeSagaDrafts } from "../db/saga-drafts";
 import { reportJobError } from "../errors/report";
-import { countOutgoingCalls } from "../providers/http";
 import {
   getDb,
   getMangaupdates,
@@ -18,10 +17,7 @@ import {
 } from "../runtime-env";
 import { deliverDueEvents } from "./deliver-outbox";
 import { refreshNextEpisodes } from "./refresh-next-episodes";
-import {
-  refreshVolumeCounts,
-  seriesWithinBudget,
-} from "./refresh-volume-counts";
+import { refreshVolumeCounts } from "./refresh-volume-counts";
 import { enrichWithWikidata } from "./enrich-wikidata";
 import { processImportBatch } from "./process-imports";
 import { refreshStaleMedia } from "./refresh-stale-media";
@@ -29,7 +25,7 @@ import { syncSagas } from "./sync-sagas";
 
 /**
  * The second Cron Trigger (SAG-90, ADR-027): the next episodes. It has an invocation of its own, so
- * it has its own 50 subrequests, which the first one has used. It must be the string of
+ * it has its own subrequests and 15 minutes (ADR-088). It must be the string of
  * `triggers.crons` in wrangler.jsonc; a test keeps the two equal.
  */
 export const tvmazeCron = "30 */6 * * *";
@@ -38,8 +34,8 @@ export const tvmazeCron = "30 */6 * * *";
  * The third Cron Trigger (SAG-27, ADR-029): the delivery of webhook events. It is hourly and not every
  * minute: the Neon Free plan pauses the compute after 5 minutes without a query and gives 100
  * compute hours a month (ADR-012, read again 2026-11-02), so a query every minute would keep it
- * awake and use them up. It has an invocation of its own, so its own 50 subrequests. It must be the
- * string of `triggers.crons` in wrangler.jsonc; a test keeps the three equal.
+ * awake and use them up. It has an invocation of its own, so its own subrequests and 15 minutes. It
+ * must be the string of `triggers.crons` in wrangler.jsonc; a test keeps the three equal.
  */
 export const outboxCron = "15 * * * *";
 
@@ -130,13 +126,10 @@ export async function runScheduledJobs(): Promise<void> {
  * analytics (the days that are over rolled up, then the raw events past 13 months deleted), then
  * the next episode of the series that are due, then the number of volumes of the manga that are due
  * (SAG-327). They go here because this one always runs, and the hourly one does not when the
- * webhooks are off. Six subrequests, the 23 of the episodes and the 10 of the volumes: 39, and 40
- * with the count of the provider calls.
+ * webhooks are off. Each job that calls a provider keeps a time limit of its own (SAG-339), so the
+ * whole run stays well inside the 15 minutes of a Cron Trigger.
  */
 export async function runTvmazeJobs(): Promise<void> {
-  const callsAtStart = countOutgoingCalls();
-  // The six statements of the clean-ups, which always run.
-  let statements = 6;
   try {
     const deleted = await prunePictureUploads(await getDb());
     if (deleted > 0) {
@@ -196,8 +189,6 @@ export async function runTvmazeJobs(): Promise<void> {
   try {
     const tvmaze = getTvmaze();
     if (tvmaze) {
-      // The list and at most two saves (`showsPerRun`).
-      statements += 3;
       const summary = await refreshNextEpisodes({ db: await getDb(), tvmaze });
       console.log(JSON.stringify({ event: "tvmaze.batch", ...summary }));
     }
@@ -206,16 +197,11 @@ export async function runTvmazeJobs(): Promise<void> {
   }
   try {
     const mangaupdates = getMangaupdates();
-    const limit = seriesWithinBudget(
-      statements + countOutgoingCalls() - callsAtStart,
-    );
-    if (mangaupdates && limit === 0) {
-      console.log(JSON.stringify({ event: "volumes.budget_spent" }));
-    } else if (mangaupdates) {
-      const summary = await refreshVolumeCounts(
-        { db: await getDb(), mangaupdates },
-        limit,
-      );
+    if (mangaupdates) {
+      const summary = await refreshVolumeCounts({
+        db: await getDb(),
+        mangaupdates,
+      });
       console.log(JSON.stringify({ event: "volumes.batch", ...summary }));
     }
   } catch (error) {
@@ -229,9 +215,9 @@ export async function runTvmazeJobs(): Promise<void> {
  * ADR-030, ADR-082). With the webhooks switched off it does not even open the database, so a
  * deployment without them costs nothing.
  *
- * Each announcement is one statement, so they add 2 subrequests to the 42 of a full delivery: 44 of
- * the 50. They run first so what came out is delivered in this same run, and a failure of one is
- * logged and never stops the other or the delivery of what was already waiting.
+ * Each announcement is one statement. They run first so what came out is delivered in this same run,
+ * and a failure of one is logged and never stops the other or the delivery of what was already
+ * waiting. The delivery keeps a time limit of its own (SAG-339).
  */
 export async function runOutboxJobs(): Promise<void> {
   try {

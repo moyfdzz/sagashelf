@@ -53,13 +53,13 @@ describe("the MangaUpdates client (SAG-327)", () => {
     });
   });
 
-  it("never tries a failed series again in the same run (SAG-327: each try is a subrequest)", async () => {
+  it("tries a series once more after a 5xx, and no more (SAG-339)", async () => {
     const seen: SeenSeries[] = [];
     await expect(setup(seen).getSeries(failingSeriesId)).rejects.toMatchObject({
       provider: "mangaupdates",
       status: 503,
     });
-    expect(seen).toHaveLength(1);
+    expect(seen).toHaveLength(2);
   });
 
   it("never asks about an id that is not a plain number", async () => {

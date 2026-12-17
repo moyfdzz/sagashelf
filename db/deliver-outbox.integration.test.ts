@@ -15,6 +15,7 @@ import {
 import {
   deliverDueEvents,
   deliverEvent,
+  deliveryTimeLimitMs,
   eventsPerRun,
   type DeliveryDeps,
 } from "../server/jobs/deliver-outbox";
@@ -267,6 +268,53 @@ describe("delivering an event (SAG-27)", () => {
     expect(server.calls).toHaveLength(5);
     expect(eventsPerRun).toBe(20);
   });
+
+  // The first send takes the limit less what is given here; an event starts only while 10 s are left.
+  it.each([
+    [10_000, 3],
+    [9_999, 1],
+  ])(
+    "puts back, as they were, the events a run has no time left for (%i ms left, SAG-339)",
+    async (left, sent) => {
+      const endpoint = await endpointOf();
+      const events = [
+        await eventFor(endpoint.id),
+        await eventFor(endpoint.id),
+        await eventFor(endpoint.id),
+      ];
+      let slow = true;
+      const server = fakeFetch({}, () => {
+        if (slow) advance(deliveryTimeLimitMs - left);
+        slow = false;
+        return new Response(null, { status: 204 });
+      });
+
+      expect(await deliverDueEvents(deps(server.fetch), 3)).toMatchObject({
+        found: 3,
+        delivered: sent,
+        retried: 0,
+        failed: 0,
+        errors: 0,
+      });
+      expect(server.calls).toHaveLength(sent);
+
+      // Due now, pending, and with no try spent: the claim counted one, and it was given back.
+      const rows = await Promise.all(events.map((event) => eventRow(event.id)));
+      const putBack = rows.filter((row) => row?.status === "pending");
+      expect(putBack).toHaveLength(3 - sent);
+      for (const row of putBack) {
+        expect(row?.attempts).toBe(0);
+        expect(row?.nextAttemptAt).toEqual(clock);
+      }
+      expect(await log()).toHaveLength(sent);
+
+      // The next run sends them.
+      expect(await deliverDueEvents(deps(server.fetch), 3)).toMatchObject({
+        found: 3 - sent,
+        delivered: 3 - sent,
+      });
+    },
+  );
 
   it("never touches an event that is not a delivery", async () => {
     const internal = await eventFor(null, { type: "clerk.user_rejected" });

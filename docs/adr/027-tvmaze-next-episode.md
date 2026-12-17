@@ -62,3 +62,9 @@ Facts read from the services on 2026-10-30 and 2026-10-31 (read-only calls with 
 ## Facts that were checked
 
 TVmaze API and its licensing, <https://www.tvmaze.com/api> (read 2026-10-31); the answers of `/shows/<id>?embed=nextepisode` for the shows 83, 919 and 169 (2026-10-31); the Wikidata API (`wbsearchentities`, `wbgetentities` for `P8600`, `P345`, `P4835`) and the SPARQL endpoint (2026-10-31). **Not verified:** the coverage of `P8600` over a real library, the CPU time of the job, and how TVmaze limits the address of a Worker.
+
+## Update (SAG-339, bigger runs on Workers Paid, 2026-12-16)
+
+The account moved to Workers Paid (ADR-088): an invocation may make 10,000 subrequests, and a Cron Trigger that runs every hour or less often has 15 minutes of wall time. The 20 shows a run were a share of the 50 of Workers Free, so a run now takes **100 shows** (`showsPerRun`), 400 a day. At TVmaze's pace of 2 calls a second a full run waits about 50 seconds, which costs no CPU.
+
+A run has a **time limit of 3 minutes** (`tvmazeTimeLimitMs`, through `startRunTimer` of SAG-332), because the clean-ups and the volumes of ADR-080 share the same invocation: a show starts only while its timeout is still left (19 s, `tvmazeCallMs`: the two tries of 8 s of the client, the pause between them and the waits for a place; it was 15 s, which cut the retry short, and a call cut short is read as a cancel, so a TVmaze that hangs never opened the circuit), and the shows not asked keep what we knew and their turn (`tvmaze.time` in the log). The rule of a 429 or an open circuit does not change.
