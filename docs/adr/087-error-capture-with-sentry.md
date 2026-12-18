@@ -12,7 +12,7 @@ Until now an error nobody handled was written to the Worker log as one line (`re
 
 An error can carry the values it was working with: Drizzle puts `params: <values>` in the message of a failed statement, and those values are private notes, usernames and the address of a Discord webhook (a secret). The log line already leaves the message out for that reason.
 
-Sentry's free plan (Developer) is for one user, with about 5,000 errors a month according to several third-party summaries read on 2026-12-10 (bugsink.com, activepieces.com); Sentry's own pricing page lists the plan as free for one user with error monitoring and email alerts. Read the number on sentry.io/pricing before relying on it.
+Sentry's free plan (Developer) is for one user, with about 5,000 errors a month according to several third-party summaries read on 2026-12-10 (bugsink.com, activepieces.com); Sentry's own pricing page lists the plan as free for one user with error monitoring and email alerts. Read the number on sentry.io/pricing before relying on it. (Update of SAG-345: the owner saw 5,000 errors a month for the Developer plan in Sentry on 2026-12-16; [edge setup](../edge-setup.md) section 17.)
 
 ## Decision
 
