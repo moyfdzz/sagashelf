@@ -5,7 +5,7 @@ description: Set up and run a review of the signed-in pages of SagaShelf in a re
 
 # A review in a real browser
 
-Found on 2026-11-08. The first full review took hours because none of this was written down. SAG-268 plans a staging Worker that would replace most of the setup.
+A staging Worker, `sagashelf-staging`, exists (SAG-268, ADR-065; `wrangler.jsonc`). The setup below is for a review on the local dev server.
 
 ## The database
 
