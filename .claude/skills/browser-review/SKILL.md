@@ -1,11 +1,24 @@
 ---
 name: browser-review
-description: Set up and run a review of the signed-in pages of SagaShelf in a real browser (database branch, test data, signing in, language, what to measure). Use before opening the library, settings, social or admin pages with Playwright or Chrome.
+description: Set up and run a review of the signed-in pages of SagaShelf in a real browser (staging or the local dev server, database branch, test data, signing in, language, what to measure). Use before opening the library, settings, social or admin pages with Playwright or Chrome.
 ---
 
 # A review in a real browser
 
-A staging Worker, `sagashelf-staging`, exists (SAG-268, ADR-065; `wrangler.jsonc`). The setup below is for a review on the local dev server.
+## Staging or the local dev server
+
+Decided with the owner on 2026-12-17 (SAG-347).
+
+- **Staging is the default for anything already in `main`.** The Worker `sagashelf-staging` (ADR-065, `docs/edge-setup.md` section 18) is built from `main` after each merge, so it is what production will be. It needs no setup: it has its own database, `sagashelf_staging`, with the synthetic seed, and the Clerk development instance with the owner's three test accounts (a public profile, which is also the administrator; a Private one; a Total privacy one).
+- **The local dev server is for a branch before its merge**, because staging does not build branches. Use it also for a test that could damage staging's data, or when staging is down. "The database" and "The data" below are its setup.
+- A branch reaches staging before its merge only when the owner asks for that deploy (`CLOUDFLARE_ENV=staging npm run build`, then `npm run deploy:staging`); the next merge puts `main` back. Do not offer it as the routine.
+
+## On staging
+
+- **The address** is the `workers.dev` address of `sagashelf-staging`. The account subdomain is not written in the repository: ask the owner for the address. Check that it is staging and not production: `/sign-in` serves a Clerk key that starts with `pk_test_`. After a merge, wait for the `Workers Builds` check of `sagashelf-staging` on the merge commit before reviewing.
+- **Signing in:** the owner types the email and the password of a test account in the browser. Never ask for them in the chat and never store them. The administration (`/admin/stats`) also needs the Google login of that account, which an automated browser cannot do ("Signing in" below): review it with Claude in Chrome in the Chrome profile where the owner is signed in (`docs/agent-notes.md`, "Checks by hand with Claude in Chrome"). A review between two accounts (a friend request, a block) needs each one signed in in its own browser profile.
+- **Test data:** create and delete what the review needs, named so it can be found ("Prueba SAG-N ..."). Delete it when the review ends, or list what stays in `CLAUDE.local.md`. Never sign up with a username or an `@example.test` email of the seed. Leave the owner's test accounts as they were (privacy level, role); a ban ends the account's sessions. The reset of the data (`npm run db:seed:staging`) is the owner's.
+- **What staging does not have:** no Cron Trigger, so no job runs by itself; the providers behind a flag and the picture upload are off unless the owner set their values; its pages refuse to be framed, so a width of 320 px is measured with a script or on a real phone.
 
 ## The database
 
