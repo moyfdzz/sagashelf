@@ -11,6 +11,7 @@ import {
   mangaupdatesCallMs,
   type MangaupdatesClient,
 } from "../providers/mangaupdates";
+import { logLookupFailure } from "./lookup-failure";
 import { startRunTimer } from "./run-timer";
 
 /**
@@ -66,8 +67,9 @@ const asksToStop = (error: unknown) =>
 /**
  * Asks MangaUpdates for the number of volumes of the manga that are due (`findSeriesToCheck`) and
  * saves the answers in one statement. A series it does not know is saved with no count and asked
- * about in a month. One that fails for any other reason keeps what we knew and waits a day; a 429
- * stops the run, and the series not yet asked are left as they were.
+ * about in a month. One that fails for any other reason keeps what we knew, waits a day and leaves a
+ * `volumes.failed` line with the reason (SAG-348); a 429 stops the run, and the series not yet asked
+ * are left as they were.
  */
 export async function refreshVolumeCounts(
   deps: { db: SqlExecutor; mangaupdates: MangaupdatesClient },
@@ -122,6 +124,7 @@ export async function refreshVolumeCounts(
         nextCheckAt: new Date(now().getTime() + retryAfterMs),
       });
       summary.failed += 1;
+      logLookupFailure("volumes.failed", series.seriesId, error);
     }
   }
 

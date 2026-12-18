@@ -9,6 +9,7 @@ import {
 import { ProviderError } from "../providers/http";
 import { tvmazeCallMs, type TvmazeClient } from "../providers/tvmaze";
 import { nextCheckAt } from "../providers/tvmaze/map";
+import { logLookupFailure } from "./lookup-failure";
 import { startRunTimer } from "./run-timer";
 
 /**
@@ -50,8 +51,9 @@ const asksToStop = (error: unknown) =>
 /**
  * Asks TVmaze for the next episode of the series that are due (`findShowsToCheck`) and saves the
  * answers in one statement. A show TVmaze does not know is saved as ended and asked about in three
- * months. A show that fails for any other reason waits a day and keeps what we knew; one that is
- * answered with a 429 stops the run, and nothing is changed for the shows not yet asked.
+ * months. A show that fails for any other reason waits a day, keeps what we knew and leaves a
+ * `tvmaze.failed` line with the reason (SAG-348); one that is answered with a 429 stops the run, and
+ * nothing is changed for the shows not yet asked.
  */
 export async function refreshNextEpisodes(
   deps: { db: SqlExecutor; tvmaze: TvmazeClient },
@@ -98,6 +100,7 @@ export async function refreshNextEpisodes(
         break;
       }
       failed.push(show);
+      logLookupFailure("tvmaze.failed", show.tvmazeId, error);
     }
   }
 

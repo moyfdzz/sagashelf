@@ -91,6 +91,7 @@ describe("refreshVolumeCounts (SAG-327)", () => {
   });
 
   it("keeps what it knew of a series that failed, and tries it again in a day", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
     mocks.findSeriesToCheck.mockResolvedValue([series(1), series(2)]);
     const mangaupdates = {
       getSeries: vi
@@ -117,6 +118,36 @@ describe("refreshVolumeCounts (SAG-327)", () => {
         final: true,
         nextCheckAt: new Date(now().getTime() + 30 * day),
       },
+    ]);
+  });
+
+  it("logs why a series failed, and nothing for one that answered or that stopped the run (SAG-348)", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    mocks.findSeriesToCheck.mockResolvedValue([
+      series(1),
+      series(2),
+      series(3),
+    ]);
+    const mangaupdates = {
+      getSeries: vi
+        .fn()
+        .mockRejectedValueOnce(new ProviderError("mangaupdates", "http", 403))
+        .mockResolvedValueOnce({ volumeCount: 24, final: true })
+        .mockRejectedValueOnce(new ProviderError("mangaupdates", "http", 429)),
+    };
+
+    const summary = await refreshVolumeCounts({ db, mangaupdates }, 8, now);
+
+    expect(summary).toMatchObject({ failed: 1, counted: 1, stopped: true });
+    expect(log.mock.calls).toEqual([
+      [
+        JSON.stringify({
+          event: "volumes.failed",
+          id: 1,
+          reason: "http_4xx",
+          status: 403,
+        }),
+      ],
     ]);
   });
 
