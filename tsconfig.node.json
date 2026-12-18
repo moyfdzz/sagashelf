@@ -125,6 +125,7 @@
     "server/http/form-text.ts",
     "server/images/sources.ts",
     "server/jobs/deliver-outbox.ts",
+    "server/jobs/lookup-failure.ts",
     "server/jobs/process-imports.ts",
     "server/jobs/refresh-next-episodes.ts",
     "server/jobs/run-timer.ts",

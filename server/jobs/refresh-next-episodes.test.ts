@@ -103,7 +103,27 @@ describe("refreshNextEpisodes (SAG-90)", () => {
     expect(mocks.postponeShows).toHaveBeenCalledWith(db, [], expect.any(Date));
   });
 
+  it("logs why a show failed, and nothing for one that answered or that stopped the run (SAG-348)", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    mocks.findShowsToCheck.mockResolvedValue([show(1), show(2), show(3)]);
+    const tvmaze = {
+      getShow: vi
+        .fn()
+        .mockRejectedValueOnce(new ProviderError("tvmaze", "timeout"))
+        .mockResolvedValueOnce(running)
+        .mockRejectedValueOnce(new ProviderError("tvmaze", "http", 429)),
+    };
+
+    const summary = await refreshNextEpisodes({ db, tvmaze }, 20, now);
+
+    expect(summary).toMatchObject({ failed: 1, saved: 1, stopped: true });
+    expect(log.mock.calls).toEqual([
+      [JSON.stringify({ event: "tvmaze.failed", id: 1, reason: "timeout" })],
+    ]);
+  });
+
   it("puts a show that fails off for a day, and goes on with the rest", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
     mocks.findShowsToCheck.mockResolvedValue([show(1), show(2)]);
     const tvmaze = {
       getShow: vi
