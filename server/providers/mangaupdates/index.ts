@@ -65,6 +65,9 @@ export function createMangaupdatesClientWithDefaults(
       retries,
       stopOnStatus: [429],
       stopMs: 5 * 60_000,
+      // It answered the Worker 403 while the same call worked elsewhere (SAG-349): the log of the
+      // job says what came with a refusal. No key is sent, so the answer cannot repeat one.
+      readRefusals: true,
       ...overrides,
     }),
   );

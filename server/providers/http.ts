@@ -3,11 +3,13 @@ import type { z } from "zod";
 import type { ProviderOutcome } from "../db/schema/providers";
 import { readBoundedBody } from "./bounded-body";
 import { recordProviderCall, type ProviderCall } from "./call-log";
+import { readRefusal, type RefusalDetail } from "./refusal";
 
 /**
  * Why a call to a provider did not give an answer. `circuit_open` and `rate_limited` mean the
  * call was not even sent. The message never carries a URL, a header or a response body, so a
- * key cannot end up in a log through it.
+ * key cannot end up in a log through it. What a provider said when it refused is kept apart, in
+ * `refusal`, and only for a client that asked for it (`readRefusals`).
  */
 type ProviderErrorKind =
   | "timeout"
@@ -23,6 +25,7 @@ export class ProviderError extends Error {
     readonly provider: string,
     readonly kind: ProviderErrorKind,
     readonly status?: number,
+    readonly refusal?: RefusalDetail,
   ) {
     super(`${provider}: ${kind}${status ? ` ${status}` : ""}`);
     this.name = "ProviderError";
@@ -58,6 +61,12 @@ type HttpClientOptions = {
    */
   stopOnStatus?: readonly number[];
   stopMs?: number;
+  /**
+   * Keep the start of the body and a few headers of an answer that is not good, for the log of the
+   * job that asked (SAG-349). Off unless asked, and only for a provider that takes no key: an
+   * answer could repeat what was sent to it. A 404 is "not known", not a refusal, and is not read.
+   */
+  readRefusals?: boolean;
   // Injectable so the tests need neither the network nor real time.
   fetch?: typeof fetch;
   now?: () => number;
@@ -160,6 +169,7 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
     openMs = 30_000,
     stopOnStatus = [],
     stopMs = 60_000,
+    readRefusals = false,
     fetch: fetchImpl = fetch,
     now = Date.now,
     sleep = defaultSleep,
@@ -248,6 +258,14 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
       );
     }
     if (!response.ok) {
+      if (readRefusals && response.status !== 404) {
+        throw new ProviderError(
+          provider,
+          "http",
+          response.status,
+          await readRefusal(response, signal),
+        );
+      }
       await response.body?.cancel().catch(() => undefined);
       throw new ProviderError(provider, "http", response.status);
     }

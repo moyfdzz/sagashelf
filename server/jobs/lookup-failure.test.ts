@@ -24,6 +24,25 @@ describe("logLookupFailure (SAG-348)", () => {
     });
   });
 
+  it("adds what the provider said when the client kept it (SAG-349)", () => {
+    const refusal = {
+      body: "<!DOCTYPE html> <title>Just a moment...</title>",
+      server: "cloudflare",
+      mitigated: "challenge",
+      ray: true,
+    };
+
+    expect(
+      logged(new ProviderError("mangaupdates", "http", 403, refusal)),
+    ).toEqual({
+      event: "volumes.failed",
+      id: 75336092483,
+      reason: "http_4xx",
+      status: 403,
+      refusal,
+    });
+  });
+
   it.each([
     ["timeout", "timeout"],
     ["network", "network"],
