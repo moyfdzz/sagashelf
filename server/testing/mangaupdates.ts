@@ -16,6 +16,7 @@ export const missingSeriesId = 1;
 export const limitedSeriesId = 429429;
 export const brokenSeriesId = 500500;
 export const failingSeriesId = 503503;
+export const refusedSeriesId = 403403;
 
 export const berserkSeries = {
   series_id: berserkSeriesId,
@@ -78,6 +79,21 @@ export function mangaupdatesHandlers(seen: SeenSeries[] = []) {
       }
       if (id === String(failingSeriesId)) {
         return new HttpResponse(null, { status: 503 });
+      }
+      if (id === String(refusedSeriesId)) {
+        // A made-up block page: what the real 403 says is what SAG-349 is asking.
+        return new HttpResponse(
+          `<!DOCTYPE html>\n<html><title>Blocked</title>${"<p>no</p>".repeat(2000)}</html>`,
+          {
+            status: 403,
+            headers: {
+              "Content-Type": "text/html; charset=UTF-8",
+              Server: "demo-edge",
+              "cf-mitigated": "challenge",
+              "cf-ray": "demo-ray",
+            },
+          },
+        );
       }
       if (id === String(brokenSeriesId)) {
         return HttpResponse.json({ reason: "not a series" });

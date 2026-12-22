@@ -9,6 +9,7 @@ import {
   limitedSeriesId,
   mangaupdatesHandlers,
   missingSeriesId,
+  refusedSeriesId,
   type SeenSeries,
 } from "../../testing/mangaupdates";
 import { providerUserAgent, ProviderError } from "../http";
@@ -60,6 +61,32 @@ describe("the MangaUpdates client (SAG-327)", () => {
       status: 503,
     });
     expect(seen).toHaveLength(2);
+  });
+
+  it("keeps what came with a refusal, for the log of the job (SAG-349)", async () => {
+    const seen: SeenSeries[] = [];
+
+    const error: unknown = await setup(seen)
+      .getSeries(refusedSeriesId)
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      kind: "http",
+      status: 403,
+      refusal: {
+        server: "demo-edge",
+        contentType: "text/html; charset=UTF-8",
+        mitigated: "challenge",
+        ray: true,
+      },
+    });
+    const body = (error as ProviderError).refusal?.body ?? "";
+    expect(
+      body.startsWith("<!DOCTYPE html> <html><title>Blocked</title>"),
+    ).toBe(true);
+    expect([...body]).toHaveLength(300);
+    // A 403 is not tried again.
+    expect(seen).toHaveLength(1);
   });
 
   it("never asks about an id that is not a plain number", async () => {
