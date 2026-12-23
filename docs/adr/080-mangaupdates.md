@@ -1,6 +1,6 @@
 # ADR-080: The number of volumes of a manga, from MangaUpdates and Wikidata
 
-- **Status:** Accepted
+- **Status:** Accepted. MangaUpdates as the source of the number is superseded by [ADR-089](089-mangaupdates-off.md) (it refuses the Worker, so it is switched off and Wikidata is the only source); the rest stands.
 - **Date:** 2026-12-07
 - **Implementation:** Done (SAG-327): the MangaUpdates client (`server/providers/mangaupdates`), the id of the series from MangaDex, the job of the second Cron Trigger, the number of Wikidata in its lookup, and the table `media_mangaupdates` (migration `0055_volume_counts`). Showing the volumes is SAG-68 ([ADR-081](081-manga-volumes.md)).
 - **Tickets:** SAG-327, SAG-68

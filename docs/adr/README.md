@@ -92,6 +92,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [086](086-hold-the-records-of-a-confirmed-case.md) | A confirmed case of minors holds the upload records of the account for a year                    | Accepted | Done (SAG-330)                        |
 | [087](087-error-capture-with-sentry.md)            | Errors go to Sentry through the Worker, without their message                                    | Accepted | Done in code (SAG-260)                |
 | [088](088-workers-paid.md)                         | Workers Paid, with an account spending limit and no per-request CPU guard                        | Accepted | Done (SAG-321)                        |
+| [089](089-mangaupdates-off.md)                     | MangaUpdates is switched off, and Wikidata gives the number of volumes                           | Accepted | Partial (SAG-349)                     |
 | [021](021-books-open-library.md)                   | Books through Open Library: authors column, covers by redirect, switched on by a variable        | Accepted | Done (SAG-14)                         |
 | [020](020-library-import.md)                       | Restoring the library from the data export (the CSV import is ADR-072)                           | Accepted | Done (SAG-41, SAG-52)                 |
 
