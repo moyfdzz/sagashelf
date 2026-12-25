@@ -172,23 +172,18 @@
       ],
     },
   },
-  // The `scheduled` handler dispatches the jobs in server/jobs (ADR-007). Every 6 hours, UTC, the
-  // first Cron Trigger refreshes the titles close to TMDB's 6 months (SAG-54), looks the titles up
-  // in Wikidata and brings the sagas (SAG-16, SAG-25). The second one, half an hour later, asks
-  // TVmaze for the next episode of the series (SAG-90, ADR-027): it is an invocation of its own, so
-  // it has its own subrequests (10,000 on Workers Paid, ADR-088; each job keeps a smaller budget
-  // and a time limit, SAG-332 and SAG-339). The third one, at a quarter past every hour, delivers
-  // the events of the webhooks to Discord (SAG-27, ADR-029); it is hourly and not every minute so
-  // the database can sleep (the Neon Free plan pauses it after 5 minutes without a query). Four
-  // Cron Triggers are used (Workers Paid allows 1,000 per account): the fourth one, every 15
-  // minutes, saves the titles that a big import left waiting (SAG-241, ADR-047).
+  // Three Cron Triggers, all inside one window of each hour (minutes 10 to 20), so the database
+  // wakes once an hour and not four or five times (SAG-331, ADR-090: the Neon Free plan pauses it 5
+  // minutes after the last query and gives 100 compute hours a month). At minute 10 of every sixth
+  // hour, the titles close to the 6 months TMDB allows are refreshed, Wikidata is asked and the
+  // sagas are brought (SAG-16, SAG-25). At a quarter past every hour, the events of the webhooks
+  // are delivered to Discord (SAG-27, ADR-029) and then the titles that a big import left waiting
+  // are saved (SAG-241, ADR-047), one after the other in one invocation. At minute 20 of every
+  // sixth hour, the clean-ups run and TVmaze is asked for the next episode of the series (SAG-90,
+  // ADR-027). Each trigger is an invocation of its own, with its own subrequests (10,000 on
+  // Workers Paid, ADR-088; each job keeps a smaller budget and a time limit).
   "triggers": {
-    "crons": [
-      "0 */6 * * *",
-      "30 */6 * * *",
-      "15 * * * *",
-      "5,20,35,50 * * * *",
-    ],
+    "crons": ["10 */6 * * *", "15 * * * *", "20 */6 * * *"],
   },
   "observability": {
     "enabled": true,

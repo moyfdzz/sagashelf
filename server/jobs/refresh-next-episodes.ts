@@ -21,7 +21,7 @@ import { startRunTimer } from "./run-timer";
 export const showsPerRun = 100;
 
 /**
- * The wall time of a run (SAG-339). The clean-ups and the manga volumes share the second Cron Trigger
+ * The wall time of a run (SAG-339). The clean-ups and the manga volumes share its Cron Trigger
  * and its 15 minutes, so this job keeps to 3. A show starts only while its timeout is still left.
  */
 export const tvmazeTimeLimitMs = 3 * 60_000;

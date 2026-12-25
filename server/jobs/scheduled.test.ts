@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 
 import {
-  importCron,
+  hourlyCron,
   jobsForCron,
-  outboxCron,
+  refreshCron,
+  runHourlyJobs,
   runImportJobs,
   runOutboxJobs,
   runScheduledJobs,
@@ -361,15 +362,48 @@ describe("runScheduledJobs", () => {
   });
 });
 
-describe("the second Cron Trigger (SAG-90)", () => {
-  it("is declared in wrangler.jsonc next to the first, so the handler can tell them apart", () => {
-    const config = readFileSync("wrangler.jsonc", "utf8");
+/** The minute and the hours a cron string fires at, as it is written. */
+const partsOf = (cron: string) => {
+  const [minute, hour] = cron.split(" ");
+  return { minute: Number(minute), hour };
+};
 
-    expect(config).toContain(`"${tvmazeCron}"`);
-    expect(config).toContain('"0 */6 * * *"');
-    expect(tvmazeCron).not.toBe("0 */6 * * *");
+describe("the Cron Triggers in one window of the hour (SAG-331)", () => {
+  it("are the three of wrangler.jsonc, and no other", () => {
+    const config = readFileSync("wrangler.jsonc", "utf8");
+    const declared =
+      /"crons": \[([^\]]*)\],\n {2}\},\n {2}"observability"/.exec(config)?.[1];
+
+    expect(
+      declared
+        ?.split(",")
+        .map((item) => item.trim().replaceAll('"', ""))
+        .filter(Boolean),
+    ).toEqual([refreshCron, hourlyCron, tvmazeCron]);
+    expect(new Set([refreshCron, hourlyCron, tvmazeCron]).size).toBe(3);
   });
 
+  it("fire within 10 minutes of each other, so the database wakes once an hour", () => {
+    const minutes = [refreshCron, hourlyCron, tvmazeCron].map(
+      (cron) => partsOf(cron).minute,
+    );
+
+    // Written by hand: the window is minutes 10 to 20.
+    expect(minutes).toEqual([10, 15, 20]);
+    expect(partsOf(hourlyCron).hour).toBe("*");
+    expect(partsOf(refreshCron).hour).toBe("*/6");
+    expect(partsOf(tvmazeCron).hour).toBe("*/6");
+  });
+
+  it("starts the clean-ups after the longest refresh, so the two of every 6 hours never overlap", () => {
+    // The refresh keeps to 5 minutes and Wikidata to 50 seconds: 6 minutes at most.
+    expect(
+      partsOf(tvmazeCron).minute - partsOf(refreshCron).minute,
+    ).toBeGreaterThanOrEqual(6);
+  });
+});
+
+describe("the Cron Trigger of the clean-ups and the next episodes (SAG-90)", () => {
   it("asks TVmaze for the next episodes with its own client and logs the summary", async () => {
     const db = { execute: vi.fn() };
     const tvmaze = { getShow: vi.fn() };
@@ -671,21 +705,12 @@ describe("the second Cron Trigger (SAG-90)", () => {
   });
 });
 
-describe("the third Cron Trigger (SAG-27)", () => {
-  it("is declared in wrangler.jsonc next to the other two, and is not the same as either", () => {
-    const config = readFileSync("wrangler.jsonc", "utf8");
-
-    expect(config).toContain(`"${outboxCron}"`);
-    expect(config).toContain(`"${tvmazeCron}"`);
-    expect(config).toContain('"0 */6 * * *"');
-    expect(new Set([outboxCron, tvmazeCron, "0 */6 * * *"]).size).toBe(3);
-  });
-
+describe("the delivery of the hourly Cron Trigger (SAG-27)", () => {
   it("is hourly, not every minute, so the database can sleep between runs", () => {
     // `15 * * * *`: minute 15 of every hour. A cron that fires every minute starts with `*`.
-    expect(outboxCron).toBe("15 * * * *");
-    expect(outboxCron.startsWith("*")).toBe(false);
-    expect(outboxCron.split(" ")[1]).toBe("*");
+    expect(hourlyCron).toBe("15 * * * *");
+    expect(hourlyCron.startsWith("*")).toBe(false);
+    expect(hourlyCron.split(" ")[1]).toBe("*");
   });
 
   it("delivers the events that are due and logs the summary", async () => {
@@ -890,22 +915,39 @@ describe("the third Cron Trigger (SAG-27)", () => {
   });
 });
 
-describe("the fourth Cron Trigger (SAG-241)", () => {
-  it("is declared in wrangler.jsonc and differs from the other three", () => {
-    const config = readFileSync("wrangler.jsonc", "utf8");
+describe("the import queue of the hourly Cron Trigger (SAG-241)", () => {
+  it("runs after the delivery, in the same invocation, also when the webhooks are off (SAG-331)", async () => {
+    const order: string[] = [];
+    mocks.getWebhooksEnabled.mockReturnValue(true);
+    mocks.getMediaProviders.mockReturnValue([{ id: "tmdb" }]);
+    mocks.getDb.mockResolvedValue({ execute: vi.fn() });
+    mocks.deliverDueEvents.mockImplementation(async () => {
+      order.push("delivery");
+      return { found: 0 };
+    });
+    mocks.processImportBatch.mockImplementation(async () => {
+      order.push("imports");
+      return { taken: 0 };
+    });
 
-    expect(config).toContain(`"${importCron}"`);
-    expect(
-      new Set([importCron, outboxCron, tvmazeCron, "0 */6 * * *"]).size,
-    ).toBe(4);
+    await runHourlyJobs();
+    expect(order).toEqual(["delivery", "imports"]);
+
+    mocks.getWebhooksEnabled.mockReturnValue(false);
+    await runHourlyJobs();
+    expect(order).toEqual(["delivery", "imports", "imports"]);
   });
 
-  it("never fires at the same minute as the hourly one or the 6 hourly ones", () => {
-    const minutes = importCron.split(" ")[0]?.split(",") ?? [];
-    expect(minutes).toEqual(["5", "20", "35", "50"]);
-    expect(minutes).not.toContain("15");
-    expect(minutes).not.toContain("0");
-    expect(minutes).not.toContain("30");
+  it("still runs when the delivery fails", async () => {
+    mocks.getWebhooksEnabled.mockReturnValue(true);
+    mocks.getMediaProviders.mockReturnValue([{ id: "tmdb" }]);
+    mocks.getDb.mockResolvedValue({ execute: vi.fn() });
+    mocks.deliverDueEvents.mockRejectedValue(new TypeError("down"));
+    mocks.processImportBatch.mockResolvedValue({ taken: 0 });
+
+    await expect(runHourlyJobs()).resolves.toBeUndefined();
+
+    expect(mocks.processImportBatch).toHaveBeenCalledTimes(1);
   });
 
   it("saves the waiting titles and logs the summary only when it took some", async () => {
@@ -940,10 +982,9 @@ describe("the fourth Cron Trigger (SAG-241)", () => {
 
 describe("jobsForCron (SAG-27)", () => {
   it("gives each Cron Trigger its own job, told apart by the string it fired with", () => {
-    expect(jobsForCron("0 */6 * * *")).toBe(runScheduledJobs);
+    expect(jobsForCron(refreshCron)).toBe(runScheduledJobs);
     expect(jobsForCron(tvmazeCron)).toBe(runTvmazeJobs);
-    expect(jobsForCron(outboxCron)).toBe(runOutboxJobs);
-    expect(jobsForCron(importCron)).toBe(runImportJobs);
+    expect(jobsForCron(hourlyCron)).toBe(runHourlyJobs);
   });
 
   it("runs the jobs of the first trigger for a string it does not know, as before", () => {

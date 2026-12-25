@@ -44,6 +44,16 @@ A run uses at most 46 of the 50 subrequests of its invocation: the claim (1), th
 - **The titles that failed are listed a page at a time** (`?page=`, 50 each, up to the 5,000 entries a file may hold), not only the first 50.
 - **A bar** on `/settings/import` shows the share of titles dealt with (in the library or listed as a problem) while some wait, so it reaches 100% when the import ends.
 
+## Update (SAG-331)
+
+[ADR-090](090-cron-window.md) replaces the numbers and the trigger of this decision, now that the account is on Workers Paid ([ADR-088](088-workers-paid.md)) and the Neon compute hours ran out with a trigger every 15 minutes. What stays: the table as the queue, the lease of 15 minutes, the budget of 300 new titles a day, the 3 tries (now 50 minutes apart, so each falls in the next hourly run), the notice when an import ends.
+
+- The queue runs **once an hour**, in the same invocation as the delivery of the webhooks and after it, not every 15 minutes on a trigger of its own.
+- A run takes up to **300 titles from up to 6 people**, in equal parts, not 5 from 2. A title to look up by name takes one place, not three.
+- A run asks for **one title at a time** and keeps a **time limit of 8 minutes**; what it did not reach goes back at once with no try counted.
+- **A call our own client did not send** (its pace or its circuit) is not a try and takes no unit of the budget.
+- The "Worse" consequence above about the compute hours was measured in the end: the triggers kept the database awake about 25 minutes of every hour.
+
 ## Open questions
 
 - The Neon hours with the new trigger, and the CPU of a big upload, after production use.
