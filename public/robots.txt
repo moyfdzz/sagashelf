@@ -5,6 +5,10 @@ Disallow: /settings
 Disallow: /api/
 # Opening a title from a search result saves it; crawlers follow the canonical /media pages.
 Disallow: /media/open
+# Nothing to index: the forms of the account, and a search, which asks the catalogs on each visit.
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /search
 
 Sitemap: https://sagashelf.app/sitemap.xml
 

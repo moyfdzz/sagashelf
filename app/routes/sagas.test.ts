@@ -6,9 +6,11 @@ import type { SagaListItem } from "~server/db/sagas";
 
 const mocks = vi.hoisted(() => ({ listSagas: vi.fn(), locale: "es" }));
 
+vi.mock("~server/auth/signed-in", () => ({ isSignedIn: async () => false }));
 vi.mock("~server/db/sagas", () => ({ listSagas: mocks.listSagas }));
 vi.mock("~server/runtime-env", () => ({
   getDb: async () => ({ fake: "database" }),
+  getPageCache: () => null,
 }));
 vi.mock("~/middleware/i18next", () => ({
   getInstance: () => ({

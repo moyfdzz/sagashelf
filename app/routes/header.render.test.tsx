@@ -218,6 +218,14 @@ describe("the navigation of the header (SAG-96)", () => {
     expect(html.split('href="/sign-up"').length - 1).toBe(2);
   });
 
+  it("asks crawlers not to follow the links to sign in and sign up (SAG-355)", async () => {
+    const html = await render(<Navbar savedTheme={null} signedIn={false} />);
+
+    const links = html.match(/<a [^>]*href="\/sign-(?:in|up)"[^>]*>/g) ?? [];
+    expect(links).toHaveLength(4);
+    for (const link of links) expect(link).toContain('rel="nofollow"');
+  });
+
   it("says the menu button in English", async () => {
     const html = await render(
       <Navbar savedTheme={null} signedIn={false} />,

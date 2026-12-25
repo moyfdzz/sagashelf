@@ -1,5 +1,5 @@
-import { countSitemapTitleFiles } from "~server/db/sitemap-titles";
-import { getDb } from "~server/runtime-env";
+import { getDb, getPageCache } from "~server/runtime-env";
+import { copiedTitleFiles } from "~server/sitemap-copy";
 import { sitemapHeaders, sitemapIndexXml } from "~server/sitemap";
 
 /**
@@ -7,6 +7,6 @@ import { sitemapHeaders, sitemapIndexXml } from "~server/sitemap";
  * every address on the apex domain (ADR-074). `robots.txt` names this address.
  */
 export async function loader() {
-  const titleFiles = await countSitemapTitleFiles(await getDb());
+  const titleFiles = await copiedTitleFiles(getPageCache(), getDb);
   return new Response(sitemapIndexXml(titleFiles), { headers: sitemapHeaders });
 }

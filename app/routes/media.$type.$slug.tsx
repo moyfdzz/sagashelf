@@ -21,45 +21,33 @@ import { WikidataLink } from "~/components/WikidataLink";
 import { useFormatters } from "~/lib/format";
 import { getInstance, getLocale } from "~/middleware/i18next";
 import { getOptionalUser } from "~server/auth/require";
+import { isSignedIn } from "~server/auth/signed-in";
 import { signInPath } from "~server/auth/sign-in-url";
-import { listsForTitle } from "~server/db/list-items";
-import { getEntry } from "~server/db/library";
-import { getMediaDetail } from "~server/db/media-detail";
 import { absoluteUrl } from "~server/host";
 import { pageAddresses } from "~server/locale-path";
-import { getNextEpisode } from "~server/db/next-episodes";
-import { getSagasOfMedia } from "~server/db/sagas";
-import { getRelatedFormats } from "~server/db/wikidata-store";
 import { imageSrc } from "~server/images/sources";
-import { importMedia, isMissingLanguage, isStale } from "~server/media/import";
 import { buildJsonLd, shortDescription } from "~server/media/json-ld";
 import { groupRelated } from "~server/media/related";
+import { readSessionTitle } from "~server/media/title-read";
+import { readVisitorTitle } from "~server/media/visitor-title";
 import { idFromSlug, isMediaKind, mediaPath } from "~server/media/slug";
 import { entryBackPath } from "~server/library/back";
 import { searchBackPath } from "~server/search/path";
-import { getDb, getMediaProviders, runInBackground } from "~server/runtime-env";
+import {
+  getDb,
+  getMediaProviders,
+  getPageCache,
+  runInBackground,
+} from "~server/runtime-env";
 import { pickTitle } from "~server/db/titles";
 import { mediaSource, titleSummary } from "~/lib/media";
 import { privateRouteHeaders } from "~server/http/cache";
-import { titleReviews } from "~server/reviews/title-reviews";
 import { likeAction } from "~server/social/like-action";
 
 export type {
   ReviewItem,
   TitleReviews as TitleReviewsData,
 } from "~server/reviews/title-reviews";
-
-/** How long a first visit in a new language waits for the provider before showing what it holds. */
-const firstVisitWaitMs = 2500;
-
-const logRefreshFailed = (provider: string, error: unknown) =>
-  console.log(
-    JSON.stringify({
-      event: "media.refresh_failed",
-      provider,
-      error: error instanceof Error ? error.name : "unknown",
-    }),
-  );
 
 const openGraphType = {
   movie: "video.movie",
@@ -74,45 +62,38 @@ export async function loader(args: Route.LoaderArgs) {
   const id = idFromSlug(params.slug);
   if (!id || !isMediaKind(params.type)) throw data(null, { status: 404 });
 
-  const db = await getDb();
-  // Who looks decides whether an adult title shows (SAG-70); for anybody else it is a 404.
-  const user = await getOptionalUser(args);
-  const viewerId = user?.id ?? null;
-  const stored = await getMediaDetail(db, id, viewerId);
-  if (!stored) throw data(null, { status: 404 });
-  let detail = stored;
-
   const locale = getLocale(context) === "en" ? "en" : "es";
-  const refresh = (signal?: AbortSignal) =>
-    importMedia(
-      { db, providers: getMediaProviders() },
-      stored.provider,
-      stored.externalId,
-      locale,
-      signal,
-    );
-  if (isMissingLanguage(stored, locale)) {
-    // The first visit in this language waits a moment for the provider, so the title and the
-    // synopsis come in the right language. If it fails or is slow, this visit shows what we hold
-    // and a later visit tries again.
-    try {
-      await refresh(AbortSignal.timeout(firstVisitWaitMs));
-    } catch (error) {
-      logRefreshFailed(stored.provider, error);
-    }
-    // Read again: the refresh may have marked the title adult, hidden from this viewer (SAG-70).
-    const fresh = await getMediaDetail(db, id, viewerId);
-    if (!fresh) throw data(null, { status: 404 });
-    detail = fresh;
-  } else if (isStale(stored)) {
-    // The page does not wait for the provider: this visit shows what we hold, the next one the
-    // fresh data. A failure only means it is tried again on a later visit.
-    runInBackground(
-      refresh().catch((error: unknown) =>
-        logRefreshFailed(stored.provider, error),
-      ),
-    );
-  }
+  const url = new URL(request.url);
+  const read = async () => ({
+    db: await getDb(),
+    providers: getMediaProviders(),
+    runInBackground,
+  });
+  // A visitor gets what the page read for a visitor before, with no database when a copy is kept
+  // (SAG-355, ADR-091). A session always reads the database and leaves no copy: who looks decides
+  // whether an adult title shows (SAG-70), and for anybody else it is a 404.
+  const signedIn = await isSignedIn(args);
+  const user = signedIn ? await getOptionalUser(args) : null;
+  const session = signedIn
+    ? await readSessionTitle(await read(), user, id, locale, url.searchParams)
+    : null;
+  const found =
+    session ??
+    (signedIn
+      ? null
+      : await readVisitorTitle({
+          cache: getPageCache(),
+          read,
+          id,
+          locale,
+          params: url.searchParams,
+        }));
+  if (!found) throw data(null, { status: 404 });
+  const { detail, nextEpisode, reviews } = found;
+  // What the signed-in person has done with this title, and their lists for the button "Add to a
+  // list"; a visitor has neither.
+  const entry = session?.entry ?? null;
+  const lists = session?.lists ?? [];
 
   // The words in the address are for people. A wrong or old one goes to the right one, in the
   // language of the address (SAG-311): the bare address is English, `/es` Spanish. The address is
@@ -120,7 +101,6 @@ export async function loader(args: Route.LoaderArgs) {
   // page, the request is for the data of the page (`<address>.data`), which never equals the path
   // and would send the browser to the same address again and again.
   const title = pickTitle(detail, locale);
-  const url = new URL(request.url);
   const alternates = {
     en: mediaPath(detail.type, pickTitle(detail, "en"), detail.id, "en"),
     es: mediaPath(detail.type, pickTitle(detail, "es"), detail.id, "es"),
@@ -136,9 +116,6 @@ export async function loader(args: Route.LoaderArgs) {
 
   // What the signed-in person has done with this title. The page is the same for everyone
   // otherwise, so only this block changes.
-  const entry = user ? await getEntry(db, user.id, detail.id, locale) : null;
-  // The lists of the person, for the button "Add to a list"; a visitor has none.
-  const lists = user ? await listsForTitle(db, user.id, detail.id) : [];
   const library = user
     ? {
         signedIn: true as const,
@@ -157,60 +134,12 @@ export async function loader(args: Route.LoaderArgs) {
         signInPath: signInPath(request.url),
       };
 
-  // What Wikidata says is the same story. The page is useful without it, so a failure only hides
-  // the list.
-  const related = groupRelated(
-    await getRelatedFormats(db, detail.id, viewerId).catch((error: unknown) => {
-      console.log(
-        JSON.stringify({
-          event: "media.related_failed",
-          error: error instanceof Error ? error.name : "unknown",
-        }),
-      );
-      return [];
-    }),
-    locale,
-  );
-
-  // The sagas this title is part of, for its badge. The page does not need them either.
-  const sagas = (
-    await getSagasOfMedia(db, detail.id).catch((error: unknown) => {
-      console.log(
-        JSON.stringify({
-          event: "media.sagas_failed",
-          error: error instanceof Error ? error.name : "unknown",
-        }),
-      );
-      return [];
-    })
-  ).map((saga) => ({
+  const related = groupRelated(found.related, locale);
+  // The sagas this title is part of, for its badge.
+  const sagas = found.sagas.map((saga) => ({
     slug: saga.slug,
     title: saga.titles[locale] || saga.title,
   }));
-
-  // The next episode of a series or an anime, from TVmaze (SAG-90). The page shows without it
-  // when it cannot be read.
-  const nextEpisode =
-    detail.type === "series" || detail.type === "anime"
-      ? await getNextEpisode(db, detail.id).catch((error: unknown) => {
-          console.log(
-            JSON.stringify({
-              event: "media.next_episode_failed",
-              error: error instanceof Error ? error.name : "unknown",
-            }),
-          );
-          return null;
-        })
-      : null;
-
-  // The reviews the viewer may see, and whether they may write one (SAG-22).
-  const reviews = await titleReviews(
-    db,
-    user,
-    entry?.status ?? null,
-    detail.id,
-    url.searchParams,
-  );
 
   const { t } = getInstance(context);
   const synopsisDescription = shortDescription(synopsis);
@@ -481,7 +410,11 @@ export default function MediaDetail({ loaderData }: Route.ComponentProps) {
                 <AddToList mediaId={item.id} lists={item.lists} />
               </>
             ) : (
-              <a href={item.library.signInPath} className={linkClass}>
+              <a
+                href={item.library.signInPath}
+                rel="nofollow"
+                className={linkClass}
+              >
                 {t("media.library.signIn")}
               </a>
             )}

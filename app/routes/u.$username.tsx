@@ -380,7 +380,7 @@ function Actions({
   if (you.kind === "visitor") {
     return (
       <p>
-        <a href={you.signInPath} className={secondaryLinkClass}>
+        <a href={you.signInPath} rel="nofollow" className={secondaryLinkClass}>
           {t("profile.signInToFollow")}
         </a>
       </p>

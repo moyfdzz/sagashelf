@@ -37,6 +37,7 @@ vi.mock("~server/auth/require", () => ({
 vi.mock("~server/runtime-env", () => ({
   getDb: mocks.getDb,
   getClerkKeys: () => null,
+  getPageCache: () => null,
 }));
 
 /**

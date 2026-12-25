@@ -342,14 +342,22 @@ export function Navbar({
               ) : (
                 <>
                   <li>
-                    <a href="/sign-in" className={accountItemClass}>
+                    <a
+                      href="/sign-in"
+                      rel="nofollow"
+                      className={accountItemClass}
+                    >
                       <AccountItemLabel icon={LogIn}>
                         {t("nav.signIn")}
                       </AccountItemLabel>
                     </a>
                   </li>
                   <li>
-                    <a href="/sign-up" className={accountItemClass}>
+                    <a
+                      href="/sign-up"
+                      rel="nofollow"
+                      className={accountItemClass}
+                    >
                       <AccountItemLabel icon={UserPlus}>
                         {t("nav.signUp")}
                       </AccountItemLabel>
@@ -375,10 +383,10 @@ export function Navbar({
             // Plain anchors: the sign-in and sign-up pages have their own, wider security policy,
             // which only a new document gets.
             <div className="flex items-center gap-2">
-              <a href="/sign-in" className={authLinkClass}>
+              <a href="/sign-in" rel="nofollow" className={authLinkClass}>
                 {t("nav.signIn")}
               </a>
-              <a href="/sign-up" className={signUpClass}>
+              <a href="/sign-up" rel="nofollow" className={signUpClass}>
                 {t("nav.signUp")}
               </a>
             </div>

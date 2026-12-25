@@ -264,6 +264,8 @@ describe("the look of the links on a title page", () => {
     const link = /<a [^>]*href="\/sign-in[^"]*"[^>]*>/.exec(html)?.[0] ?? "";
     expect(link).toContain("hover:text-link-hover");
     expect(link).not.toMatch(/[→↗]/);
+    // A crawler that followed it asked for the sign-in page once per title (SAG-355).
+    expect(link).toContain('rel="nofollow"');
   });
 
   it("gives the link back the shared look, with the arrow in its text", async () => {
