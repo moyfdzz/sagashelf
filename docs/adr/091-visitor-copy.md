@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-25
-- **Implementation:** Done (SAG-355), except the check on staging and the numbers of the first week in production (see Open questions)
+- **Implementation:** Done (SAG-355), except the copy of a title seen working on a deployed Worker and the numbers of the first week in production (see Open questions)
 - **Tickets:** SAG-355
 - **Related:** [ADR-051](051-site-favorites-on-request.md) (the first copies at the edge, `withEdgeCopy`), [ADR-074](074-search-engines-one-address.md) (no shared cache for the HTML of a page: it still holds), [ADR-011](011-edge-security-and-domain.md) (the CSP nonce of each page), [ADR-075](075-one-address-per-language.md) (the language of a public page comes from its address), [ADR-016](016-provider-layer-and-tmdb.md) (how long TMDB data may be kept), [ADR-090](090-cron-window.md) (the other half of the compute hours), [ADR-002](002-data-postgres-neon-drizzle.md) and [ADR-012](012-neon-over-supabase.md) (Neon and its Free plan)
 
@@ -68,11 +68,12 @@ A parameter the loader does not read (`utm_source` and the like) is not in the k
 - The lags listed above are new. They are stated in `/privacy` for the reviews.
 - A redirect to the right words of an address now comes after the whole read (it needs the title), which costs a few statements more on a miss and none on a hit.
 - `/api/collect` is untouched: with the analytics on, a real visit still writes a row, so a page drawn from a copy can still wake the database.
-- The tests prove the rules against doubles of the Cache API. They do not prove that Cloudflare keeps the copies.
+- The tests prove the rules against doubles of the Cache API. That Cloudflare keeps the copies was seen on staging for a saga, the list and the sitemap, not for a title (see Open questions).
 
 ## Open questions
 
-- **That the Cache API keeps these copies in production.** ADR-004 left the same point unchecked for the search. To check on staging before the merge, and in production after it: ask for the same title twice with no session and read whether the second request shows a statement in the logs.
+- **The copy of a title on a deployed Worker.** Tried on staging on 2026-12-25 (the branch deployed to `sagashelf-staging`, on its `workers.dev` address, with temporary log lines read through `wrangler tail`): a second request for a saga, the list of sagas and a sitemap file found its copy and opened no database (the list answered in about 97 ms repeated and 175 ms with a new text; the home, which reads nothing, about 100 ms). So the Cache API works there, also without a custom domain. A title was never kept, and rightly: every title of staging was seeded on 2026-11-22 with no name per language, so each one lacks the language of the visit, and staging has no provider to complete it. The copy of a title goes through the same `withEdgeCopy`, but it was not seen working on a deployed Worker: read it in production after the merge (a title asked twice with no session; the second request is fast), or on staging after `npm run db:seed:staging`.
+- **A title that keeps lacking a language.** It is never kept, so each visit asks its provider and reads the database, as before this change. If a provider stays down or no longer knows a title, a crawler on that page still wakes the database. A short copy for such an answer (minutes) would cap it, at the price of showing the other language that long. Not decided.
 - **The numbers.** After a week in production, the Neon console should show the compute paused for part of each day. They go in the ticket.
 - Whether `/api/collect` should stop waking the database for a visit served from a copy. Looked at apart, if the numbers ask for it.
 
