@@ -30,7 +30,42 @@ The domain is declared in `wrangler.jsonc` (`routes` with `custom_domain: true` 
 The Free plan allows 5 custom rules and **1 rate-limiting rule** with a 10 second window, the IP as the counting key, and only the path and the verified-bot flag as fields.
 
 - [x] Security, Security rules, Rate limiting rules: the rule `API Burst` matches `(http.request.uri.path wildcard "/api/*") and not cf.client.bot`, 30 requests per 10 seconds per IP, action Block for 10 seconds. Checked on 2026-10-21: of 120 parallel requests to `/api/health`, 31 got `200` and 89 got `429`; the block lifted after 12 seconds; 120 requests to `/` all got `200`. Verified bots are excluded because rate limiting them can hurt search visibility.
-- [ ] Custom rules: add rules only if abuse appears. Do not block countries or networks without evidence.
+- [x] Custom rules: **2 of the 5 are used**, both created on 2026-12-25 (Security, Security rules, Custom rules), both with the action Block. Add another only when abuse appears, and do not block countries or networks without evidence.
+
+### Rule 1: "Block unwanted crawlers by user agent"
+
+The crawlers of SEO tools and two that are not the search bots they resemble. They say who they are, so their name is enough:
+
+```
+(lower(http.user_agent) contains "semrushbot") or (lower(http.user_agent) contains "ahrefsbot") or (lower(http.user_agent) contains "serankingbacklinksbot") or (lower(http.user_agent) contains "mj12bot") or (lower(http.user_agent) contains "dotbot") or (lower(http.user_agent) contains "dataforseobot") or (lower(http.user_agent) contains "claude-searchbot") or (lower(http.user_agent) contains "meta-webindexer")
+```
+
+Googlebot and Bingbot are not in it, and neither are the fetchers that draw the card of a shared link (`facebookexternalhit`, WhatsApp).
+
+### Rule 2: "Block scanner paths"
+
+The addresses that scanners try and the site does not have, taken from the 404 answers of 30 days (about 36,000: `.env` in dozens of forms, `.git`, `.php`, database dumps, `terraform.tfstate`, `secrets.yaml`, zip files):
+
+```
+(not starts_with(http.request.uri.path, "/u/")) and ((http.request.uri.path contains "/.env") or (http.request.uri.path contains "/.git") or starts_with(http.request.uri.path, "/wp-") or (http.request.uri.path contains "/wp-includes/") or (http.request.uri.path contains "/wp-admin/") or (http.request.uri.path contains "/wp-content/") or ends_with(lower(http.request.uri.path), ".php") or ends_with(lower(http.request.uri.path), ".sql") or ends_with(lower(http.request.uri.path), ".gz") or ends_with(lower(http.request.uri.path), ".zip") or ends_with(lower(http.request.uri.path), ".bak") or ends_with(lower(http.request.uri.path), ".tfstate") or ends_with(lower(http.request.uri.path), ".yaml") or ends_with(lower(http.request.uri.path), ".yml") or ends_with(lower(http.request.uri.path), ".log"))
+```
+
+**Why it matches no real page.** The address of a title ends in its id and the address of a saga is lower case letters, digits and hyphens (`server/media/slug.ts`, `server/sagas/saga-slug.ts`); no route of `app/routes.ts` and no file of `public/` ends in one of those extensions; `/.well-known/` matches nothing. A profile address may hold a dot, so everything under `/u/` is left out of the rule. **A new route or a new file of `public/` with one of those endings, or one that starts with `/wp-`, needs the rule changed first.**
+
+### Checks of both rules
+
+- [x] From outside, right after creating them (2026-12-25, `curl` against production), 18 of 18 as expected. Blocked with 403: `/privacy` with the user agents of SemrushBot, Claude-SearchBot and meta-webindexer; `/.env`, `/backend/.env.local`, `/.git/config`, `/wp-login.php`, `/backup.sql.gz`, `/secrets.yaml`. Answered 200: `/privacy` with a browser user agent, with `facebookexternalhit` and with WhatsApp's, `/es/privacy`, `/api/health`, `/robots.txt`, `/favicon.svg`, `/import-template.csv`. `/.well-known/security.txt` answers the 404 of the app, not a block.
+- [ ] A blocked request leaves no line in Workers Observability of `sagashelf` (ask for `/wp-login.php`, then search the path there).
+- [ ] After a day, Security, Events: Googlebot and Bingbot are in no blocked event.
+
+### What to know before changing them
+
+- The Free plan has no regular expressions in a rule: the expressions use `lower()`, `starts_with()`, `ends_with()` and `contains`. Custom rules run before rate limiting, the managed rules and Bot Fight Mode, and a Block stops those later phases (Cloudflare, "Custom rules", <https://developers.cloudflare.com/waf/custom-rules/>, read 2026-12-25).
+- `cf.client.bot` is true for every verified bot, the crawlers of SEO tools included, so a rule that leaves "known bots" out leaves them out too.
+- **A crawler that calls itself a browser passes rule 1.** What keeps it from waking the database is the copy of the public pages (ADR-091), and `robots.txt` with the `nofollow` links for the ones that obey.
+- Rule 2 saves Worker requests and log lines, not database time: a scanner path never reached the database.
+- The staging Worker and the previews answer on `workers.dev`, outside the zone: no rule covers them (ADR-011).
+- The AI bot policy of section 3 stays as it is. Changing **Search** to Block waits until its screen shows that the category leaves Google and Bing out.
 
 ## 5. Turnstile
 
