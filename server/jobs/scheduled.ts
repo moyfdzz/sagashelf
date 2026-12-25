@@ -24,29 +24,29 @@ import { refreshStaleMedia } from "./refresh-stale-media";
 import { syncSagas } from "./sync-sagas";
 
 /**
- * The second Cron Trigger (SAG-90, ADR-027): the next episodes. It has an invocation of its own, so
- * it has its own subrequests and 15 minutes (ADR-088). It must be the string of
- * `triggers.crons` in wrangler.jsonc; a test keeps the two equal.
+ * The three Cron Triggers fire inside one window of each hour, from minute 10 to minute 20
+ * (SAG-331, ADR-090). The Neon Free plan pauses the compute 5 minutes after the last query and
+ * gives 100 compute hours a month (ADR-012): triggers spread over the hour (0, 5, 15, 20, 30, 35
+ * and 50, as they were) woke it four or five times an hour, about 25 minutes of each one. Each
+ * string must be one of `triggers.crons` in wrangler.jsonc; a test keeps them equal.
+ *
+ * The first one, every 6 hours (SAG-16): the refresh of the titles, Wikidata and the sagas.
  */
-export const tvmazeCron = "30 */6 * * *";
+export const refreshCron = "10 */6 * * *";
 
 /**
- * The third Cron Trigger (SAG-27, ADR-029): the delivery of webhook events. It is hourly and not every
- * minute: the Neon Free plan pauses the compute after 5 minutes without a query and gives 100
- * compute hours a month (ADR-012, read again 2026-11-02), so a query every minute would keep it
- * awake and use them up. It has an invocation of its own, so its own subrequests and 15 minutes. It
- * must be the string of `triggers.crons` in wrangler.jsonc; a test keeps the three equal.
+ * The hourly one (SAG-27, ADR-029; SAG-241, ADR-047): the delivery of webhook events, then the queue
+ * of the titles of an import, one after the other in one invocation, so the two never overlap and
+ * the database wakes once. Hourly and not every minute, so the database can sleep between runs.
  */
-export const outboxCron = "15 * * * *";
+export const hourlyCron = "15 * * * *";
 
 /**
- * The fourth Cron Trigger (SAG-241, ADR-047): the queue of the titles of an import. Every 15
- * minutes, at 5, 20, 35 and 50, so it never starts with another one, and 5 titles a run is about 480
- * a day, more than the 300 a day a person may bring. It has an invocation of its own, so its own 50
- * subrequests. It must be the string of `triggers.crons` in wrangler.jsonc; a test keeps the four
- * equal.
+ * The other one of every 6 hours (SAG-90, ADR-027): the clean-ups and the next episodes. Ten minutes
+ * after the refresh, which takes 6 at most, so the two do not overlap. Each trigger is an invocation
+ * of its own, with its own subrequests and 15 minutes (ADR-088).
  */
-export const importCron = "5,20,35,50 * * * *";
+export const tvmazeCron = "20 */6 * * *";
 
 const logJobFailed = (job: string, error: unknown) => {
   console.log(
@@ -121,12 +121,12 @@ export async function runScheduledJobs(): Promise<void> {
 }
 
 /**
- * What the second Cron Trigger runs: the records of picture uploads, the messages of the contact
+ * What the Cron Trigger of the clean-ups runs: the records of picture uploads, the messages of the contact
  * page, the finished import jobs and the ids of the Clerk events handled, past their time, the
  * analytics (the days that are over rolled up, then the raw events past 13 months deleted), then
  * the next episode of the series that are due, then the number of volumes of the manga that are due
- * (SAG-327). They go here because this one always runs, and the hourly one does not when the
- * webhooks are off. Each job that calls a provider keeps a time limit of its own (SAG-339), so the
+ * (SAG-327). They go here because every job of this one always runs, and the delivery of the hourly
+ * one does not when the webhooks are off. Each job that calls a provider keeps a time limit of its own (SAG-339), so the
  * whole run stays well inside the 15 minutes of a Cron Trigger.
  */
 export async function runTvmazeJobs(): Promise<void> {
@@ -210,7 +210,7 @@ export async function runTvmazeJobs(): Promise<void> {
 }
 
 /**
- * What the third Cron Trigger runs: the episodes that came out and the new volumes of manga are
+ * The first half of the hourly Cron Trigger: the episodes that came out and the new volumes of manga are
  * announced, and then the webhook events that are due are delivered, the new ones included (ADR-029,
  * ADR-030, ADR-082). With the webhooks switched off it does not even open the database, so a
  * deployment without them costs nothing.
@@ -251,9 +251,10 @@ export async function runOutboxJobs(): Promise<void> {
 }
 
 /**
- * What the fourth Cron Trigger runs: a few titles of the imports that wait are saved and written to
- * the library, inside each person's daily budget. Without a provider there is nothing to ask for
- * and the database stays asleep. At most 46 of the 50 subrequests (see `processImportBatch`).
+ * The second half of the hourly Cron Trigger: the titles of the imports that wait are saved and
+ * written to the library, inside each person's daily budget and the time limit of the run (see
+ * `processImportBatch`). Without a provider there is nothing to ask for and the database stays
+ * asleep.
  */
 export async function runImportJobs(): Promise<void> {
   try {
@@ -272,12 +273,21 @@ export async function runImportJobs(): Promise<void> {
 }
 
 /**
+ * What the hourly Cron Trigger runs: the delivery, then the imports. Neither throws, so the second
+ * always runs. The delivery takes 3 minutes at most and the imports 8 (their own limits), inside
+ * the 15 minutes of an invocation.
+ */
+export async function runHourlyJobs(): Promise<void> {
+  await runOutboxJobs();
+  await runImportJobs();
+}
+
+/**
  * The job a Cron Trigger runs, told apart by the string it fired with. Anything that is not one of
- * the other three runs the first one's jobs, as it did before there were more.
+ * the other two runs the first one's jobs, as it did before there were more.
  */
 export function jobsForCron(cron: string): () => Promise<void> {
   if (cron === tvmazeCron) return runTvmazeJobs;
-  if (cron === outboxCron) return runOutboxJobs;
-  if (cron === importCron) return runImportJobs;
+  if (cron === hourlyCron) return runHourlyJobs;
   return runScheduledJobs;
 }

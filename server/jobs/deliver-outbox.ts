@@ -20,8 +20,9 @@ import { startRunTimer } from "./run-timer";
 export const eventsPerRun = 20;
 
 /**
- * The wall time of a run (SAG-339), well inside the 15 minutes of the third Cron Trigger and the 10
- * minutes of the lease of a claimed event. An event starts only while `eventTimeMs` is left.
+ * The wall time of a run (SAG-339), well inside the 15 minutes of the hourly Cron Trigger, which
+ * runs the import queue after it (8 more at most, ADR-090), and the 10 minutes of the lease of a
+ * claimed event. An event starts only while `eventTimeMs` is left.
  */
 export const deliveryTimeLimitMs = 3 * 60_000;
 

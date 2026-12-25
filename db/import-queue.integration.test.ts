@@ -11,6 +11,7 @@ import {
 import { importRows, libraryEntries, users } from "../server/db/schema";
 import { saveMedia } from "../server/db/media-store";
 import { processImportBatch } from "../server/jobs/process-imports";
+import { ProviderError } from "../server/providers/http";
 import { runImport } from "../server/library/import";
 import { parseImportFile } from "../server/library/import-file";
 import type { MediaProvider, NormalizedMedia } from "../server/providers/types";
@@ -93,10 +94,18 @@ async function upload(
 const run = (tmdb: MediaProvider) =>
   processImportBatch({ db, providers: [tmdb] });
 
+/** A run that takes only this many rows, for a test of what is left waiting after one. */
+const shortRun = (tmdb: MediaProvider, rowsPerRun: number) =>
+  processImportBatch(
+    { db, providers: [tmdb] },
+    { limits: { rowsPerRun, peoplePerRun: 6 } },
+  );
+
 async function rows() {
   return (
     await db.execute(
       sql`SELECT j.user_id, r.title, r.state, r.reason, r.attempts, r.retry_at > now() AS waits,
+                 r.retry_at > now() + interval '45 minutes' AND r.retry_at < now() + interval '55 minutes' AS next_run,
                  r.retry_at = (date_trunc('day', now() AT TIME ZONE 'utc') + interval '1 day') AT TIME ZONE 'utc' AS until_midnight
           FROM import_rows r JOIN import_jobs j ON j.id = r.job_id
           ORDER BY j.created_at, r.position`,
@@ -145,41 +154,101 @@ describe("the batch of the import queue (SAG-241)", () => {
     expect(row?.titleFetchesCount).toBe(3);
   });
 
-  it("takes at most 5 titles a run", async () => {
+  it("shares the rows of a run in equal parts between the people who wait (SAG-331)", async () => {
     const ana = await newUser();
     const luis = await newUser();
     await upload(ana.id, [1, 2, 3, 4]);
     await upload(luis.id, [11, 12, 13, 14]);
 
-    const summary = await run(provider([1, 2, 3, 4, 11, 12, 13, 14]));
+    const summary = await processImportBatch(
+      { db, providers: [provider([1, 2, 3, 4, 11, 12, 13, 14])] },
+      { limits: { rowsPerRun: 6, peoplePerRun: 6 } },
+    );
 
-    // Ana (the oldest) gives 3 and Luis gives the 2 that fit in the 5 of a run.
-    expect(summary.taken).toBe(5);
+    // Written by hand: 6 rows between 2 people are 3 each.
+    expect(summary.taken).toBe(6);
     expect(await libraryOf(ana.id)).toBe(3);
-    expect(await libraryOf(luis.id)).toBe(2);
+    expect(await libraryOf(luis.id)).toBe(3);
   });
 
-  it("takes at most 3 titles from one person, so one big import does not starve the others", async () => {
+  it("gives a person alone every row of a run, and no more", async () => {
     const ana = await newUser();
     await upload(ana.id, [1, 2, 3, 4, 5, 6]);
 
-    expect((await run(provider([1, 2, 3, 4, 5, 6]))).taken).toBe(3);
+    const summary = await processImportBatch(
+      { db, providers: [provider([1, 2, 3, 4, 5, 6])] },
+      { limits: { rowsPerRun: 5, peoplePerRun: 6 } },
+    );
+
+    expect(summary.taken).toBe(5);
+    expect(await libraryOf(ana.id)).toBe(5);
   });
 
-  it("takes titles from at most 2 people, the ones waiting longest", async () => {
+  it("never takes more than the rows of a run when they do not divide evenly", async () => {
+    const people = [await newUser(), await newUser(), await newUser()];
+    for (const [index, person] of people.entries()) {
+      await upload(
+        person.id,
+        [1, 2, 3, 4].map((n) => index * 10 + n),
+      );
+    }
+
+    const summary = await processImportBatch(
+      { db, providers: [provider([])] },
+      { limits: { rowsPerRun: 10, peoplePerRun: 6 } },
+    );
+
+    // Written by hand: 10 between 3 is 3 each, 9 in all.
+    expect(summary.taken).toBe(9);
+  });
+
+  it("takes titles from at most 6 people, the ones waiting longest, with the numbers of a real run", async () => {
+    const people = [];
+    for (let index = 0; index < 7; index++) {
+      const person = await newUser();
+      await upload(person.id, [index * 10 + 1, index * 10 + 2]);
+      people.push(person);
+    }
+    const known = people.flatMap((_, index) => [
+      index * 10 + 1,
+      index * 10 + 2,
+    ]);
+
+    const summary = await run(provider(known));
+
+    // Written by hand: 6 people with 2 titles each; the seventh waits for the next run.
+    expect(summary.taken).toBe(12);
+    for (const person of people.slice(0, 6)) {
+      expect(await libraryOf(person.id)).toBe(2);
+    }
+    expect(await libraryOf(people[6]?.id ?? "")).toBe(0);
+  });
+
+  it("gives a title back at once, with no try and no unit, when our own pace did not send the call (SAG-331)", async () => {
     const ana = await newUser();
-    const luis = await newUser();
-    const eva = await newUser();
     await upload(ana.id, [1, 2]);
-    await upload(luis.id, [11, 12]);
-    await upload(eva.id, [21, 22]);
+    const tmdb = provider([1, 2]);
+    vi.mocked(tmdb.getById).mockRejectedValue(
+      new ProviderError("tmdb", "rate_limited"),
+    );
 
-    const summary = await run(provider([1, 2, 11, 12, 21, 22]));
+    const summary = await processImportBatch(
+      { db, providers: [tmdb] },
+      { sleep: async () => undefined },
+    );
 
-    expect(summary.taken).toBe(4);
-    expect(await libraryOf(ana.id)).toBe(2);
-    expect(await libraryOf(luis.id)).toBe(2);
-    expect(await libraryOf(eva.id)).toBe(0);
+    // The first title was asked for 3 times and stopped the provider; the second never was.
+    expect(tmdb.getById).toHaveBeenCalledTimes(3);
+    expect(summary).toMatchObject({ taken: 2, released: 2, retried: 0 });
+    // Due at once, not after the 15 minutes of the lease or the hour of a try.
+    expect(await rows()).toEqual([
+      expect.objectContaining({ state: "pending", attempts: 0, waits: false }),
+      expect.objectContaining({ state: "pending", attempts: 0, waits: false }),
+    ]);
+    const [row] = await db.select().from(users).where(eq(users.id, ana.id));
+    expect(row?.titleFetchesCount).toBe(0);
+    // And the job is not over: nothing was told.
+    expect((await latestImportProgress(db, ana.id))?.pending).toBe(2);
   });
 
   it("stops at the budget of the day and holds the rest of that person until tomorrow", async () => {
@@ -255,6 +324,8 @@ describe("the batch of the import queue (SAG-241)", () => {
         state: "pending",
         attempts: 1,
         waits: true,
+        // 50 minutes, not the 15 of the lease nor a whole hour: due at the claim of the next run.
+        next_run: true,
       }),
     ]);
     // One unit for the title that was saved; the one that failed went back.
@@ -299,7 +370,7 @@ describe("the batch of the import queue (SAG-241)", () => {
     await upload(ana.id, [1, 2, 3, 4]);
     await upload(ana.id, [5]);
 
-    await run(provider([1, 2, 3, 4, 5]));
+    await shortRun(provider([1, 2, 3, 4, 5]), 3);
 
     const left = await rows();
     // 3 of the first import were done; the second has not been touched.
@@ -338,6 +409,43 @@ describe("the batch of the import queue (SAG-241)", () => {
 });
 
 describe("what a run does when something goes wrong (SAG-241 review)", () => {
+  it("counts a try only on the entry the database refuses, and writes the others of its turn (SAG-331)", async () => {
+    const ana = await newUser();
+    await upload(ana.id, [1, 2, 3]);
+    await db.execute(
+      sql`UPDATE import_rows SET entry = jsonb_set(entry, '{score}', '7') WHERE title = 'Movie 2'`,
+    );
+    // Written by hand: a database that refuses one entry (the one with a score of 7), as a
+    // constraint would. Both objects are made here and dropped below.
+    await db.execute(sql`
+      CREATE FUNCTION refuse_entry_for_test() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'refused for the test'; END $$
+    `);
+    await db.execute(sql`
+      CREATE TRIGGER refuse_entry_for_test BEFORE INSERT ON library_entries
+      FOR EACH ROW WHEN (NEW.score = 7) EXECUTE FUNCTION refuse_entry_for_test()
+    `);
+
+    try {
+      const summary = await run(provider([1, 2, 3]));
+
+      expect(await libraryOf(ana.id)).toBe(2);
+      expect(await rows()).toEqual([
+        expect.objectContaining({
+          title: "Movie 2",
+          state: "pending",
+          attempts: 1,
+        }),
+      ]);
+      expect(summary).toMatchObject({ added: 2, retried: 1 });
+    } finally {
+      await db.execute(
+        sql`DROP TRIGGER refuse_entry_for_test ON library_entries`,
+      );
+      await db.execute(sql`DROP FUNCTION refuse_entry_for_test()`);
+    }
+  });
+
   it("does not let one person's failure hold back the others, and counts a try for the failed rows", async () => {
     const ana = await newUser();
     const luis = await newUser();
@@ -599,7 +707,7 @@ describe("the notice when an import finishes (SAG-242)", () => {
     const ana = await newUser();
     await upload(ana.id, [1, 2, 3, 4]);
 
-    await run(provider([1, 2, 3, 4]));
+    await shortRun(provider([1, 2, 3, 4]), 3);
     expect(await notices()).toEqual([]);
     expect(await jobs()).toEqual([
       expect.objectContaining({ finished: false }),
@@ -670,7 +778,8 @@ describe("the notice when an import finishes (SAG-242)", () => {
     await upload(ana.id, [1]);
     await upload(luis.id, [11, 12, 13, 14]);
 
-    await run(provider([1, 11, 12, 13, 14]));
+    // 6 rows between 2 people are 3 each, so one of Luis's 4 still waits.
+    await shortRun(provider([1, 11, 12, 13, 14]), 6);
 
     expect(await notices(ana.id)).toHaveLength(1);
     expect(await notices(luis.id)).toEqual([]);
@@ -762,45 +871,28 @@ async function uploadWithMatches(
 }
 
 describe("a title looked up by name and year in the queue (SAG-243)", () => {
-  it("looks a title up only when the 3 places of its person are free, after their plain titles", async () => {
+  it("takes one place of a run, like a title with an id (SAG-331)", async () => {
     const ana = await newUser();
     const luis = await newUser();
-    await uploadWithMatches(ana.id, [1, 2], [90]);
-    await upload(luis.id, [11, 12]);
-
-    const tmdb = {
-      ...provider([1, 2, 11, 12, 90]),
-      matchByName: vi.fn(async () => "movie/90"),
-    };
-    const first = await run(tmdb);
-
-    // The 2 titles of Ana and the 2 of Luis fit in the 5 places; the lookup needs 3 of Ana's.
-    expect(first.taken).toBe(4);
-    expect(tmdb.matchByName).not.toHaveBeenCalled();
-
-    const second = await run(tmdb);
-
-    expect(second.taken).toBe(1);
-    expect(tmdb.matchByName).toHaveBeenCalledTimes(1);
-    expect(await libraryOf(ana.id)).toBe(3);
-  });
-
-  it("does not let the titles to look up of one person take every place from the next person", async () => {
-    const ana = await newUser();
-    const luis = await newUser();
-    await uploadWithMatches(ana.id, [], [90, 91, 92]);
+    await uploadWithMatches(ana.id, [1], [90, 91]);
     await upload(luis.id, [11, 12, 13]);
 
     const tmdb = {
-      ...provider([11, 12, 13, 90]),
-      matchByName: vi.fn(async () => "movie/90"),
+      ...provider([1, 11, 12, 13, 90, 91]),
+      matchByName: vi.fn(async (request: { title: string }) =>
+        request.title === "Name 90" ? "movie/90" : "movie/91",
+      ),
     };
-    const summary = await run(tmdb);
+    const summary = await processImportBatch(
+      { db, providers: [tmdb] },
+      { limits: { rowsPerRun: 6, peoplePerRun: 6 } },
+    );
 
-    // Ana's first lookup takes her 3 places; Luis still gets 2 of the 5, as a person always did.
-    expect(summary.taken).toBe(3);
-    expect(tmdb.matchByName).toHaveBeenCalledTimes(1);
-    expect(await libraryOf(luis.id)).toBe(2);
+    // Written by hand: 3 each, and Ana's 3 are her movie and her two lookups.
+    expect(summary.taken).toBe(6);
+    expect(tmdb.matchByName).toHaveBeenCalledTimes(2);
+    expect(await libraryOf(ana.id)).toBe(3);
+    expect(await libraryOf(luis.id)).toBe(3);
   });
 
   it("saves the title that was found, and spends one unit of the budget on it", async () => {
@@ -868,7 +960,6 @@ describe("a book or a manga looked up by name in the queue (SAG-297)", () => {
       providers: [provider([11, 12]), mangadex],
     });
 
-    // Ana's 3 lookups take 3 places, and Luis gets the other 2 (a movie lookup would take all 3).
     expect(summary.taken).toBe(5);
     expect(mangadex.matchByName).toHaveBeenCalledTimes(3);
     expect(await libraryOf(luis.id)).toBe(2);

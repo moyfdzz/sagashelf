@@ -16,7 +16,7 @@ import { startRunTimer } from "./run-timer";
 
 /**
  * Series asked about in one run (SAG-327, ADR-080): 200 a day, so 1,400 series followed with their
- * alerts on (asked weekly) fit. It was 8, and fewer when TVmaze spent more, while the second Cron
+ * alerts on (asked weekly) fit. It was 8, and fewer when TVmaze spent more, while its Cron
  * Trigger had the 50 subrequests of Workers Free; Workers Paid gives 10,000 (ADR-088). The owner
  * chose 50 (SAG-339, 2026-12-16): MangaUpdates blocks clients that ask too often without notice, and
  * at 1 a second this is one address asking about 200 times a day. Ask the owner before going higher.

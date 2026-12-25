@@ -40,17 +40,15 @@ type NewImportJob = {
   skipped: readonly SkippedRow[];
 };
 
-/** Rows a run takes, and the people they may belong to: the bound of the subrequests (ADR-047). */
-const rowsPerRun = 5;
-const rowsPerPersonPerRun = 3;
-const peoplePerRun = 2;
 /**
- * A movie or a series to look for by name and year costs up to `matchCallsMax` requests before the
- * 6 of saving it, so it takes 3 of the `rowsPerRun` places: 14 requests fit in 3 places of 6
- * (SAG-243). A book (`bookMatchCallsMax` and 3 to save it) or a manga (`mangaMatchCallsMax` and 1)
- * fits in one place of 6, so it takes one, like a title with an id (SAG-297).
+ * Rows a run takes, and the people they are shared between in equal parts (SAG-331, ADR-090): one
+ * person alone takes them all, which is the 300 new titles of a day (ADR-035), and six take 50 each.
+ * The run is hourly and bound by its own time limit (`importTimeLimitMs`), not by the subrequests:
+ * these numbers were 5 rows from 2 people while a run had the 50 subrequests of Workers Free. If the
+ * account went back to that plan, a run would pass them.
  */
-const matchRowWeight = 3;
+export type ClaimLimits = { rowsPerRun: number; peoplePerRun: number };
+const claimLimits: ClaimLimits = { rowsPerRun: 300, peoplePerRun: 6 };
 /** Times a provider may not answer for a title before it is listed as failed. */
 const maxAttempts = 3;
 
@@ -116,19 +114,21 @@ export type ClaimedRow = {
 };
 
 /**
- * Takes the titles that are due, for the run of the queue: at most `rowsPerRun` places (a movie or
- * a series to look for by name takes `matchRowWeight`), from at most
- * `peoplePerRun` people (the ones waiting longest), at most `rowsPerPersonPerRun` each, and only
+ * Takes the titles that are due, for the run of the queue: at most `rowsPerRun`, from at most
+ * `peoplePerRun` people (the ones waiting longest), the same number for each (the rows of a run
+ * divided by the people who wait, so a person alone takes them all), and only
  * from the oldest job of a person that has something due (a job whose rows are all paused or
  * waiting after a failure does not hold back a newer one). Each is leased for 15 minutes
  * (`retry_at`), so a second run that starts meanwhile does not take it again, and a run that dies
  * leaves the title to be taken later. An erased account has nothing here: its jobs went with it.
  */
-export async function claimImportRows(db: SqlExecutor): Promise<ClaimedRow[]> {
+export async function claimImportRows(
+  db: SqlExecutor,
+  limits: ClaimLimits = claimLimits,
+): Promise<ClaimedRow[]> {
   const { rows } = (await db.execute(sql`
     WITH due AS (
       SELECT r.id, j.user_id, r.position,
-             CASE WHEN r.entry->'match'->>'kind' IN ('movie', 'tv') THEN ${matchRowWeight}::int ELSE 1 END AS weight,
              row_number() OVER (PARTITION BY j.user_id ORDER BY r.position) AS n,
              dense_rank() OVER (ORDER BY j.created_at, j.user_id) AS who
       FROM import_rows r
@@ -147,19 +147,13 @@ export async function claimImportRows(db: SqlExecutor): Promise<ClaimedRow[]> {
         )
     ),
     mine AS (
-      -- The places of one person add up on their own: a person with titles to look up (3 places
-      -- each) must not use up the places of the next person with rows they will not get.
-      SELECT id, who, n, weight,
-             sum(weight) OVER (PARTITION BY who ORDER BY n) AS own
-      FROM due WHERE who <= ${peoplePerRun}
-    ),
-    ordered AS (
-      SELECT id, who, n, sum(weight) OVER (ORDER BY who, n) AS used FROM mine
-      WHERE own <= ${rowsPerPersonPerRun}
+      SELECT id, who, n FROM due WHERE who <= ${limits.peoplePerRun}::int
     ),
     picked AS (
-      -- The places of the rows kept add up from the first: the first one that does not fit ends the run.
-      SELECT id FROM ordered WHERE used <= ${rowsPerRun} ORDER BY who, n
+      -- Equal parts: the rows of a run divided by the people who wait, rounded down so the parts
+      -- never add up to more than a run, and at least one each.
+      SELECT id FROM mine
+      WHERE n <= greatest(1, ${limits.rowsPerRun}::int / greatest(1, (SELECT count(DISTINCT who) FROM mine))::int)
     ),
     claimed AS (
       UPDATE import_rows SET retry_at = now() + interval '15 minutes'
@@ -191,8 +185,17 @@ type RunOutcome = {
   done: readonly string[];
   /** Left out for good, with the reason. */
   skipped: readonly { id: string; reason: QueueSkipReason }[];
-  /** The provider did not answer: try again in an hour, and after the last try list it as failed. */
+  /**
+   * The provider did not answer: try again in the next hourly run, and after the last try list it as
+   * failed. The wait is 50 minutes, not 60: a row written a few seconds into a run would not be due
+   * yet when the next one claims, and would wait two hours (SAG-331).
+   */
   retry: readonly string[];
+  /**
+   * Never asked for (the run had no time left, or our own pace or circuit stopped the call before it
+   * was sent): due again at once, with no try counted (SAG-331).
+   */
+  released?: readonly string[];
   /** Added to the counters of each job. */
   counts: readonly {
     jobId: string;
@@ -212,10 +215,12 @@ export async function finishImportRows(
   db: SqlExecutor,
   outcome: RunOutcome,
 ): Promise<void> {
+  const released = outcome.released ?? [];
   if (
     outcome.done.length === 0 &&
     outcome.skipped.length === 0 &&
     outcome.retry.length === 0 &&
+    released.length === 0 &&
     outcome.counts.length === 0
   ) {
     return;
@@ -238,7 +243,7 @@ export async function finishImportRows(
     retried AS (
       UPDATE import_rows r
       SET attempts = r.attempts + 1,
-          retry_at = now() + interval '1 hour',
+          retry_at = now() + interval '50 minutes',
           state = CASE WHEN r.attempts + 1 >= ${maxAttempts}::int THEN 'skipped' ELSE r.state END,
           reason = CASE WHEN r.attempts + 1 >= ${maxAttempts}::int THEN 'failed' ELSE r.reason END,
           entry = CASE WHEN r.attempts + 1 >= ${maxAttempts}::int THEN NULL ELSE r.entry END
@@ -246,6 +251,15 @@ export async function finishImportRows(
         SELECT value::uuid FROM jsonb_array_elements_text(${JSON.stringify(outcome.retry)}::jsonb)
       )
       RETURNING r.id, r.state
+    ),
+    -- A row given back stays waiting, so it never ends a job: only its lease is undone.
+    given_back AS (
+      UPDATE import_rows r
+      SET retry_at = now()
+      WHERE r.state = 'pending' AND r.id IN (
+        SELECT value::uuid FROM jsonb_array_elements_text(${JSON.stringify(released)}::jsonb)
+      )
+      RETURNING r.id
     ),
     counts AS (
       SELECT x."jobId" AS job_id, x.added, x.replaced, x.kept
