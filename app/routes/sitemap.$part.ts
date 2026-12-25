@@ -1,10 +1,8 @@
 import type { Route } from "./+types/sitemap.$part";
 import { listSagas } from "~server/db/sagas";
-import {
-  countSitemapTitleFiles,
-  listSitemapTitles,
-} from "~server/db/sitemap-titles";
-import { getDb } from "~server/runtime-env";
+import { listSitemapTitles } from "~server/db/sitemap-titles";
+import { getDb, getPageCache } from "~server/runtime-env";
+import { copiedSitemapFile, copiedTitleFiles } from "~server/sitemap-copy";
 import {
   pagesSitemapXml,
   sitemapHeaders,
@@ -24,13 +22,21 @@ const notFound = () => new Response(null, { status: 404 });
 export async function loader({ params }: Route.LoaderArgs) {
   const match = partPattern.exec(params.part);
   if (!match) return notFound();
-  const db = await getDb();
+  // Each file is kept at the edge for an hour, so a crawler that asks again opens no database
+  // (SAG-355, ADR-091).
+  const cache = getPageCache();
   if (!match[1]) {
-    const sagas = await listSagas(db, { search: "", locale: "es" });
-    return new Response(pagesSitemapXml(sagas), { headers: sitemapHeaders });
+    const xml = await copiedSitemapFile(cache, "pages", async () =>
+      pagesSitemapXml(
+        await listSagas(await getDb(), { search: "", locale: "es" }),
+      ),
+    );
+    return new Response(xml, { headers: sitemapHeaders });
   }
   const file = Number(match[1]);
-  if (file > (await countSitemapTitleFiles(db))) return notFound();
-  const titles = await listSitemapTitles(db, file);
-  return new Response(titlesSitemapXml(titles), { headers: sitemapHeaders });
+  if (file > (await copiedTitleFiles(cache, getDb))) return notFound();
+  const xml = await copiedSitemapFile(cache, `titles-${file}`, async () =>
+    titlesSitemapXml(await listSitemapTitles(await getDb(), file)),
+  );
+  return new Response(xml, { headers: sitemapHeaders });
 }

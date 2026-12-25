@@ -21,6 +21,16 @@ describe("absoluteUrl (SAG-236)", () => {
       .filter((line) => line.startsWith("Sitemap:"));
     expect(sitemapLines).toEqual([`Sitemap: ${absoluteUrl("/sitemap.xml")}`]);
   });
+
+  it("asks every crawler to stay out of the account forms and the search (SAG-355)", () => {
+    const everyCrawler = robots.slice(
+      robots.indexOf("User-agent: *"),
+      robots.indexOf("Sitemap:"),
+    );
+    for (const path of ["/sign-in", "/sign-up", "/search"]) {
+      expect(everyCrawler.split("\n")).toContain(`Disallow: ${path}`);
+    }
+  });
 });
 
 describe("isIndexableHost", () => {

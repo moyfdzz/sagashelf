@@ -480,6 +480,9 @@ describe("the profile page: the buttons", () => {
 
     expect(html).toContain("Inicia sesión para seguir");
     expect(html).toContain('href="/sign-in?redirect_url=/u/ana_reads"');
+    expect(/<a [^>]*href="\/sign-in[^"]*"[^>]*>/.exec(html)?.[0]).toContain(
+      'rel="nofollow"',
+    );
     expect(html).not.toContain("<form");
   });
 

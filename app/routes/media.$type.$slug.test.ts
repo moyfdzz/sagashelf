@@ -22,6 +22,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock("~server/auth/require", () => ({
   getOptionalUser: mocks.getOptionalUser,
 }));
+vi.mock("~server/auth/signed-in", () => ({
+  // A session exists when the test gave `getOptionalUser` a person to answer.
+  isSignedIn: async () =>
+    Boolean(await mocks.getOptionalUser.getMockImplementation()?.()),
+}));
 vi.mock("~server/db/library", () => ({ getEntry: mocks.getEntry }));
 vi.mock("~server/db/reviews", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -50,6 +55,8 @@ vi.mock("~server/media/import", async (importOriginal) => ({
 vi.mock("~server/runtime-env", () => ({
   getDb: async () => ({ fake: "database" }),
   getMediaProviders: () => [],
+  // No Cache API here: every visit reads. The copy has its own tests (`visitor-copy.test.ts`).
+  getPageCache: () => null,
   runInBackground: mocks.runInBackground,
 }));
 vi.mock("~/middleware/i18next", () => ({
@@ -957,7 +964,8 @@ describe("the meta of an adult title (SAG-70)", () => {
 
 describe("the next episode of a series (SAG-90)", () => {
   const next = {
-    airDate: "2026-11-14",
+    // Far ahead: a visitor is not shown an episode whose date is more than a day old (SAG-355).
+    airDate: "2999-11-14",
     season: 2,
     number: 5,
     name: "The Fifth",

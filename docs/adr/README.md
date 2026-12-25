@@ -94,6 +94,7 @@ An ADR records one significant decision: what was decided, why, what else was co
 | [088](088-workers-paid.md)                         | Workers Paid, with an account spending limit and no per-request CPU guard                        | Accepted | Done (SAG-321)                        |
 | [089](089-mangaupdates-off.md)                     | MangaUpdates is switched off, and Wikidata gives the number of volumes                           | Accepted | Partial (SAG-349)                     |
 | [090](090-cron-window.md)                          | The Cron Triggers fire in one window an hour; the import queue is hourly with bigger runs        | Accepted | Done (SAG-331)                        |
+| [091](091-visitor-copy.md)                         | A visitor's public pages are drawn from a copy of their data kept at the edge                    | Accepted | Partial (SAG-355)                     |
 | [021](021-books-open-library.md)                   | Books through Open Library: authors column, covers by redirect, switched on by a variable        | Accepted | Done (SAG-14)                         |
 | [020](020-library-import.md)                       | Restoring the library from the data export (the CSV import is ADR-072)                           | Accepted | Done (SAG-41, SAG-52)                 |
 

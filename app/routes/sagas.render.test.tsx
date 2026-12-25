@@ -103,6 +103,9 @@ describe("the saga page (SAG-25)", () => {
     expect(html).toContain(
       'href="/sign-in?redirectTo=%2Fsagas%2Fattack-on-titan"',
     );
+    expect(/<a [^>]*href="\/sign-in[^"]*"[^>]*>/.exec(html)?.[0]).toContain(
+      'rel="nofollow"',
+    );
     expect(html).not.toContain("<progress");
   });
 

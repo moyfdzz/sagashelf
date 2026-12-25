@@ -7,9 +7,10 @@ import type { Route } from "./+types/sagas.$slug";
 import { WikidataLink } from "~/components/WikidataLink";
 import { getInstance, getLocale } from "~/middleware/i18next";
 import { getOptionalUser } from "~server/auth/require";
+import { isSignedIn } from "~server/auth/signed-in";
 import { signInPath } from "~server/auth/sign-in-url";
 import { getSagaBySlug, getSagaProgress } from "~server/db/sagas";
-import { getDb } from "~server/runtime-env";
+import { getDb, getPageCache } from "~server/runtime-env";
 import { absoluteUrl } from "~server/host";
 import { pageAddresses, sagaPath } from "~server/locale-path";
 import { imageSrc } from "~server/images/sources";
@@ -27,6 +28,7 @@ import {
 import { mediaPath } from "~server/media/slug";
 import { privateRouteHeaders } from "~server/http/cache";
 import { isSagaSlug } from "~server/sagas/saga-slug";
+import { readVisitorSaga } from "~server/sagas/visitor-copy";
 
 // The two orders are targets of 40 px like every other control (SAG-258).
 const orderLinkClass = "inline-flex min-h-10 items-center";
@@ -37,10 +39,14 @@ export async function loader(args: Route.LoaderArgs) {
     throw data(null, { status: 404 });
   }
 
-  const db = await getDb();
-  // Who is looking decides whether an adult title of the saga is linked (SAG-70).
-  const user = await getOptionalUser(args);
-  const saga = await getSagaBySlug(db, params.slug, user?.id ?? null);
+  // A visitor gets the saga the page read for a visitor before, with no database when a copy is
+  // kept (SAG-355, ADR-091). A session always reads the database: who is looking decides whether an
+  // adult title of the saga is linked (SAG-70).
+  const signedIn = await isSignedIn(args);
+  const user = signedIn ? await getOptionalUser(args) : null;
+  const saga = signedIn
+    ? await getSagaBySlug(await getDb(), params.slug, user?.id ?? null)
+    : await readVisitorSaga(getPageCache(), getDb, params.slug);
   if (!saga) throw data(null, { status: 404 });
 
   const locale = getLocale(context) === "en" ? "en" : "es";
@@ -56,7 +62,7 @@ export async function loader(args: Route.LoaderArgs) {
   // What the signed-in person has done with the works we hold. Everyone else sees the same page.
   const progress = user
     ? await getSagaProgress(
-        db,
+        await getDb(),
         user.id,
         ordered.flatMap((member) => (member.media ? [member.media.id] : [])),
       )
@@ -173,7 +179,11 @@ export default function SagaPage({ loaderData }: Route.ComponentProps) {
         </section>
       ) : (
         <p className="mt-4">
-          <a href={saga.signInPath ?? "/sign-in"} className={linkClass}>
+          <a
+            href={saga.signInPath ?? "/sign-in"}
+            rel="nofollow"
+            className={linkClass}
+          >
             {t("saga.signIn")}
           </a>
         </p>

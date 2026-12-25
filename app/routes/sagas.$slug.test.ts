@@ -14,12 +14,18 @@ const mocks = vi.hoisted(() => ({
 vi.mock("~server/auth/require", () => ({
   getOptionalUser: mocks.getOptionalUser,
 }));
+vi.mock("~server/auth/signed-in", () => ({
+  // A session exists when the test gave `getOptionalUser` a person to answer.
+  isSignedIn: async () =>
+    Boolean(await mocks.getOptionalUser.getMockImplementation()?.()),
+}));
 vi.mock("~server/db/sagas", () => ({
   getSagaBySlug: mocks.getSagaBySlug,
   getSagaProgress: mocks.getSagaProgress,
 }));
 vi.mock("~server/runtime-env", () => ({
   getDb: async () => ({ fake: "database" }),
+  getPageCache: () => null,
 }));
 vi.mock("~/middleware/i18next", () => ({
   getInstance: () => ({

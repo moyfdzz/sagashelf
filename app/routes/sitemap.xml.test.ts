@@ -17,6 +17,7 @@ vi.mock("~server/db/sitemap-titles", () => ({
 }));
 vi.mock("~server/runtime-env", () => ({
   getDb: async () => ({ fake: "database" }),
+  getPageCache: () => null,
 }));
 
 const id = "0199a3c2-7d4e-7b1a-8c3f-1a2b3c4d5e6f";

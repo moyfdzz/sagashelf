@@ -6,8 +6,10 @@ import { inputClass, linkClass, primaryButtonClass } from "~/lib/ui";
 import { languageAlternates } from "~/lib/meta";
 import type { Route } from "./+types/sagas";
 import { getInstance, localeOf } from "~/middleware/i18next";
+import { isSignedIn } from "~server/auth/signed-in";
 import { listSagas } from "~server/db/sagas";
-import { getDb } from "~server/runtime-env";
+import { listVisitorSagas } from "~server/sagas/visitor-copy";
+import { getDb, getPageCache } from "~server/runtime-env";
 import { inLanguage, pageAddresses } from "~server/locale-path";
 import {
   fitQuery,
@@ -16,14 +18,19 @@ import {
 } from "~server/search/normalize";
 import { privateRouteHeaders } from "~server/http/cache";
 
-export async function loader({ request, context }: Route.LoaderArgs) {
+export async function loader(args: Route.LoaderArgs) {
+  const { request, context } = args;
   const locale = localeOf(context);
   const { t } = getInstance(context);
   // The same limit as the search of titles, counted the same way (SAG-189); a longer text is cut,
   // not refused.
   const q = fitQuery(new URL(request.url).searchParams.get("q") ?? "");
 
-  const sagas = await listSagas(await getDb(), { search: q, locale });
+  // The list is the same for everybody. A visitor gets the copy of the last hour, with no database
+  // (SAG-355, ADR-091); a session reads the database, so an administrator sees a change at once.
+  const sagas = (await isSignedIn(args))
+    ? await listSagas(await getDb(), { search: q, locale })
+    : await listVisitorSagas(getPageCache(), getDb, { search: q, locale });
 
   const title = t("sagas.title");
   return {

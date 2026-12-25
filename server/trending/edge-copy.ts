@@ -1,6 +1,6 @@
 /**
  * A copy of an answer kept at the edge, in the Workers Cache API (SAG-23, ADR-051). Written once
- * for the two lists of the trending page. The copy is keyed by a made-up address on a host that
+ * for the two lists of the trending page, and used by the public pages too (SAG-355, ADR-091). The copy is keyed by a made-up address on a host that
  * never exists, with a version that changes when the shape of an answer does, so a copy in the old
  * shape is not read. It never throws: a runtime with no Cache API, a cache that fails and a broken
  * copy only mean one more call to the source.
@@ -23,12 +23,13 @@ export const edgeKey = (
 export async function withEdgeCopy<T>(options: {
   cache: Cache | null;
   key: Request;
-  seconds: number;
+  /** How long the copy lives. As a function, it reads the answer; 0 keeps no copy of it. */
+  seconds: number | ((value: T) => number);
   /** The copy as a value, or null when its shape is not the expected one (a miss). */
   parse: (body: unknown) => T | null;
   load: () => Promise<T>;
 }): Promise<T> {
-  const { cache, key, seconds, parse, load } = options;
+  const { cache, key, parse, load } = options;
 
   if (cache) {
     try {
@@ -43,8 +44,12 @@ export async function withEdgeCopy<T>(options: {
   }
 
   const value = await load();
+  const seconds =
+    typeof options.seconds === "function"
+      ? options.seconds(value)
+      : options.seconds;
 
-  if (cache) {
+  if (cache && seconds > 0) {
     try {
       await cache.put(
         key,

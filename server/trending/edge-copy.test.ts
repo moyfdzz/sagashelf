@@ -34,6 +34,22 @@ describe("a copy at the edge (SAG-23)", () => {
     );
   });
 
+  it("takes the seconds from the answer, and keeps no copy when they are 0 (SAG-355)", async () => {
+    const { cache, spy } = fakeCache();
+    const load = vi.fn(async () => [1, 2]);
+    const ask = (seconds: (value: number[]) => number) =>
+      withEdgeCopy({ cache, key, seconds, parse: list, load });
+
+    await ask(() => 0);
+    expect(spy.put).not.toHaveBeenCalled();
+
+    await ask((value) => value.length * 100);
+    expect(spy.put.mock.calls[0]?.[1].headers.get("Cache-Control")).toBe(
+      "public, max-age=200",
+    );
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps an empty answer too", async () => {
     const { cache } = fakeCache();
     const load = vi.fn(async () => [] as number[]);

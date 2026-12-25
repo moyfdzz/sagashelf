@@ -329,6 +329,8 @@ describe("reporting a review and a review removed by a moderator (ADR-057)", () 
     expect(link).toContain(reportHref);
     // A plain link to a session page (ADR-018), not one of the router.
     expect(link).not.toContain("data-discover");
+    // It sends a visitor to sign in, so a crawler is asked not to follow it (SAG-355).
+    expect(link).toContain('rel="nofollow"');
 
     const own = await render(
       titleReviews(block({ items: [item({ mine: true })] })),

@@ -20,7 +20,7 @@ const queryOf = z.object({
 });
 
 /** The order and the page of the reviews, from `?reviews=` and `?reviewsPage=`. */
-function reviewQueryOf(params: URLSearchParams) {
+export function reviewQueryOf(params: URLSearchParams) {
   return queryOf.parse({
     order: params.get("reviews") ?? undefined,
     page: params.get("reviewsPage") ?? undefined,
