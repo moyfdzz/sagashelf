@@ -282,7 +282,7 @@ describe("the page of the lists of a person (SAG-113)", () => {
       // region says it once the page runs (SAG-221).
       expect(html).toMatch(
         new RegExp(
-          `bg-success-bg[^>]*><svg[\\s\\S]*?</svg><p class="flex-1 font-semibold">${text}`,
+          `bg-success-bg[^>]*><svg[\\s\\S]*?</svg><p class="min-w-0 flex-1 font-semibold">${text}`,
         ),
       );
       expect(html).toContain("bg-success-bg");

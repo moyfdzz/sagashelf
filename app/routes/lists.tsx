@@ -97,7 +97,7 @@ export default function Lists({ loaderData }: Route.ComponentProps) {
         {lists.length === 0 ? (
           <p className="text-fg-muted mt-6">{t("lists.empty")}</p>
         ) : (
-          <ul className="mt-6 space-y-3">
+          <ul className="@container mt-6 space-y-3">
             {lists.map((list) => (
               <ListCard key={list.id} list={list} />
             ))}

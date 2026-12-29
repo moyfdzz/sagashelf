@@ -94,12 +94,13 @@ function ShelfRow({ name, covers }: Shelf) {
       className="home-shelf-row w-fit max-w-full"
     >
       {/* The gap comes from the same variable that places the pile (app/app.css). Three covers of
-          5.75rem fit a 320 px phone exactly, and none shrinks, so the pile lines up. */}
+          5.75rem fit a 320 px phone exactly. Where they do not fit (large text, SAG-342) the three
+          shrink by the same amount, so the pile still lines up. */}
       <ul aria-label={name} className="flex justify-center gap-(--fan-gap)">
         {covers.map(({ format, title }) => (
           <li
             key={format}
-            className="home-fan h-36 w-[5.75rem] shrink-0 sm:w-28"
+            className="home-fan h-36 w-[5.75rem] min-w-0 sm:w-28"
           >
             <FormatCard size="small" format={format} title={title} />
           </li>

@@ -131,13 +131,13 @@ export default function FavoriteOrder({ loaderData }: Route.ComponentProps) {
         {pinned.length === 0 ? (
           <p className="mt-6">{t("library.pinned.empty")}</p>
         ) : (
-          <ol className="mt-6 space-y-3">
+          <ol className="@container mt-6 space-y-3">
             {pinned.map((item, index) => {
               const name = item.title ?? t("library.pinned.hidden");
               return (
                 <li
                   key={item.mediaId}
-                  className="border-border bg-surface-raised flex items-start justify-between gap-3 rounded-md border p-4"
+                  className="border-border bg-surface-raised flex items-start justify-between gap-3 rounded-md border p-4 @max-[15rem]:flex-col @max-[15rem]:items-stretch"
                 >
                   <div className="min-w-0">
                     <p className="font-semibold">
@@ -161,7 +161,7 @@ export default function FavoriteOrder({ loaderData }: Route.ComponentProps) {
                       ) : null}
                     </p>
                   </div>
-                  <div className="flex shrink-0 gap-2">
+                  <div className="flex shrink-0 flex-wrap gap-2">
                     <Form method="post" reloadDocument>
                       <input type="hidden" name="intent" value="move" />
                       <input

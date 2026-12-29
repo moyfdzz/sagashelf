@@ -258,7 +258,7 @@ function ResultRow({
   );
 
   return (
-    <li className="border-border bg-surface-raised flex gap-4 rounded-md border p-4">
+    <li className="border-border bg-surface-raised flex flex-wrap gap-4 rounded-md border p-4">
       {result.poster ? (
         <img
           src={result.poster}
@@ -274,7 +274,7 @@ function ResultRow({
           className="bg-border h-[84px] w-14 shrink-0 rounded"
         />
       )}
-      <div className="min-w-0">
+      <div className="min-w-0 flex-[1_1_8rem]">
         <p className="text-lg font-semibold">
           {saved ? (
             <Link to={saved.href} className={linkClass}>

@@ -64,7 +64,7 @@ function PeopleMock() {
   ];
   return (
     <div className={`${mockClass} flex flex-wrap items-center gap-3`}>
-      <div className="flex -space-x-2">
+      <div className="flex flex-wrap -space-x-2">
         {avatars.map((avatar) => (
           <span
             key={avatar}
@@ -152,7 +152,7 @@ export function SocialBento() {
             className={`home-reveal bg-surface-raised border-border flex flex-col justify-between gap-4 rounded-2xl border p-6 ${span}`}
           >
             <div>
-              <h3 className="flex items-center gap-2 text-lg font-semibold">
+              <h3 className="flex items-center gap-2 text-lg font-semibold [overflow-wrap:anywhere]">
                 <Icon aria-hidden="true" className="text-accent size-5" />
                 {title}
               </h3>

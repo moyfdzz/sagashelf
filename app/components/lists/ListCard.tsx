@@ -26,7 +26,7 @@ export function ListCard({ list }: { list: ListSummary }) {
   const remove = t("lists.card.delete", { name: list.title });
 
   return (
-    <li className="border-border bg-surface-raised flex items-start justify-between gap-3 rounded-md border p-4">
+    <li className="border-border bg-surface-raised flex items-start justify-between gap-3 rounded-md border p-4 @max-[15rem]:flex-col @max-[15rem]:items-stretch">
       <div className="min-w-0">
         <p className="font-semibold break-words">
           <a href={`/lists/${list.id}`} className={linkClass}>
@@ -45,7 +45,7 @@ export function ListCard({ list }: { list: ListSummary }) {
           </p>
         ) : null}
       </div>
-      <div className="flex shrink-0 gap-2">
+      <div className="flex shrink-0 flex-wrap gap-2">
         <a
           href={`/lists/${list.id}`}
           aria-label={edit}

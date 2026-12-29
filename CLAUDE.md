@@ -11,27 +11,27 @@ TypeScript (strict), React Router v8 (framework mode, SSR) on Cloudflare Workers
 
 ## Commands
 
-| Command                              | What it does                                                                                                              |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`                        | Local dev server at http://localhost:5173                                                                                 |
-| `npm run lint`                       | ESLint                                                                                                                    |
-| `npm run format`                     | Prettier (write); `format:check` only checks                                                                              |
-| `npm run typecheck`                  | `wrangler types`, route typegen, the file list of `tsconfig.node.json` and `tsc -b`                                       |
-| `npm run knip`                       | Unused files, exports and dependencies (knip, ADR-077); a finding fails `check`                                           |
-| `npm run test`                       | Vitest unit tests                                                                                                         |
-| `npm run test:coverage`              | Vitest with coverage; `server/` must stay at 80% or more                                                                  |
-| `npm run test:a11y`                  | axe, no sideways scroll and controls of 40 px on the HTML of the render tests, at 320 px (`npm run build` first; ~2 min)  |
-| `npm run test:e2e`                   | Playwright on desktop, Pixel 7 and a tablet: axe and a no-sideways-scroll check (needs `npx playwright install chromium`) |
-| `npm run test:e2e:local`             | The e2e suite like CI (production build, 2 workers, `.dev.vars` moved aside); `-- --a11y` adds `test:a11y`                |
-| `npm run build`                      | Builds the Worker                                                                                                         |
-| `npm run db:up`                      | Starts the local Postgres 18 (Docker); `db:down` stops it                                                                 |
-| `npm run db:generate` / `db:migrate` | Creates a migration from the schema / applies migrations (local unless `DATABASE_URL` is set; asks before a remote one)   |
-| `npm run db:seed`                    | Loads synthetic data into the local database only                                                                         |
-| `npm run db:seed:staging`            | Resets the staging database to synthetic data, keeping signed-up people; owner only, needs the typed name (ADR-065)       |
-| `npm run test:integration`           | Constraint tests on a real Postgres (starts Docker and `db:up` when needed); refuses any database not local and `*_test`  |
-| `npm run check:full`                 | `check` plus the integration tests                                                                                        |
-| `npm run check:budgets`              | Size budgets of the build (`performance-budgets.json`): gzipped JS per page and CSS; run after a build                    |
-| `npm run check`                      | lint, format check, typecheck, knip, test with coverage, build and budgets in order (pre-commit)                          |
+| Command                              | What it does                                                                                                                     |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                        | Local dev server at http://localhost:5173                                                                                        |
+| `npm run lint`                       | ESLint                                                                                                                           |
+| `npm run format`                     | Prettier (write); `format:check` only checks                                                                                     |
+| `npm run typecheck`                  | `wrangler types`, route typegen, the file list of `tsconfig.node.json` and `tsc -b`                                              |
+| `npm run knip`                       | Unused files, exports and dependencies (knip, ADR-077); a finding fails `check`                                                  |
+| `npm run test`                       | Vitest unit tests                                                                                                                |
+| `npm run test:coverage`              | Vitest with coverage; `server/` must stay at 80% or more                                                                         |
+| `npm run test:a11y`                  | axe, sideways scroll (also with text at 200% and 220%) and controls of 40 px on the render tests' HTML at 320 px (after a build) |
+| `npm run test:e2e`                   | Playwright on desktop, Pixel 7 and a tablet: axe and a no-sideways-scroll check (needs `npx playwright install chromium`)        |
+| `npm run test:e2e:local`             | The e2e suite like CI (production build, 2 workers, `.dev.vars` moved aside); `-- --a11y` adds `test:a11y`                       |
+| `npm run build`                      | Builds the Worker                                                                                                                |
+| `npm run db:up`                      | Starts the local Postgres 18 (Docker); `db:down` stops it                                                                        |
+| `npm run db:generate` / `db:migrate` | Creates a migration from the schema / applies migrations (local unless `DATABASE_URL` is set; asks before a remote one)          |
+| `npm run db:seed`                    | Loads synthetic data into the local database only                                                                                |
+| `npm run db:seed:staging`            | Resets the staging database to synthetic data, keeping signed-up people; owner only, needs the typed name (ADR-065)              |
+| `npm run test:integration`           | Constraint tests on a real Postgres (starts Docker and `db:up` when needed); refuses any database not local and `*_test`         |
+| `npm run check:full`                 | `check` plus the integration tests                                                                                               |
+| `npm run check:budgets`              | Size budgets of the build (`performance-budgets.json`): gzipped JS per page and CSS; run after a build                           |
+| `npm run check`                      | lint, format check, typecheck, knip, test with coverage, build and budgets in order (pre-commit)                                 |
 
 ## Folder map
 
@@ -44,7 +44,7 @@ TypeScript (strict), React Router v8 (framework mode, SSR) on Cloudflare Workers
 - `app/locales`: UI text. `es.json` is the source of truth and `en.json` must have exactly the same keys. `app/middleware/i18next.ts` picks the language per request
 - `server/testing/`: MSW mock server shared by all tests. Unhandled requests fail the test, so tests never reach the network; each provider adds its fixtures here
 - `docs/architecture.md` and `docs/adr/`: the system overview with Mermaid diagrams, and one decision record per major decision. A change to the stack or to a major decision adds a new ADR (and marks the old one as superseded) instead of rewriting history. Facts about third-party limits and license terms are written with their source and the date they were read.
-- `docs/agent-notes.md`: what a coding agent must know that does not change between sessions (the owner, the flow of a ticket, the checks, traps of the tools). Read it before writing code. The rules of each area are in `.claude/rules/` (Claude Code loads one when it reads a file of its area) and the rare procedures are skills in `.claude/skills/` (`apply-migration`, `browser-review`). What the owner still has to try in production is the pinned ticket SAG-265. The state of the day is not there: it is in `CLAUDE.local.md` (ignored by git), in the ticket In Progress (see below) and in the memory folder; `/handoff` rewrites the first at the end of a session
+- `docs/agent-notes.md`: what a coding agent must know that does not change between sessions (the owner, the flow of a ticket, the checks, traps of the tools). Read it before writing code. The rules of each area are in `.claude/rules/` (Claude Code loads one when it reads a file of its area) and the rare procedures are skills in `.claude/skills/` (`apply-migration`, `browser-review`). The check of a merged feature is written in the feature's own ticket (`docs/agent-notes.md`). The state of the day is not there: it is in `CLAUDE.local.md` (ignored by git), in the ticket In Progress (see below) and in the memory folder; `/handoff` rewrites the first at the end of a session
 - `e2e/`: Playwright tests. Unit tests sit next to the code as `*.test.ts`
 
 ## Conventions

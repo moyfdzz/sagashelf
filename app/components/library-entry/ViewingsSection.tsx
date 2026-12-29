@@ -78,7 +78,7 @@ export function ViewingsSection({
                   className="border-border space-y-4 border-t px-4 py-4"
                 >
                   <input type="hidden" name="viewingId" value={viewing.id} />
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label
                         htmlFor={`viewStartedOn-${viewing.id}`}
@@ -161,7 +161,7 @@ export function ViewingsSection({
           className="border-border space-y-4 border-t px-4 py-4"
         >
           <input type="hidden" name="intent" value="viewing_add" />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="viewStartedOn" className="font-semibold">
                 {t("library.editor.startedAt")}

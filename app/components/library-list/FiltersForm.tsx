@@ -41,7 +41,7 @@ export function FiltersForm({
       key={JSON.stringify(query)}
       role="search"
       aria-label={t("library.filters.label")}
-      className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] items-end gap-4"
+      className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(min(9.5rem,100%),1fr))] items-end gap-4"
     >
       {query.type ? (
         <input type="hidden" name="type" value={query.type} />

@@ -445,7 +445,7 @@ export default function SettingsImport({
             <Form method="post" className="mt-6 space-y-4">
               <input type="hidden" name="intent" value="confirm" />
               <input type="hidden" name="payload" value={actionData.payload} />
-              <div className="flex items-start gap-3">
+              <div className="flex items-start gap-3 [overflow-wrap:anywhere]">
                 <input
                   id="replace"
                   name="replace"
@@ -465,7 +465,7 @@ export default function SettingsImport({
                   </p>
                 </div>
               </div>
-              <div className="flex items-start gap-3">
+              <div className="flex items-start gap-3 [overflow-wrap:anywhere]">
                 <input
                   id="keepVisibility"
                   name="keepVisibility"

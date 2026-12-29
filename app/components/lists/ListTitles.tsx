@@ -46,13 +46,13 @@ export function ListTitles({
   const { t } = useTranslation();
 
   return (
-    <ol className="mt-4 space-y-3">
+    <ol className="@container mt-4 space-y-3">
       {titles.map((item, index) => (
         <li
           key={item.mediaId}
           className="border-border bg-surface-raised rounded-md border p-4"
         >
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start justify-between gap-3 @max-[15rem]:flex-col @max-[15rem]:items-stretch">
             <div className="min-w-0">
               <p className="font-semibold break-words">
                 {item.href ? (
@@ -72,7 +72,7 @@ export function ListTitles({
                 ) : null}
               </p>
             </div>
-            <div className="flex shrink-0 gap-2">
+            <div className="flex shrink-0 flex-wrap gap-2">
               <Form method="post" reloadDocument>
                 <input type="hidden" name="intent" value="move_item" />
                 <input type="hidden" name="mediaId" value={item.mediaId} />

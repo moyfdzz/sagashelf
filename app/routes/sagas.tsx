@@ -80,9 +80,9 @@ export default function SagasPage({ loaderData }: Route.ComponentProps) {
         method="get"
         action={lp("/sagas")}
         role="search"
-        className="mt-6 flex items-end gap-2"
+        className="mt-6 flex flex-wrap items-end gap-2"
       >
-        <div className="flex-1">
+        <div className="min-w-0 flex-[1_1_10rem]">
           <label htmlFor="sagas-q" className="font-semibold">
             {t("sagas.searchLabel")}
           </label>

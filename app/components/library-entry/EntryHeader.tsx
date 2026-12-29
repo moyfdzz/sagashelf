@@ -21,7 +21,7 @@ export function EntryHeader({ media, libraryPathBack }: Props) {
         </BackLink>
       </p>
 
-      <div className="mt-4 flex gap-4">
+      <div className="mt-4 flex flex-wrap gap-4">
         {media.poster ? (
           <img
             src={media.poster}
@@ -31,7 +31,7 @@ export function EntryHeader({ media, libraryPathBack }: Props) {
             className="border-border h-36 w-24 shrink-0 rounded-md border"
           />
         ) : null}
-        <div>
+        <div className="min-w-0 flex-[1_1_8rem]">
           <h1 className="text-3xl font-bold">{media.title}</h1>
           <p className="text-fg-muted mt-1 font-semibold">
             {t(`media.kinds.${media.type as "movie"}`)}

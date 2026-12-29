@@ -244,7 +244,7 @@ describe("the page of messages (SAG-110)", () => {
       // (SAG-221), so the server draws it in the box of the toast, not in the region.
       expect(html).toMatch(
         new RegExp(
-          `bg-success-bg[^>]*><svg[\\s\\S]*?</svg><p class="flex-1 font-semibold">[^<]*${text}`,
+          `bg-success-bg[^>]*><svg[\\s\\S]*?</svg><p class="min-w-0 flex-1 font-semibold">[^<]*${text}`,
         ),
       );
     }

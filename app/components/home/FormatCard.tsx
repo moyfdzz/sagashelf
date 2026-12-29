@@ -105,7 +105,7 @@ export function FormatCard({
         className={`to-surface-raised flex min-h-0 flex-1 flex-col justify-between bg-linear-to-br ${face} ${scale.face}`}
       >
         <span
-          className={`flex items-center gap-1.5 font-semibold ${scale.label}`}
+          className={`flex min-w-0 items-center gap-1.5 font-semibold [overflow-wrap:anywhere] ${scale.label}`}
         >
           <span
             aria-hidden="true"

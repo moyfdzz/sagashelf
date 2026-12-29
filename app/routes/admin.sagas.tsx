@@ -153,7 +153,10 @@ export default function AdminSagas({
           <h2 id="admin-sagas-create" className="text-xl font-semibold">
             {t("admin.sagas.create.title")}
           </h2>
-          <Form method="post" className="mt-3 grid gap-3 sm:grid-cols-2">
+          <Form
+            method="post"
+            className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"
+          >
             <input type="hidden" name="intent" value="create" />
             <SagaNameFields
               idPrefix="create"

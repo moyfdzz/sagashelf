@@ -21,7 +21,7 @@ export function SpoilerGuard({
         {t("reviews.spoilerWarning")}
       </p>
       <details className="mt-1">
-        <summary className="hover:text-link-hover focus-visible:outline-accent inline-flex min-h-10 cursor-pointer items-center rounded-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2">
+        <summary className="hover:text-link-hover focus-visible:outline-accent inline-flex min-h-10 cursor-pointer items-center rounded-sm [overflow-wrap:anywhere] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2">
           {t("reviews.showSpoiler")}
         </summary>
         {children}

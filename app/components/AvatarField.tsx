@@ -113,7 +113,7 @@ export function AvatarField({
             {name.slice(0, 1).toUpperCase()}
           </div>
         )}
-        <div className="min-w-0 flex-1 space-y-3">
+        <div className="min-w-0 flex-[1_1_8rem] space-y-3">
           <div className="flex flex-wrap items-center gap-3">
             {canUpload ? (
               <>

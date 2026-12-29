@@ -212,7 +212,7 @@ export default function Report({
           <input type="hidden" name="intent" value="report" />
           <input type="hidden" name="kind" value={kind} />
           <p className="text-fg-muted text-sm">{t("report.anonymous")}</p>
-          <fieldset className="space-y-2">
+          <fieldset className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
             <legend className="font-semibold">{t("report.reasonLabel")}</legend>
             {reasons.map((reason) => (
               <label key={reason} className="flex min-h-10 items-center gap-2">

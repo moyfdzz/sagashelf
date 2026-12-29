@@ -29,7 +29,7 @@ export function AlertsSection({ entry, saving, news }: Props) {
         className="mt-3 space-y-3"
       >
         <input type="hidden" name="intent" value="notify" />
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-3 [overflow-wrap:anywhere]">
           <input
             id={`notify-new-${news}`}
             name="notify"
@@ -39,7 +39,7 @@ export function AlertsSection({ entry, saving, news }: Props) {
             className="mt-3 h-5 w-5 shrink-0"
             aria-describedby={`notify-new-${news}-hint`}
           />
-          <div>
+          <div className="min-w-0">
             <label
               htmlFor={`notify-new-${news}`}
               className="inline-block py-2 font-semibold"

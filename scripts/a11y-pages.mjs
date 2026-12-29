@@ -1,5 +1,6 @@
 // Checks with axe the HTML that the render tests draw (SAG-249), that none of those pages
-// scrolls sideways on a phone (SAG-213), and that every control is at least 40 px high (SAG-222). The pages that read the database cannot be opened by the
+// scrolls sideways on a phone (SAG-213), also with the text at 200% and at 220% (SAG-342), and that
+// every control is at least 40 px high (SAG-222). The pages that read the database cannot be opened by the
 // E2E job (it has no database, and the app talks to Neon over HTTPS), so the pages are checked as
 // the render tests draw them, with their synthetic data and the CSS of the production build. The
 // page is not hydrated and none of its JavaScript runs, so menus and dialogs are not open here,
@@ -55,6 +56,10 @@ const configs = [
   { name: "320 px, light", width: 320, colorScheme: "light" },
   { name: "320 px, dark", width: 320, colorScheme: "dark" },
 ];
+// Large text on the same phone (SAG-342): the root font size, as a person with a large system font
+// has, which is not a zoom. 220% stands for the fonts of the CI, wider than those of a development
+// machine (SAG-280). Only the sideways scroll is measured: the rest does not change with the size.
+const largeText = ["200%", "220%"];
 const tags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
 const queue = [...pages.values()];
 /** @type {{ page: string; config: string; rule: string; target: string }[]} */
@@ -94,13 +99,17 @@ function sidewaysScroll() {
 const browser = await chromium.launch({
   ignoreDefaultArgs: ["--hide-scrollbars"],
 });
+// The page a render test drew, inside a document with the styles of the build.
+function documentOf(html, fontSize) {
+  const size = fontSize ? ` style="font-size:${fontSize}"` : "";
+  return `<!doctype html><html lang="es"${size}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>a11y</title><style>${css}</style></head><body>${html}</body></html>`;
+}
+
 async function checkPage(page, next) {
   for (const config of configs) {
     await page.setViewportSize({ width: config.width, height: 900 });
     await page.emulateMedia({ colorScheme: config.colorScheme });
-    await page.setContent(
-      `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>a11y</title><style>${css}</style></head><body>${next.html}</body></html>`,
-    );
+    await page.setContent(documentOf(next.html));
     // The theme changes no size, so one measure for each page is enough.
     if (config.colorScheme === "light") {
       const wide = await page.evaluate(sidewaysScroll);
@@ -135,6 +144,20 @@ async function checkPage(page, next) {
           target: node.target.join(" "),
         });
       }
+    }
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  for (const fontSize of largeText) {
+    await page.setContent(documentOf(next.html, fontSize));
+    const wide = await page.evaluate(sidewaysScroll);
+    checked += 1;
+    if (wide) {
+      failures.push({
+        page: next.name,
+        config: `320 px, text at ${fontSize}`,
+        rule: "sideways-scroll",
+        target: wide,
+      });
     }
   }
 }

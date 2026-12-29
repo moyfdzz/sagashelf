@@ -22,7 +22,7 @@ export const dangerIconButtonClass = `border-danger-edge bg-danger-bg text-dange
  */
 export const largeIconButtonClass = `border-input-edge bg-surface text-fg ${focus} inline-flex size-10 items-center justify-center rounded-md border hover:brightness-95 disabled:opacity-50`;
 
-export const primaryButtonClass = `bg-accent text-accent-fg ${focus} rounded-md px-4 py-2 font-semibold transition hover:brightness-95 disabled:opacity-60`;
+export const primaryButtonClass = `bg-accent text-accent-fg ${focus} max-w-full rounded-md [overflow-wrap:anywhere] px-4 py-2 font-semibold transition hover:brightness-95 disabled:opacity-60`;
 
 /**
  * A link on its own (the footer, "Back to my library", the titles of a list, the counts of a
@@ -54,22 +54,22 @@ export const forwardLinkClass = `${linkClass} after:ml-1 after:inline-block afte
 /** A link that leaves the site: "View on TMDB ↗". */
 export const externalLinkClass = `${linkClass} after:ml-1 after:inline-block after:content-['↗'_/_'']`;
 
-export const secondaryButtonClass = `border-input-edge bg-surface text-fg ${focus} rounded-md border px-4 py-2 font-semibold hover:brightness-95`;
+export const secondaryButtonClass = `border-input-edge bg-surface text-fg ${focus} max-w-full rounded-md [overflow-wrap:anywhere] border px-4 py-2 font-semibold hover:brightness-95`;
 
 /**
  * An action that deletes something (SAG-98): the same size as every other button, so a row of
  * buttons is even, and told apart by its color, the danger one, not by being smaller.
  */
-export const dangerButtonClass = `border-danger-edge bg-danger-bg text-danger-fg ${focus} rounded-md border px-4 py-2 font-semibold hover:brightness-95 disabled:opacity-60`;
+export const dangerButtonClass = `border-danger-edge bg-danger-bg text-danger-fg ${focus} max-w-full rounded-md [overflow-wrap:anywhere] border px-4 py-2 font-semibold hover:brightness-95 disabled:opacity-60`;
 
 /** A small button inside a line or a card, like the "+1": the same edge as the others, less text, and still 40 px high (SAG-258). */
-export const smallButtonClass = `border-input-edge bg-surface text-fg ${focus} min-h-10 rounded-md border px-2.5 py-0.5 text-sm font-semibold hover:brightness-95 disabled:opacity-60`;
+export const smallButtonClass = `border-input-edge bg-surface text-fg ${focus} min-h-10 max-w-full rounded-md [overflow-wrap:anywhere] border px-2.5 py-0.5 text-sm font-semibold hover:brightness-95 disabled:opacity-60`;
 
 // What the two link-buttons share, so that they do not drift apart.
 const linkButton = `${secondaryButtonClass} inline-block`;
 
 /** A link to another page that acts as a button: the same look, as a box that sits in the line. */
-export const secondaryLinkClass = `${linkButton} whitespace-nowrap`;
+export const secondaryLinkClass = `${linkButton} min-w-fit text-center`;
 
 /**
  * The same link for a label that is long: its text may wrap, even inside a long word, and the box
@@ -77,11 +77,11 @@ export const secondaryLinkClass = `${linkButton} whitespace-nowrap`;
  * screen (SAG-228). A short label keeps `secondaryLinkClass`. The e2e tests import this file, so it
  * must not import anything.
  */
-export const wrappingSecondaryLinkClass = `${linkButton} max-w-full text-center break-words`;
+export const wrappingSecondaryLinkClass = `${linkButton} text-center break-words`;
 
 /** One of several tabs: the chosen one is filled, the others have a border. */
 export const tabClass = (selected: boolean) =>
-  `${focus} inline-flex min-h-10 items-center rounded-md border px-3 py-1.5 font-semibold transition-colors ${
+  `${focus} inline-flex min-h-10 max-w-full items-center rounded-md border px-3 py-1.5 font-semibold [overflow-wrap:anywhere] transition-colors ${
     selected
       ? "bg-accent text-accent-fg border-transparent"
       : "border-border text-fg hover:border-accent"

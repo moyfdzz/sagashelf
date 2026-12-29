@@ -237,7 +237,7 @@ describe("the quick actions of the list of sagas (SAG-312)", () => {
 
     // In the box of the toast: the live region says it once the page runs (SAG-221).
     expect(html).toMatch(
-      /bg-success-bg[^>]*><svg[\s\S]*?<\/svg><p class="flex-1 font-semibold">The saga was deleted\./,
+      /bg-success-bg[^>]*><svg[\s\S]*?<\/svg><p class="min-w-0 flex-1 font-semibold">The saga was deleted\./,
     );
   });
 });
@@ -297,10 +297,10 @@ describe("the page of a saga of the administration (SAG-92)", () => {
 
     // In the box of the toast: the live region says it once the page runs (SAG-221).
     expect(renamed).toMatch(
-      /bg-success-bg[^>]*><svg[\s\S]*?<\/svg><p class="flex-1 font-semibold">Se guardaron los nombres\./,
+      /bg-success-bg[^>]*><svg[\s\S]*?<\/svg><p class="min-w-0 flex-1 font-semibold">Se guardaron los nombres\./,
     );
     expect(english).toMatch(
-      /bg-success-bg[^>]*><svg[\s\S]*?<\/svg><p class="flex-1 font-semibold">Names saved\./,
+      /bg-success-bg[^>]*><svg[\s\S]*?<\/svg><p class="min-w-0 flex-1 font-semibold">Names saved\./,
     );
     expect(plain).not.toContain("bg-success-bg");
   });

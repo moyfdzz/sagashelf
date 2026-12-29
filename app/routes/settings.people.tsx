@@ -155,7 +155,7 @@ function PersonRow({
           </p>
         </div>
       </div>
-      <Form method="post">
+      <Form method="post" className="max-w-full">
         <input type="hidden" name="intent" value={intent} />
         <input type="hidden" name="username" value={person.username} />
         <button type="submit" disabled={busy} className={secondaryButtonClass}>

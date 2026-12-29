@@ -31,12 +31,15 @@ export function EndpointAlerts({ endpointId, episodes, volumes, busy }: Props) {
     >
       <input type="hidden" name="intent" value="alerts" />
       <input type="hidden" name="id" value={endpointId} />
-      <fieldset>
+      <fieldset className="min-w-0">
         <legend className="font-semibold">
           {t("settings.notifications.alerts.legend")}
         </legend>
         {boxes.map((box) => (
-          <div key={box.name} className="mt-2 flex items-start gap-3">
+          <div
+            key={box.name}
+            className="mt-2 flex items-start gap-3 [overflow-wrap:anywhere]"
+          >
             <input
               id={`${box.name}-${endpointId}`}
               name={box.name}
@@ -46,7 +49,7 @@ export function EndpointAlerts({ endpointId, episodes, volumes, busy }: Props) {
               className="mt-3 h-5 w-5 shrink-0"
               aria-describedby={`${box.name}-hint-${endpointId}`}
             />
-            <div>
+            <div className="min-w-0">
               <label
                 htmlFor={`${box.name}-${endpointId}`}
                 className="inline-block py-2"
