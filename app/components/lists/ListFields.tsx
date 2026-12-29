@@ -94,7 +94,7 @@ export function ListFields({
         </p>
       </div>
 
-      <fieldset className="space-y-2">
+      <fieldset className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
         <legend className="font-semibold">
           {t("lists.fields.visibility")}
         </legend>

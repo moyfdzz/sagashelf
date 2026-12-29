@@ -299,7 +299,7 @@ export default function SettingsImportReviews({
                   name="payload"
                   value={actionData.payload}
                 />
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-3 [overflow-wrap:anywhere]">
                   <input
                     id="keepVisibility"
                     name="keepVisibility"

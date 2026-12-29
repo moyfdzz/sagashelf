@@ -36,7 +36,10 @@ export function EndpointAlerts({ endpointId, episodes, volumes, busy }: Props) {
           {t("settings.notifications.alerts.legend")}
         </legend>
         {boxes.map((box) => (
-          <div key={box.name} className="mt-2 flex items-start gap-3">
+          <div
+            key={box.name}
+            className="mt-2 flex items-start gap-3 [overflow-wrap:anywhere]"
+          >
             <input
               id={`${box.name}-${endpointId}`}
               name={box.name}

@@ -161,7 +161,7 @@ export default function Contact({
         </section>
       ) : (
         <Form method="post" reloadDocument className="mt-6 space-y-6">
-          <fieldset className="space-y-2">
+          <fieldset className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
             <legend className="font-semibold">{t("contact.kindLabel")}</legend>
             {contactKinds.map((kind) => (
               <label key={kind} className="flex min-h-10 items-center gap-2">

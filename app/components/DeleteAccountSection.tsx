@@ -78,7 +78,7 @@ export function DeleteAccountSection({ username }: { username: string }) {
           ) : null}
         </div>
         <div>
-          <label className="flex min-h-10 items-center gap-2">
+          <label className="flex min-h-10 items-center gap-2 [overflow-wrap:anywhere]">
             <input
               type="checkbox"
               name="understood"

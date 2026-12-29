@@ -13,7 +13,7 @@ import type {
 } from "~/routes/media.$type.$slug";
 
 const summaryClass =
-  "hover:text-link-hover focus-visible:outline-accent inline-flex min-h-10 cursor-pointer items-center rounded-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2";
+  "hover:text-link-hover focus-visible:outline-accent inline-flex min-h-10 cursor-pointer items-center rounded-sm [overflow-wrap:anywhere] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2";
 
 /** One review: who, when, the score, the text (behind a warning when it has spoilers), its likes. */
 function ReviewCard({ review, path }: { review: ReviewItem; path: string }) {
