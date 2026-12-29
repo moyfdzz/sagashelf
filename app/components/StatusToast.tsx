@@ -93,7 +93,7 @@ export function StatusToast({
           d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.7-9.3a1 1 0 0 0-1.4-1.4L9 10.58 7.7 9.3a1 1 0 0 0-1.4 1.4l2 2a1 1 0 0 0 1.4 0l4-4Z"
         />
       </svg>
-      <p className="flex-1 font-semibold">{children}</p>
+      <p className="min-w-0 flex-1 font-semibold">{children}</p>
       <button
         type="button"
         onClick={close}

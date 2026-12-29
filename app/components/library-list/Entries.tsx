@@ -119,14 +119,17 @@ export function Entries({
       {rows.map((row) => (
         <li
           key={row.mediaId}
-          className="border-border bg-surface-raised hover:border-accent focus-within:border-accent flex gap-4 rounded-md border p-4 transition-colors hover:shadow-sm"
+          className="border-border bg-surface-raised hover:border-accent focus-within:border-accent flex flex-wrap gap-4 rounded-md border p-4 transition-colors hover:shadow-sm"
         >
-          <Cover row={row} className="h-[120px] w-20 shrink-0 rounded" />
-          <div className="min-w-0 flex-1">
+          <Cover
+            row={row}
+            className="h-[120px] w-20 max-w-full shrink-0 rounded"
+          />
+          <div className="min-w-0 flex-[1_1_5rem]">
             <p className="text-lg font-semibold">
               <TitleLink row={row} />
             </p>
-            <div className="text-fg-muted mt-1 flex flex-wrap items-center gap-2 text-sm font-semibold">
+            <div className="text-fg-muted mt-1 flex flex-wrap items-center gap-2 text-sm font-semibold [overflow-wrap:anywhere]">
               {t("library.card.line", {
                 kind: t(`media.kinds.${row.type as "movie"}`),
                 status: t(`library.status.${row.status}`),

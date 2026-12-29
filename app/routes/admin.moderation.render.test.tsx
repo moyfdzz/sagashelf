@@ -712,7 +712,7 @@ describe("the rest of the page", () => {
       // said once the page runs (SAG-159, SAG-221).
       expect(html).toMatch(
         new RegExp(
-          `(?:bg-success-bg[^>]*><svg[\\s\\S]*?</svg><p class="flex-1 font-semibold">|bg-surface mt-4[^>]*>)[^<]*${text}`,
+          `(?:bg-success-bg[^>]*><svg[\\s\\S]*?</svg><p class="min-w-0 flex-1 font-semibold">|bg-surface mt-4[^>]*>)[^<]*${text}`,
         ),
       );
       // The page came with a reload: every region arrives empty.

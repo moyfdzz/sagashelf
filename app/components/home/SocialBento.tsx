@@ -64,7 +64,7 @@ function PeopleMock() {
   ];
   return (
     <div className={`${mockClass} flex flex-wrap items-center gap-3`}>
-      <div className="flex -space-x-2">
+      <div className="flex flex-wrap -space-x-2">
         {avatars.map((avatar) => (
           <span
             key={avatar}

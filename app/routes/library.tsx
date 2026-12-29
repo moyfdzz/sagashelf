@@ -112,7 +112,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
   return (
     <main className="container mx-auto max-w-4xl px-4 py-10">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h1 className="text-3xl font-bold">{t("library.title")}</h1>
+        <h1 className="min-w-0 text-3xl font-bold">{t("library.title")}</h1>
         {/* A page of the session: a plain anchor, which loads a whole new document (ADR-018). */}
         <span className="flex flex-wrap gap-x-4">
           <a href="/lists" className={forwardLinkClass}>

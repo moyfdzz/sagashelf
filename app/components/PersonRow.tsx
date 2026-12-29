@@ -22,7 +22,7 @@ export function PersonRow({
       <div className="min-w-0">
         <Link
           to={`/u/${encodeURIComponent(person.username)}`}
-          className={`${linkClass} break-words`}
+          className={linkClass}
         >
           {shown}
         </Link>

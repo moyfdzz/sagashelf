@@ -32,8 +32,12 @@ describe("the look of what is pressed", () => {
     expect(segmentedGroupClass.split(" ")).toContain("flex-wrap");
   });
 
-  it("keeps a link that acts as a button on one line, in a box that sits in the line", () => {
-    expect(secondaryLinkClass).toContain("whitespace-nowrap");
+  it("keeps a link that acts as a button on one line while its container can hold it, in a box that sits in the line", () => {
+    // `min-w-fit` is the label on one line or the width of the container, whichever is less, so
+    // the label wraps only where one line cannot fit: large text on a phone (SAG-342).
+    expect(secondaryLinkClass.split(" ")).toContain("min-w-fit");
+    expect(secondaryLinkClass.split(" ")).toContain("max-w-full");
+    expect(secondaryLinkClass).not.toContain("whitespace-nowrap");
     expect(secondaryLinkClass).toContain("inline-block");
     expect(secondaryLinkClass).toContain(secondaryButtonClass);
   });
@@ -41,7 +45,7 @@ describe("the look of what is pressed", () => {
   it("has a link-button for a long label that has the same look but is not kept on one line", () => {
     // That it no longer scrolls the page sideways is tried in a browser (e2e/account.spec.ts).
     expect(wrappingSecondaryLinkClass).toContain(secondaryButtonClass);
-    expect(wrappingSecondaryLinkClass).not.toContain("whitespace-nowrap");
+    expect(wrappingSecondaryLinkClass.split(" ")).not.toContain("min-w-fit");
   });
 
   it("makes a button and a link-button look the same, and never like a hyperlink", () => {

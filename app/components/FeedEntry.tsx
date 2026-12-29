@@ -88,7 +88,7 @@ export function FeedEntry({ item }: { item: FeedItem }) {
             ) : null}
           </p>
           <p className="mt-1 flex flex-wrap items-center gap-x-2">
-            <span>{what}</span>
+            <span className="min-w-0">{what}</span>
             <Link to={item.media.href} className={linkClass}>
               {item.media.title}
             </Link>

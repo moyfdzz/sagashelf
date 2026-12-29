@@ -128,14 +128,14 @@ export function ProvidersPanel({
       {providers.providers.length === 0 ? (
         <p className="text-fg-muted text-sm">{t("admin.stats.common.empty")}</p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {providers.providers.map((one) => (
             <li
               key={one.provider}
               className="border-border bg-surface-raised rounded-md border p-4"
             >
               <h4 className="font-semibold">{nameOf(one.provider)}</h4>
-              <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
+              <dl className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm">
                 {(
                   [
                     ["calls", number(one.calls)],

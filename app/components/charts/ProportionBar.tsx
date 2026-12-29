@@ -84,7 +84,7 @@ export function ProportionBar({
               aria-hidden="true"
               className={`${swatch[segment.tone]} size-2.5 shrink-0 rounded-sm`}
             />
-            <span className="text-fg">{segment.label}</span>
+            <span className="text-fg min-w-0">{segment.label}</span>
             <span className="text-fg-muted ml-auto tabular-nums">
               {countAndShare(segment)}
             </span>

@@ -100,7 +100,7 @@ export function EntryForm({
             ) : (
               <input type="hidden" name="progressUnit" value={unit} />
             )}
-            <div className="grid gap-6 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
               <div>
                 <label htmlFor="progress" className="font-semibold">
                   {t("library.editor.progressRead", { context: unit })}
@@ -191,7 +191,7 @@ export function EntryForm({
           {fieldError("score")}
         </div>
 
-        <div className="grid gap-6 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           <div>
             <label htmlFor="startedAt" className="font-semibold">
               {t("library.editor.startedAt")}

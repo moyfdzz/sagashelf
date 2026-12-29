@@ -865,7 +865,7 @@ describe("the controls", () => {
     );
 
     const clear = tagOf(html, "Quitar filtros");
-    expect(clear).toContain("whitespace-nowrap");
+    expect(clear).toContain("min-w-fit");
     expect(clear).toContain("border-input-edge");
     expect(clear).not.toContain("underline");
   });
@@ -885,7 +885,7 @@ describe("the controls", () => {
 
     for (const text of ["Anterior", "Siguiente"]) {
       const tag = tagOf(html, text);
-      expect(tag).toContain("whitespace-nowrap");
+      expect(tag).toContain("min-w-fit");
       expect(tag).not.toContain("underline");
     }
   });

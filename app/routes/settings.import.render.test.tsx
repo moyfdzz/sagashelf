@@ -240,7 +240,7 @@ describe("the import page", () => {
       /<a[^>]*href="\/settings\/profile#data"[^>]*><svg[^>]*lucide-arrow-left/,
     );
     expect(library).toContain("border-input-edge");
-    expect(library).toContain("whitespace-nowrap");
+    expect(library).toContain("min-w-fit");
     expect(library).not.toContain("underline");
   });
 
