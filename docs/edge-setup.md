@@ -55,8 +55,8 @@ The addresses that scanners try and the site does not have, taken from the 404 a
 ### Checks of both rules
 
 - [x] From outside, right after creating them (2026-12-25, `curl` against production), 18 of 18 as expected. Blocked with 403: `/privacy` with the user agents of SemrushBot, Claude-SearchBot and meta-webindexer; `/.env`, `/backend/.env.local`, `/.git/config`, `/wp-login.php`, `/backup.sql.gz`, `/secrets.yaml`. Answered 200: `/privacy` with a browser user agent, with `facebookexternalhit` and with WhatsApp's, `/es/privacy`, `/api/health`, `/robots.txt`, `/favicon.svg`, `/import-template.csv`. `/.well-known/security.txt` answers the 404 of the app, not a block.
-- [ ] A blocked request leaves no line in Workers Observability of `sagashelf` (ask for `/wp-login.php`, then search the path there).
-- [ ] After a day, Security, Events: Googlebot and Bingbot are in no blocked event.
+- [x] A blocked request leaves no line in Workers Observability of `sagashelf` (ask for `/wp-login.php`, then search the path there). Checked on 2026-12-25: the request got the 403 block page, and two searches of the path, 3 and 15 minutes later, showed only lines from before the rules existed.
+- [x] After a day, Security, Events: Googlebot and Bingbot are in no blocked event. Read twice in Security, Analytics, Events (sampled logs): on 2026-12-26 (last 24 hours) and on 2026-12-29 (last 72 hours). No event with `bingbot` in the user agent in either reading. With `Googlebot`, the first reading had four blocked requests for `/wp-content/...` from one data center address, a scanner that uses Google's name, stopped by rule 2; the second reading had none. The filter can go in the address: `.../security/analytics/events?user-agent~contains=Googlebot`.
 
 ### What to know before changing them
 
