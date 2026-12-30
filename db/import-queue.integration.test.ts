@@ -1,14 +1,16 @@
 import { eq, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { eraseAccount } from "../server/db/erase-user";
+import { writeEntries, type EntryToWrite } from "../server/db/import";
 import {
   finishImportRows,
   latestImportProgress,
   pruneImportJobs,
   skippedShown,
 } from "../server/db/import-queue";
-import { importRows, libraryEntries, users } from "../server/db/schema";
+import * as schema from "../server/db/schema";
 import { saveMedia } from "../server/db/media-store";
 import { processImportBatch } from "../server/jobs/process-imports";
 import { ProviderError } from "../server/providers/http";
@@ -16,10 +18,11 @@ import { runImport } from "../server/library/import";
 import { parseImportFile } from "../server/library/import-file";
 import type { MediaProvider, NormalizedMedia } from "../server/providers/types";
 import { createTestDb } from "./test-database";
-import { factories } from "./test-helpers";
+import { factories, waitUntilBlockedBy } from "./test-helpers";
 
 const { db, pool } = createTestDb();
-const { newUser } = factories(db);
+const { importRows, libraryEntries, users } = schema;
+const { newUser, newMedia } = factories(db);
 
 afterAll(async () => {
   await pool.end();
@@ -601,6 +604,81 @@ describe("the account and the cleanup (SAG-241)", () => {
 
     expect((await run(provider([1]))).taken).toBe(0);
   });
+
+  it("writes nothing for an account erased after its titles were taken and before the write (SAG-367)", async () => {
+    const ana = await newUser({ clerkId: "user_import_midway" });
+    await upload(ana.id, [1, 2, 3]);
+    const tmdb = provider([1, 2, 3]);
+    // The person deletes the account while the run asks the provider for their first title.
+    let erased = false;
+    vi.mocked(tmdb.getById).mockImplementation(async (externalId) => {
+      if (!erased) {
+        erased = await eraseAccount(db, "user_import_midway");
+      }
+      return movie(Number(externalId.split("/")[1]));
+    });
+
+    await run(tmdb);
+
+    expect(erased).toBe(true);
+    expect(await libraryOf(ana.id)).toBe(0);
+    expect(await rows()).toEqual([]);
+    expect(await notices(ana.id)).toEqual([]);
+  });
+
+  it("writes nothing for an account that is already erased (SAG-367)", async () => {
+    const ana = await newUser({ clerkId: "user_import_gone" });
+    const mediaId = (await newMedia()).id;
+    await eraseAccount(db, "user_import_gone");
+
+    expect(await writeEntries(db, ana.id, [toWrite(mediaId)], false)).toEqual({
+      added: 0,
+      replaced: 0,
+    });
+    expect(await libraryOf(ana.id)).toBe(0);
+  });
+
+  it("waits for an erasure that has started, and then writes nothing (SAG-367)", async () => {
+    const ana = await newUser({ clerkId: "user_import_lock" });
+    const mediaId = (await newMedia()).id;
+    const other = await pool.connect();
+    try {
+      await other.query("BEGIN");
+      const { rows: backend } = await other.query<{ pid: number }>(
+        "SELECT pg_backend_pid() AS pid",
+      );
+      // The erasure ran and has not committed: any other connection still reads the account alive.
+      expect(
+        await eraseAccount(drizzle(other, { schema }), "user_import_lock"),
+      ).toBe(true);
+      const write = writeEntries(db, ana.id, [toWrite(mediaId)], false);
+      await waitUntilBlockedBy(db, Number(backend[0]?.pid));
+      await other.query("COMMIT");
+
+      expect(await write).toEqual({ added: 0, replaced: 0 });
+    } finally {
+      other.release();
+    }
+    expect(await libraryOf(ana.id)).toBe(0);
+  });
+});
+
+/** One entry to write, with notes: what must never stay in an erased account. */
+const toWrite = (mediaId: string): EntryToWrite => ({
+  mediaId,
+  status: "completed",
+  progress: 0,
+  progressUnit: null,
+  progressTotal: null,
+  score: 8,
+  startedAt: null,
+  finishedAt: null,
+  notes: "A private note",
+  visibility: "private",
+  notifyNewEpisodes: true,
+  favoritedAt: null,
+  favoriteRank: null,
+  viewings: [{ startedOn: null, finishedOn: "2020-01-02", notes: "Again" }],
 });
 
 /** Written by hand: what the inbox holds and what the jobs say, not what the code under test returns. */
