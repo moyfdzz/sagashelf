@@ -51,13 +51,19 @@ const stored = {
   bio: null,
   locale: "es",
   privacy: "public",
+  timeZone: null,
+  version: "11111111111111111111111111111111",
 };
+// The version the form was drawn with: not the one of `stored`, so a test sees which one is sent on.
+const formVersion = "0123456789abcdef0123456789abcdef";
 
 beforeEach(() => {
   mocks.requireUser.mockReset().mockResolvedValue(session);
   mocks.getDb.mockReset().mockResolvedValue(db);
   mocks.getProfile.mockReset().mockResolvedValue(stored);
-  mocks.updateProfile.mockReset().mockResolvedValue(stored);
+  mocks.updateProfile
+    .mockReset()
+    .mockResolvedValue({ outcome: "saved", profile: stored });
   mocks.getUsernameChangedAt.mockReset().mockResolvedValue(null);
   mocks.limit.mockReset().mockResolvedValue({ success: true });
 });
@@ -74,7 +80,7 @@ function submit(
   const request = new Request("http://localhost/settings/profile", {
     method: "POST",
     headers: { Origin: "http://localhost", ...headers },
-    body: new URLSearchParams(fields),
+    body: new URLSearchParams({ version: formVersion, ...fields }),
   });
   return action({ request, context: {} } as unknown as Route.ActionArgs);
 }
@@ -162,11 +168,12 @@ describe("POST /settings/profile: who is changed", () => {
     });
 
     expect(mocks.updateProfile).toHaveBeenCalledTimes(1);
-    expect(mocks.updateProfile).toHaveBeenCalledWith(db, "user-from-session", {
-      displayName: "Ana María",
-      bio: "Hola",
-      privacy: "friends",
-    });
+    expect(mocks.updateProfile).toHaveBeenCalledWith(
+      db,
+      "user-from-session",
+      { displayName: "Ana María", bio: "Hola", privacy: "friends" },
+      formVersion,
+    );
     expect(answer(result).data).toMatchObject({ ok: true, profile: stored });
     // The page uses this to show the "saved" message again after every save, even of the same text.
     expect(typeof answer(result).data.savedAt).toBe("number");
@@ -212,9 +219,130 @@ describe("POST /settings/profile: who is changed", () => {
   });
 });
 
+describe("POST /settings/profile: a form left open while the profile changed elsewhere (SAG-365)", () => {
+  // What the phone saved after this tab drew its form.
+  const now = {
+    ...stored,
+    bio: "Escrito en el teléfono",
+    privacy: "private",
+    version: "22222222222222222222222222222222",
+  };
+
+  it("writes with the version the form was drawn with, never one read while saving", async () => {
+    await submit({ bio: "Hola" });
+
+    expect(mocks.updateProfile.mock.calls[0]?.[3]).toBe(formVersion);
+    // The profile is not read before the write: there is no newer version to send by mistake.
+    expect(mocks.getProfile).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 with what was typed, the fields that differ and the version of now", async () => {
+    mocks.updateProfile.mockResolvedValue({
+      outcome: "conflict",
+      profile: now,
+    });
+
+    const result = await submit({
+      displayName: "Ana",
+      bio: "",
+      locale: "en",
+      privacy: "public",
+      timeZone: "",
+    });
+
+    expect(answer(result).init?.status).toBe(409);
+    expect(answer(result).data).toEqual({
+      ok: false,
+      stale: {
+        version: now.version,
+        differs: ["bio", "locale", "privacy"],
+        typed: {
+          displayName: "Ana",
+          bio: null,
+          locale: "en",
+          privacy: "public",
+          timeZone: null,
+        },
+      },
+    });
+    expect(headersOf(result).get("Cache-Control")).toBe("private, no-store");
+    // Nothing was saved, so the language of this browser stays.
+    expect(headersOf(result).get("Set-Cookie")).toBeNull();
+  });
+
+  it("answers saved when the profile already holds what the form says, as with a form sent twice", async () => {
+    mocks.updateProfile.mockResolvedValue({
+      outcome: "conflict",
+      profile: now,
+    });
+
+    const result = await submit({
+      bio: now.bio,
+      privacy: now.privacy,
+      locale: "es",
+    });
+
+    expect(answer(result).init?.status).toBeUndefined();
+    expect(answer(result).data).toMatchObject({ ok: true, profile: now });
+  });
+
+  it("counts a field the form left as it was as what is saved now", async () => {
+    // The zone the person already has is not sent on (SAG-214): it is not a difference.
+    mocks.requireUser.mockResolvedValue({
+      ...session,
+      timeZone: "Europe/Madrid",
+    });
+    mocks.updateProfile.mockResolvedValue({
+      outcome: "conflict",
+      profile: { ...now, timeZone: "Europe/Madrid" },
+    });
+
+    const result = await submit({ bio: "Hola", timeZone: "Europe/Madrid" });
+
+    expect(answer(result).data).toMatchObject({
+      stale: {
+        differs: ["bio"],
+        typed: { bio: "Hola", timeZone: "Europe/Madrid", privacy: "private" },
+      },
+    });
+  });
+
+  it("refuses a form with no version, or with one that is not a version, and writes nothing", async () => {
+    for (const version of [
+      "",
+      "1",
+      "0123456789ABCDEF0123456789ABCDEF",
+      `${formVersion}0`,
+      `${formVersion}' OR '1'='1`,
+    ]) {
+      const result = await submit({ bio: "Hola", version });
+
+      expect(answer(result).init?.status).toBe(400);
+      expect(answer(result).data).toEqual({
+        ok: false,
+        errors: { form: "generic" },
+      });
+    }
+    const request = new Request("http://localhost/settings/profile", {
+      method: "POST",
+      headers: { Origin: "http://localhost" },
+      body: new URLSearchParams({ bio: "Hola" }),
+    });
+    const none = await action({
+      request,
+      context: {},
+    } as unknown as Route.ActionArgs);
+    expect(answer(none).init?.status).toBe(400);
+    expect(mocks.updateProfile).not.toHaveBeenCalled();
+  });
+});
+
 describe("POST /settings/profile: language", () => {
   it("saves the new language in the cookie, so the page switches at once", async () => {
-    mocks.updateProfile.mockResolvedValue({ ...stored, locale: "en" });
+    mocks.updateProfile.mockResolvedValue({
+      outcome: "saved",
+      profile: { ...stored, locale: "en" },
+    });
 
     const result = await submit({ locale: "en" });
 
@@ -242,17 +370,15 @@ describe("POST /settings/profile: time zone (SAG-214)", () => {
       1,
       db,
       "user-from-session",
-      {
-        timeZone: "America/Mexico_City",
-      },
+      { timeZone: "America/Mexico_City" },
+      formVersion,
     );
     expect(mocks.updateProfile).toHaveBeenNthCalledWith(
       2,
       db,
       "user-from-session",
-      {
-        timeZone: null,
-      },
+      { timeZone: null },
+      formVersion,
     );
   });
 
@@ -337,9 +463,12 @@ describe("POST /settings/profile: values that are refused", () => {
     const result = await submit({ displayName: " Soporte ", bio: "Hola" });
 
     expect(answer(result).data).toMatchObject({ ok: true });
-    expect(mocks.updateProfile).toHaveBeenCalledWith(db, session.id, {
-      bio: "Hola",
-    });
+    expect(mocks.updateProfile).toHaveBeenCalledWith(
+      db,
+      session.id,
+      { bio: "Hola" },
+      formVersion,
+    );
   });
 
   it("reports only the other field when the name the person already had is kept (SAG-192)", async () => {

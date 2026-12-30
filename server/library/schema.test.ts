@@ -9,6 +9,7 @@ import { notesMaxLength, searchMaxLength } from "./values";
 
 const valid = {
   intent: "save",
+  version: "2026-11-01 10:00:00.123456",
   status: "in_progress",
   progress: "3",
   score: "8",
@@ -22,6 +23,7 @@ describe("libraryActionSchema", () => {
   it("reads the form of the editor", () => {
     expect(libraryActionSchema.parse(valid)).toEqual({
       intent: "save",
+      version: "2026-11-01 10:00:00.123456",
       status: "in_progress",
       progress: 3,
       progressUnit: null,
@@ -32,6 +34,33 @@ describe("libraryActionSchema", () => {
       notes: "una nota",
       visibility: "private",
     });
+  });
+
+  it("takes the version of the entry as Postgres writes a time, and nothing else (SAG-365)", () => {
+    const withVersion = (version: unknown) =>
+      libraryActionSchema.safeParse({ ...valid, version }).success;
+
+    // A whole second has no fraction, and the zeros at the end of one are not written.
+    for (const version of [
+      "2026-11-01 10:00:00",
+      "2026-11-01 10:00:00.5",
+      "2026-11-01 10:00:00.123456",
+    ]) {
+      expect(withVersion(version)).toBe(true);
+    }
+    for (const version of [
+      undefined,
+      "",
+      "2026-11-01",
+      "2026-11-01T10:00:00.123456",
+      "2026-11-01 10:00:00.123456Z",
+      "2026-11-01 10:00:00.1234567",
+      " 2026-11-01 10:00:00",
+      "2026-11-01 10:00:00\n",
+      "2026-11-01 10:00:00' OR '1'='1",
+    ]) {
+      expect(withVersion(version)).toBe(false);
+    }
   });
 
   it("reads empty fields as no value", () => {

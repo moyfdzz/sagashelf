@@ -26,8 +26,22 @@ const optionalDate = z
   .optional()
   .transform((value) => (value ? value : null));
 
+/**
+ * The version of an entry as `getEntry` gives it (`versionSql`): the time it was last written, in
+ * UTC, to the microsecond. Nothing else is taken for one, so what reaches the comparison of
+ * `saveEntry` is always a time.
+ */
+const entryVersion = z
+  .string()
+  .regex(
+    /^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}(?:[.][0-9]{1,6})?$/,
+  );
+
 const saveSchema = z.strictObject({
   intent: z.literal("save"),
+  // The version the form was drawn with (SAG-365): the save is refused when the entry has another
+  // one by then, so a form left open in another tab does not undo what was saved since.
+  version: entryVersion,
   status: z.enum(libraryStatuses),
   progress: z
     .string()
@@ -132,7 +146,11 @@ export const libraryActionSchema = z.discriminatedUnion("intent", [
   z.strictObject({ intent: z.literal("viewing_remove"), viewingId: z.uuid() }),
 ]);
 
-export type SaveInput = z.output<typeof saveSchema>;
+/** What the form of the editor sends: its fields and the version it was drawn with. */
+export type SaveForm = z.output<typeof saveSchema>;
+
+/** The fields of the entry that the form sends: what the rules work on. */
+export type SaveInput = Omit<SaveForm, "version">;
 
 export const addEntrySchema = z.strictObject({ mediaId: z.uuid() });
 

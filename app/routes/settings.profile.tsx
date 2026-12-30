@@ -11,9 +11,11 @@ import { AvatarField } from "~/components/AvatarField";
 import { ClerkSession } from "~/components/ClerkSession";
 import { DeleteAccountSection } from "~/components/DeleteAccountSection";
 import { SettingsNav } from "~/components/SettingsNav";
+import { StaleFormNotice } from "~/components/StaleFormNotice";
 import { StatusRegion } from "~/components/StatusRegion";
 import { TimeZoneField } from "~/components/TimeZoneField";
 import { useFormatters } from "~/lib/format";
+import { useFormVersion } from "~/lib/form-version";
 import { localeNames, supportedLanguages } from "~/locales/languages";
 import {
   inputClass,
@@ -24,7 +26,7 @@ import {
 import { getInstance, localeCookie } from "~/middleware/i18next";
 import {
   cleanDisplayName,
-  profileUpdateSchema,
+  profileFormSchema,
 } from "~server/account/profile-schema";
 import {
   bioMaxLength,
@@ -44,6 +46,7 @@ import {
   getWriteLimiter,
 } from "~server/runtime-env";
 import { readFormWithin } from "~server/http/body";
+import { staleForm } from "~server/http/stale-form";
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 
@@ -51,6 +54,23 @@ import { checkWrite } from "~server/http/write-guard";
 const maxFormBytes = 16 * 1024;
 
 const privacyLevels = ["public", "friends", "private"] as const;
+
+// What the form writes, for the notice of a form that was not saved (SAG-365). Each has its label
+// in app/locales, under settings.profile.
+const savedFields = [
+  "displayName",
+  "bio",
+  "locale",
+  "privacy",
+  "timeZone",
+] as const;
+const fieldLabels = {
+  displayName: "displayName",
+  bio: "bio",
+  locale: "language",
+  privacy: "privacy",
+  timeZone: "timeZone",
+} as const;
 
 // Each code has its text in app/locales, under settings.profile.errors.
 type ErrorCode =
@@ -60,6 +80,7 @@ type ErrorCode =
   | "invalid_locale"
   | "invalid_privacy"
   | "invalid_time_zone"
+  | "stale_form"
   | "generic";
 
 type FieldErrors = Partial<
@@ -174,7 +195,7 @@ export async function action(args: Route.ActionArgs) {
   // The zone the person already has is not checked or written again: a name the runtime stopped
   // knowing must not block a change of the bio (SAG-214).
   if (form.timeZone === (user.timeZone ?? "")) delete form.timeZone;
-  let parsed = profileUpdateSchema.safeParse(form);
+  let parsed = profileFormSchema.safeParse(form);
   // A name the rule of SAG-192 refuses but that the person already had, and did not change, must
   // not block a change of the bio: it is left as it is, as the zone above.
   if (!parsed.success && refusesTheName(parsed.error)) {
@@ -184,7 +205,7 @@ export async function action(args: Route.ActionArgs) {
       cleanDisplayName(form.displayName) === (stored?.displayName ?? "")
     ) {
       delete form.displayName;
-      parsed = profileUpdateSchema.safeParse(form);
+      parsed = profileFormSchema.safeParse(form);
     }
   }
   if (!parsed.success) {
@@ -194,8 +215,24 @@ export async function action(args: Route.ActionArgs) {
     );
   }
 
-  const profile = await updateProfile(await getDb(), user.id, parsed.data);
-  if (!profile) throw data({ error: "forbidden" }, { status: 403 });
+  const { version, ...update } = parsed.data;
+  const result = await updateProfile(await getDb(), user.id, update, version);
+  if (!result) throw data({ error: "forbidden" }, { status: 403 });
+  const { profile } = result;
+  // The profile changed elsewhere since the form was drawn: nothing was written, and the page draws
+  // again what was typed, with the version of now (SAG-365). A form that says what the profile
+  // already holds (the same form sent twice) has nothing to lose, and is answered as saved.
+  const stale =
+    result.outcome === "conflict"
+      ? staleForm(savedFields, update, profile)
+      : null;
+  if (stale && stale.differs.length > 0) {
+    // No `errors` next to it: no field is wrong, and the page tells the two answers apart by it.
+    return data(
+      { ok: false as const, stale },
+      { status: 409, headers: privateHeaders },
+    );
+  }
 
   const headers = new Headers(privateHeaders);
   if (parsed.data.locale) {
@@ -225,7 +262,18 @@ export default function ProfileSettings({
 
   const profile =
     actionData?.ok === true ? actionData.profile : loaderData.profile;
-  const errors: FieldErrors = actionData?.ok === false ? actionData.errors : {};
+  const errors: FieldErrors =
+    actionData?.ok === false && "errors" in actionData ? actionData.errors : {};
+  // A form that was not saved because the profile changed elsewhere (SAG-365): it is drawn again
+  // with what was typed and the version of now, with or without JavaScript.
+  const stale =
+    actionData?.ok === false && "stale" in actionData ? actionData.stale : null;
+  const shown = stale ? { ...profile, ...stale.typed } : profile;
+  const version = useFormVersion({
+    loaded: profile.version,
+    stale: stale?.version,
+    saved: actionData?.ok === true,
+  });
   const hasErrors = Object.keys(errors).length > 0;
   const errorText = (code: ErrorCode) => t(`settings.profile.errors.${code}`);
 
@@ -245,7 +293,14 @@ export default function ProfileSettings({
           message={actionData?.ok === true ? t("settings.profile.saved") : null}
           messageKey={actionData?.ok === true ? actionData.savedAt : undefined}
         />
-        {hasErrors ? (
+        {stale ? (
+          <StaleFormNotice
+            intro={errorText("stale_form")}
+            fields={stale.differs.map((field) =>
+              t(`settings.profile.${fieldLabels[field]}`),
+            )}
+          />
+        ) : hasErrors ? (
           <p
             role="alert"
             className="border-danger-edge bg-danger-bg text-danger-fg mt-6 rounded-md border px-4 py-3 font-semibold"
@@ -339,6 +394,9 @@ export default function ProfileSettings({
             hasOwnPicture: null,
           })}
         >
+          {/* Not in the key above, which is what is saved: an answer that saved nothing never
+              throws away what is being typed. */}
+          <input type="hidden" name="version" value={version} />
           <div>
             <label htmlFor="displayName" className="font-semibold">
               {t("settings.profile.displayName")}
@@ -346,7 +404,7 @@ export default function ProfileSettings({
             <input
               id="displayName"
               name="displayName"
-              defaultValue={profile.displayName ?? ""}
+              defaultValue={shown.displayName ?? ""}
               autoComplete="nickname"
               aria-invalid={errors.displayName ? true : undefined}
               aria-describedby={`displayName-hint${errors.displayName ? " displayName-error" : ""}`}
@@ -375,7 +433,7 @@ export default function ProfileSettings({
               id="bio"
               name="bio"
               rows={5}
-              defaultValue={profile.bio ?? ""}
+              defaultValue={shown.bio ?? ""}
               aria-invalid={errors.bio ? true : undefined}
               aria-describedby={`bio-hint${errors.bio ? " bio-error" : ""}`}
               className={inputClass}
@@ -400,7 +458,7 @@ export default function ProfileSettings({
             <select
               id="locale"
               name="locale"
-              defaultValue={profile.locale}
+              defaultValue={shown.locale}
               aria-invalid={errors.locale ? true : undefined}
               aria-describedby={errors.locale ? "locale-error" : undefined}
               className={inputClass}
@@ -428,7 +486,7 @@ export default function ProfileSettings({
             <select
               id="privacy"
               name="privacy"
-              defaultValue={profile.privacy}
+              defaultValue={shown.privacy}
               aria-invalid={errors.privacy ? true : undefined}
               aria-describedby={`privacy-hint${errors.privacy ? " privacy-error" : ""}`}
               className={inputClass}
@@ -462,7 +520,7 @@ export default function ProfileSettings({
           </div>
 
           <TimeZoneField
-            value={profile.timeZone}
+            value={shown.timeZone}
             zones={loaderData.timeZones}
             error={errors.timeZone ? errorText(errors.timeZone) : null}
           />
