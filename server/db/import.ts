@@ -220,7 +220,8 @@ export type EntryToWrite = {
  * has. An entry the person already has stays as it is, unless
  * `replace` is true: then its fields and its viewings are replaced by those of the file.
  * Returns how many entries were added and how many were replaced. `mediaId` must come from
- * `lookupTitles`, never from the file, and must not repeat.
+ * `lookupTitles`, never from the file, and must not repeat. Nothing is written for an account that
+ * was erased, whenever the caller last looked: the condition is in this statement (SAG-367).
  */
 export async function writeEntries(
   db: ProfileDb,
@@ -258,7 +259,13 @@ export async function writeEntries(
           finished_at = EXCLUDED.finished_at, notes = EXCLUDED.notes, updated_at = clock_timestamp()`
     : sql`DO NOTHING`;
   const { rows } = (await db.execute(sql`
-    WITH input AS (
+    WITH owner AS (
+      -- The queue claims its rows minutes before it writes, and the erasure keeps the row of the
+      -- account, so the foreign key would let the entries in (SAG-367). The lock makes this
+      -- statement wait for an erasure that has started and read the row again once it ends.
+      SELECT id FROM users WHERE id = ${userId}::uuid AND deleted_at IS NULL FOR SHARE
+    ),
+    input AS (
       SELECT x.*,
              -- A file edited by hand can give two entries one place: the first new one by id keeps
              -- it. An entry the person already has keeps its own place, so it takes no turn.
@@ -294,6 +301,7 @@ export async function writeEntries(
                     )
                   THEN favorite_rank END
       FROM input
+      WHERE EXISTS (SELECT 1 FROM owner)
       ON CONFLICT ON CONSTRAINT library_entries_user_media_unique ${onConflict}
       RETURNING id, media_id, (xmax = 0) AS added
     ),
