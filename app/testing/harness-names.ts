@@ -7,4 +7,5 @@ export type HarnessName =
   | "toast"
   | "header"
   | "language"
-  | "save";
+  | "save"
+  | "entry";

@@ -516,7 +516,7 @@ export default function LibraryEntry({
         <EntryForm
           entry={stale ? { ...entry, ...stale.typed } : entry}
           version={version}
-          resetKey={JSON.stringify(entry)}
+          saved={entry}
           units={units}
           total={total}
           progressAt={progressAt}
