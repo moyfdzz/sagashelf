@@ -5,6 +5,7 @@ import { Form } from "react-router";
 import { CountedTextarea } from "~/components/CountedTextarea";
 import type { LibraryEntryData } from "~/routes/library.$mediaId";
 import { inputClass, primaryButtonClass } from "~/lib/ui";
+import { entryFormKey } from "./form-key";
 import { type EntryErrors, type EntryLimits } from "./shared";
 
 type Props = {
@@ -13,10 +14,11 @@ type Props = {
   /** The version of the entry this form edits (SAG-365): the save is refused if it changed since. */
   version: string;
   /**
-   * What is saved, as the page was given it: the fields are drawn again when it changes, and only
-   * then, so an answer that saved nothing never throws away what is being typed.
+   * What is saved, as the page was given it: the fields are drawn again when one this form edits
+   * changes, and only then, so an answer that saved nothing, or that saved something else (the
+   * favorite, the pin, the alerts: SAG-366), never throws away what is being typed.
    */
-  resetKey: string;
+  saved: LibraryEntryData["entry"];
   units: LibraryEntryData["progressUnits"];
   total: number;
   progressAt: LibraryEntryData["progressAt"];
@@ -26,10 +28,15 @@ type Props = {
 };
 
 /** The fields of the entry: status, progress, score, dates, notes and visibility. */
-export function EntryForm({
+export function EntryForm({ saved, ...fields }: Props) {
+  // The key is on the whole piece, not on its `<form>`: what it remembers (the status that enables
+  // the finish date, the unit) starts again with the fields, so both always say the same.
+  return <EntryFields key={entryFormKey(saved)} {...fields} />;
+}
+
+function EntryFields({
   entry,
   version,
-  resetKey,
   units,
   total,
   progressAt,
@@ -40,7 +47,7 @@ export function EntryForm({
     visibilityLevels,
     notesMax: notesMaxLength,
   },
-}: Props) {
+}: Omit<Props, "saved">) {
   const { t } = useTranslation();
   // The finish date can only be set while the status is "completed".
   const [status, setStatus] = useState(entry.status);
@@ -49,8 +56,7 @@ export function EntryForm({
 
   return (
     <>
-      {/* A key from the saved values makes the fields show what was stored after a save. */}
-      <Form method="post" key={resetKey} className="mt-8 space-y-6">
+      <Form method="post" className="mt-8 space-y-6">
         <input type="hidden" name="intent" value="save" />
         {/* Not in the key: a new version alone does not throw away what is being typed. */}
         <input type="hidden" name="version" value={version} />

@@ -458,6 +458,76 @@ test.describe("a form that is drawn again after a save (SAG-221)", () => {
   });
 });
 
+test.describe("the page of an entry, with something typed and not saved (SAG-366)", () => {
+  const typedNotes = "Me está gustando mucho";
+
+  test.beforeEach(async ({ page }) => {
+    await mountComponent(page, "entry");
+  });
+
+  const typeNotesAndScore = async (page: Page) => {
+    await page.locator("#notes").fill(typedNotes);
+    await page.locator("#score").selectOption("9");
+  };
+
+  const expectTypedStillThere = async (page: Page) => {
+    await expect(page.locator("#notes")).toHaveValue(typedNotes);
+    await expect(page.locator("#score")).toHaveValue("9");
+  };
+
+  test("Favorite keeps the notes and the score", async ({ page }) => {
+    await typeNotesAndScore(page);
+    await page.getByRole("button", { name: "Agregar a favoritos" }).click();
+    // The button says the opposite once the page has the entry of after the save.
+    await expect(
+      page.getByRole("button", { name: "Quitar de favoritos" }),
+    ).toBeVisible();
+    await expectTypedStillThere(page);
+  });
+
+  test("Pin keeps the notes and the score", async ({ page }) => {
+    await page.getByRole("button", { name: "Agregar a favoritos" }).click();
+    await expect(
+      page.getByRole("button", { name: "Fijar en mi perfil" }),
+    ).toBeVisible();
+    await typeNotesAndScore(page);
+    await page.getByRole("button", { name: "Fijar en mi perfil" }).click();
+    await expect(
+      page.getByRole("button", { name: "Quitar de mi perfil" }),
+    ).toBeVisible();
+    await expectTypedStillThere(page);
+  });
+
+  test("saving the alerts keeps the notes and the score", async ({ page }) => {
+    await typeNotesAndScore(page);
+    const box = page.getByRole("checkbox", {
+      name: "Avisarme de episodios nuevos de este título",
+    });
+    await box.check();
+    await page.getByRole("button", { name: "Guardar avisos" }).click();
+    await expect(page.getByTestId("answer")).toHaveText("notify");
+    await expect(box).toBeChecked();
+    await expectTypedStillThere(page);
+  });
+
+  test("a save shows what was stored, not what was typed", async ({ page }) => {
+    await page.locator("#notes").fill(`  ${typedNotes}  `);
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(page.getByTestId("answer")).toHaveText("save");
+    await expect(page.locator("#notes")).toHaveValue(typedNotes);
+  });
+
+  test("a save that completes the title lets its finish date be set at once", async ({
+    page,
+  }) => {
+    await expect(page.locator("#finishedAt")).toBeDisabled();
+    await page.locator("#progress").fill("12");
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(page.locator("#status")).toHaveValue("completed");
+    await expect(page.locator("#finishedAt")).toBeEnabled();
+  });
+});
+
 test.describe("the search field", () => {
   test.beforeEach(async ({ page }) => {
     await mountComponent(page, "search");

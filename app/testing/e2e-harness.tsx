@@ -26,6 +26,11 @@ import {
 
 import { AccountMenu } from "~/components/AccountMenu";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
+import { AlertsSection } from "~/components/library-entry/AlertsSection";
+import { EntryForm } from "~/components/library-entry/EntryForm";
+import { FavoriteButton } from "~/components/library-entry/FavoriteButton";
+import { PinButton } from "~/components/library-entry/PinButton";
+import { useEntryErrors } from "~/components/library-entry/shared";
 import { Navbar } from "~/components/Navbar";
 import { NotesPreview } from "~/components/NotesPreview";
 import { SearchBox } from "~/components/SearchBox";
@@ -33,7 +38,14 @@ import { StatusRegion } from "~/components/StatusRegion";
 import { startFocusAfterSubmit } from "~/lib/focus-after-submit";
 import { resources } from "~/locales";
 import { loadTranslation, useLanguageOf } from "~/locales/load";
+import type { LibraryEntryData } from "~/routes/library.$mediaId";
 import type { HarnessName } from "~/testing/harness-names";
+import {
+  libraryStatuses,
+  notesMaxLength,
+  viewingNotesMaxLength,
+  visibilityLevels,
+} from "~server/library/values";
 
 const longNote = Array.from(
   { length: 30 },
@@ -129,6 +141,109 @@ function SaveForm() {
   );
 }
 
+type Entry = LibraryEntryData["entry"];
+
+/** How many episodes the title of the entry has: reaching them completes it, as the rules do. */
+const entryEpisodes = 12;
+
+/** What is saved of the entry: each form of its page changes its own part, as the real action does. */
+let savedEntry: Entry = {
+  mediaId: "0b0e3a52-6f1c-4d58-9c58-0d7f6f1f0a11",
+  status: "in_progress",
+  progress: 3,
+  progressUnit: null,
+  progressTotal: null,
+  score: null,
+  startedAt: null,
+  finishedAt: null,
+  notes: null,
+  visibility: "public",
+  notifyNewEpisodes: false,
+  favorite: false,
+  pinned: false,
+};
+
+function entryLoader() {
+  return { entry: savedEntry };
+}
+
+async function entryAction({ request }: ActionFunctionArgs) {
+  const form = await request.formData();
+  const text = (name: string) => String(form.get(name) ?? "").trim() || null;
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const intent = String(form.get("intent"));
+  if (intent === "favorite") {
+    const favorite = form.get("favorite") === "on";
+    savedEntry = {
+      ...savedEntry,
+      favorite,
+      pinned: favorite && savedEntry.pinned,
+    };
+  } else if (intent === "pin") {
+    savedEntry = { ...savedEntry, pinned: form.get("pin") === "on" };
+  } else if (intent === "notify") {
+    savedEntry = {
+      ...savedEntry,
+      notifyNewEpisodes: form.get("notify") === "on",
+    };
+  } else {
+    const progress = Number(form.get("progress"));
+    savedEntry = {
+      ...savedEntry,
+      status:
+        progress >= entryEpisodes
+          ? "completed"
+          : (String(form.get("status")) as Entry["status"]),
+      progress,
+      score: form.get("score") ? Number(form.get("score")) : null,
+      startedAt: text("startedAt"),
+      finishedAt: text("finishedAt"),
+      notes: text("notes"),
+      visibility: String(form.get("visibility")) as Entry["visibility"],
+    };
+  }
+  return { saved: intent, savedAt: Date.now() };
+}
+
+const entryLimits = {
+  statuses: libraryStatuses,
+  visibilityLevels,
+  notesMax: notesMaxLength,
+  viewingNotesMax: viewingNotesMaxLength,
+};
+
+/**
+ * The forms of the page of an entry that load it again (SAG-366): the favorite, the pin, the
+ * alerts and the entry itself, drawn as the page draws them, over a server that keeps what each saves.
+ */
+function EntryPage() {
+  const { entry } = useLoaderData<typeof entryLoader>();
+  const answer = useActionData<typeof entryAction>();
+  const saving = useNavigation().state === "submitting";
+  const errors = useEntryErrors({}, "anime");
+  return (
+    <main className="p-6">
+      <FavoriteButton favorite={entry.favorite} saving={saving} />
+      {entry.favorite ? (
+        <PinButton pinned={entry.pinned} saving={saving} />
+      ) : null}
+      {answer ? <p data-testid="answer">{answer.saved}</p> : null}
+      <EntryForm
+        entry={entry}
+        saved={entry}
+        version="1"
+        units={[]}
+        total={entryEpisodes}
+        progressAt={null}
+        saving={saving}
+        errors={errors}
+        limits={entryLimits}
+      />
+      <AlertsSection entry={entry} saving={saving} news="episodes" />
+    </main>
+  );
+}
+
 /**
  * The language a page answers with changes without a reload when the profile is saved in another
  * one (SAG-306): the root calls `useLanguageOf` with it. The browser started with Spanish only.
@@ -213,6 +328,12 @@ async function mountHarness(name: HarnessName) {
     [
       { path: "/search", loader: searchLoader, element: <Page name={name} /> },
       {
+        path: "/library-entry",
+        loader: entryLoader,
+        action: entryAction,
+        element: <EntryPage />,
+      },
+      {
         path: "*",
         loader: rowsLoader,
         action: saveAction,
@@ -220,7 +341,13 @@ async function mountHarness(name: HarnessName) {
       },
     ],
     {
-      initialEntries: [name === "confirm" ? "/entry?confirm=1" : "/entry"],
+      initialEntries: [
+        name === "confirm"
+          ? "/entry?confirm=1"
+          : name === "entry"
+            ? "/library-entry"
+            : "/entry",
+      ],
     },
   );
   // As the root of the app does (SAG-221).
