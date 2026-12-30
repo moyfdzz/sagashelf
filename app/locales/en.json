@@ -281,7 +281,8 @@
         "invalid_locale": "Choose a language from the list.",
         "invalid_privacy": "Choose an option from the list.",
         "invalid_time_zone": "Choose a time zone from the list.",
-        "generic": "We could not save the changes. Please try again."
+        "generic": "We could not save the changes. Please try again.",
+        "stale_form": "Your profile was changed in another tab or on another device after you opened this page, so nothing was saved."
       },
       "privacyHint": "Public: anyone sees your profile. Private: other people see your username, name and picture, can find you by your username and ask to follow you; the rest is only seen by your friends, the people who follow each other with you. Total privacy: nobody but you sees your profile, not even that it exists.",
       "viewProfile": "View my public profile",
@@ -623,6 +624,10 @@
   },
   "common": {
     "close": "Close"
+  },
+  "staleForm": {
+    "differs": "What does not match what is saved: {{fields}}.",
+    "again": "What you typed is still on this page. If you save again, it replaces that other change."
   },
   "theme": {
     "button": {
@@ -1142,6 +1147,7 @@
       "conflict": "This entry changed while you were editing it, and we saved nothing so that change is not undone. Check the page and try again.",
       "pins_full": "You already have 12 favorites pinned to your profile. Unpin one in “Order the pinned ones” to pin this one.",
       "generic": "We could not save the changes. Try again.",
+      "stale_form": "This entry was changed in another tab or on another device after you opened this page, so nothing was saved.",
       "not_completed_read": "You can only read a completed title again."
     },
     "pinned": {

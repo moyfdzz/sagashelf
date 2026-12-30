@@ -8,7 +8,15 @@ import { inputClass, primaryButtonClass } from "~/lib/ui";
 import { type EntryErrors, type EntryLimits } from "./shared";
 
 type Props = {
+  /** What the fields start with: what is saved, or what was typed in a form that was not saved. */
   entry: LibraryEntryData["entry"];
+  /** The version of the entry this form edits (SAG-365): the save is refused if it changed since. */
+  version: string;
+  /**
+   * What is saved, as the page was given it: the fields are drawn again when it changes, and only
+   * then, so an answer that saved nothing never throws away what is being typed.
+   */
+  resetKey: string;
   units: LibraryEntryData["progressUnits"];
   total: number;
   progressAt: LibraryEntryData["progressAt"];
@@ -20,6 +28,8 @@ type Props = {
 /** The fields of the entry: status, progress, score, dates, notes and visibility. */
 export function EntryForm({
   entry,
+  version,
+  resetKey,
   units,
   total,
   progressAt,
@@ -40,12 +50,10 @@ export function EntryForm({
   return (
     <>
       {/* A key from the saved values makes the fields show what was stored after a save. */}
-      <Form
-        method="post"
-        key={JSON.stringify(entry)}
-        className="mt-8 space-y-6"
-      >
+      <Form method="post" key={resetKey} className="mt-8 space-y-6">
         <input type="hidden" name="intent" value="save" />
+        {/* Not in the key: a new version alone does not throw away what is being typed. */}
+        <input type="hidden" name="version" value={version} />
 
         <div>
           <label htmlFor="status" className="font-semibold">

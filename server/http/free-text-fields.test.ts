@@ -47,6 +47,7 @@ const list = {
 
 const editor = {
   intent: "save",
+  version: "2026-11-01 10:00:00",
   status: "completed",
   progress: "0",
   score: "",

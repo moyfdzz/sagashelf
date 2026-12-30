@@ -13,6 +13,8 @@ import {
   applyStep,
   type EntryState,
 } from "../server/library/rules";
+import { saveEntryForm } from "../server/library/save-form";
+import { libraryActionSchema } from "../server/library/schema";
 import { updateEntry } from "../server/library/update-entry";
 import { createTestDb } from "./test-database";
 import { factories, restartEntry, setEntry } from "./test-helpers";
@@ -121,6 +123,250 @@ describe("saveEntry with the version it read", () => {
         version: "2026-11-01 10:00:00",
       }),
     ).toBe("missing");
+  });
+});
+
+// SAG-365: the editor used to compare the version it read itself while saving, so a form left open
+// in another tab wrote over whatever was saved since and answered "saved". `saveEntryForm` is what
+// the action of the entry page calls; the forms go through the schema of the action.
+describe("the form of the editor, left open while the entry changed elsewhere", () => {
+  const today = "2026-11-09";
+  // Tab A opened a public entry with no notes and no score.
+  const opened: EntryState = {
+    ...watching,
+    score: null,
+    notes: null,
+    visibility: "public",
+  };
+
+  /** What the browser sends for the editor of an anime, drawn with this version. */
+  function formOf(version: string, fields: Record<string, string> = {}) {
+    const parsed = libraryActionSchema.parse({
+      intent: "save",
+      version,
+      status: "in_progress",
+      progress: "5",
+      score: "",
+      startedAt: "2026-01-01",
+      notes: "",
+      visibility: "public",
+      ...fields,
+    });
+    if (parsed.intent !== "save") throw new Error("Not the form of the editor");
+    return parsed;
+  }
+
+  const eventsOf = async () =>
+    (await db.execute(sql`SELECT count(*)::int AS events FROM activity`))
+      .rows[0]?.events;
+
+  it("writes nothing, and says what the page holds that is not what was saved on the phone", async () => {
+    const { userId, mediaId } = await entryOf(opened);
+    const drawnWith = await versionOf(userId, mediaId);
+    // On the phone: notes, a score of 9 and "only me".
+    await setEntry(db, userId, mediaId, {
+      ...opened,
+      score: 9,
+      notes: "Escrito en el teléfono",
+      visibility: "private",
+    });
+    const onThePhone = await readOf(userId, mediaId);
+    const events = await eventsOf();
+
+    // Back in tab A the person changes only the start date and saves.
+    const result = await saveEntryForm(
+      db,
+      userId,
+      mediaId,
+      formOf(drawnWith, { startedAt: "2026-01-03" }),
+      today,
+    );
+
+    expect(result).toEqual({
+      outcome: "stale",
+      stale: {
+        version: onThePhone.version,
+        differs: ["score", "startedAt", "notes", "visibility"],
+        typed: {
+          status: "in_progress",
+          progress: 5,
+          progressUnit: null,
+          progressTotal: null,
+          score: null,
+          startedAt: "2026-01-03",
+          finishedAt: null,
+          notes: null,
+          visibility: "public",
+        },
+      },
+    });
+    // The row is as the phone left it, to the version: the private entry did not go public.
+    expect(await readOf(userId, mediaId)).toEqual(onThePhone);
+    expect(await eventsOf()).toBe(events);
+  });
+
+  it("writes when the same form is sent again with the version the refusal gave back", async () => {
+    const { userId, mediaId } = await entryOf(opened);
+    const drawnWith = await versionOf(userId, mediaId);
+    await setEntry(db, userId, mediaId, { ...opened, notes: "Del teléfono" });
+    const fields = { startedAt: "2026-01-03", notes: "De la pestaña" };
+
+    const first = await saveEntryForm(
+      db,
+      userId,
+      mediaId,
+      formOf(drawnWith, fields),
+      today,
+    );
+    if (first.outcome !== "stale") throw new Error("Expected a stale form");
+    const second = await saveEntryForm(
+      db,
+      userId,
+      mediaId,
+      formOf(first.stale.version, fields),
+      today,
+    );
+
+    expect(second).toEqual({ outcome: "saved" });
+    expect(await readOf(userId, mediaId)).toMatchObject({
+      startedAt: "2026-01-03",
+      notes: "De la pestaña",
+    });
+  });
+
+  it("saves an ordinary form, and a second one drawn with the version the first save left", async () => {
+    const { userId, mediaId } = await entryOf(opened);
+
+    const first = await saveEntryForm(
+      db,
+      userId,
+      mediaId,
+      formOf(await versionOf(userId, mediaId), { score: "7" }),
+      today,
+    );
+    // The page reads the entry again after a save, so the form takes its new version.
+    const second = await saveEntryForm(
+      db,
+      userId,
+      mediaId,
+      formOf(await versionOf(userId, mediaId), { score: "8", notes: "Otra" }),
+      today,
+    );
+
+    expect([first, second]).toEqual([
+      { outcome: "saved" },
+      { outcome: "saved" },
+    ]);
+    expect(await readOf(userId, mediaId)).toMatchObject({
+      score: 8,
+      notes: "Otra",
+    });
+  });
+
+  it("answers saved, and writes nothing more, when the same form is sent twice", async () => {
+    const { userId, mediaId } = await entryOf(opened);
+    const form = formOf(await versionOf(userId, mediaId), { score: "7" });
+
+    const first = await saveEntryForm(db, userId, mediaId, form, today);
+    const afterFirst = await readOf(userId, mediaId);
+    const events = await eventsOf();
+    // A double press without JavaScript: the version is old, but the entry holds what it says.
+    const again = await saveEntryForm(db, userId, mediaId, form, today);
+
+    expect([first, again]).toEqual([
+      { outcome: "saved" },
+      { outcome: "saved" },
+    ]);
+    expect(await readOf(userId, mediaId)).toEqual(afterFirst);
+    expect(await eventsOf()).toBe(events);
+  });
+
+  it("answers saved to a form sent twice whose first save the rules added to", async () => {
+    const { userId, mediaId } = await entryOf(opened);
+    // Completed with no finish date: the rules write today's.
+    const form = formOf(await versionOf(userId, mediaId), {
+      status: "completed",
+    });
+
+    const first = await saveEntryForm(db, userId, mediaId, form, today);
+    const afterFirst = await readOf(userId, mediaId);
+    const again = await saveEntryForm(db, userId, mediaId, form, today);
+
+    expect(afterFirst).toMatchObject({ finishedAt: today });
+    expect([first, again]).toEqual([
+      { outcome: "saved" },
+      { outcome: "saved" },
+    ]);
+    expect(await readOf(userId, mediaId)).toEqual(afterFirst);
+  });
+
+  it("does not name the unit of a book that never had one as a change", async () => {
+    const ana = await newUser();
+    const book = await newMedia({ type: "book", title: "Rayuela" });
+    await addEntry(db, ana.id, book.id);
+    const drawnWith = await versionOf(ana.id, book.id);
+    const stored = await readOf(ana.id, book.id);
+    expect(stored.progressUnit).toBeNull();
+    // The page of a book always sends its unit, in a hidden field.
+    const fields = {
+      status: "planned",
+      progress: "0",
+      progressUnit: "pages",
+      progressTotal: "",
+      startedAt: "",
+      visibility: stored.visibility,
+    };
+    await setEntry(db, ana.id, book.id, { ...stored, notes: "Del teléfono" });
+
+    const result = await saveEntryForm(
+      db,
+      ana.id,
+      book.id,
+      formOf(drawnWith, fields),
+      today,
+    );
+
+    expect(result).toMatchObject({
+      outcome: "stale",
+      stale: { differs: ["notes"] },
+    });
+  });
+
+  it("is stale after a +1 made elsewhere, and does not take the step back", async () => {
+    const { userId, mediaId } = await entryOf(opened);
+    const drawnWith = await versionOf(userId, mediaId);
+    await updateEntry(db, userId, mediaId, step);
+
+    const result = await saveEntryForm(
+      db,
+      userId,
+      mediaId,
+      formOf(drawnWith, { notes: "Mientras tanto" }),
+      today,
+    );
+
+    expect(result).toMatchObject({
+      outcome: "stale",
+      stale: { differs: ["progress", "notes"] },
+    });
+    expect(await readOf(userId, mediaId)).toMatchObject({
+      progress: 6,
+      notes: null,
+    });
+  });
+
+  it("says missing for an entry that was removed elsewhere, and for somebody else's", async () => {
+    const { userId, mediaId } = await entryOf(opened);
+    const form = formOf(await versionOf(userId, mediaId));
+    const beto = await newUser();
+
+    expect(await saveEntryForm(db, beto.id, mediaId, form, today)).toEqual({
+      outcome: "missing",
+    });
+    await removeEntry(db, userId, mediaId);
+    expect(await saveEntryForm(db, userId, mediaId, form, today)).toEqual({
+      outcome: "missing",
+    });
   });
 });
 

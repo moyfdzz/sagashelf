@@ -138,8 +138,12 @@ function send(
   } as unknown as Route.ActionArgs);
 }
 
+// The version the form was drawn with: not the one of `stored`, so a test sees which one is used.
+const formVersion = "2026-10-31 09:30:00.5";
+
 const form = {
   intent: "save",
+  version: formVersion,
   status: "in_progress",
   progress: "2",
   score: "8",
@@ -289,7 +293,7 @@ describe("saving an entry", () => {
       "user-1",
       mediaId,
       expect.objectContaining({ status: "completed", progress: 4 }),
-      expect.objectContaining({ version: "2026-11-01 10:00:00.123456" }),
+      expect.objectContaining({ version: formVersion }),
     );
     expect(result).toMatchObject({
       init: { headers: { "Cache-Control": "private, no-store" } },
@@ -351,7 +355,7 @@ describe("saving an entry", () => {
         progressUnit: "pages",
         progressTotal: 320,
       }),
-      expect.objectContaining({ version: "2026-11-01 10:00:00.123456" }),
+      expect.objectContaining({ version: formVersion }),
     );
   });
 
@@ -451,14 +455,121 @@ describe("saving an entry", () => {
 
     expect(await statusOf(send(form))).toBe(404);
   });
+});
 
-  it("writes nothing and says so when the entry changed while the form was being saved", async () => {
+describe("a form left open while the entry changed elsewhere (SAG-365)", () => {
+  // What the phone saved after this tab drew its form: notes, a score and "only me".
+  const now = {
+    ...stored,
+    score: 9,
+    notes: "Escrito en el teléfono",
+    version: "2026-11-02 08:00:00.000001",
+  };
+
+  it("writes on the version the form was drawn with, not on the one read while saving", async () => {
+    await send(form);
+
+    const read = mocks.saveEntry.mock.calls[0]?.[4];
+    expect(read).toMatchObject({ version: formVersion, status: "in_progress" });
+    expect(read.version).not.toBe(stored.version);
+  });
+
+  it("answers 409 with what was typed, the fields that differ and the version of now", async () => {
+    mocks.saveEntry.mockResolvedValue("conflict");
+    mocks.getEntry.mockResolvedValue(now);
+
+    const result = await send({
+      ...form,
+      startedAt: "2026-01-05",
+      notes: "",
+      visibility: "public",
+    });
+
+    expect(result).toMatchObject({
+      init: {
+        status: 409,
+        headers: { "Cache-Control": "private, no-store" },
+      },
+    });
+    expect((result as unknown as { data: unknown }).data).toEqual({
+      ok: false,
+      stale: {
+        version: now.version,
+        differs: ["score", "startedAt", "notes", "visibility"],
+        typed: {
+          status: "in_progress",
+          progress: 2,
+          progressUnit: null,
+          progressTotal: null,
+          score: 8,
+          startedAt: "2026-01-05",
+          finishedAt: null,
+          notes: null,
+          visibility: "public",
+        },
+      },
+    });
+  });
+
+  it("compares with the entry read after the refusal, which is the one a second save writes over", async () => {
+    mocks.saveEntry.mockResolvedValue("conflict");
+    mocks.getEntry.mockResolvedValueOnce(stored).mockResolvedValueOnce(now);
+
+    const result = (await send(form)) as unknown as {
+      data: { stale: { version: string; differs: string[] } };
+    };
+
+    expect(mocks.getEntry).toHaveBeenCalledTimes(2);
+    expect(result.data.stale).toMatchObject({
+      version: now.version,
+      differs: ["score", "notes"],
+    });
+  });
+
+  it("answers saved when the entry already holds what the form says, as with a form sent twice", async () => {
     mocks.saveEntry.mockResolvedValue("conflict");
 
     expect(await send(form)).toMatchObject({
-      init: { status: 409 },
-      data: { ok: false, errors: { form: "conflict" } },
+      data: { ok: true, saved: "save" },
     });
+  });
+
+  it("answers 404 when the entry is gone by the time the refusal is worked out", async () => {
+    mocks.saveEntry.mockResolvedValue("conflict");
+    mocks.getEntry.mockResolvedValueOnce(stored).mockResolvedValueOnce(null);
+
+    expect(await statusOf(send(form))).toBe(404);
+  });
+
+  it.each([
+    ["no version", undefined],
+    ["an empty one", ""],
+    ["a date with no time", "2026-10-31"],
+    ["a time with a zone", "2026-10-31 09:30:00+00"],
+    ["more than microseconds", "2026-10-31 09:30:00.1234567"],
+    ["SQL after a version", `${formVersion}' OR '1'='1`],
+  ])("refuses a form with %s, and writes nothing", async (_name, version) => {
+    const fields: Record<string, string> = { ...form };
+    if (version === undefined) delete fields.version;
+    else fields.version = version;
+    const result = await send(fields);
+
+    expect(result).toMatchObject({
+      init: { status: 400 },
+      data: { ok: false, errors: { form: "generic" } },
+    });
+    expect(mocks.saveEntry).not.toHaveBeenCalled();
+  });
+
+  it("takes no version for the forms that write no field of the editor", async () => {
+    expect(
+      await statusOf(send({ intent: "rewatch", version: formVersion })),
+    ).toBe(400);
+    expect(
+      await statusOf(
+        send({ intent: "favorite", favorite: "on", version: formVersion }),
+      ),
+    ).toBe(400);
   });
 });
 

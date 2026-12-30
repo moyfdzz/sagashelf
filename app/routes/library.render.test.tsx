@@ -55,6 +55,7 @@ const entryProps = (
       title: "Mi biblioteca",
       publishableKey: "publishable-key-for-tests",
       backToLibrary: null,
+      version: "2026-11-01 10:00:00.123456",
       entry: {
         mediaId,
         status: "in_progress",
@@ -407,6 +408,123 @@ describe("the entry page", () => {
     expect(html).toContain('aria-invalid="true"');
     expect(html).toContain('id="progress-error"');
     expect(html).toContain("El progreso supera el total del título.");
+  });
+
+  describe("a form that was not saved because the entry changed elsewhere (SAG-365)", () => {
+    const stale = {
+      ok: false,
+      stale: {
+        version: "2026-11-02 08:00:00.000001",
+        differs: ["score", "startedAt", "notes", "visibility"],
+        typed: {
+          status: "paused",
+          progress: 3,
+          progressUnit: null,
+          progressTotal: null,
+          score: 6,
+          startedAt: "2026-01-05",
+          finishedAt: null,
+          notes: "lo que escribí",
+          visibility: "public",
+        },
+      },
+    };
+    const formOf = (html: string) =>
+      /<form[^>]*>(?:(?!<\/form>)[\s\S])*name="intent" value="save"[\s\S]*?<\/form>/.exec(
+        html,
+      )?.[0] ?? "";
+
+    it("carries the version the page was drawn with, in the form that saves the fields", async () => {
+      const form = formOf(
+        await render("es", <LibraryEntry {...entryProps()} />),
+      );
+
+      expect(form).toContain(
+        '<input type="hidden" name="version" value="2026-11-01 10:00:00.123456"/>',
+      );
+    });
+
+    it("draws again what was typed, not what is saved, and takes the version of now", async () => {
+      const form = formOf(
+        await render("es", <LibraryEntry {...entryProps({}, stale)} />),
+      );
+
+      expect(form).toContain(
+        '<input type="hidden" name="version" value="2026-11-02 08:00:00.000001"/>',
+      );
+      expect(form).not.toContain("2026-11-01 10:00:00.123456");
+      expect(form).toContain(
+        '<option value="paused" selected="">En pausa</option>',
+      );
+      expect(form).toMatch(/<input[^>]*id="progress"[^>]*value="3"/);
+      expect(form).toContain('<option value="6" selected="">');
+      expect(form).toMatch(/<input[^>]*id="startedAt"[^>]*value="2026-01-05"/);
+      expect(form).toMatch(/<textarea[^>]*id="notes"[^>]*>lo que escribí</);
+      expect(form).not.toContain("una nota");
+      expect(form).toContain(
+        '<option value="public" selected="">Todas las personas</option>',
+      );
+    });
+
+    it("says nothing was saved, names the fields that differ and what saving again does", async () => {
+      const html = await render(
+        "es",
+        <LibraryEntry {...entryProps({}, stale)} />,
+      );
+      const notice = /<div role="alert"[\s\S]*?<\/div>/.exec(html)?.[0] ?? "";
+
+      expect(notice).toContain(
+        "Esta entrada cambió en otra pestaña o en otro dispositivo después de que abriste esta página, así que no guardamos nada.",
+      );
+      expect(notice).toContain(
+        "Lo que no coincide con lo guardado: Puntuación, Fecha de inicio, Notas privadas y Quién puede ver esta entrada.",
+      );
+      expect(notice).toContain(
+        "Si guardas otra vez, reemplaza ese otro cambio.",
+      );
+      // No field is wrong: none is marked, and the summary of field errors is not shown.
+      expect(html).not.toContain("Revisa los campos marcados.");
+      expect(html).not.toContain('aria-invalid="true"');
+    });
+
+    it("says it in English, and names the progress by what the page counts", async () => {
+      const html = await render(
+        "en",
+        <LibraryEntry
+          {...entryProps(
+            {},
+            {
+              ok: false,
+              stale: {
+                ...stale.stale,
+                differs: ["progress", "progressTotal"],
+                typed: { ...stale.stale.typed, progressUnit: "chapters" },
+              },
+            },
+            { progressUnits: ["chapters", "volumes"] },
+          )}
+        />,
+      );
+
+      expect(html).toContain(
+        "This entry was changed in another tab or on another device after you opened this page, so nothing was saved.",
+      );
+      expect(html).toContain(
+        "What does not match what is saved: Chapters read and Total chapters.",
+      );
+    });
+
+    it("keeps the text of a refused pin or rewatch as it was", async () => {
+      const html = await render(
+        "es",
+        <LibraryEntry
+          {...entryProps({}, { ok: false, errors: { form: "conflict" } })}
+        />,
+      );
+
+      expect(html).toContain("Esta entrada cambió mientras la editabas");
+      expect(html).not.toContain("Si guardas otra vez");
+    });
   });
 
   it("announces that it saved", async () => {

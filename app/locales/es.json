@@ -281,7 +281,8 @@
         "invalid_locale": "Elige un idioma de la lista.",
         "invalid_privacy": "Elige una opción de la lista.",
         "invalid_time_zone": "Elige una zona horaria de la lista.",
-        "generic": "No pudimos guardar los cambios. Inténtalo de nuevo."
+        "generic": "No pudimos guardar los cambios. Inténtalo de nuevo.",
+        "stale_form": "Tu perfil cambió en otra pestaña o en otro dispositivo después de que abriste esta página, así que no guardamos nada."
       },
       "privacyHint": "Público: cualquier persona ve tu perfil. Privado: otras personas ven tu nombre de usuario, tu nombre y tu foto, pueden encontrarte por tu nombre de usuario y pedirte seguirte; el resto solo lo ven tus amistades, que son las personas que se siguen entre sí contigo. Privacidad total: nadie más que tú ve tu perfil, ni siquiera que existe.",
       "viewProfile": "Ver mi perfil público",
@@ -623,6 +624,10 @@
   },
   "common": {
     "close": "Cerrar"
+  },
+  "staleForm": {
+    "differs": "Lo que no coincide con lo guardado: {{fields}}.",
+    "again": "Lo que escribiste sigue en esta página. Si guardas otra vez, reemplaza ese otro cambio."
   },
   "theme": {
     "button": {
@@ -1142,6 +1147,7 @@
       "conflict": "Esta entrada cambió mientras la editabas, y no guardamos nada para no pisar ese cambio. Revisa la página e inténtalo de nuevo.",
       "pins_full": "Ya tienes 12 favoritos fijados en tu perfil. Quita uno en «Ordenar los fijados» para fijar este.",
       "generic": "No pudimos guardar los cambios. Inténtalo de nuevo.",
+      "stale_form": "Esta entrada cambió en otra pestaña o en otro dispositivo después de que abriste esta página, así que no guardamos nada.",
       "not_completed_read": "Solo puedes volver a leer un título completado."
     },
     "pinned": {

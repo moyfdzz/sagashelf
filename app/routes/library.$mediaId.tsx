@@ -7,11 +7,13 @@ import type { ZodError } from "zod";
 import type { Route } from "./+types/library.$mediaId";
 import { noindexMeta } from "~/lib/meta";
 import { ClerkSession } from "~/components/ClerkSession";
+import { useFormVersion } from "~/lib/form-version";
 import { linkClass } from "~/lib/ui";
 import { AddToList } from "~/components/lists/AddToList";
 import { AlertsSection } from "~/components/library-entry/AlertsSection";
 import { EntryForm } from "~/components/library-entry/EntryForm";
 import { EntryHeader } from "~/components/library-entry/EntryHeader";
+import { StaleEntryNotice } from "~/components/library-entry/StaleEntryNotice";
 import { FavoriteButton } from "~/components/library-entry/FavoriteButton";
 import { PinButton } from "~/components/library-entry/PinButton";
 import { RemoveEntry } from "~/components/library-entry/RemoveEntry";
@@ -30,7 +32,6 @@ import {
   getSeasonCounts,
   removeEntry,
   rewatchEntry,
-  saveEntry,
   setEntryNotifyNewEpisodes,
   totalEpisodes,
 } from "~server/db/library";
@@ -46,10 +47,11 @@ import {
 import { imageSrc } from "~server/images/sources";
 import {
   applyRewatch,
-  applySave,
   locateProgress,
   timesWatched,
+  type RuleError,
 } from "~server/library/rules";
+import { saveEntryForm } from "~server/library/save-form";
 import { libraryActionSchema } from "~server/library/schema";
 import {
   libraryStatuses,
@@ -108,6 +110,14 @@ function fieldErrors(error: ZodError): FieldErrors {
 
 const notTheForm: FieldErrors = { form: "generic" };
 
+/** Where the page shows what the rules of the library refuse. */
+const ruleErrors = (error: RuleError): FieldErrors =>
+  error === "progress_too_high"
+    ? { progress: "progress_too_high" }
+    : error === "dates_order"
+      ? { finishedAt: "dates_order" }
+      : { form: "not_completed" };
+
 export async function loader(args: Route.LoaderArgs) {
   const user = await requireUser(args);
   const mediaId = mediaIdSchema.safeParse(args.params.mediaId);
@@ -137,6 +147,8 @@ export async function loader(args: Route.LoaderArgs) {
     title: t("library.title"),
     backToLibrary,
     publishableKey: keys.publishableKey,
+    // Apart from `entry`, which is the key of the form: see `EntryForm`.
+    version: entry.version,
     entry: {
       mediaId: entry.mediaId,
       status: entry.status,
@@ -333,44 +345,57 @@ export async function action(args: Route.ActionArgs) {
     );
   }
 
-  const current = await getEntry(
-    db,
-    user.id,
-    mediaId.data,
-    getLocale(args.context) === "en" ? "en" : "es",
-  );
-  if (!current) throw data(null, { status: 404 });
-
   // The day in the person's own zone, not in UTC (SAG-214, ADR-067).
   const today = todayIn(user.timeZone);
-  const result =
-    parsed.data.intent === "rewatch"
-      ? applyRewatch(current, { today })
-      : applySave(current, parsed.data, {
-          totalEpisodes: totalEpisodes(await getSeasonCounts(db, mediaId.data)),
-          type: current.type,
-          today,
-        });
-  if (!result.ok) {
-    const errors: FieldErrors =
-      result.error === "progress_too_high"
-        ? { progress: "progress_too_high" }
-        : result.error === "dates_order"
-          ? { finishedAt: "dates_order" }
-          : { form: "not_completed" };
+
+  if (parsed.data.intent === "save") {
+    const saved = await saveEntryForm(
+      db,
+      user.id,
+      mediaId.data,
+      parsed.data,
+      today,
+    );
+    if (saved.outcome === "missing") throw data(null, { status: 404 });
+    if (saved.outcome === "refused") {
+      return data(
+        { ok: false as const, errors: ruleErrors(saved.error) },
+        { status: 400, headers: privateHeaders },
+      );
+    }
+    if (saved.outcome === "stale") {
+      // No `errors` next to it: no field is wrong, and the page tells the two answers apart by it.
+      return data(
+        { ok: false as const, stale: saved.stale },
+        { status: 409, headers: privateHeaders },
+      );
+    }
     return data(
-      { ok: false as const, errors },
+      { ok: true as const, saved: "save" as const, savedAt: Date.now() },
+      { headers: privateHeaders },
+    );
+  }
+
+  const current = await getEntry(db, user.id, mediaId.data, "es");
+  if (!current) throw data(null, { status: 404 });
+  const result = applyRewatch(current, { today });
+  if (!result.ok) {
+    return data(
+      { ok: false as const, errors: ruleErrors(result.error) },
       { status: 400, headers: privateHeaders },
     );
   }
 
-  // Written only if the entry is as it was read: a change made at the same time elsewhere (a
-  // "+1", the buttons of the title page, another tab) is not undone by this form. A rewatch also
-  // puts the run that ends into the history in the same statement that restarts the entry.
-  const written =
-    parsed.data.intent === "rewatch"
-      ? await rewatchEntry(db, user.id, mediaId.data, result.next, current)
-      : await saveEntry(db, user.id, mediaId.data, result.next, current);
+  // Restarted only if the entry is as it was read here: a rewatch writes no field of the form, so
+  // it needs no version of the page. The run that ends goes into the history in the same statement
+  // that restarts the entry.
+  const written = await rewatchEntry(
+    db,
+    user.id,
+    mediaId.data,
+    result.next,
+    current,
+  );
   if (written === "missing") throw data(null, { status: 404 });
   if (written !== "saved") {
     const errors: FieldErrors =
@@ -386,11 +411,7 @@ export async function action(args: Route.ActionArgs) {
     );
   }
   return data(
-    {
-      ok: true as const,
-      saved: parsed.data.intent === "rewatch" ? "rewatch" : "save",
-      savedAt: Date.now(),
-    },
+    { ok: true as const, saved: "rewatch" as const, savedAt: Date.now() },
     { headers: privateHeaders },
   );
 }
@@ -425,7 +446,16 @@ export default function LibraryEntry({
     progressAt,
   } = loaderData;
   const fieldErrors: FieldErrors =
-    actionData?.ok === false ? actionData.errors : {};
+    actionData?.ok === false && "errors" in actionData ? actionData.errors : {};
+  // A form that was not saved because the entry changed elsewhere (SAG-365): it is drawn again with
+  // what was typed and the version of now, with or without JavaScript.
+  const stale =
+    actionData?.ok === false && "stale" in actionData ? actionData.stale : null;
+  const version = useFormVersion({
+    loaded: loaderData.version,
+    stale: stale?.version,
+    saved: actionData?.ok === true,
+  });
   const errors = useEntryErrors(fieldErrors, media.type);
   const { context, hasErrors, errorText } = errors;
 
@@ -466,7 +496,13 @@ export default function LibraryEntry({
           }
           messageKey={actionData?.ok === true ? actionData.savedAt : undefined}
         />
-        {hasErrors ? (
+        {stale ? (
+          <StaleEntryNotice
+            intro={errorText("stale_form")}
+            fields={stale.differs}
+            unit={stale.typed.progressUnit}
+          />
+        ) : hasErrors ? (
           <p
             role="alert"
             className="border-danger-edge bg-danger-bg text-danger-fg mt-6 rounded-md border px-4 py-3 font-semibold"
@@ -478,7 +514,9 @@ export default function LibraryEntry({
         ) : null}
 
         <EntryForm
-          entry={entry}
+          entry={stale ? { ...entry, ...stale.typed } : entry}
+          version={version}
+          resetKey={JSON.stringify(entry)}
           units={units}
           total={total}
           progressAt={progressAt}

@@ -22,6 +22,18 @@ beforeEach(async () => {
 const form = (input: Record<string, unknown>) =>
   profileUpdateSchema.parse(input);
 
+/** The version a form drawn now would carry. */
+async function versionOf(userId: string) {
+  const profile = await getProfile(db, userId);
+  if (!profile) throw new Error("The profile was not found");
+  return profile.version;
+}
+
+/** Saves on the version the profile has now, for the tests that are not about versions. */
+const save = async (userId: string, input: Record<string, unknown>) =>
+  (await updateProfile(db, userId, form(input), await versionOf(userId)))
+    ?.profile;
+
 describe("getProfile", () => {
   it("returns the profile fields and nothing else", async () => {
     const ana = await newUser({ displayName: "Ana", bio: "Hola" });
@@ -37,6 +49,7 @@ describe("getProfile", () => {
       locale: "es",
       privacy: "public",
       timeZone: null,
+      version: expect.stringMatching(/^[0-9a-f]{32}$/),
     });
     expect(Object.keys(profile ?? {})).not.toContain("role");
     expect(Object.keys(profile ?? {})).not.toContain("clerkId");
@@ -61,11 +74,10 @@ describe("updateProfile", () => {
   it("changes only the fields that were sent", async () => {
     const ana = await newUser({ displayName: "Ana", bio: "Antes" });
 
-    const profile = await updateProfile(
-      db,
-      ana.id,
-      form({ bio: "  Después  ", privacy: "friends" }),
-    );
+    const profile = await save(ana.id, {
+      bio: "  Después  ",
+      privacy: "friends",
+    });
 
     expect(profile).toMatchObject({
       displayName: "Ana",
@@ -78,11 +90,7 @@ describe("updateProfile", () => {
   it("clears a field sent empty", async () => {
     const ana = await newUser({ displayName: "Ana", bio: "Antes" });
 
-    const profile = await updateProfile(
-      db,
-      ana.id,
-      form({ displayName: "   ", bio: "" }),
-    );
+    const profile = await save(ana.id, { displayName: "   ", bio: "" });
 
     expect(profile).toMatchObject({ displayName: null, bio: null });
   });
@@ -90,24 +98,20 @@ describe("updateProfile", () => {
   it("changes the language", async () => {
     const ana = await newUser();
 
-    expect(
-      await updateProfile(db, ana.id, form({ locale: "en" })),
-    ).toMatchObject({ locale: "en" });
+    expect(await save(ana.id, { locale: "en" })).toMatchObject({
+      locale: "en",
+    });
   });
 
   it("saves a time zone and clears it when none is chosen (SAG-214)", async () => {
     const ana = await newUser();
 
     expect(
-      await updateProfile(
-        db,
-        ana.id,
-        form({ timeZone: "America/Mexico_City" }),
-      ),
+      await save(ana.id, { timeZone: "America/Mexico_City" }),
     ).toMatchObject({ timeZone: "America/Mexico_City" });
-    expect(
-      await updateProfile(db, ana.id, form({ timeZone: "" })),
-    ).toMatchObject({ timeZone: null });
+    expect(await save(ana.id, { timeZone: "" })).toMatchObject({
+      timeZone: null,
+    });
   });
 
   it("writes nothing and returns the profile when nothing was sent", async () => {
@@ -116,7 +120,7 @@ describe("updateProfile", () => {
       await db.select().from(users).where(eq(users.id, ana.id))
     )[0];
 
-    const profile = await updateProfile(db, ana.id, form({}));
+    const profile = await save(ana.id, {});
 
     expect(profile).toMatchObject({ displayName: "Ana" });
     const after = (
@@ -129,7 +133,7 @@ describe("updateProfile", () => {
     const ana = await newUser({ displayName: "Ana" });
     const ben = await newUser({ displayName: "Ben" });
 
-    await updateProfile(db, ana.id, form({ displayName: "Ana María" }));
+    await save(ana.id, { displayName: "Ana María" });
 
     expect(await getProfile(db, ben.id)).toMatchObject({ displayName: "Ben" });
   });
@@ -138,7 +142,7 @@ describe("updateProfile", () => {
     const ana = await newUser();
     const [before] = await db.select().from(users).where(eq(users.id, ana.id));
 
-    await updateProfile(db, ana.id, form({ displayName: "Changed" }));
+    await save(ana.id, { displayName: "Changed" });
 
     const [after] = await db.select().from(users).where(eq(users.id, ana.id));
     expect(after).toMatchObject({
@@ -164,13 +168,14 @@ describe("updateProfile", () => {
 
   it("does not change a deleted account, and says so", async () => {
     const ana = await newUser({ displayName: "Ana" });
+    const version = await versionOf(ana.id);
     await db
       .update(users)
       .set({ deletedAt: new Date() })
       .where(eq(users.id, ana.id));
 
     expect(
-      await updateProfile(db, ana.id, form({ displayName: "Back" })),
+      await updateProfile(db, ana.id, form({ displayName: "Back" }), version),
     ).toBeNull();
     const [row] = await db.select().from(users).where(eq(users.id, ana.id));
     expect(row?.displayName).toBe("Ana");
@@ -182,6 +187,7 @@ describe("updateProfile", () => {
         db,
         "00000000-0000-7000-8000-000000000000",
         form({ displayName: "Nobody" }),
+        "00000000000000000000000000000000",
       ),
     ).toBeNull();
   });
@@ -196,13 +202,157 @@ describe("updateProfile", () => {
       .where(eq(users.id, ana.id));
     const [before] = await db.select().from(users).where(eq(users.id, ana.id));
 
-    await updateProfile(db, ana.id, form({ displayName: "New" }));
+    await save(ana.id, { displayName: "New" });
 
     const [after] = await db.select().from(users).where(eq(users.id, ana.id));
     // If either row is missing the comparison fails instead of passing by accident.
     expect(after?.updatedAt.getTime() ?? 0).toBeGreaterThan(
       before?.updatedAt.getTime() ?? Number.POSITIVE_INFINITY,
     );
+  });
+});
+
+// SAG-365: the profile form wrote its five fields with no comparison, so one left open in another
+// tab brought back whatever it was drawn with, the privacy level among them.
+describe("updateProfile with the version the form was drawn with", () => {
+  // Everything the form sends, as the page was drawn: nothing touched.
+  const untouched = {
+    displayName: "Ana",
+    bio: "",
+    locale: "es",
+    privacy: "public",
+    timeZone: "",
+  };
+
+  it("writes nothing when the profile changed after the form was drawn, and gives what it holds now", async () => {
+    const ana = await newUser({ displayName: "Ana" });
+    const drawnWith = await versionOf(ana.id);
+    // On the phone: total privacy and a bio.
+    await save(ana.id, { privacy: "private", bio: "Del teléfono" });
+    const [before] = await db.select().from(users).where(eq(users.id, ana.id));
+
+    // Back in the tab the person changes only the name.
+    const result = await updateProfile(
+      db,
+      ana.id,
+      form({ ...untouched, displayName: "Ana María" }),
+      drawnWith,
+    );
+
+    expect(result).toMatchObject({
+      outcome: "conflict",
+      profile: {
+        displayName: "Ana",
+        bio: "Del teléfono",
+        privacy: "private",
+      },
+    });
+    expect(result?.profile.version).toBe(await versionOf(ana.id));
+    expect(result?.profile.version).not.toBe(drawnWith);
+    // The row is untouched, `updated_at` included: the profile did not go back to public.
+    const [after] = await db.select().from(users).where(eq(users.id, ana.id));
+    expect(after).toEqual(before);
+  });
+
+  it("writes when the same form is sent again with the version the refusal gave back", async () => {
+    const ana = await newUser({ displayName: "Ana" });
+    const drawnWith = await versionOf(ana.id);
+    await save(ana.id, { privacy: "private" });
+    const typed = form({ ...untouched, displayName: "Ana María" });
+
+    const first = await updateProfile(db, ana.id, typed, drawnWith);
+    const second = await updateProfile(
+      db,
+      ana.id,
+      typed,
+      first?.profile.version ?? "",
+    );
+
+    expect(first?.outcome).toBe("conflict");
+    expect(second).toMatchObject({
+      outcome: "saved",
+      profile: { displayName: "Ana María", privacy: "public" },
+    });
+  });
+
+  it("gives the new version with a save, so a second save in the same tab is no conflict", async () => {
+    const ana = await newUser({ displayName: "Ana" });
+
+    const first = await updateProfile(
+      db,
+      ana.id,
+      form({ ...untouched, bio: "Uno" }),
+      await versionOf(ana.id),
+    );
+    const second = await updateProfile(
+      db,
+      ana.id,
+      form({ ...untouched, bio: "Dos" }),
+      first?.profile.version ?? "",
+    );
+
+    expect(second?.profile.version).toBe(await versionOf(ana.id));
+    expect(second).toMatchObject({ outcome: "saved", profile: { bio: "Dos" } });
+  });
+
+  it("is no conflict after a new picture or a new username: the form writes neither", async () => {
+    const ana = await newUser({ displayName: "Ana" });
+    const drawnWith = await versionOf(ana.id);
+    await db
+      .update(users)
+      .set({
+        username: "ana_nueva",
+        avatarUrl: "https://pictures.example.test/ana.webp",
+        hasOwnPicture: false,
+      })
+      .where(eq(users.id, ana.id));
+
+    expect(await versionOf(ana.id)).toBe(drawnWith);
+    expect(
+      await updateProfile(db, ana.id, form({ bio: "Hola" }), drawnWith),
+    ).toMatchObject({
+      outcome: "saved",
+      profile: { bio: "Hola", username: "ana_nueva" },
+    });
+  });
+
+  it("has another version after a change of each of the five fields, and of none other", async () => {
+    const ana = await newUser({ displayName: "Ana", bio: "Hola" });
+    const seen = new Set([await versionOf(ana.id)]);
+
+    for (const change of [
+      { displayName: "Ana María" },
+      { bio: "Adiós" },
+      { locale: "en" },
+      { privacy: "friends" },
+      { timeZone: "Europe/Madrid" },
+      // No value is not the empty text of another field, and a value does not slide to the next.
+      { displayName: "", bio: "Ana María" },
+      { displayName: "Ana María", bio: "" },
+    ]) {
+      await save(ana.id, change);
+      seen.add(await versionOf(ana.id));
+    }
+
+    expect(seen.size).toBe(8);
+  });
+
+  it("is a conflict after the header switch changed the language (SAG-215)", async () => {
+    const ana = await newUser({ displayName: "Ana" });
+    const drawnWith = await versionOf(ana.id);
+    await setLocale(db, ana.id, "en");
+
+    expect(
+      await updateProfile(db, ana.id, form(untouched), drawnWith),
+    ).toMatchObject({ outcome: "conflict", profile: { locale: "en" } });
+  });
+
+  it("takes the version as a value, never as SQL", async () => {
+    const ana = await newUser({ displayName: "Ana" });
+
+    expect(
+      await updateProfile(db, ana.id, form({ bio: "Hola" }), "x' OR '1'='1"),
+    ).toMatchObject({ outcome: "conflict", profile: { bio: null } });
   });
 });
 

@@ -16,6 +16,7 @@ export type ErrorCode =
   | "not_completed"
   | "viewings_limit"
   | "conflict"
+  | "stale_form"
   | "pins_full"
   | "generic";
 

@@ -97,3 +97,11 @@ export const profileUpdateSchema = z
   .strict();
 
 export type ProfileUpdate = z.infer<typeof profileUpdateSchema>;
+
+/**
+ * What the profile form sends: its fields and the version of the profile it was drawn with
+ * (SAG-365), which is the text `getProfile` gives and nothing else.
+ */
+export const profileFormSchema = profileUpdateSchema.extend({
+  version: z.string().regex(/^[0-9a-f]{32}$/),
+});
