@@ -51,6 +51,25 @@ export async function readBody(
   return body;
 }
 
+/**
+ * The bytes a text had before a form sent it back in a field. A browser sends every line break of
+ * a field as a carriage return and a line feed, so a text can come back with one more byte for each
+ * of its lines. A pair the text already had counts one less here too, which only makes the answer
+ * smaller: it is never more than the text weighed.
+ */
+export function bytesBeforeSending(text: string): number {
+  const pair = String.fromCharCode(13, 10);
+  let pairs = 0;
+  for (
+    let at = text.indexOf(pair);
+    at !== -1;
+    at = text.indexOf(pair, at + pair.length)
+  ) {
+    pairs += 1;
+  }
+  return new TextEncoder().encode(text).length - pairs;
+}
+
 /** The text of a body, with the same limit. */
 export async function readText(
   request: Request,

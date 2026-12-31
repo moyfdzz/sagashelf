@@ -54,6 +54,17 @@ A run uses at most 46 of the 50 subrequests of its invocation: the claim (1), th
 - **A call our own client did not send** (its pace or its circuit) is not a try and takes no unit of the budget.
 - The "Worse" consequence above about the compute hours was measured in the end: the triggers kept the database awake about 25 minutes of every hour.
 
+## Update (SAG-368)
+
+"There is no cap of new titles" in the decision above was about the provider, and it left the storage open: every confirm stored up to 5,000 rows, each with its whole entry, and nothing asked what the person already had waiting. Rows leave only when the queue resolves them (300 a day for each person) or after 30 days, so one account sending the same file again and again could fill the database, and then every write of the site would fail.
+
+- **One person has at most 5,000 titles waiting** (`maxWaitingTitles`), counted over all their imports: one whole file. An upload whose new titles do not fit is refused whole, before anything is written, and the page says why. The statement that queues asks again, so a caller that skipped the question still adds nothing. Titles we already hold never wait, so a file of them is always taken. The rows of titles left out are not counted: they hold no entry.
+- **Known limit.** The count is the one of the moment a statement starts, so uploads sent in the same instant can each pass it once. Closing that needs a counter on the person's row, which is a migration; it is not in this change.
+- **A lookup by name takes a unit of the daily budget** (ADR-035), like a save. It is a call to a provider, and it was free: a file of 5,000 invented names was up to 300 searches an hour outside the budget. The unit is taken before the call, stays spent when the provider answered (also with "no title fits") and goes back when it did not answer or the call was never sent. The save of the title found takes no second unit, so an import that has only names still moves 300 titles a day.
+- **A suspended or banned account is not served.** Its rows stay, due, and are taken again when the restriction is lifted (or deleted with the others after 30 days).
+- **Two runs that claim in the same instant no longer take the same rows.** The update of the claim asks again whether each row is still due: the second run waits for the first one's lock, reads the new lease and leaves the row. This replaces the last consequence above ("could take the same title twice") for runs that start together; a run that outlives its 15 minute lease is still the case described there.
+- **The confirm form is sent as multipart.** URL-encoded, the text of the file grew up to one and a half times and passed the size limit the file itself had passed. Multipart still sends each line break of a field as two bytes, so the body may be up to twice the file and the text is weighed again without that growth: a file the preview takes is never refused at the confirm for its size.
+
 ## Open questions
 
 - The Neon hours with the new trigger, and the CPU of a big upload, after production use.

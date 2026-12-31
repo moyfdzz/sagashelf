@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  bytesBeforeSending,
   drainBody,
   readBody,
   readBodyWithin,
@@ -110,6 +111,23 @@ describe("readBody", () => {
     // Four characters, eight bytes.
     expect(await rejection(readBody(post("ñññ" + "ñ"), 7))).toBe(413);
     expect((await readBody(post("ñññ" + "ñ"), 8)).byteLength).toBe(8);
+  });
+});
+
+describe("bytesBeforeSending (SAG-368)", () => {
+  const lineFeed = String.fromCharCode(10);
+  const pair = String.fromCharCode(13, 10);
+
+  it("counts a text whose line breaks a form doubled as the file it was", () => {
+    // Written by hand: "a", a line break, "b", a line break: 4 bytes as a file, 6 once sent.
+    expect(bytesBeforeSending(`a${pair}b${pair}`)).toBe(4);
+    expect(bytesBeforeSending(`a${lineFeed}b${lineFeed}`)).toBe(4);
+  });
+
+  it("counts bytes, not characters, and a lone carriage return as it is", () => {
+    expect(bytesBeforeSending("ñ")).toBe(2);
+    expect(bytesBeforeSending(`a${String.fromCharCode(13)}b`)).toBe(3);
+    expect(bytesBeforeSending("")).toBe(0);
   });
 });
 

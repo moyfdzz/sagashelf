@@ -155,6 +155,20 @@ async function processGroup(
   let finishing = false;
   // Titles never asked for because the day of the person is over: they wait, and are no try.
   const held: string[] = [];
+  // Rows whose lookup by name already took their unit of the day: the save rides on it.
+  const paid = new Set<string>();
+
+  /** Takes a unit of the person's day, or holds the row (and the rest of the person's) until tomorrow. */
+  const takeUnit = async (rowId: string): Promise<boolean> => {
+    if (!state.spent.has(userId)) {
+      const claim = await claimTitleFetch(db, userId);
+      if (claim === "ok") return true;
+      state.spent.add(userId);
+      if (claim === "limit") state.dayOver.add(userId);
+    }
+    held.push(rowId);
+    return false;
+  };
 
   /** Whether a title of this provider can still be asked for in this run. */
   const canAsk = (provider: string) =>
@@ -188,7 +202,10 @@ async function processGroup(
     }
 
     // Each title is looked for in the catalog of its kind (`matchProviderOf`); without that
-    // provider, it has no source.
+    // provider, it has no source. A lookup is a call to a provider like a save is, so it takes a
+    // unit of the day first (SAG-368: a file of invented names was a free search for each), settled
+    // like the one of a save: spent when the provider answered, given back when it did not. The
+    // save of the title found needs no second unit.
     for (const { row, entry } of toMatch) {
       const id = matchProviderOf[entry.match.kind];
       const matcher = providers.find((provider) => provider.id === id);
@@ -200,6 +217,7 @@ async function processGroup(
         released.push(row.id);
         continue;
       }
+      if (!(await takeUnit(row.id))) continue;
       try {
         const found = await askInTurn(
           state,
@@ -210,6 +228,7 @@ async function processGroup(
             }) ?? Promise.resolve(null),
         );
         if (found) {
+          paid.add(row.id);
           // The name and year stay on the object, unread: only the source matters from here on.
           entries.push({
             row,
@@ -220,11 +239,17 @@ async function processGroup(
         }
       } catch (error) {
         if (providerStopped(error)) {
+          // Never sent: the unit goes back and the title keeps its tries.
           stop(error);
+          refunded++;
           released.push(row.id);
         } else if (isRefusal(error)) {
           skipped.push({ id: row.id, reason: "not_found" });
-        } else retry.push(row.id);
+        } else {
+          // The provider did not answer: it used no quota, so the unit goes back.
+          refunded++;
+          retry.push(row.id);
+        }
       }
     }
 
@@ -260,8 +285,11 @@ async function processGroup(
         skipped.push({ id: item.row.id, reason: "unsupported_provider" });
         continue;
       }
+      // A title found by name has its unit already, and keeps it whatever happens next: its lookup
+      // was answered. Its save goes on even when the day ended meanwhile.
+      const prepaid = paid.has(item.row.id);
       // The day is over (or the account is gone): this title and the rest of the person's wait.
-      if (state.spent.has(userId)) {
+      if (!prepaid && state.spent.has(userId)) {
         held.push(item.row.id);
         continue;
       }
@@ -269,13 +297,7 @@ async function processGroup(
         released.push(item.row.id);
         continue;
       }
-      const claim = await claimTitleFetch(db, userId);
-      if (claim !== "ok") {
-        state.spent.add(userId);
-        if (claim === "limit") state.dayOver.add(userId);
-        held.push(item.row.id);
-        continue;
-      }
+      if (!prepaid && !(await takeUnit(item.row.id))) continue;
       // The unit is settled right here, whatever the provider does: spent when it answered, given
       // back when it did not, so a failure later in the group leaves no unit taken for nothing.
       try {
@@ -288,7 +310,7 @@ async function processGroup(
         if (providerStopped(error)) {
           // Never sent: the unit goes back and the title keeps its tries.
           stop(error);
-          refunded++;
+          if (!prepaid) refunded++;
           released.push(item.row.id);
         } else if (isRefusal(error)) {
           // The provider refused the request: asking again would get the same answer. It answered,
@@ -296,7 +318,7 @@ async function processGroup(
           skipped.push({ id: item.row.id, reason: "not_found" });
         } else {
           // The provider did not answer: it used no quota, so the unit goes back.
-          refunded++;
+          if (!prepaid) refunded++;
           retry.push(item.row.id);
         }
       }
@@ -431,7 +453,8 @@ async function processGroup(
  * subrequests of the 10,000 of Workers Paid (ADR-088).
  *
  * An entry that has a name but no id (SAG-243, ADR-072) is looked for first (`matchByName`) in the
- * catalog of its kind and then goes on like any other. One that fits no title (or two) is listed as
+ * catalog of its kind, for one unit of the same budget (SAG-368), and then goes on like any other
+ * with no second unit. One that fits no title (or two) is listed as
  * having no catalog id; a provider that does not answer is a try, like for a title.
  *
  * A title we hold already (another person saved it meanwhile) costs no budget. A title the provider

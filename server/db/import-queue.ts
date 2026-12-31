@@ -1,7 +1,9 @@
 import { sql } from "drizzle-orm";
 
+import { alertsAllowedSql } from "./alerts-allowed";
 import type { SqlExecutor } from "./clerk-sync";
 import { importFinishedType } from "../library/import-notice";
+import { maxWaitingTitles } from "../library/import-limits";
 
 /**
  * The queue of the titles of an import that only a provider knows (SAG-241, ADR-047). Every function
@@ -53,14 +55,41 @@ const claimLimits: ClaimLimits = { rowsPerRun: 300, peoplePerRun: 6 };
 const maxAttempts = 3;
 
 /**
+ * Whether these many more titles fit in what a person may have waiting (`maxWaitingTitles`,
+ * SAG-368), counted over all their imports. Written once for the question asked before anything is
+ * written and for the statement that queues.
+ */
+const hasRoomSql = (userId: string, adding: number) => sql`(
+  SELECT count(*) FROM import_rows w JOIN import_jobs wj ON wj.id = w.job_id
+  WHERE wj.user_id = ${userId}::uuid AND w.state = 'pending'
+) + ${adding}::int <= ${maxWaitingTitles}::int`;
+
+/**
+ * Asked before an import writes anything, so a file that does not fit changes nothing at all.
+ * `enqueueImport` asks again in its own statement.
+ */
+export async function hasRoomInQueue(
+  db: SqlExecutor,
+  userId: string,
+  adding: number,
+): Promise<boolean> {
+  const { rows } = (await db.execute(
+    sql`SELECT ${hasRoomSql(userId, adding)} AS room`,
+  )) as RawRows;
+  return rows[0]?.room === true;
+}
+
+/**
  * Creates the job and its rows in one statement, so a file is queued whole or not at all. The rows
- * of the titles that wait carry the entry; the rows left out carry the reason.
+ * of the titles that wait carry the entry; the rows left out carry the reason. Gives null, and
+ * writes nothing, when the person already has too many titles waiting (`hasRoomSql`). The count is
+ * the one of the moment the statement starts, so uploads sent in the same instant can each pass it.
  */
 export async function enqueueImport(
   db: SqlExecutor,
   userId: string,
   job: NewImportJob,
-): Promise<string> {
+): Promise<string | null> {
   const rows = [
     ...job.pending.map((row) => ({
       position: row.position,
@@ -81,10 +110,12 @@ export async function enqueueImport(
     WITH job AS (
       INSERT INTO import_jobs
         (user_id, replace, keep_visibility, locale, total, added, replaced, kept, finished_at)
-      VALUES (${userId}::uuid, ${job.replace}, ${job.keepVisibility}, ${job.locale}, ${job.total},
-              ${job.written.added}, ${job.written.replaced}, ${job.written.kept},
-              -- Nothing waits: the person sees the whole result at once, so no notice is sent.
-              CASE WHEN ${job.pending.length}::int = 0 THEN now() END)
+      SELECT ${userId}::uuid, ${job.replace}::boolean, ${job.keepVisibility}::boolean,
+             ${job.locale}::text, ${job.total}::int,
+             ${job.written.added}::int, ${job.written.replaced}::int, ${job.written.kept}::int,
+             -- Nothing waits: the person sees the whole result at once, so no notice is sent.
+             CASE WHEN ${job.pending.length}::int = 0 THEN now() END
+      WHERE ${hasRoomSql(userId, job.pending.length)}
       RETURNING id
     ),
     queued AS (
@@ -96,7 +127,8 @@ export async function enqueueImport(
     )
     SELECT id FROM job
   `)) as RawRows;
-  return String(made[0]?.id);
+  const id = made[0]?.id;
+  return id === undefined ? null : String(id);
 }
 
 /** One title taken from the queue, with what its job asked for. */
@@ -121,6 +153,13 @@ export type ClaimedRow = {
  * waiting after a failure does not hold back a newer one). Each is leased for 15 minutes
  * (`retry_at`), so a second run that starts meanwhile does not take it again, and a run that dies
  * leaves the title to be taken later. An erased account has nothing here: its jobs went with it.
+ * A suspended or banned account keeps its rows and none is taken (SAG-368): the person cannot open
+ * the app, so nothing is fetched or written for them until the restriction is lifted.
+ *
+ * Two runs that start in the same instant read the same rows as due. The update asks again whether
+ * each row is still due: the second run waits for the first one's lock, reads the row with its new
+ * lease and leaves it (SAG-368). A lock that skips taken rows cannot be used in a query with window
+ * functions.
  */
 export async function claimImportRows(
   db: SqlExecutor,
@@ -133,7 +172,7 @@ export async function claimImportRows(
              dense_rank() OVER (ORDER BY j.created_at, j.user_id) AS who
       FROM import_rows r
       JOIN import_jobs j ON j.id = r.job_id
-      JOIN users u ON u.id = j.user_id AND u.deleted_at IS NULL
+      JOIN users u ON u.id = j.user_id AND u.deleted_at IS NULL AND ${alertsAllowedSql("u")}
       WHERE r.state = 'pending' AND r.retry_at <= now()
         AND j.id = (
           SELECT j2.id FROM import_jobs j2
@@ -157,7 +196,7 @@ export async function claimImportRows(
     ),
     claimed AS (
       UPDATE import_rows SET retry_at = now() + interval '15 minutes'
-      WHERE id IN (SELECT id FROM picked)
+      WHERE id IN (SELECT id FROM picked) AND state = 'pending' AND retry_at <= now()
       RETURNING id, job_id, position, title, entry, attempts
     )
     SELECT c.id, c.job_id, j.user_id, c.position, c.title, c.entry, c.attempts,

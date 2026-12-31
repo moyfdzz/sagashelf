@@ -5,7 +5,10 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { eraseAccount } from "../server/db/erase-user";
 import { writeEntries, type EntryToWrite } from "../server/db/import";
 import {
+  claimImportRows,
+  enqueueImport,
   finishImportRows,
+  hasRoomInQueue,
   latestImportProgress,
   pruneImportJobs,
   skippedShown,
@@ -16,6 +19,7 @@ import { processImportBatch } from "../server/jobs/process-imports";
 import { ProviderError } from "../server/providers/http";
 import { runImport } from "../server/library/import";
 import { parseImportFile } from "../server/library/import-file";
+import { maxWaitingTitles } from "../server/library/import-limits";
 import type { MediaProvider, NormalizedMedia } from "../server/providers/types";
 import { createTestDb } from "./test-database";
 import { factories, waitUntilBlockedBy } from "./test-helpers";
@@ -366,6 +370,71 @@ describe("the batch of the import queue (SAG-241)", () => {
     );
 
     expect((await run(provider([3, 4]))).taken).toBe(0);
+  });
+
+  it("gives nothing to the second of two runs that claim in the same instant (SAG-368)", async () => {
+    const ana = await newUser();
+    await upload(ana.id, [1, 2, 3]);
+    const other = await pool.connect();
+    try {
+      await other.query("BEGIN");
+      const { rows: backend } = await other.query<{ pid: number }>(
+        "SELECT pg_backend_pid() AS pid",
+      );
+      // The first run has taken the rows and has not committed: the second still reads them as due.
+      const first = await claimImportRows(drizzle(other, { schema }));
+      const second = claimImportRows(db);
+      await waitUntilBlockedBy(db, Number(backend[0]?.pid));
+      await other.query("COMMIT");
+
+      expect(first.map((row) => row.title)).toEqual([
+        "Movie 1",
+        "Movie 2",
+        "Movie 3",
+      ]);
+      expect(await second).toEqual([]);
+    } finally {
+      other.release();
+    }
+  });
+
+  it("takes nothing from a suspended or banned account, and keeps its titles for when it is lifted (SAG-368)", async () => {
+    const ana = await newUser();
+    const luis = await newUser();
+    const eva = await newUser();
+    await upload(ana.id, [1]);
+    await upload(luis.id, [11]);
+    await upload(eva.id, [21]);
+    const restrict = (userId: string, status: string) =>
+      db
+        .update(users)
+        .set({ moderationStatus: status })
+        .where(eq(users.id, userId));
+    await restrict(ana.id, "suspended");
+    await restrict(luis.id, "banned");
+
+    const tmdb = provider([1, 11, 21]);
+    expect((await run(tmdb)).taken).toBe(1);
+    expect(await libraryOf(eva.id)).toBe(1);
+    expect(tmdb.getById).toHaveBeenCalledTimes(1);
+    // Written by hand: the two restricted people keep their title, waiting and due.
+    expect(await rows()).toEqual([
+      expect.objectContaining({
+        user_id: ana.id,
+        state: "pending",
+        waits: false,
+      }),
+      expect.objectContaining({
+        user_id: luis.id,
+        state: "pending",
+        waits: false,
+      }),
+    ]);
+
+    await restrict(ana.id, "active");
+    expect((await run(tmdb)).taken).toBe(1);
+    expect(await libraryOf(ana.id)).toBe(1);
+    expect(await libraryOf(luis.id)).toBe(0);
   });
 
   it("works the oldest import of a person first", async () => {
@@ -922,6 +991,15 @@ describe("the titles that did not come in, a page at a time (SAG-242)", () => {
   });
 });
 
+/** The units of today's budget of new titles a person has used. */
+const unitsUsed = async (userId: string) =>
+  (
+    await db
+      .select({ used: users.titleFetchesCount })
+      .from(users)
+      .where(eq(users.id, userId))
+  )[0]?.used;
+
 // No source: the file text leaves out a key that is undefined.
 const wanted = (n: number) => ({
   ...entry(n),
@@ -986,9 +1064,52 @@ describe("a title looked up by name and year in the queue (SAG-243)", () => {
     expect(tmdb.getById).toHaveBeenCalledWith("movie/90", expect.anything());
     expect(await libraryOf(ana.id)).toBe(1);
     expect(await rows()).toEqual([]);
+    // Written by hand: one unit for the lookup and the save together, not two.
+    expect(await unitsUsed(ana.id)).toBe(1);
   });
 
-  it("lists a title no series fits as having no catalog id, with no budget spent", async () => {
+  it("asks no provider for a name once the day of the person is over, and holds it until tomorrow (SAG-368)", async () => {
+    const ana = await newUser();
+    await setBudgetUsed(ana.id, 299);
+    await uploadWithMatches(ana.id, [], [90, 91, 92]);
+
+    const tmdb = { ...provider([]), matchByName: vi.fn(async () => null) };
+    const summary = await run(tmdb);
+
+    // Written by hand: one unit was left, so one name was asked and the other two wait.
+    expect(tmdb.matchByName).toHaveBeenCalledTimes(1);
+    expect(summary).toMatchObject({ taken: 3, skipped: 1, dayOver: 1 });
+    expect(await unitsUsed(ana.id)).toBe(300);
+    expect(await rows()).toEqual([
+      expect.objectContaining({ state: "skipped", reason: "no_source" }),
+      expect.objectContaining({ state: "pending", until_midnight: true }),
+      expect.objectContaining({ state: "pending", until_midnight: true }),
+    ]);
+  });
+
+  it("gives the unit of a lookup back when the provider does not answer", async () => {
+    const ana = await newUser();
+    await uploadWithMatches(ana.id, [], [90]);
+
+    const tmdb = {
+      ...provider([]),
+      matchByName: vi.fn(async () => {
+        throw new Error("down");
+      }),
+    };
+    await run(tmdb);
+
+    expect(await unitsUsed(ana.id)).toBe(0);
+    expect(await rows()).toEqual([
+      expect.objectContaining({
+        state: "pending",
+        attempts: 1,
+        next_run: true,
+      }),
+    ]);
+  });
+
+  it("lists a title no series fits as having no catalog id, with the unit of its lookup spent (SAG-368)", async () => {
     const ana = await newUser();
     await uploadWithMatches(ana.id, [], [90]);
 
@@ -999,11 +1120,8 @@ describe("a title looked up by name and year in the queue (SAG-243)", () => {
     expect(await rows()).toEqual([
       expect.objectContaining({ state: "skipped", reason: "no_source" }),
     ]);
-    const [row] = await db
-      .select({ used: users.titleFetchesCount })
-      .from(users)
-      .where(eq(users.id, ana.id));
-    expect(row?.used).toBe(0);
+    // The provider was asked and answered, like for a title it does not know.
+    expect(await unitsUsed(ana.id)).toBe(1);
   });
 });
 
@@ -1041,5 +1159,90 @@ describe("a book or a manga looked up by name in the queue (SAG-297)", () => {
     expect(summary.taken).toBe(5);
     expect(mangadex.matchByName).toHaveBeenCalledTimes(3);
     expect(await libraryOf(luis.id)).toBe(2);
+  });
+});
+
+describe("what one person may have waiting (SAG-368)", () => {
+  const counts = async () =>
+    (
+      await db.execute(
+        sql`SELECT (SELECT count(*)::int FROM import_jobs) AS jobs,
+                   (SELECT count(*)::int FROM import_rows) AS rows,
+                   (SELECT count(*)::int FROM library_entries) AS entries`,
+      )
+    ).rows[0];
+  const numbers = (from: number, length: number) =>
+    Array.from({ length }, (_, index) => from + index);
+
+  it("refuses the second of two uploads that together pass the cap, and writes nothing of it", async () => {
+    const ana = await newUser();
+    // A title we hold: the second file would write it to the library at once.
+    await saveMedia(db, movie(900_001));
+    expect(
+      await upload(ana.id, numbers(1, maxWaitingTitles - 1)),
+    ).toMatchObject({ queued: maxWaitingTitles - 1 });
+
+    const second = await upload(ana.id, [900_001, 900_002, 900_003]);
+
+    expect(second).toBe("queue_full");
+    // Written by hand: the first job and its rows, and nothing else, not even the title we hold.
+    expect(await counts()).toEqual({
+      jobs: 1,
+      rows: maxWaitingTitles - 1,
+      entries: 0,
+    });
+  });
+
+  it("takes an upload that fills the cap exactly, and counts only the titles that wait", async () => {
+    const ana = await newUser();
+    const luis = await newUser();
+    // Another person's waiting titles are not hers, and neither are her titles left out.
+    await upload(luis.id, numbers(1, 50));
+    const parsed = parseImportFile(
+      JSON.stringify({
+        schemaVersion: 1,
+        libraryEntries: numbers(1, 40).map((n) => ({
+          ...entry(n),
+          source: { provider: "mangadex", id: `id${n}` },
+        })),
+      }),
+    );
+    if (!parsed.ok) throw new Error(parsed.error);
+    await runImport({ db, providers: [provider([])] }, ana.id, parsed.value, {
+      replace: false,
+      locale: "es",
+    });
+    await upload(ana.id, numbers(1000, maxWaitingTitles - 2));
+
+    expect(await upload(ana.id, [1, 2])).toMatchObject({ queued: 2 });
+    expect(await upload(ana.id, [3])).toBe("queue_full");
+    // A file with nothing to wait for is still taken.
+    await saveMedia(db, movie(900_001));
+    expect(await upload(ana.id, [900_001])).toMatchObject({ added: 1 });
+  });
+
+  it("asks again in the statement that queues, so an upload that skipped the question adds nothing", async () => {
+    const ana = await newUser();
+    await upload(ana.id, numbers(1, maxWaitingTitles));
+    const before = await counts();
+    const job = {
+      replace: false,
+      keepVisibility: false,
+      locale: "es" as const,
+      total: 1,
+      written: { added: 0, replaced: 0, kept: 0 },
+      pending: [{ position: 0, title: "One more", entry: entry(999_999) }],
+      skipped: [],
+    };
+
+    expect(await hasRoomInQueue(db, ana.id, 1)).toBe(false);
+    expect(await enqueueImport(db, ana.id, job)).toBeNull();
+    expect(await counts()).toEqual(before);
+
+    // With nothing to wait for it still fits, and for another person it all fits.
+    expect(await hasRoomInQueue(db, ana.id, 0)).toBe(true);
+    expect(await enqueueImport(db, (await newUser()).id, job)).toEqual(
+      expect.any(String),
+    );
   });
 });

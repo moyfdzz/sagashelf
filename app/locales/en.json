@@ -476,6 +476,7 @@
         "too_many": "The file has too many titles (at most {{max}}).",
         "file_missing": "Choose a file.",
         "file_too_large": "The file is bigger than {{mb}} MB.",
+        "queue_full": "Nothing was imported: with this file you would have more than {{waiting}} titles waiting, which is the most allowed. Wait for your import to move on, then upload it again.",
         "generic": "We could not process the request. Try again."
       }
     },

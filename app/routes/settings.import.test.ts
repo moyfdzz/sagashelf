@@ -245,6 +245,55 @@ describe("the import", () => {
     expect(mocks.openLimit).not.toHaveBeenCalled();
   });
 
+  it("says why when the person already has as many titles waiting as one may have (SAG-368)", async () => {
+    mocks.runImport.mockResolvedValue("queue_full");
+
+    expect(await send({ intent: "confirm", payload: goodFile })).toMatchObject({
+      init: { status: 409 },
+      data: { error: "queue_full" },
+    });
+  });
+
+  it("takes back a file of the size the preview takes, whatever its line breaks grew to (SAG-368)", async () => {
+    // Written by hand: 4.5 MB of long notes, one to a line. A browser sends each line break of a
+    // field as two bytes, so the text comes back bigger than the file was.
+    const line = `${"n".repeat(199)}${String.fromCharCode(10)}`;
+    const file = line.repeat((4.5 * 1024 * 1024) / line.length);
+    const sent = file.replaceAll(
+      String.fromCharCode(10),
+      String.fromCharCode(13, 10),
+    );
+    expect(new TextEncoder().encode(sent).length).toBeGreaterThan(file.length);
+
+    // Not a valid file, but read: the size did not refuse it.
+    expect(await send({ intent: "confirm", payload: sent })).toMatchObject({
+      init: { status: 400 },
+      data: { error: "invalid_file" },
+    });
+  });
+
+  it("takes back a file of the limit made of nothing but line breaks, twice its size once sent", async () => {
+    const sent = String.fromCharCode(13, 10).repeat(maxImportBytes);
+
+    expect(await send({ intent: "confirm", payload: sent })).toMatchObject({
+      init: { status: 400 },
+      data: { error: "invalid_file" },
+    });
+  });
+
+  it("refuses a text sent back that was over the limit as a file", async () => {
+    expect(
+      await send({
+        intent: "confirm",
+        payload: " ".repeat(maxImportBytes + 1),
+      }),
+    ).toMatchObject({
+      init: { status: 413 },
+      data: { error: "file_too_large" },
+    });
+    expect(mocks.runImport).not.toHaveBeenCalled();
+  });
+
   it("validates the file again, so a changed payload is not trusted", async () => {
     expect(
       await send({ intent: "confirm", payload: '{"schemaVersion":1}' }),
@@ -271,7 +320,7 @@ describe("who may ask", () => {
       await statusOf(
         send(
           { intent: "preview", file: jsonFile(goodFile) },
-          { "Content-Length": String(maxImportBytes * 2) },
+          { "Content-Length": String(maxImportBytes * 3) },
         ),
       ),
     ).toBe(413);

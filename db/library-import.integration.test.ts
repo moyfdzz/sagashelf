@@ -93,6 +93,12 @@ function fileOf(entries: unknown[]) {
   return result.value;
 }
 
+/** The result of an import that was taken: a refusal (too many titles waiting) fails the test. */
+function taken<T>(result: T | "queue_full"): T {
+  if (result === "queue_full") throw new Error("The import was refused");
+  return result;
+}
+
 const run = (
   userId: string,
   entries: unknown[],
@@ -457,7 +463,7 @@ describe("importing titles we already hold", () => {
 
     const result = await run(ana.id, [entry("movie/1")]);
 
-    expect(result.added).toBe(0);
+    expect(taken(result).added).toBe(0);
   });
 });
 
@@ -494,7 +500,7 @@ describe("importing titles we do not hold yet (SAG-241)", () => {
       ids.map((id) => entry(id)),
     );
 
-    expect(result.queued).toBe(40);
+    expect(taken(result).queued).toBe(40);
     const jobs = (
       await db.execute(
         sql`SELECT total, added, replaced, kept FROM import_jobs`,
@@ -512,8 +518,8 @@ describe("importing titles we do not hold yet (SAG-241)", () => {
       { ...entry("x"), source: { provider: "mangadex", id: "abc" } },
     ]);
 
-    expect(result.added).toBe(1);
-    expect(result.skipped).toEqual([
+    expect(taken(result).added).toBe(1);
+    expect(taken(result).skipped).toEqual([
       expect.objectContaining({ reason: "unsupported_provider" }),
     ]);
   });

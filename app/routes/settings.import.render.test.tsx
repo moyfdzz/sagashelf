@@ -56,7 +56,7 @@ describe("the import page", () => {
 
     expect(es).toContain("Importar tu biblioteca");
     expect(es).toContain('type="file"');
-    expect(es).toContain("multipart/form-data");
+    expect(es.match(/enctype="multipart\/form-data"/gi)).toHaveLength(1);
     expect(es).toContain('name="intent" value="preview"');
     expect(en).toContain("Import your library");
   });
@@ -108,6 +108,9 @@ describe("the import page", () => {
     expect(html).toContain("3 títulos aún no están en SagaShelf");
     expect(html).toContain("Algo raro: datos no válidos");
     expect(html).toContain('name="intent" value="confirm"');
+    // Both forms send the file as multipart: URL-encoded, the text sent again passed the limit
+    // the file itself had passed (SAG-368).
+    expect(html.match(/enctype="multipart\/form-data"/gi)).toHaveLength(2);
     expect(html).toContain('name="replace"');
     expect(html).toContain(
       "2 de los títulos nuevos son públicos en el archivo. Quedarán privados si no marcas la casilla de abajo.",
@@ -252,6 +255,19 @@ describe("the import page", () => {
 
     expect(html).toContain(
       "El archivo tiene demasiados títulos (máximo 5000).",
+    );
+  });
+
+  it("says why a file was refused when too many titles already wait, in both languages (SAG-368)", async () => {
+    const refused = props({ ok: false, error: "queue_full" });
+    const es = await render("es", <SettingsImport {...refused} />);
+    const en = await render("en", <SettingsImport {...refused} />);
+
+    expect(es).toContain(
+      "No se importó nada: con este archivo tendrías más de 5000 títulos en espera, que es el máximo.",
+    );
+    expect(en).toContain(
+      "Nothing was imported: with this file you would have more than 5000 titles waiting, which is the most allowed.",
     );
   });
 
