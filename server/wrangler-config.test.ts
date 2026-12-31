@@ -1,5 +1,9 @@
+import { createPublicKey } from "node:crypto";
+
 import { unstable_readConfig } from "wrangler";
 import { describe, expect, it } from "vitest";
+
+import { normalizeJwtKey } from "./auth/clerk-options";
 
 /**
  * The staging Worker (SAG-268, ADR-065) is resolved the way a deployment resolves it. Bindings are
@@ -22,6 +26,48 @@ function namespaces(
 ) {
   return (config?.ratelimits ?? []).map((limit) => limit.namespace_id);
 }
+
+/** The body of each public key of a `CLERK_JWT_KEY`, as the Worker reads the variable. */
+function signingKeys(value: unknown): string[] {
+  return normalizeJwtKey(String(value))
+    .split(",")
+    .map((pem) => pem.replace(/-----[A-Z ]+-----/g, "").replace(/\s/g, ""));
+}
+
+/**
+ * Clerk's library checks a session against every key of `CLERK_JWT_KEY` and never asks Clerk for
+ * another, so a list with the wrong keys refuses every signed-in request until the next deployment
+ * (SAG-350). The keys are read the way the Worker reads them.
+ */
+describe("the Clerk public keys of every Worker (SAG-350)", () => {
+  const configs = [
+    ["production", production.vars.CLERK_JWT_KEY],
+    ["staging", staging.vars.CLERK_JWT_KEY],
+    ["the previews", previews?.vars?.CLERK_JWT_KEY],
+  ] as const;
+
+  it.each(configs)("%s: every entry is an RSA public key", (_name, value) => {
+    const pems = normalizeJwtKey(String(value)).split(",");
+    expect(pems.length).toBeGreaterThan(0);
+    for (const pem of pems) {
+      expect(pem).toMatch(
+        /^-----BEGIN PUBLIC KEY-----\n[A-Za-z0-9+/=\n]+\n-----END PUBLIC KEY-----$/,
+      );
+      const key = createPublicKey(pem);
+      expect(key.asymmetricKeyType).toBe("rsa");
+      expect(key.asymmetricKeyDetails?.modulusLength).toBeGreaterThanOrEqual(
+        2048,
+      );
+    }
+    expect(new Set(signingKeys(value)).size).toBe(pems.length);
+  });
+
+  it("gives the previews the keys of staging: both use the development instance", () => {
+    expect(signingKeys(previews?.vars?.CLERK_JWT_KEY)).toEqual(
+      signingKeys(staging.vars.CLERK_JWT_KEY),
+    );
+  });
+});
 
 describe("the production Worker (SAG-210, ADR-011)", () => {
   it("answers only on its domain, and keeps the preview URLs that pull requests use", () => {
@@ -51,7 +97,9 @@ describe("the staging Worker", () => {
     expect(staging.vars.CLERK_PUBLISHABLE_KEY).not.toBe(
       production.vars.CLERK_PUBLISHABLE_KEY,
     );
-    expect(staging.vars.CLERK_JWT_KEY).not.toBe(production.vars.CLERK_JWT_KEY);
+    for (const key of signingKeys(staging.vars.CLERK_JWT_KEY)) {
+      expect(signingKeys(production.vars.CLERK_JWT_KEY)).not.toContain(key);
+    }
   });
 
   it("declares every rate limiter of production, with counters nobody else uses", () => {

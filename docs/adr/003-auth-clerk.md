@@ -205,6 +205,13 @@ CPU in ms (first set, then second set, each `/` first, `/` second, `/sign-in`, `
 
 **Update (SAG-321, 2026-12-16):** the 10 ms limit stopped applying when the account moved to Workers Paid on 2026-12-15, after bursts of traffic answered error 1102 in staging and production. See [ADR-088](088-workers-paid.md).
 
+## Changes made in SAG-350 (2026-12-31)
+
+- **`CLERK_JWT_KEY` can hold two public keys while Clerk moves an instance to a new signing key.** The decision above stays: a session is checked in the Worker with no call to Clerk. Its cost is that a key rotation needs a deployment first, in this order: the new public key next to the old one, then the switch in Clerk, then the old key out ([`../secrets.md`](../secrets.md), "Clerk's signing keys").
+- **Not chosen: dropping the fixed key and reading Clerk's key list (JWKS).** A rotation would then need nothing from us, but every new isolate would ask Clerk once before its first signed-in request (the library keeps the list for 5 minutes), and sessions would depend on Clerk's API answering.
+- Facts read on 2026-12-31 in Clerk's guide [Signing keys and key rotation](https://clerk.com/docs/guides/sessions/signing-keys): several keys in the variable need `@clerk/backend` 3.38.0 or later (3.41.0 is installed); after the switch only the new key signs, and the old one verifies for 30 days and is then revoked; a switch can be rolled back until then; the algorithm stays RS256 and a token grows by about 170 characters.
+- Tried here with made-up keys, through the variable as the Worker reads it (`server/auth/signing-keys.test.ts`): a token of either key is accepted in either order, a stranger's is refused, and a token of the new key is refused while only the old one is set.
+
 ## Changes made in SAG-198 (2026-12-03)
 
 `processed_webhooks` only grew: one row per Clerk event, for ever (26 rows in production on 2026-12-03, the oldest from 2026-10-23). The second Cron Trigger now deletes the ids handled more than **35 days** ago (`pruneProcessedWebhooks` and `keepEventIdDays` in `server/db/clerk-sync.ts`), one statement next to the other deletions of that trigger, which runs every 6 hours. It is a statement of its own, like those, so each deletion fails alone; the trigger has room (30 of 50 subrequests). Only Clerk's rows go: another provider would keep its ids by its own window. The number covers both ways an event comes back:
