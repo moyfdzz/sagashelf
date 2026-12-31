@@ -42,6 +42,8 @@ export function webhookSecretFromEnv(
 /**
  * The PEM public key sits on one line in `.dev.vars` and in dashboards, with `\n` for line
  * breaks. Turns those into real line breaks, and leaves a key that already has them alone.
+ * While Clerk changes its signing key the value holds two PEMs with a comma between them
+ * (SAG-350), which Clerk's library splits itself: nothing here may drop the comma.
  */
 export function normalizeJwtKey(raw: string): string {
   // A value pasted into a dashboard can keep the quotes around it.
