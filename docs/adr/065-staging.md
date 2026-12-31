@@ -56,6 +56,18 @@ Decided with the owner on 2026-11-22 ("sí a lo recomendado").
 - **The fix.** A deploy of `main` to production from the agent's terminal, with the owner's yes, which attached the domains to `sagashelf` again; the staging builds were disconnected.
 - **So that it cannot happen again.** The deploy command of staging is `npm run deploy:staging`: `scripts/check-staging-build.ts` reads the configuration the build wrote and refuses anything but staging's (name, environment, `APP_ENV`, a `pk_test_` key, no route or domain, no cron; `server/staging-build-check.ts`), then `wrangler deploy --config build/server/wrangler.json` deploys that very file, never the redirect or the root `wrangler.jsonc`. A wrong build command now fails the build before anything is deployed. The rules are unit tested against both environments as `wrangler.jsonc` resolves them; the check was run by hand on a real production build (refused) and a real staging build (accepted) on 2026-11-22, but no test reads a fresh build output, so a change in what the Cloudflare Vite plugin writes (for example `targetEnvironment`) would show up as a refused staging deploy, never as a deploy of the wrong configuration.
 
+## Update (SAG-359, 2026-12-31, owner's choice)
+
+Staging is behind Cloudflare Access. It was open to anybody who had its address, which is written in these docs: a stranger could sign up in the Clerk development instance and spend the provider quotas, the picture moderation and the compute hours that staging shares with production (see "Consequences").
+
+- **Access on the Worker, for all its traffic**, with the policy "Cloudflare account": only a member of the owner's Cloudflare account gets in. It stops a request before the Worker runs, so a refused visit costs no compute and wakes no database.
+- **`/webhooks/clerk` is a public path**: Clerk cannot sign in, and the route checks the signature of each delivery.
+- **Not chosen: an allow list in Clerk.** It only stops a sign-up; every page would still answer and wake the database.
+- **No service token.** A script cannot reach staging any more; a review uses the browser where the owner is signed in. One can be made when a script needs it.
+- **The Zero Trust plan is the free one** (50 seats). Its team domain is one for the whole Cloudflare account.
+
+The steps and what was checked are in [`../edge-setup.md`](../edge-setup.md), section 18, "Cloudflare Access".
+
 ## Open questions
 
 - ~~Can one repository be connected to two Workers in Workers Builds?~~ Yes: the owner connected `sagashelf-staging` to the same repository on 2026-11-22.
