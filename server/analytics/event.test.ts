@@ -15,14 +15,11 @@ const browser =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
 
 describe("collectEventSchema", () => {
-  it("accepts one event of every kind", () => {
+  it("accepts one event of every kind the tracker sends", () => {
     const events = [
       { kind: "pageview", path: "/", referrer: "https://www.google.com/" },
       { kind: "engaged", path: "/search", ms: 5000 },
       { kind: "search", path: "/search", type: "anime" },
-      { kind: "signup", path: "/sign-up" },
-      { kind: "add_to_library", path: "/media/anime/x" },
-      { kind: "follow", path: "/u/someone" },
       { kind: "vitals", path: "/", lcp: 1800.5, cls: 0.03, inp: 120 },
     ];
     for (const event of events) {
@@ -48,6 +45,15 @@ describe("collectEventSchema", () => {
       { kind: "pageview", path: `/${"a".repeat(200)}` },
     ],
     ["an unknown kind", { kind: "keystroke", path: "/" }],
+    // The server records these itself; from outside they would be forged (SAG-358).
+    ["a sign-up", { kind: "signup", path: "/sign-up" }],
+    ["a title added", { kind: "add_to_library", path: "/library/add" }],
+    ["a follow", { kind: "follow", path: "/u/:username" }],
+    [
+      "a page the tracker never names",
+      { kind: "pageview", path: "/u/someone" },
+    ],
+    ["an address that is no page", { kind: "engaged", path: "/x/y", ms: 5 }],
     ["a time on page below zero", { kind: "engaged", path: "/", ms: -1 }],
     [
       "a time on page over four hours",

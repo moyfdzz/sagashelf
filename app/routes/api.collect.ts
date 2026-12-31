@@ -14,7 +14,7 @@ const empty = (status: number) =>
 /**
  * The collector of the cookieless analytics (SAG-24, ADR-009, ADR-050). The tracker sends one event
  * with `sendBeacon`, which ignores the answer, so every answer is empty. The checks come first and
- * in this order: the size and the `Origin`, the rate limit, a visitor who asked not to be measured or
+ * in this order: the size and the `Origin` (which must be there), the rate limit, a visitor who asked not to be measured or
  * a robot (answered as if it had been counted, and nothing is kept), and then the event.
  */
 export async function action({ request }: Route.ActionArgs) {
@@ -27,8 +27,12 @@ export async function action({ request }: Route.ActionArgs) {
     });
   }
 
-  // A page on another site must not be able to fill the numbers of this one.
-  const unsafe = checkWrite(request, maxCollectBytes);
+  // A page on another site must not be able to fill the numbers of this one. A request without an
+  // `Origin` is not a page of this site either (a browser sends it with every POST, a beacon too),
+  // so a script that leaves it out counts nothing and does not wake the database (SAG-358).
+  const unsafe = checkWrite(request, maxCollectBytes, {
+    requireOrigin: true,
+  });
   if (unsafe) {
     await drainBody(request);
     return empty(unsafe === "too_large" ? 413 : 403);

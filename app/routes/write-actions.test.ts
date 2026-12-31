@@ -41,6 +41,7 @@ vi.mock("~server/runtime-env", () => ({
   getWriteLimiter: () => ({ limit: mocks.limit }),
   getSearchLimiter: () => ({ limit: mocks.limit }),
   getCollectLimiter: () => ({ limit: mocks.limit }),
+  getErrorsLimiter: () => ({ limit: mocks.limit }),
   getDb: mocks.getDb,
   getClerkKeys: () => null,
   getModerationKeys: () => null,
