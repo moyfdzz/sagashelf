@@ -271,6 +271,24 @@ describe("the import page", () => {
     );
   });
 
+  it("says why a file was refused for the imports of the day or for another import being saved, in both languages (SAG-368)", async () => {
+    const spent = props({ ok: false, error: "day_limit" });
+    expect(await render("es", <SettingsImport {...spent} />)).toContain(
+      "Ya importaste 10 archivos hoy, que es el máximo por día. No se importó nada de este; vuelve a subirlo mañana.",
+    );
+    expect(await render("en", <SettingsImport {...spent} />)).toContain(
+      "You already imported 10 files today, which is the most allowed in a day. Nothing of this one was imported; upload it again tomorrow.",
+    );
+
+    const busy = props({ ok: false, error: "busy" });
+    expect(await render("es", <SettingsImport {...busy} />)).toContain(
+      "Otra importación tuya se está guardando en este momento, así que este envío no se procesó. Espera un minuto, recarga la página y revisa el avance de tu importación antes de volver a subir el archivo.",
+    );
+    expect(await render("en", <SettingsImport {...busy} />)).toContain(
+      "Another import of yours is being saved right now, so this request was not processed. Wait a minute, reload the page and check the progress of your import before you upload the file again.",
+    );
+  });
+
   it("shows how far the latest import is and which titles went wrong, in both languages (SAG-241)", async () => {
     const progress = {
       total: 10,

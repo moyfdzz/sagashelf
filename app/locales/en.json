@@ -477,6 +477,8 @@
         "file_missing": "Choose a file.",
         "file_too_large": "The file is bigger than {{mb}} MB.",
         "queue_full": "This file cannot be imported now: with it you would have more than {{waiting}} titles waiting, which is the most allowed. Wait for your import to move on, then upload it again.",
+        "day_limit": "You already imported {{perDay}} files today, which is the most allowed in a day. Nothing of this one was imported; upload it again tomorrow.",
+        "busy": "Another import of yours is being saved right now, so this request was not processed. Wait a minute, reload the page and check the progress of your import before you upload the file again.",
         "generic": "We could not process the request. Try again."
       }
     },

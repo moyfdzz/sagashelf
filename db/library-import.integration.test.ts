@@ -94,8 +94,8 @@ function fileOf(entries: unknown[]) {
 }
 
 /** The result of an import that was taken: a refusal (too many titles waiting) fails the test. */
-function taken<T>(result: T | "queue_full"): T {
-  if (result === "queue_full") throw new Error("The import was refused");
+function taken<T>(result: T | "queue_full" | "day_limit" | "busy"): T {
+  if (typeof result === "string") throw new Error("The import was refused");
   return result;
 }
 

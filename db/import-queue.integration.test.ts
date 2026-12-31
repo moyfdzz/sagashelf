@@ -5,6 +5,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { eraseAccount } from "../server/db/erase-user";
 import { writeEntries, type EntryToWrite } from "../server/db/import";
 import {
+  cancelImport,
   claimImportRows,
   enqueueImport,
   finishImportRows,
@@ -12,6 +13,7 @@ import {
   latestImportProgress,
   pruneImportJobs,
   skippedShown,
+  startImport,
 } from "../server/db/import-queue";
 import * as schema from "../server/db/schema";
 import { saveMedia } from "../server/db/media-store";
@@ -19,7 +21,10 @@ import { processImportBatch } from "../server/jobs/process-imports";
 import { ProviderError } from "../server/providers/http";
 import { runImport } from "../server/library/import";
 import { parseImportFile } from "../server/library/import-file";
-import { maxWaitingTitles } from "../server/library/import-limits";
+import {
+  importsPerDay,
+  maxWaitingTitles,
+} from "../server/library/import-limits";
 import type { MediaProvider, NormalizedMedia } from "../server/providers/types";
 import { createTestDb } from "./test-database";
 import { factories, waitUntilBlockedBy } from "./test-helpers";
@@ -1253,5 +1258,356 @@ describe("what one person may have waiting (SAG-368)", () => {
     expect(await enqueueImport(db, (await newUser()).id, job)).toEqual(
       expect.any(String),
     );
+  });
+});
+
+describe("the imports of a day, one at a time (SAG-368)", () => {
+  const counts = async () =>
+    (
+      await db.execute(
+        sql`SELECT (SELECT count(*)::int FROM import_jobs) AS jobs,
+                   (SELECT count(*)::int FROM import_rows) AS rows,
+                   (SELECT count(*)::int FROM library_entries) AS entries`,
+      )
+    ).rows[0];
+  /** The counter and the hold of a person, as the database has them now. */
+  const stateOf = async (userId: string) =>
+    (
+      await db.execute(
+        sql`SELECT imports_count AS count,
+                   imports_day = (now() AT TIME ZONE 'utc')::date AS today,
+                   import_busy_until IS NULL AS free,
+                   import_busy_until > now() + interval '50 seconds'
+                     AND import_busy_until <= now() + interval '60 seconds' AS held_a_minute
+            FROM users WHERE id = ${userId}::uuid`,
+      )
+    ).rows[0];
+  const setImports = (userId: string, day: unknown, count: number) =>
+    db
+      .update(users)
+      .set({ importsDay: day as string, importsCount: count })
+      .where(eq(users.id, userId));
+  const utcToday = sql`(now() AT TIME ZONE 'utc')::date`;
+  const aHold = { hold: expect.any(String) };
+  /** Starts an import that must start, and gives its hold. */
+  async function started(userId: string, on: typeof db = db) {
+    const start = await startImport(on, userId);
+    if (typeof start === "string") throw new Error(`Not started: ${start}`);
+    return start.hold;
+  }
+  /** What a second import of the person does to the hold: the first one's minute has run out. */
+  const runOut = (userId: string) =>
+    db.execute(
+      sql`UPDATE users SET import_busy_until = now() - interval '1 second' WHERE id = ${userId}::uuid`,
+    );
+  const jobOf = (n: number) => ({
+    replace: false,
+    keepVisibility: false,
+    locale: "es" as const,
+    total: 1,
+    written: { added: 0, replaced: 0, kept: 0 },
+    pending: [{ position: 0, title: "One", entry: entry(n) }],
+    skipped: [],
+  });
+
+  it("has the limit the owner chose", () => {
+    expect(importsPerDay).toBe(10);
+  });
+
+  it("takes the tenth import of a day and refuses the eleventh, with nothing written", async () => {
+    const ana = await newUser();
+    await saveMedia(db, movie(900_001));
+    await setImports(ana.id, utcToday, importsPerDay - 1);
+
+    expect(await upload(ana.id, [1])).toMatchObject({ queued: 1 });
+    expect(await stateOf(ana.id)).toMatchObject({ count: 10, free: true });
+    const before = await counts();
+
+    // A file of a title we hold would be written at once: it is refused like any other.
+    expect(await upload(ana.id, [900_001, 2])).toBe("day_limit");
+    expect(await counts()).toEqual(before);
+    expect(await stateOf(ana.id)).toMatchObject({ count: 10, free: true });
+    // The day of one person is not the day of another.
+    expect(await upload((await newUser()).id, [1])).toMatchObject({
+      queued: 1,
+    });
+  });
+
+  it("starts the count again on a new UTC day", async () => {
+    const ana = await newUser();
+    await setImports(ana.id, "2026-01-01", importsPerDay);
+
+    expect(await upload(ana.id, [1])).toMatchObject({ queued: 1 });
+    expect(await stateOf(ana.id)).toMatchObject({ count: 1, today: true });
+  });
+
+  it("holds the person for a minute from the start, and counts the import", async () => {
+    const ana = await newUser();
+
+    expect(await startImport(db, ana.id)).toEqual(aHold);
+    expect(await stateOf(ana.id)).toEqual({
+      count: 1,
+      today: true,
+      free: false,
+      held_a_minute: true,
+    });
+  });
+
+  it("refuses an import sent while another of the person is being written, and takes nothing for it", async () => {
+    const ana = await newUser();
+    await saveMedia(db, movie(900_001));
+    await started(ana.id);
+
+    expect(await upload(ana.id, [900_001, 2])).toBe("busy");
+    // Written by hand: the one import that started, still held, and nothing of the file.
+    expect(await stateOf(ana.id)).toMatchObject({ count: 1, free: false });
+    expect(await counts()).toEqual({ jobs: 0, rows: 0, entries: 0 });
+    // Another person is not held.
+    expect(await startImport(db, (await newUser()).id)).toEqual(aHold);
+  });
+
+  it("takes an import once the hold of one that died has run out", async () => {
+    const ana = await newUser();
+    await started(ana.id);
+    await runOut(ana.id);
+
+    expect(await upload(ana.id, [1])).toMatchObject({ queued: 1 });
+    expect(await stateOf(ana.id)).toMatchObject({ count: 2, free: true });
+  });
+
+  it("starts only one of two imports sent in the same instant", async () => {
+    const ana = await newUser();
+    const other = await pool.connect();
+    try {
+      await other.query("BEGIN");
+      const { rows: backend } = await other.query<{ pid: number }>(
+        "SELECT pg_backend_pid() AS pid",
+      );
+      // The first import has started and has not committed: the second still reads her as free.
+      const first = await startImport(drizzle(other, { schema }), ana.id);
+      const second = startImport(db, ana.id);
+      await waitUntilBlockedBy(db, Number(backend[0]?.pid));
+      await other.query("COMMIT");
+
+      expect(first).toEqual(aHold);
+      expect(await second).toBe("busy");
+      expect(await stateOf(ana.id)).toMatchObject({ count: 1, free: false });
+    } finally {
+      other.release();
+    }
+  });
+
+  it("says the day is spent, not that she is busy, when both are true", async () => {
+    const ana = await newUser();
+    await setImports(ana.id, utcToday, importsPerDay);
+    await db.execute(
+      sql`UPDATE users SET import_busy_until = now() + interval '30 seconds' WHERE id = ${ana.id}::uuid`,
+    );
+
+    expect(await startImport(db, ana.id)).toBe("limit");
+    expect(await stateOf(ana.id)).toMatchObject({ count: 10, free: false });
+  });
+
+  it("starts nothing for an account that was erased or does not exist", async () => {
+    const ana = await newUser();
+    await eraseAccount(db, ana.clerkId);
+
+    expect(await startImport(db, ana.id)).toBe("gone");
+    expect(await startImport(db, "00000000-0000-7000-8000-000000000000")).toBe(
+      "gone",
+    );
+    expect(await stateOf(ana.id)).toMatchObject({ count: 0, free: true });
+  });
+
+  it("gives the import of the day back, and lets the person go, when the file did not fit", async () => {
+    const ana = await newUser();
+    const numbers = Array.from(
+      { length: maxWaitingTitles },
+      (_, index) => index + 1,
+    );
+    await upload(ana.id, numbers);
+
+    expect(await upload(ana.id, [900_002])).toBe("queue_full");
+    // Written by hand: the first import counts, the refused one does not.
+    expect(await stateOf(ana.id)).toMatchObject({ count: 1, free: true });
+  });
+
+  it("lets the person go in the statement that queues, also when it queues nothing", async () => {
+    const ana = await newUser();
+    const first = await started(ana.id);
+    expect(await enqueueImport(db, ana.id, jobOf(1), first)).toEqual(
+      expect.any(String),
+    );
+    expect(await stateOf(ana.id)).toMatchObject({ count: 1, free: true });
+
+    await db.execute(
+      sql`INSERT INTO import_rows (job_id, position, title, state, entry)
+          SELECT id, n, 'Filler', 'pending', '{}'::jsonb
+          FROM import_jobs, generate_series(1, ${maxWaitingTitles}::int) AS n`,
+    );
+    const luis = await newUser();
+    const second = await started(ana.id);
+    await started(luis.id);
+    expect(await enqueueImport(db, ana.id, jobOf(2), second)).toBeNull();
+    expect(await stateOf(ana.id)).toMatchObject({ count: 2, free: true });
+    // Only the person of the import is let go.
+    expect(await stateOf(luis.id)).toMatchObject({ free: false });
+  });
+
+  it("does not let go the next import of the person when one that outlived its hold ends", async () => {
+    const ana = await newUser();
+    const slow = await started(ana.id);
+    await runOut(ana.id);
+    // The next import of the person holds her now.
+    await started(ana.id);
+
+    // The slow one queues at last, with no hold given, or is cancelled: the hold is not its own.
+    expect(await enqueueImport(db, ana.id, jobOf(1), slow)).toEqual(
+      expect.any(String),
+    );
+    expect(await stateOf(ana.id)).toMatchObject({ count: 2, free: false });
+    await enqueueImport(db, ana.id, jobOf(2));
+    expect(await stateOf(ana.id)).toMatchObject({ count: 2, free: false });
+    await cancelImport(db, ana.id, slow, true);
+    expect(await stateOf(ana.id)).toMatchObject({ count: 2, free: false });
+    // So a third one sent now is still refused.
+    expect(await startImport(db, ana.id)).toBe("busy");
+  });
+
+  it("gives back one import, never under zero, only on its day and only to its person", async () => {
+    const ana = await newUser();
+    const luis = await newUser();
+    const hers = await started(ana.id);
+    const his = await started(luis.id);
+
+    await cancelImport(db, ana.id, hers, true);
+    expect(await stateOf(ana.id)).toMatchObject({ count: 0, free: true });
+    expect(await stateOf(luis.id)).toMatchObject({ count: 1, free: false });
+
+    const again = await started(ana.id);
+    await setImports(ana.id, utcToday, 0);
+    await cancelImport(db, ana.id, again, true);
+    expect(await stateOf(ana.id)).toMatchObject({ count: 0, free: true });
+
+    // A count of another day is not of this import.
+    await setImports(luis.id, "2026-01-01", 7);
+    await cancelImport(db, luis.id, his, true);
+    expect(await stateOf(luis.id)).toMatchObject({ count: 7, free: true });
+  });
+
+  it("lets the person go and keeps the import counted when asked for no refund", async () => {
+    const ana = await newUser();
+    const hold = await started(ana.id);
+
+    await cancelImport(db, ana.id, hold, false);
+
+    expect(await stateOf(ana.id)).toMatchObject({ count: 1, free: true });
+  });
+
+  it("starts nothing for an account whose erasure commits while the start waits", async () => {
+    const ana = await newUser();
+    const other = await pool.connect();
+    try {
+      await other.query("BEGIN");
+      const { rows: backend } = await other.query<{ pid: number }>(
+        "SELECT pg_backend_pid() AS pid",
+      );
+      // The erasure has started and has not committed: the start still reads the account as alive.
+      await eraseAccount(drizzle(other, { schema }), ana.clerkId);
+      const start = startImport(db, ana.id);
+      await waitUntilBlockedBy(db, Number(backend[0]?.pid));
+      await other.query("COMMIT");
+
+      expect(await start).toBe("busy");
+      expect(await stateOf(ana.id)).toEqual({
+        count: 0,
+        today: null,
+        free: true,
+        held_a_minute: null,
+      });
+    } finally {
+      other.release();
+    }
+  });
+
+  it("starts the counter, the hold and the turn again when the account is erased", async () => {
+    const ana = await newUser();
+    await upload(ana.id, [1]);
+    await run(provider([1]));
+    await started(ana.id);
+
+    await eraseAccount(db, ana.clerkId);
+
+    const [row] = await db.select().from(users).where(eq(users.id, ana.id));
+    expect({
+      importsDay: row?.importsDay,
+      importsCount: row?.importsCount,
+      importBusyUntil: row?.importBusyUntil,
+      importServedAt: row?.importServedAt,
+    }).toEqual({
+      importsDay: null,
+      importsCount: 0,
+      importBusyUntil: null,
+      importServedAt: null,
+    });
+  });
+});
+
+describe("the turn of the people who wait (SAG-368)", () => {
+  /** A run of 6 rows from at most 6 people: one title each when 6 or more wait. */
+  const turn = (tmdb: MediaProvider) =>
+    processImportBatch(
+      { db, providers: [tmdb] },
+      { limits: { rowsPerRun: 6, peoplePerRun: 6 } },
+    );
+
+  it("serves first the people it served least recently, so a seventh person gets a turn", async () => {
+    const people: { id: string }[] = [];
+    const known: number[] = [];
+    for (let index = 0; index < 7; index++) {
+      const person = await newUser();
+      const numbers = [index * 10 + 1, index * 10 + 2, index * 10 + 3];
+      await upload(person.id, numbers);
+      people.push(person);
+      known.push(...numbers);
+    }
+    const library = () => Promise.all(people.map(({ id }) => libraryOf(id)));
+
+    // Written by hand. Nobody was served yet: the six oldest imports, one title each.
+    expect((await turn(provider(known))).taken).toBe(6);
+    expect(await library()).toEqual([1, 1, 1, 1, 1, 1, 0]);
+    // The seventh was never served, so she is first; the other five places go to the oldest
+    // imports of the six served together, and the sixth person waits.
+    expect((await turn(provider(known))).taken).toBe(6);
+    expect(await library()).toEqual([2, 2, 2, 2, 2, 1, 1]);
+    // The sixth is now the one served longest ago; the seventh, the newest of the rest, waits.
+    expect((await turn(provider(known))).taken).toBe(6);
+    expect(await library()).toEqual([3, 3, 3, 3, 3, 2, 1]);
+  });
+
+  it("writes the time only on the people it took titles from", async () => {
+    const ana = await newUser();
+    const luis = await newUser();
+    const eva = await newUser();
+    await upload(ana.id, [1]);
+    await upload(luis.id, [2]);
+    // Eva waits too, but a run of one person does not reach her.
+    await upload(eva.id, [3]);
+
+    await processImportBatch(
+      { db, providers: [provider([1, 2, 3])] },
+      { limits: { rowsPerRun: 2, peoplePerRun: 2 } },
+    );
+
+    const { rows: served } = await db.execute(
+      sql`SELECT id, import_served_at > now() - interval '1 minute'
+                     AND import_served_at <= now() + interval '5 seconds' AS now
+          FROM users ORDER BY created_at, id`,
+    );
+    expect(served).toEqual([
+      { id: ana.id, now: true },
+      { id: luis.id, now: true },
+      { id: eva.id, now: null },
+    ]);
   });
 });
