@@ -19,7 +19,7 @@ import {
 } from "~/lib/ui";
 import { getInstance, getLocale } from "~/middleware/i18next";
 import { requireUser } from "~server/auth/require";
-import { bytesBeforeSending, readFormWithin } from "~server/http/body";
+import { readFormWithin, withLineFeeds } from "~server/http/body";
 import { latestImportProgress, skippedShown } from "~server/db/import-queue";
 import { maxPage } from "~server/db/people-lists";
 import { pageParam } from "~server/http/page-param";
@@ -47,8 +47,9 @@ import { checkWrite } from "~server/http/write-guard";
 
 // The file, or the file again when the person confirms, plus a few short fields. The text that
 // comes back can be up to twice the file: a browser sends each line break of a field as two bytes,
-// so a file that is all short lines grows that much (SAG-368). What the text weighed as a file is
-// asked again below, so a file the preview took is never refused here for its size.
+// so a file that is all short lines grows that much (SAG-368). The text is read with its line
+// breaks as they were and weighed again below, so a file the preview took is never refused here
+// for its size.
 const maxFormBytes = 2 * maxImportBytes + 16 * 1024;
 
 // Each code has its text in app/locales, under settings.import.errors.
@@ -136,10 +137,10 @@ export async function action(args: Route.ActionArgs) {
     text = await form.file.text();
   } else {
     if (form.payload === undefined) return fail("file_missing");
-    if (bytesBeforeSending(form.payload) > maxImportBytes) {
+    text = withLineFeeds(form.payload);
+    if (new TextEncoder().encode(text).length > maxImportBytes) {
       return fail("file_too_large", 413);
     }
-    text = form.payload;
   }
 
   // The file is read again at every step: nothing from the preview is trusted.

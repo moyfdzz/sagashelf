@@ -1239,8 +1239,17 @@ describe("what one person may have waiting (SAG-368)", () => {
     expect(await enqueueImport(db, ana.id, job)).toBeNull();
     expect(await counts()).toEqual(before);
 
-    // With nothing to wait for it still fits, and for another person it all fits.
+    // With nothing to wait for it still fits, also once she is over the cap (an import from
+    // before the cap existed), and for another person it all fits.
     expect(await hasRoomInQueue(db, ana.id, 0)).toBe(true);
+    await db.execute(
+      sql`INSERT INTO import_rows (job_id, position, title, state, entry)
+          SELECT id, ${maxWaitingTitles}::int, 'From before the cap', 'pending', '{}'::jsonb
+          FROM import_jobs`,
+    );
+    expect(await hasRoomInQueue(db, ana.id, 0)).toBe(true);
+    await saveMedia(db, movie(900_001));
+    expect(await upload(ana.id, [900_001])).toMatchObject({ added: 1 });
     expect(await enqueueImport(db, (await newUser()).id, job)).toEqual(
       expect.any(String),
     );

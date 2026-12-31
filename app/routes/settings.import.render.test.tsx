@@ -264,10 +264,10 @@ describe("the import page", () => {
     const en = await render("en", <SettingsImport {...refused} />);
 
     expect(es).toContain(
-      "No se importó nada: con este archivo tendrías más de 5000 títulos en espera, que es el máximo.",
+      "Este archivo no se puede importar ahora: con él tendrías más de 5000 títulos en espera, que es el máximo.",
     );
     expect(en).toContain(
-      "Nothing was imported: with this file you would have more than 5000 titles waiting, which is the most allowed.",
+      "This file cannot be imported now: with it you would have more than 5000 titles waiting, which is the most allowed.",
     );
   });
 

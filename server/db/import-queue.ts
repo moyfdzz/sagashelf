@@ -56,13 +56,17 @@ const maxAttempts = 3;
 
 /**
  * Whether these many more titles fit in what a person may have waiting (`maxWaitingTitles`,
- * SAG-368), counted over all their imports. Written once for the question asked before anything is
- * written and for the statement that queues.
+ * SAG-368), counted over all their imports. A file that adds none always fits, also for a person
+ * who is over the cap already (their imports from before it existed). Written once for the question
+ * asked before anything is written and for the statement that queues.
  */
-const hasRoomSql = (userId: string, adding: number) => sql`(
+const hasRoomSql = (
+  userId: string,
+  adding: number,
+) => sql`(${adding}::int = 0 OR (
   SELECT count(*) FROM import_rows w JOIN import_jobs wj ON wj.id = w.job_id
   WHERE wj.user_id = ${userId}::uuid AND w.state = 'pending'
-) + ${adding}::int <= ${maxWaitingTitles}::int`;
+) + ${adding}::int <= ${maxWaitingTitles}::int)`;
 
 /**
  * Asked before an import writes anything, so a file that does not fit changes nothing at all.

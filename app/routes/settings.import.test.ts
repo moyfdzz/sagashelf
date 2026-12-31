@@ -254,28 +254,34 @@ describe("the import", () => {
     });
   });
 
-  it("takes back a file of the size the preview takes, whatever its line breaks grew to (SAG-368)", async () => {
-    // Written by hand: 4.5 MB of long notes, one to a line. A browser sends each line break of a
-    // field as two bytes, so the text comes back bigger than the file was.
-    const line = `${"n".repeat(199)}${String.fromCharCode(10)}`;
-    const file = line.repeat((4.5 * 1024 * 1024) / line.length);
-    const sent = file.replaceAll(
-      String.fromCharCode(10),
-      String.fromCharCode(13, 10),
-    );
-    expect(new TextEncoder().encode(sent).length).toBeGreaterThan(file.length);
+  it("imports a file the preview takes when its line breaks made the text sent back pass the limit (SAG-368)", async () => {
+    // A valid file written with one short line for each character of a long note, padded to the
+    // limit of a file to the byte. A browser sends each line break of a field as two bytes, so the
+    // text comes back well over that limit.
+    const lineFeed = String.fromCharCode(10);
+    const lines = 400_000;
+    const head = `{"schemaVersion":1,"libraryEntries":[${goodFile.slice(
+      goodFile.indexOf("[") + 1,
+      goodFile.lastIndexOf("]"),
+    )}]${lineFeed.repeat(lines)}`;
+    const file = `${head}${" ".repeat(maxImportBytes - head.length - 1)}}`;
+    expect(new TextEncoder().encode(file).length).toBe(maxImportBytes);
+    const sent = file.replaceAll(lineFeed, String.fromCharCode(13, 10));
+    expect(new TextEncoder().encode(sent).length).toBe(maxImportBytes + lines);
 
-    // Not a valid file, but read: the size did not refuse it.
     expect(await send({ intent: "confirm", payload: sent })).toMatchObject({
-      init: { status: 400 },
-      data: { error: "invalid_file" },
+      data: { ok: true, step: "done" },
     });
+    // The file was read: its one entry reached the import.
+    expect(mocks.runImport.mock.calls[0]?.[2].entries).toHaveLength(1);
   });
 
-  it("takes back a file of the limit made of nothing but line breaks, twice its size once sent", async () => {
+  it("takes the text of a file of the limit made of nothing but line breaks, twice its size once sent", async () => {
     const sent = String.fromCharCode(13, 10).repeat(maxImportBytes);
+    const answer = await send({ intent: "confirm", payload: sent });
 
-    expect(await send({ intent: "confirm", payload: sent })).toMatchObject({
+    // Read, and found not to be a file of ours: its size did not refuse it.
+    expect(answer).toMatchObject({
       init: { status: 400 },
       data: { error: "invalid_file" },
     });

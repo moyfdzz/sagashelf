@@ -52,22 +52,14 @@ export async function readBody(
 }
 
 /**
- * The bytes a text had before a form sent it back in a field. A browser sends every line break of
- * a field as a carriage return and a line feed, so a text can come back with one more byte for each
- * of its lines. A pair the text already had counts one less here too, which only makes the answer
- * smaller: it is never more than the text weighed.
+ * A text that a form sent back in a field, with its line breaks as line feeds again. A browser
+ * sends every line break of a field as a carriage return and a line feed, so a text comes back with
+ * one more byte for each of its lines, and can pass a size limit it was under. A pair the text
+ * already had becomes a line feed too, which only makes it smaller: the answer never weighs more
+ * than the text did.
  */
-export function bytesBeforeSending(text: string): number {
-  const pair = String.fromCharCode(13, 10);
-  let pairs = 0;
-  for (
-    let at = text.indexOf(pair);
-    at !== -1;
-    at = text.indexOf(pair, at + pair.length)
-  ) {
-    pairs += 1;
-  }
-  return new TextEncoder().encode(text).length - pairs;
+export function withLineFeeds(text: string): string {
+  return text.replaceAll(String.fromCharCode(13, 10), String.fromCharCode(10));
 }
 
 /** The text of a body, with the same limit. */

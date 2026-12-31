@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  bytesBeforeSending,
   drainBody,
   readBody,
   readBodyWithin,
   readForm,
   readFormWithin,
   readText,
+  withLineFeeds,
 } from "./body";
 
 const post = (
@@ -114,20 +114,21 @@ describe("readBody", () => {
   });
 });
 
-describe("bytesBeforeSending (SAG-368)", () => {
+describe("withLineFeeds (SAG-368)", () => {
   const lineFeed = String.fromCharCode(10);
-  const pair = String.fromCharCode(13, 10);
+  const carriageReturn = String.fromCharCode(13);
+  const pair = carriageReturn + lineFeed;
 
-  it("counts a text whose line breaks a form doubled as the file it was", () => {
-    // Written by hand: "a", a line break, "b", a line break: 4 bytes as a file, 6 once sent.
-    expect(bytesBeforeSending(`a${pair}b${pair}`)).toBe(4);
-    expect(bytesBeforeSending(`a${lineFeed}b${lineFeed}`)).toBe(4);
+  it("gives a text whose line breaks a form doubled as the file it was", () => {
+    expect(withLineFeeds(`a${pair}b${pair}`)).toBe(`a${lineFeed}b${lineFeed}`);
+    expect(withLineFeeds(`a${lineFeed}b`)).toBe(`a${lineFeed}b`);
   });
 
-  it("counts bytes, not characters, and a lone carriage return as it is", () => {
-    expect(bytesBeforeSending("ñ")).toBe(2);
-    expect(bytesBeforeSending(`a${String.fromCharCode(13)}b`)).toBe(3);
-    expect(bytesBeforeSending("")).toBe(0);
+  it("leaves a lone carriage return and every other character as they are", () => {
+    expect(withLineFeeds(`a${carriageReturn}b ñ`)).toBe(
+      `a${carriageReturn}b ñ`,
+    );
+    expect(withLineFeeds("")).toBe("");
   });
 });
 
