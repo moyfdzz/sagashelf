@@ -75,6 +75,17 @@ export const users = pgTable(
     // ADR-035). Counted here, by person only, so changing address does not give a new budget.
     titleFetchesDay: date("title_fetches_day", { mode: "string" }),
     titleFetchesCount: smallint("title_fetches_count").notNull().default(0),
+    // How many files the person imported into the library on this day, in UTC (SAG-368, ADR-047):
+    // each one is parsed and written in a request, whatever it queues.
+    importsDay: date("imports_day", { mode: "string" }),
+    importsCount: smallint("imports_count").notNull().default(0),
+    // An import of the person is being written until this time (SAG-368): a second one sent
+    // meanwhile is refused, so the count of what waits in the queue is never read by two uploads at
+    // once. The statement that queues clears it; a request that died leaves it to run out.
+    importBusyUntil: timestamp("import_busy_until", { withTimezone: true }),
+    // When the queue last took titles of the person (SAG-368): a run serves first the people it
+    // served least recently, so more people than a run takes all get a turn. Null: never.
+    importServedAt: timestamp("import_served_at", { withTimezone: true }),
     // How many new reviews the person wrote in the hour that started at `reviews_hour_start`
     // (SAG-22, ADR-053). Kept here and not counted from `reviews`, so deleting a review and writing
     // it again still counts.

@@ -8,7 +8,12 @@ import {
 } from "../db/import";
 import type { ProfileDb } from "../db/profile";
 import { hasPinnedFavorites } from "../db/favorite-places";
-import { enqueueImport, hasRoomInQueue } from "../db/import-queue";
+import {
+  cancelImport,
+  enqueueImport,
+  hasRoomInQueue,
+  startImport,
+} from "../db/import-queue";
 import { titleFetchesPerDay } from "../db/title-budget";
 import type { MediaProvider } from "../providers/types";
 import {
@@ -195,6 +200,8 @@ type ImportResult = {
   skipped: Skipped[];
 };
 
+type ImportRefusal = "queue_full" | "day_limit" | "busy";
+
 /**
  * Imports the entries of a file for `userId`, who comes from the session. The titles we already
  * hold are written now, in one statement. The ones only a provider knows are not asked for here
@@ -204,13 +211,59 @@ type ImportResult = {
  * visibility of the file counts only with `keepVisibility`, only for new entries.
  *
  * A file whose new titles do not fit in what the person may have waiting (SAG-368) is refused
- * whole, before anything is written.
+ * whole, before anything is written. So is a file past the imports of the day (`day_limit`) and one
+ * sent while another import of the person is being written (`busy`): an import holds its person
+ * from its first statement to the one that queues, so two never count what waits at once. One that
+ * ended with nothing of the file written (it did not fit, or it failed before the write) gives its
+ * import of the day back; once the write was asked for, the import counts, whatever came after.
  */
 export async function runImport(
   deps: { db: Db; providers: readonly MediaProvider[] },
   userId: string,
   parsed: ParsedImport,
   options: { replace: boolean; keepVisibility?: boolean; locale: "es" | "en" },
+): Promise<ImportResult | ImportRefusal> {
+  const { db } = deps;
+  const start = await startImport(db, userId);
+  if (start === "limit") return "day_limit";
+  if (start === "busy") return "busy";
+  // The account was erased after the session was read: nothing is held and nothing is written.
+  if (start === "gone") throw new Error("The account of the import is gone");
+  const { hold } = start;
+  // Whether nothing of the file was written, so its import of the day can be given back.
+  let unwritten = true;
+  /** Lets the person go. If it fails, the hold runs out by itself and the import stays counted. */
+  const letGo = async () => {
+    try {
+      await cancelImport(db, userId, hold, unwritten);
+    } catch {
+      // What the import itself did is the thing to answer.
+    }
+  };
+  let result: ImportResult | "queue_full";
+  try {
+    result = await writeImport(deps, userId, parsed, options, hold, () => {
+      unwritten = false;
+    });
+  } catch (error) {
+    await letGo();
+    throw error;
+  }
+  if (result === "queue_full") await letGo();
+  return result;
+}
+
+/**
+ * The writes of an import that has started (`runImport`). `onWrite` is called right before the
+ * first write is asked for: a failure after it may have written.
+ */
+async function writeImport(
+  deps: { db: Db; providers: readonly MediaProvider[] },
+  userId: string,
+  parsed: ParsedImport,
+  options: { replace: boolean; keepVisibility?: boolean; locale: "es" | "en" },
+  hold: string,
+  onWrite: () => void,
 ): Promise<ImportResult | "queue_full"> {
   const { db, providers } = deps;
   // The places of pinned favorites in the file count only for a person who has pinned none when the
@@ -230,6 +283,7 @@ export async function runImport(
   for (const entry of duplicates) {
     skipped.push({ title: entry.title, reason: "duplicate" });
   }
+  onWrite();
   const written = await writeEntries(db, userId, rows, options.replace);
   const kept = rows.length - written.added - written.replaced;
 
@@ -246,17 +300,22 @@ export async function runImport(
     title: item.title,
     reason: item.reason,
   }));
-  const queued = await enqueueImport(db, userId, {
-    replace: options.replace,
-    keepVisibility,
-    locale: options.locale,
-    total: file.entries.length + file.toMatch.length + file.skipped.length,
-    written: { added: written.added, replaced: written.replaced, kept },
-    pending,
-    skipped: left,
-  });
-  // Another upload of this person took the room between the question above and this statement:
-  // the titles we hold are written, and nothing of this file waits.
+  const queued = await enqueueImport(
+    db,
+    userId,
+    {
+      replace: options.replace,
+      keepVisibility,
+      locale: options.locale,
+      total: file.entries.length + file.toMatch.length + file.skipped.length,
+      written: { added: written.added, replaced: written.replaced, kept },
+      pending,
+      skipped: left,
+    },
+    hold,
+  );
+  // Only for an import that outlived its hold (`startImport`), so another one of the person took
+  // the room meanwhile: the titles we hold are written, and nothing of this file waits.
   if (queued === null) return "queue_full";
   return {
     added: written.added,

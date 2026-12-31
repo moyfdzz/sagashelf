@@ -14,3 +14,8 @@ export const maxImportEntries = 5000;
  * account could fill the database by sending the same file again and again.
  */
 export const maxWaitingTitles = 5000;
+/**
+ * Files one person may import in a UTC day (SAG-368, ADR-047). Each confirm parses up to 5 MB and
+ * writes up to 5,000 entries in a request, whether or not anything of it waits in the queue.
+ */
+export const importsPerDay = 10;

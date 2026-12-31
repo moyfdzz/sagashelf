@@ -2,8 +2,9 @@ import { sql } from "drizzle-orm";
 
 import { alertsAllowedSql } from "./alerts-allowed";
 import type { SqlExecutor } from "./clerk-sync";
+import { utcToday } from "./daily-counter";
 import { importFinishedType } from "../library/import-notice";
-import { maxWaitingTitles } from "../library/import-limits";
+import { importsPerDay, maxWaitingTitles } from "../library/import-limits";
 
 /**
  * The queue of the titles of an import that only a provider knows (SAG-241, ADR-047). Every function
@@ -83,16 +84,97 @@ export async function hasRoomInQueue(
   return rows[0]?.room === true;
 }
 
+/** How long an import holds its person (`startImport`): far longer than a request writes a file. */
+const importHoldSeconds = 60;
+
+/**
+ * `busy`: another import of the person is being written. `limit`: the imports of the day are
+ * spent. An import that started gets its hold: the time it holds the person until, as the database
+ * wrote it, which names this import when the person is let go.
+ */
+export type ImportStart = { hold: string } | "busy" | "limit" | "gone";
+
+/**
+ * Starts an import of a person, before anything of the file is written (SAG-368): takes one of
+ * their imports of the UTC day (`importsPerDay`) and holds the person for a minute, in one
+ * statement, so of two imports sent in the same instant one starts and the other is refused with
+ * nothing taken. The second one waits for the lock of the row and reads it again, held; its own
+ * picture of the row (`found`) is the one from before, so a refusal that is not the day's is
+ * `busy`. With one import of a person at a time, the count of what waits (`hasRoomSql`) is never
+ * read by two uploads at once. `enqueueImport` lets the person go, and so does `cancelImport`,
+ * each only while the hold is still the one of its import: an import that outlived its minute must
+ * not let go the next one of the person, which holds them by then.
+ *
+ * An erasure that commits while this statement waits has started the counter and the hold again,
+ * so the update asks about the erasure itself, on the row it reads again; the answer is then
+ * `busy`, since the picture from before still shows the account.
+ */
+export async function startImport(
+  db: SqlExecutor,
+  userId: string,
+): Promise<ImportStart> {
+  const { rows } = (await db.execute(sql`
+    WITH found AS (
+      SELECT id,
+             (imports_day = ${utcToday()} AND imports_count >= ${importsPerDay}::int) AS spent
+      FROM users WHERE id = ${userId}::uuid AND deleted_at IS NULL
+    ),
+    started AS (
+      UPDATE users SET
+        imports_count = CASE WHEN imports_day = ${utcToday()} THEN imports_count + 1 ELSE 1 END,
+        imports_day = ${utcToday()},
+        import_busy_until = now() + make_interval(secs => ${importHoldSeconds}::int)
+      WHERE id IN (SELECT id FROM found)
+        AND deleted_at IS NULL
+        AND (import_busy_until IS NULL OR import_busy_until <= now())
+        AND (imports_day IS DISTINCT FROM ${utcToday()} OR imports_count < ${importsPerDay}::int)
+      RETURNING import_busy_until::text AS hold
+    )
+    SELECT (SELECT count(*) FROM found)::int AS found,
+           coalesce((SELECT bool_or(spent) FROM found), false) AS spent,
+           (SELECT hold FROM started) AS hold
+  `)) as RawRows;
+  const row = rows[0] ?? {};
+  if (typeof row.hold === "string") return { hold: row.hold };
+  if (Number(row.found) === 0) return "gone";
+  return row.spent === true ? "limit" : "busy";
+}
+
+/**
+ * Ends an import that queued nothing (it did not fit, or it failed): the person is let go, and
+ * with `refund` the import of the day is given back, never under zero and only on the day it was
+ * taken. Only while the hold is still the one of this import (`startImport`), so one that outlived
+ * it changes nothing of the next. One statement.
+ */
+export async function cancelImport(
+  db: SqlExecutor,
+  userId: string,
+  hold: string,
+  refund: boolean,
+): Promise<void> {
+  const count = refund
+    ? sql`CASE WHEN imports_day = ${utcToday()}
+               THEN greatest(imports_count - 1, 0) ELSE imports_count END`
+    : sql`imports_count`;
+  await db.execute(sql`
+    UPDATE users SET import_busy_until = NULL, imports_count = ${count}
+    WHERE id = ${userId}::uuid AND import_busy_until = ${hold}::timestamptz
+  `);
+}
+
 /**
  * Creates the job and its rows in one statement, so a file is queued whole or not at all. The rows
  * of the titles that wait carry the entry; the rows left out carry the reason. Gives null, and
  * writes nothing, when the person already has too many titles waiting (`hasRoomSql`). The count is
- * the one of the moment the statement starts, so uploads sent in the same instant can each pass it.
+ * the one of the moment the statement starts: it is exact because an import holds its person from
+ * `startImport` until this statement, which lets them go whether or not the file was queued (given
+ * the `hold` of that import, and only while it is still the person's).
  */
 export async function enqueueImport(
   db: SqlExecutor,
   userId: string,
   job: NewImportJob,
+  hold: string | null = null,
 ): Promise<string | null> {
   const rows = [
     ...job.pending.map((row) => ({
@@ -128,6 +210,11 @@ export async function enqueueImport(
       FROM job CROSS JOIN jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
         AS x(position int, title text, state text, reason text, entry jsonb)
       RETURNING 1
+    ),
+    let_go AS (
+      UPDATE users SET import_busy_until = NULL
+      WHERE id = ${userId}::uuid AND import_busy_until = ${hold}::timestamptz
+      RETURNING 1
     )
     SELECT id FROM job
   `)) as RawRows;
@@ -151,12 +238,17 @@ export type ClaimedRow = {
 
 /**
  * Takes the titles that are due, for the run of the queue: at most `rowsPerRun`, from at most
- * `peoplePerRun` people (the ones waiting longest), the same number for each (the rows of a run
+ * `peoplePerRun` people, the same number for each (the rows of a run
  * divided by the people who wait, so a person alone takes them all), and only
  * from the oldest job of a person that has something due (a job whose rows are all paused or
  * waiting after a failure does not hold back a newer one). Each is leased for 15 minutes
  * (`retry_at`), so a second run that starts meanwhile does not take it again, and a run that dies
  * leaves the title to be taken later. An erased account has nothing here: its jobs went with it.
+ *
+ * The people of a run are the ones served least recently (SAG-368), a person never served first
+ * and the older import first among equals; the statement writes the time on each person it took
+ * from (`import_served_at`). So when more people wait than a run takes, the ones left out come
+ * first in the next run, instead of the same oldest imports winning every hour until they end.
  * A suspended or banned account keeps its rows and none is taken (SAG-368): the person cannot open
  * the app, so nothing is fetched or written for them until the restriction is lifted.
  *
@@ -173,7 +265,9 @@ export async function claimImportRows(
     WITH due AS (
       SELECT r.id, j.user_id, r.position,
              row_number() OVER (PARTITION BY j.user_id ORDER BY r.position) AS n,
-             dense_rank() OVER (ORDER BY j.created_at, j.user_id) AS who
+             dense_rank() OVER (
+               ORDER BY u.import_served_at NULLS FIRST, j.created_at, j.user_id
+             ) AS who
       FROM import_rows r
       JOIN import_jobs j ON j.id = r.job_id
       JOIN users u ON u.id = j.user_id AND u.deleted_at IS NULL AND ${alertsAllowedSql("u")}
@@ -202,6 +296,13 @@ export async function claimImportRows(
       UPDATE import_rows SET retry_at = now() + interval '15 minutes'
       WHERE id IN (SELECT id FROM picked) AND state = 'pending' AND retry_at <= now()
       RETURNING id, job_id, position, title, entry, attempts
+    ),
+    served AS (
+      UPDATE users SET import_served_at = now()
+      WHERE id IN (
+        SELECT sj.user_id FROM claimed sc JOIN import_jobs sj ON sj.id = sc.job_id
+      )
+      RETURNING 1
     )
     SELECT c.id, c.job_id, j.user_id, c.position, c.title, c.entry, c.attempts,
            j.replace, j.keep_visibility, j.locale

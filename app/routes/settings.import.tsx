@@ -30,6 +30,7 @@ import {
   type Skipped,
 } from "~server/library/import-file";
 import {
+  importsPerDay,
   maxImportBytes,
   maxImportEntries,
   maxWaitingTitles,
@@ -54,7 +55,13 @@ const maxFormBytes = 2 * maxImportBytes + 16 * 1024;
 
 // Each code has its text in app/locales, under settings.import.errors.
 type ErrorCode =
-  ParseError | "file_missing" | "file_too_large" | "queue_full" | "generic";
+  | ParseError
+  | "file_missing"
+  | "file_too_large"
+  | "queue_full"
+  | "day_limit"
+  | "busy"
+  | "generic";
 
 const formSchema = z.strictObject({
   intent: z.enum(["preview", "confirm"]),
@@ -168,6 +175,9 @@ export async function action(args: Route.ActionArgs) {
   });
   // The person already has as many titles waiting as one may have (SAG-368).
   if (result === "queue_full") return fail("queue_full", 409);
+  // Another import of the person is being written, or their imports of the day are spent.
+  if (result === "busy") return fail("busy", 409);
+  if (result === "day_limit") return fail("day_limit", 429);
   return data(
     { ok: true as const, step: "done" as const, result },
     { headers: privateHeaders },
@@ -350,6 +360,7 @@ export default function SettingsImport({
               max: maxImportEntries,
               mb: maxImportBytes / (1024 * 1024),
               waiting: maxWaitingTitles,
+              perDay: importsPerDay,
             })}
           </p>
         ) : null}

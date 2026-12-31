@@ -82,7 +82,7 @@ export async function resetStagingData(
       sql`DELETE FROM users WHERE starts_with(clerk_id, 'seed_')`,
     );
     await tx.execute(
-      sql`UPDATE users SET avatar_uploads_day = NULL, avatar_uploads_count = 0, title_fetches_day = NULL, title_fetches_count = 0, reviews_hour_start = NULL, reviews_hour_count = 0, reviews_imported_at = NULL, username_changed_at = NULL`,
+      sql`UPDATE users SET avatar_uploads_day = NULL, avatar_uploads_count = 0, title_fetches_day = NULL, title_fetches_count = 0, imports_day = NULL, imports_count = 0, import_busy_until = NULL, import_served_at = NULL, reviews_hour_start = NULL, reviews_hour_count = 0, reviews_imported_at = NULL, username_changed_at = NULL`,
     );
     return insertSyntheticData(tx);
   });

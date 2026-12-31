@@ -254,6 +254,20 @@ describe("the import", () => {
     });
   });
 
+  it("says why when another import of the person is being written, or the imports of the day are spent (SAG-368)", async () => {
+    mocks.runImport.mockResolvedValue("busy");
+    expect(await send({ intent: "confirm", payload: goodFile })).toMatchObject({
+      init: { status: 409 },
+      data: { ok: false, error: "busy" },
+    });
+
+    mocks.runImport.mockResolvedValue("day_limit");
+    expect(await send({ intent: "confirm", payload: goodFile })).toMatchObject({
+      init: { status: 429 },
+      data: { ok: false, error: "day_limit" },
+    });
+  });
+
   it("imports a file the preview takes when its line breaks made the text sent back pass the limit (SAG-368)", async () => {
     // A valid file written with one short line for each character of a long note, padded to the
     // limit of a file to the byte. A browser sends each line break of a field as two bytes, so the

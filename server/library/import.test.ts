@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   writeEntries: vi.fn(),
   enqueueImport: vi.fn(),
   hasRoomInQueue: vi.fn(),
+  startImport: vi.fn(),
+  cancelImport: vi.fn(),
   hasPinnedFavorites: vi.fn(),
 }));
 
@@ -23,6 +25,8 @@ vi.mock("../db/import", () => ({
 vi.mock("../db/import-queue", () => ({
   enqueueImport: mocks.enqueueImport,
   hasRoomInQueue: mocks.hasRoomInQueue,
+  startImport: mocks.startImport,
+  cancelImport: mocks.cancelImport,
 }));
 vi.mock("../db/favorite-places", () => ({
   hasPinnedFavorites: mocks.hasPinnedFavorites,
@@ -55,9 +59,9 @@ const held = (mediaId: string) => ({
   episodes: 0,
 });
 
-/** The result of an import that was taken: a refusal (too many titles waiting) fails the test. */
-function taken<T>(result: T | "queue_full"): T {
-  if (result === "queue_full") throw new Error("The import was refused");
+/** The result of an import that was taken: a refusal fails the test. */
+function taken<T>(result: T | "queue_full" | "day_limit" | "busy"): T {
+  if (typeof result === "string") throw new Error("The import was refused");
   return result;
 }
 
@@ -75,6 +79,8 @@ beforeEach(() => {
   mocks.writeEntries.mockReset().mockResolvedValue({ added: 0, replaced: 0 });
   mocks.enqueueImport.mockReset().mockResolvedValue("job-1");
   mocks.hasRoomInQueue.mockReset().mockResolvedValue(true);
+  mocks.startImport.mockReset().mockResolvedValue({ hold: "hold-1" });
+  mocks.cancelImport.mockReset().mockResolvedValue(undefined);
   mocks.hasPinnedFavorites.mockReset().mockResolvedValue(false);
   mocks.matchTitlesByName.mockReset().mockResolvedValue(new Map());
 });
@@ -144,6 +150,105 @@ describe("what one person may have waiting (SAG-368)", () => {
     mocks.enqueueImport.mockResolvedValue(null);
 
     expect(await run([entry(1)])).toBe("queue_full");
+  });
+});
+
+describe("the imports of a day, one at a time (SAG-368)", () => {
+  it("starts the import before it reads or writes anything of the person", async () => {
+    await run([entry(1)]);
+
+    expect(mocks.startImport).toHaveBeenCalledWith({}, "user-1");
+    const started = mocks.startImport.mock.invocationCallOrder[0] ?? Infinity;
+    for (const next of [
+      mocks.hasPinnedFavorites,
+      mocks.lookupTitles,
+      mocks.hasRoomInQueue,
+      mocks.writeEntries,
+      mocks.enqueueImport,
+    ]) {
+      expect(next.mock.invocationCallOrder[0]).toBeGreaterThan(started);
+    }
+    // An import that was queued keeps its import of the day, and the statement that queues lets
+    // the person go, by the hold of this import.
+    expect(mocks.cancelImport).not.toHaveBeenCalled();
+    expect(mocks.enqueueImport.mock.calls[0]?.[3]).toBe("hold-1");
+  });
+
+  it.each([
+    ["limit", "day_limit"],
+    ["busy", "busy"],
+  ] as const)(
+    "refuses the file whole when the start answers %s, and gives nothing back",
+    async (start, refusal) => {
+      mocks.startImport.mockResolvedValue(start);
+
+      expect(await run([entry(1)])).toBe(refusal);
+      expect(mocks.lookupTitles).not.toHaveBeenCalled();
+      expect(mocks.writeEntries).not.toHaveBeenCalled();
+      expect(mocks.enqueueImport).not.toHaveBeenCalled();
+      // Nothing was taken, and the hold is the other import's.
+      expect(mocks.cancelImport).not.toHaveBeenCalled();
+    },
+  );
+
+  it("writes nothing for an account that is gone", async () => {
+    mocks.startImport.mockResolvedValue("gone");
+
+    await expect(run([entry(1)])).rejects.toThrow("gone");
+    expect(mocks.writeEntries).not.toHaveBeenCalled();
+    expect(mocks.cancelImport).not.toHaveBeenCalled();
+  });
+
+  it("gives the import of the day back when the file did not fit, asked before anything was written", async () => {
+    mocks.hasRoomInQueue.mockResolvedValue(false);
+
+    expect(await run([entry(1)])).toBe("queue_full");
+    expect(mocks.cancelImport.mock.calls).toEqual([
+      [{}, "user-1", "hold-1", true],
+    ]);
+  });
+
+  it("still says the file did not fit when letting the person go fails, and asks once", async () => {
+    mocks.hasRoomInQueue.mockResolvedValue(false);
+    mocks.cancelImport.mockRejectedValue(new Error("no database"));
+
+    expect(await run([entry(1)])).toBe("queue_full");
+    expect(mocks.cancelImport).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the import counted once the write was asked for: a file refused by the statement that queues, or a write that failed", async () => {
+    mocks.enqueueImport.mockResolvedValue(null);
+    expect(await run([entry(1)])).toBe("queue_full");
+    expect(mocks.cancelImport.mock.calls).toEqual([
+      [{}, "user-1", "hold-1", false],
+    ]);
+
+    mocks.cancelImport.mockClear();
+    mocks.writeEntries.mockRejectedValue(new Error("the write failed"));
+    await expect(run([entry(1)])).rejects.toThrow("the write failed");
+    expect(mocks.cancelImport.mock.calls).toEqual([
+      [{}, "user-1", "hold-1", false],
+    ]);
+
+    mocks.cancelImport.mockClear();
+    mocks.writeEntries.mockResolvedValue({ added: 0, replaced: 0 });
+    mocks.enqueueImport.mockRejectedValue(new Error("the queue failed"));
+    await expect(run([entry(1)])).rejects.toThrow("the queue failed");
+    expect(mocks.cancelImport.mock.calls).toEqual([
+      [{}, "user-1", "hold-1", false],
+    ]);
+  });
+
+  it("gives the import back when it failed before anything was written, and reports that failure even if letting go fails too", async () => {
+    mocks.lookupTitles.mockRejectedValue(new Error("the read failed"));
+
+    await expect(run([entry(1)])).rejects.toThrow("the read failed");
+    expect(mocks.cancelImport.mock.calls).toEqual([
+      [{}, "user-1", "hold-1", true],
+    ]);
+
+    mocks.cancelImport.mockRejectedValue(new Error("no database"));
+    await expect(run([entry(1)])).rejects.toThrow("the read failed");
   });
 });
 

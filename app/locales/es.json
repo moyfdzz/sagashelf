@@ -477,6 +477,8 @@
         "file_missing": "Elige un archivo.",
         "file_too_large": "El archivo pesa más de {{mb}} MB.",
         "queue_full": "Este archivo no se puede importar ahora: con él tendrías más de {{waiting}} títulos en espera, que es el máximo. Espera a que avance tu importación y vuelve a subirlo.",
+        "day_limit": "Ya importaste {{perDay}} archivos hoy, que es el máximo por día. No se importó nada de este; vuelve a subirlo mañana.",
+        "busy": "Otra importación tuya se está guardando en este momento, así que este envío no se procesó. Espera un minuto, recarga la página y revisa el avance de tu importación antes de volver a subir el archivo.",
         "generic": "No pudimos procesar la solicitud. Inténtalo de nuevo."
       }
     },

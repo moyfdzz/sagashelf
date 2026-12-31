@@ -7,7 +7,12 @@ export type DailyColumns = { day: string; count: string };
 
 export type DailyClaim = "ok" | "limit" | "gone";
 
-const today = sql`(now() AT TIME ZONE 'utc')::date`;
+/**
+ * The UTC day of now, as every per-person daily counter reads it. A function, not a value: a
+ * statement built while the module loads cannot be left out of a bundle, and a page that draws a
+ * limit of `import-queue.ts` would carry the query builder (SAG-368).
+ */
+export const utcToday = () => sql`(now() AT TIME ZONE 'utc')::date`;
 
 /**
  * Takes one unit of a per-person daily counter. One statement checks the count and adds to it, so
@@ -29,10 +34,10 @@ export async function claimDailyUnit(
     ),
     claimed AS (
       UPDATE users SET
-        ${count} = CASE WHEN ${day} = ${today} THEN ${count} + 1 ELSE 1 END,
-        ${day} = ${today}
+        ${count} = CASE WHEN ${day} = ${utcToday()} THEN ${count} + 1 ELSE 1 END,
+        ${day} = ${utcToday()}
       WHERE id IN (SELECT id FROM found)
-        AND (${day} IS DISTINCT FROM ${today} OR ${count} < ${limit})
+        AND (${day} IS DISTINCT FROM ${utcToday()} OR ${count} < ${limit})
       RETURNING 1
     )
     SELECT (SELECT count(*) FROM found)::int AS found,
@@ -58,6 +63,6 @@ export async function refundDailyUnits(
   const count = sql.identifier(columns.count);
   await db.execute(sql`
     UPDATE users SET ${count} = greatest(${count} - ${units}, 0)
-    WHERE id = ${userId} AND ${day} = ${today}
+    WHERE id = ${userId} AND ${day} = ${utcToday()}
   `);
 }
