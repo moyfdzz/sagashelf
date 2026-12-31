@@ -1,6 +1,7 @@
 import { isbot } from "isbot";
 import { z } from "zod";
 
+import { isTrackedPage } from "./pages";
 import { maxCls, maxVitalMs } from "./vitals";
 
 /**
@@ -13,12 +14,16 @@ const mediaKinds = ["anime", "movie", "series", "book", "manga"] as const;
 /** Postgres cannot store the NUL character in text: it would turn a request into a server error. */
 const hasNoNul = (value: string) => !value.includes("\u0000");
 
-/** A path of this site: no query string, no fragment, no spaces, no NUL. */
+/**
+ * A path of this site: no query string, no fragment, no spaces, no NUL, and one of the pages the
+ * tracker names (`isTrackedPage`, SAG-358), so a path a script made up is not kept.
+ */
 const pathSchema = z
   .string()
   .max(200)
   .regex(/^\/[^?#\s]*$/)
-  .refine(hasNoNul);
+  .refine(hasNoNul)
+  .refine(isTrackedPage);
 
 const utmSchema = z.string().trim().min(1).max(100).refine(hasNoNul).optional();
 
@@ -46,10 +51,15 @@ const searchSchema = z.object({
   type: z.enum(["all", ...mediaKinds]),
 });
 
-const funnelSchema = z.object({
-  kind: z.enum(["signup", "add_to_library", "follow"]),
-  path: pathSchema,
-});
+/**
+ * A step of the funnel. The server records it itself from the action that did it (`funnel.ts`), so
+ * it is a type and not a schema: the collector takes none from outside (SAG-358), or a script could
+ * write sign-ups and follows that never happened.
+ */
+type FunnelEvent = {
+  kind: "signup" | "add_to_library" | "follow";
+  path: string;
+};
 
 /**
  * The speed of one page load (SAG-254): up to three numbers, each one missing when the browser could
@@ -72,15 +82,16 @@ const vitalsSchema = z
     { message: "a speed event needs at least one number" },
   );
 
+/** What the collector takes: the four events the tracker sends (`TrackerEvent`), and no other. */
 export const collectEventSchema = z.discriminatedUnion("kind", [
   pageviewSchema,
   engagedSchema,
   searchSchema,
   vitalsSchema,
-  funnelSchema,
 ]);
 
-export type CollectEvent = z.infer<typeof collectEventSchema>;
+/** An event that is kept: one the collector took, or a step of the funnel the server recorded. */
+export type CollectEvent = z.infer<typeof collectEventSchema> | FunnelEvent;
 
 /** The biggest body the collector reads. An event is a few hundred bytes. */
 export const maxCollectBytes = 2048;

@@ -24,7 +24,13 @@ describe("the reports of errors of the page and of the Worker", () => {
       { length: 30 },
       (_, i) => `    at ${fn} (${origin}${file}:${10_000_000 - i}:${i})`,
     ).join("\n");
-    const report = reportOf(error, "rejection", `/${"p".repeat(199)}`, origin);
+    // The longest page the tracker names is far under the 200 characters a path may have.
+    const report = reportOf(
+      error,
+      "rejection",
+      "/u/:username/library/in_progress",
+      origin,
+    );
 
     expect(report?.frames).toHaveLength(20);
     expect(errorReportSchema.safeParse(report).success).toBe(true);

@@ -118,6 +118,21 @@ describe("POST /api/collect", () => {
     expect(mocks.recordEvent).not.toHaveBeenCalled();
   });
 
+  it("refuses a request with no Origin, which is not a page of this site (SAG-358)", async () => {
+    const request = new Request("http://localhost/api/collect", {
+      method: "POST",
+      headers: { "User-Agent": browser, "CF-Connecting-IP": "203.0.113.7" },
+      body: pageview,
+    });
+    const response = (await action({
+      request,
+    } as Route.ActionArgs)) as Response;
+
+    expect(response.status).toBe(403);
+    expect(mocks.limiter.limit).not.toHaveBeenCalled();
+    expect(mocks.recordEvent).not.toHaveBeenCalled();
+  });
+
   it("refuses a body that says it is too big without reading it", async () => {
     const response = await send(pageview, { "Content-Length": "100000" });
     expect(response.status).toBe(413);
@@ -180,6 +195,14 @@ describe("POST /api/collect", () => {
       JSON.stringify({ kind: "pageview", path: "/search?q=secret" }),
     ],
     ["JSON that is not an object", "[1, 2]"],
+    [
+      "a path the tracker never sends (SAG-358)",
+      JSON.stringify({ kind: "pageview", path: "/u/ana_reads" }),
+    ],
+    [
+      "a step of the funnel, which only the server records (SAG-358)",
+      JSON.stringify({ kind: "signup", path: "/sign-up" }),
+    ],
     [
       "a NUL character in a path, which Postgres cannot store",
       JSON.stringify({ kind: "pageview", path: "/a\u0000b" }),

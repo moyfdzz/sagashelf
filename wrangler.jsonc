@@ -84,6 +84,13 @@
       "namespace_id": "1005",
       "simple": { "limit": 60, "period": 60 },
     },
+    // A page sends at most five reports of errors a load, and each one that goes on spends the plan
+    // of Sentry, so they have a small counter of their own (SAG-358, ADR-087).
+    {
+      "name": "ERRORS_LIMITER",
+      "namespace_id": "1006",
+      "simple": { "limit": 5, "period": 60 },
+    },
   ],
   // Preview deployments (one per PR) get their own values and never reuse production ones.
   // Bindings are not inherited: each one is declared again here, with its own counter.
@@ -120,6 +127,11 @@
         "name": "COLLECT_LIMITER",
         "namespace_id": "2005",
         "simple": { "limit": 60, "period": 60 },
+      },
+      {
+        "name": "ERRORS_LIMITER",
+        "namespace_id": "2006",
+        "simple": { "limit": 5, "period": 60 },
       },
     ],
   },
@@ -168,6 +180,11 @@
           "name": "COLLECT_LIMITER",
           "namespace_id": "3005",
           "simple": { "limit": 60, "period": 60 },
+        },
+        {
+          "name": "ERRORS_LIMITER",
+          "namespace_id": "3006",
+          "simple": { "limit": 5, "period": 60 },
         },
       ],
     },

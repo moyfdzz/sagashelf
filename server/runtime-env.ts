@@ -56,6 +56,14 @@ export function getCollectLimiter() {
   return env.COLLECT_LIMITER;
 }
 
+/** The Workers Rate Limiting binding for the reports of errors of the pages (see `ratelimits` in wrangler.jsonc). */
+export function getErrorsLimiter() {
+  if (!env.ERRORS_LIMITER) {
+    throw new Error("The ERRORS_LIMITER binding is missing in wrangler.jsonc");
+  }
+  return env.ERRORS_LIMITER;
+}
+
 /** The Workers Cache API, or null when the runtime has none (it may not run on every host). */
 function defaultCache(): Cache | null {
   if (typeof caches === "undefined") return null;

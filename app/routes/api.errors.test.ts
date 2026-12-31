@@ -18,7 +18,7 @@ vi.mock("@sentry/cloudflare", () => ({
   captureException: vi.fn(),
 }));
 vi.mock("~server/runtime-env", () => ({
-  getWriteLimiter: () => mocks.limiter,
+  getErrorsLimiter: () => mocks.limiter,
 }));
 
 const browser =

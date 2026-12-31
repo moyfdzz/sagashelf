@@ -2,6 +2,7 @@ import { captureEvent, captureException } from "@sentry/cloudflare";
 import { z } from "zod";
 
 import { optedOut } from "../analytics/event";
+import { isTrackedPage } from "../analytics/pages";
 import { describeError } from "../http/error-log";
 import { safeFunction, safeName } from "./sentry";
 
@@ -66,7 +67,8 @@ export const maxErrorReportBytes = 4096;
 /**
  * What a page sends about an error (`app/lib/error-report.ts`): the name, the frames of our own
  * scripts and the page the path is. Never the message. A file is a script of the build, under
- * `/assets/`, so nothing of another site or an extension comes in.
+ * `/assets/`, so nothing of another site or an extension comes in. The path is a page as the
+ * tracker names it (`isTrackedPage`, SAG-358), so a name or a made-up text cannot ride in its tag.
  */
 export const errorReportSchema = z.strictObject({
   kind: z.enum(["router", "window", "rejection"]),
@@ -74,7 +76,8 @@ export const errorReportSchema = z.strictObject({
   path: z
     .string()
     .max(200)
-    .regex(/^\/[A-Za-z0-9_\-:./]*$/),
+    .regex(/^\/[A-Za-z0-9_\-:./]*$/)
+    .refine(isTrackedPage),
   frames: z
     .array(
       z.strictObject({
@@ -90,8 +93,42 @@ export const errorReportSchema = z.strictObject({
 
 export type ErrorReport = z.infer<typeof errorReportSchema>;
 
-/** Sends what a page reported. Frames come newest first from the browser; Sentry wants them last. */
+/**
+ * The most reports of pages one isolate sends on in an hour (SAG-358). A script can send the
+ * `Origin` itself and change its address, so past the rate limit of the route this bounds what a
+ * flood costs in Sentry: an isolate lives for minutes or hours and there are few of them. Without
+ * a flood a real error is still seen, since Sentry groups the repeats and twenty an hour show every
+ * new one. The price: a script that fills the hour hides the errors of pages that this isolate gets
+ * until the hour ends. That is the better loss, since the quota it would spend otherwise is the one
+ * the errors of the server and of the jobs need for the whole month, and those are never counted
+ * here. The first report dropped in an hour writes `errors.capped` in the log, so a flood is seen.
+ */
+export const maxBrowserReportsPerHour = 20;
+const hourMs = 3_600_000;
+let hourStart = 0;
+let sentThisHour = 0;
+
+/** Whether this isolate may send one more report of a page now, counting it if so. */
+function takeBrowserReport(now: number): boolean {
+  // A clock that went back starts a new hour too, so a wrong time cannot close the count for good.
+  if (now - hourStart >= hourMs || now < hourStart) {
+    hourStart = now;
+    sentThisHour = 0;
+  }
+  sentThisHour += 1;
+  if (sentThisHour <= maxBrowserReportsPerHour) return true;
+  if (sentThisHour === maxBrowserReportsPerHour + 1) {
+    console.log(JSON.stringify({ event: "errors.capped" }));
+  }
+  return false;
+}
+
+/**
+ * Sends what a page reported, unless this isolate already sent its share of the hour. Frames come
+ * newest first from the browser; Sentry wants them last.
+ */
 export function reportBrowserError(report: ErrorReport): void {
+  if (!takeBrowserReport(Date.now())) return;
   captureEvent({
     level: "error",
     platform: "javascript",
