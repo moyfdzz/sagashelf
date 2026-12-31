@@ -64,7 +64,7 @@ Before launch (SAG-29) there must be a written procedure to rotate each key, dis
 ## Open questions
 
 - The Workers Rate Limiting binding works on the Free plan but is approximate ([ADR-011](011-edge-security-and-domain.md)); the WAF rate rule is the second layer.
-- Whether preview deployments should sit behind Cloudflare Access. Still open. They use the development database and the development Clerk instance, never production data. The `workers.dev` address of production is closed since SAG-210 ([ADR-011](011-edge-security-and-domain.md), "Domain").
+- Whether preview deployments should sit behind Cloudflare Access. Staging and its previews are since SAG-359 (2026-12-31, [ADR-065](065-staging.md)); the previews of the production Worker are still open. They use the development database and the development Clerk instance, never production data. The `workers.dev` address of production is closed since SAG-210 ([ADR-011](011-edge-security-and-domain.md), "Domain").
 
 ## References
 
