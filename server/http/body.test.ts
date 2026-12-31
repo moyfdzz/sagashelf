@@ -7,6 +7,7 @@ import {
   readForm,
   readFormWithin,
   readText,
+  withLineFeeds,
 } from "./body";
 
 const post = (
@@ -110,6 +111,24 @@ describe("readBody", () => {
     // Four characters, eight bytes.
     expect(await rejection(readBody(post("ñññ" + "ñ"), 7))).toBe(413);
     expect((await readBody(post("ñññ" + "ñ"), 8)).byteLength).toBe(8);
+  });
+});
+
+describe("withLineFeeds (SAG-368)", () => {
+  const lineFeed = String.fromCharCode(10);
+  const carriageReturn = String.fromCharCode(13);
+  const pair = carriageReturn + lineFeed;
+
+  it("gives a text whose line breaks a form doubled as the file it was", () => {
+    expect(withLineFeeds(`a${pair}b${pair}`)).toBe(`a${lineFeed}b${lineFeed}`);
+    expect(withLineFeeds(`a${lineFeed}b`)).toBe(`a${lineFeed}b`);
+  });
+
+  it("leaves a lone carriage return and every other character as they are", () => {
+    expect(withLineFeeds(`a${carriageReturn}b ñ`)).toBe(
+      `a${carriageReturn}b ñ`,
+    );
+    expect(withLineFeeds("")).toBe("");
   });
 });
 

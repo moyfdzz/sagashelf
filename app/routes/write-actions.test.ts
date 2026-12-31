@@ -457,7 +457,9 @@ async function expectPrivate(row: Row, value: unknown) {
  */
 function chunkedPost(row: Row) {
   const chunk = new TextEncoder().encode(`x=${"y".repeat(64 * 1024)}&`);
-  const chunks = 160; // 10 MiB, over the limit of every route.
+  // 16 MiB, over the limit of every route: the largest is the 10 MiB and 16 KiB of the import,
+  // whose confirm takes the text of a file back with its line breaks doubled (SAG-368).
+  const chunks = 256;
   let pulled = 0;
   const body = new ReadableStream<Uint8Array>({
     pull(controller) {

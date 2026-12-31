@@ -8,3 +8,9 @@ export const maxImportBytes = 5 * 1024 * 1024;
  * the request that carries the file: they wait in a queue (SAG-241, ADR-047).
  */
 export const maxImportEntries = 5000;
+/**
+ * The most titles one person may have waiting in the queue, over all their imports (SAG-368,
+ * ADR-047): one whole file. Each waiting title is a row that holds its entry, so without a cap one
+ * account could fill the database by sending the same file again and again.
+ */
+export const maxWaitingTitles = 5000;

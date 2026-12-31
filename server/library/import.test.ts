@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   >(async () => new Map()),
   writeEntries: vi.fn(),
   enqueueImport: vi.fn(),
+  hasRoomInQueue: vi.fn(),
   hasPinnedFavorites: vi.fn(),
 }));
 
@@ -21,6 +22,7 @@ vi.mock("../db/import", () => ({
 }));
 vi.mock("../db/import-queue", () => ({
   enqueueImport: mocks.enqueueImport,
+  hasRoomInQueue: mocks.hasRoomInQueue,
 }));
 vi.mock("../db/favorite-places", () => ({
   hasPinnedFavorites: mocks.hasPinnedFavorites,
@@ -53,6 +55,12 @@ const held = (mediaId: string) => ({
   episodes: 0,
 });
 
+/** The result of an import that was taken: a refusal (too many titles waiting) fails the test. */
+function taken<T>(result: T | "queue_full"): T {
+  if (result === "queue_full") throw new Error("The import was refused");
+  return result;
+}
+
 const run = (entries: unknown[], replace = false) =>
   runImport(
     { db: {} as never, providers: [{ id: "tmdb" }] as never },
@@ -66,6 +74,7 @@ beforeEach(() => {
   mocks.lookupTitles.mockReset().mockResolvedValue(new Map());
   mocks.writeEntries.mockReset().mockResolvedValue({ added: 0, replaced: 0 });
   mocks.enqueueImport.mockReset().mockResolvedValue("job-1");
+  mocks.hasRoomInQueue.mockReset().mockResolvedValue(true);
   mocks.hasPinnedFavorites.mockReset().mockResolvedValue(false);
   mocks.matchTitlesByName.mockReset().mockResolvedValue(new Map());
 });
@@ -105,6 +114,36 @@ describe("the places of pinned favorites in a file (SAG-275, ADR-069)", () => {
     expect(written?.favoritedAt).toBe("2026-11-20T18:30:00.000Z");
     const job = mocks.enqueueImport.mock.calls[0]?.[2];
     expect(job.pending[0]?.entry.favoriteRank).toBeNull();
+  });
+});
+
+describe("what one person may have waiting (SAG-368)", () => {
+  it("asks whether the new titles of the file fit, counting only the ones that would wait", async () => {
+    mocks.lookupTitles.mockResolvedValue(
+      new Map([["tmdb:movie/1", held("m1")]]),
+    );
+
+    await run([entry(1), entry(2), entry(3), entry(4, "elsewhere")]);
+
+    // Written by hand: one is held, one is of a source we do not ask, two would wait.
+    expect(mocks.hasRoomInQueue).toHaveBeenCalledWith({}, "user-1", 2);
+  });
+
+  it("refuses the whole file before writing anything when they do not fit", async () => {
+    mocks.hasRoomInQueue.mockResolvedValue(false);
+    mocks.lookupTitles.mockResolvedValue(
+      new Map([["tmdb:movie/1", held("m1")]]),
+    );
+
+    expect(await run([entry(1), entry(2)])).toBe("queue_full");
+    expect(mocks.writeEntries).not.toHaveBeenCalled();
+    expect(mocks.enqueueImport).not.toHaveBeenCalled();
+  });
+
+  it("says so too when the room was taken while the file was being written", async () => {
+    mocks.enqueueImport.mockResolvedValue(null);
+
+    expect(await run([entry(1)])).toBe("queue_full");
   });
 });
 
@@ -153,7 +192,7 @@ describe("the upload of an import (SAG-241, ADR-047)", () => {
       { title: "No id", status: "completed" },
     ]);
 
-    expect(result.skipped).toEqual([
+    expect(taken(result).skipped).toEqual([
       { title: "No id", reason: "no_source" },
       { title: "Title 2", reason: "unsupported_provider" },
     ]);
@@ -179,7 +218,9 @@ describe("the upload of an import (SAG-241, ADR-047)", () => {
 
     expect(mocks.writeEntries.mock.calls[0]?.[2]).toHaveLength(1);
     expect(result).toMatchObject({ kept: 1, queued: 0 });
-    expect(result.skipped).toEqual([{ title: "Title 2", reason: "duplicate" }]);
+    expect(taken(result).skipped).toEqual([
+      { title: "Title 2", reason: "duplicate" },
+    ]);
   });
 
   it("gives every row of the job its own place, so the list keeps an order", async () => {
@@ -220,7 +261,7 @@ describe("an entry with a name and a year but no id (SAG-243)", () => {
   it("prefers the id of the entry when it has both", async () => {
     const result = await run([{ ...entry(1), match: wanted(1).match }]);
 
-    expect(result.queued).toBe(1);
+    expect(taken(result).queued).toBe(1);
     expect(
       mocks.enqueueImport.mock.calls[0]?.[2].pending[0].entry.source,
     ).toEqual({ provider: "tmdb", id: "movie/1" });
@@ -313,7 +354,7 @@ describe("a title of a CSV that we hold under its name (SAG-52, ADR-072)", () =>
       csv([",,,tmdb,movie/27205", "Inception,movie,2010,,"]),
       { replace: false, locale: "es" },
     );
-    expect(result.skipped).toEqual([
+    expect(taken(result).skipped).toEqual([
       { title: "Inception (2010)", reason: "duplicate" },
     ]);
   });

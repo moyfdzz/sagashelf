@@ -166,36 +166,178 @@ describe("an entry with a name and a year but no id (SAG-243)", () => {
 
     await runWith(vi.fn().mockResolvedValue("tv/42"));
 
-    expect(mocks.claimTitleFetch).toHaveBeenCalledTimes(1);
+    // One unit for each lookup, and none for the save of the title they both found.
+    expect(mocks.claimTitleFetch).toHaveBeenCalledTimes(2);
     expect(mocks.importMedia).toHaveBeenCalledTimes(1);
     const outcome = mocks.finishImportRows.mock.calls[0]?.[1];
     expect(outcome.done).toEqual(["row-1"]);
     expect(outcome.skipped).toEqual([{ id: "row-2", reason: "duplicate" }]);
   });
 
-  it("is listed as having no catalog id when no series fits, and costs no budget", async () => {
+  it("takes one unit of the day for the lookup and none for the save of what it found (SAG-368)", async () => {
     mocks.claimImportRows.mockResolvedValue([matchRow(1)]);
+    mocks.claimTitleFetch.mockResolvedValue("ok");
+    mocks.importMedia.mockResolvedValue({ id: "m1" });
+    const order: string[] = [];
+    mocks.claimTitleFetch.mockImplementation(async () => {
+      order.push("unit");
+      return "ok";
+    });
+    const matchByName = vi.fn(async () => {
+      order.push("lookup");
+      return "tv/42";
+    });
+
+    await runWith(matchByName);
+
+    // The unit is taken before the provider is asked, and the save takes no other.
+    expect(order).toEqual(["unit", "lookup"]);
+    expect(mocks.importMedia).toHaveBeenCalledTimes(1);
+    expect(mocks.refundTitleFetches).not.toHaveBeenCalled();
+  });
+
+  it("gives the unit of a found name back, once, when its save gets no answer: the next run pays for it again", async () => {
+    mocks.claimImportRows.mockResolvedValue([matchRow(1)]);
+    mocks.claimTitleFetch.mockResolvedValue("ok");
+    mocks.importMedia.mockRejectedValue(new ProviderError("tmdb", "http", 503));
+
+    await runWith(vi.fn().mockResolvedValue("tv/42"));
+
+    expect(mocks.claimTitleFetch).toHaveBeenCalledTimes(1);
+    expect(mocks.refundTitleFetches).toHaveBeenCalledTimes(1);
+    expect(mocks.refundTitleFetches).toHaveBeenCalledWith({}, "user-1", 1);
+    expect(mocks.finishImportRows.mock.calls[0]?.[1].retry).toEqual(["row-1"]);
+  });
+
+  it("gives back the units of every name found when the provider stops before their saves (SAG-368 review)", async () => {
+    mocks.claimImportRows.mockResolvedValue([
+      matchRow(1),
+      matchRow(2),
+      matchRow(3),
+    ]);
+    mocks.claimTitleFetch.mockResolvedValue("ok");
+    mocks.importMedia.mockRejectedValue(
+      new ProviderError("tmdb", "circuit_open"),
+    );
+    const matchByName = vi
+      .fn()
+      .mockResolvedValueOnce("tv/1")
+      .mockResolvedValueOnce("tv/2")
+      .mockResolvedValueOnce("tv/3");
+
+    await runWith(matchByName);
+
+    // Written by hand: three lookups took three units; the first save stopped the provider and
+    // the other two were never asked for. All three go back to the queue, so all three units do.
+    expect(mocks.claimTitleFetch).toHaveBeenCalledTimes(3);
+    expect(mocks.importMedia).toHaveBeenCalledTimes(1);
+    expect(mocks.finishImportRows.mock.calls[0]?.[1].released).toEqual([
+      "row-1",
+      "row-2",
+      "row-3",
+    ]);
+    expect(mocks.refundTitleFetches).toHaveBeenCalledTimes(1);
+    expect(mocks.refundTitleFetches).toHaveBeenCalledWith({}, "user-1", 3);
+  });
+
+  it("gives back the units of the names found when the group fails before their saves (SAG-368 review)", async () => {
+    mocks.claimImportRows.mockResolvedValue([matchRow(1), matchRow(2)]);
+    mocks.claimTitleFetch.mockResolvedValue("ok");
+    mocks.lookupTitles.mockRejectedValue(new Error("database blip"));
+    const matchByName = vi
+      .fn()
+      .mockResolvedValueOnce("tv/1")
+      .mockResolvedValueOnce("tv/2");
+
+    await runWith(matchByName);
+
+    expect(mocks.importMedia).not.toHaveBeenCalled();
+    expect(mocks.finishImportRows.mock.calls[0]?.[1].retry).toEqual([
+      "row-1",
+      "row-2",
+    ]);
+    expect(mocks.refundTitleFetches).toHaveBeenCalledWith({}, "user-1", 2);
+  });
+
+  it("gives back only the unit of the name still to save when the group fails, not the one of its duplicate", async () => {
+    mocks.claimImportRows.mockResolvedValue([matchRow(1), matchRow(2)]);
+    mocks.claimTitleFetch.mockResolvedValue("ok");
+    mocks.lookupTitles.mockRejectedValue(new Error("database blip"));
+
+    // Both names are the same series: the second is listed as repeated before the failure.
+    await runWith(vi.fn().mockResolvedValue("tv/42"));
+
+    const outcome = mocks.finishImportRows.mock.calls[0]?.[1];
+    expect(outcome.skipped).toEqual([{ id: "row-2", reason: "duplicate" }]);
+    expect(outcome.retry).toEqual(["row-1"]);
+    expect(mocks.refundTitleFetches).toHaveBeenCalledWith({}, "user-1", 1);
+  });
+
+  it("keeps the unit of a name whose title we turn out to hold: the lookup was answered and the row is done", async () => {
+    mocks.claimImportRows.mockResolvedValue([matchRow(1)]);
+    mocks.claimTitleFetch.mockResolvedValue("ok");
+    mocks.lookupTitles.mockResolvedValue(
+      new Map([["tmdb:tv/42", { mediaId: "m1", hasEntry: false }]]),
+    );
+    mocks.writeEntries.mockResolvedValue({ added: 1, replaced: 0 });
+
+    await runWith(vi.fn().mockResolvedValue("tv/42"));
+
+    expect(mocks.importMedia).not.toHaveBeenCalled();
+    expect(mocks.refundTitleFetches).not.toHaveBeenCalled();
+    expect(mocks.finishImportRows.mock.calls[0]?.[1].done).toEqual(["row-1"]);
+  });
+
+  it("asks nobody once the day of the person is over, and holds the names until tomorrow (SAG-368)", async () => {
+    mocks.claimImportRows.mockResolvedValue([matchRow(1), matchRow(2)]);
+    mocks.claimTitleFetch.mockResolvedValue("limit");
+    const matchByName = vi.fn().mockResolvedValue("tv/42");
+
+    const summary = await runWith(matchByName);
+
+    expect(matchByName).not.toHaveBeenCalled();
+    // Asked once: the second row knows the day is over.
+    expect(mocks.claimTitleFetch).toHaveBeenCalledTimes(1);
+    const outcome = mocks.finishImportRows.mock.calls[0]?.[1];
+    // Held, not a try and not given back: they wait for the next day.
+    expect(outcome).toMatchObject({
+      done: [],
+      skipped: [],
+      retry: [],
+      released: [],
+    });
+    expect(mocks.pauseUntilTomorrow).toHaveBeenCalledWith({}, ["user-1"]);
+    expect(summary.dayOver).toBe(1);
+  });
+
+  it("is listed as having no catalog id when no series fits, with its unit spent: the provider answered", async () => {
+    mocks.claimImportRows.mockResolvedValue([matchRow(1)]);
+    mocks.claimTitleFetch.mockResolvedValue("ok");
 
     await runWith(vi.fn().mockResolvedValue(null));
 
-    expect(mocks.claimTitleFetch).not.toHaveBeenCalled();
+    expect(mocks.claimTitleFetch).toHaveBeenCalledTimes(1);
+    expect(mocks.refundTitleFetches).not.toHaveBeenCalled();
     expect(mocks.importMedia).not.toHaveBeenCalled();
     expect(mocks.finishImportRows.mock.calls[0]?.[1].skipped).toEqual([
       { id: "row-1", reason: "no_source" },
     ]);
   });
 
-  it("counts a try when TMDB does not answer, and the others of the run still go on", async () => {
+  it("counts a try when TMDB does not answer, gives the unit back, and the others of the run still go on", async () => {
     mocks.claimImportRows.mockResolvedValue([matchRow(1)]);
+    mocks.claimTitleFetch.mockResolvedValue("ok");
 
     const summary = await runWith(vi.fn().mockRejectedValue(new Error("down")));
 
     expect(mocks.finishImportRows.mock.calls[0]?.[1].retry).toEqual(["row-1"]);
     expect(summary.retried).toBe(1);
+    expect(mocks.refundTitleFetches).toHaveBeenCalledWith({}, "user-1", 1);
   });
 
   it("is listed as not found at once when TMDB refuses the lookup, with no try", async () => {
     mocks.claimImportRows.mockResolvedValue([matchRow(1), matchRow(2)]);
+    mocks.claimTitleFetch.mockResolvedValue("ok");
     const matchByName = vi
       .fn()
       .mockRejectedValueOnce(new ProviderError("tmdb", "http", 422))
@@ -208,7 +350,9 @@ describe("an entry with a name and a year but no id (SAG-243)", () => {
     // A 401 speaks of our key, not of the title: it stays a try.
     expect(outcome.retry).toEqual(["row-2"]);
     expect(summary.retried).toBe(1);
-    expect(mocks.claimTitleFetch).not.toHaveBeenCalled();
+    // The refusal was an answer, so its unit stays spent; the one of the 401 goes back.
+    expect(mocks.claimTitleFetch).toHaveBeenCalledTimes(2);
+    expect(mocks.refundTitleFetches).toHaveBeenCalledWith({}, "user-1", 1);
   });
 
   it("is listed as having no catalog id when the provider cannot match", async () => {
@@ -474,6 +618,7 @@ describe("the size and the pace of a run (SAG-331)", () => {
       },
     };
     mocks.claimImportRows.mockResolvedValue([named]);
+    mocks.claimTitleFetch.mockResolvedValue("ok");
 
     await processImportBatch(
       {
@@ -492,7 +637,9 @@ describe("the size and the pace of a run (SAG-331)", () => {
 
     expect(all("released")).toEqual(["row-1"]);
     expect(all("retry")).toEqual([]);
-    expect(mocks.claimTitleFetch).not.toHaveBeenCalled();
+    // The call was never sent, so the unit it took goes back (SAG-368).
+    expect(mocks.claimTitleFetch).toHaveBeenCalledTimes(1);
+    expect(mocks.refundTitleFetches).toHaveBeenCalledWith({}, "user-1", 1);
   });
 
   it("gives the titles it has no time for back with no try and no unit taken", async () => {

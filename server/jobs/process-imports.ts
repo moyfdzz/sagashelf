@@ -155,6 +155,23 @@ async function processGroup(
   let finishing = false;
   // Titles never asked for because the day of the person is over: they wait, and are no try.
   const held: string[] = [];
+  // Rows found by name whose save has not been asked for yet: the unit their lookup took covers
+  // that save. A row leaves the set once its save is asked for or is not needed; one that is still
+  // in it when it goes back to the queue gets its unit back, because the next run looks the name up
+  // again and would pay for it again.
+  const paid = new Set<string>();
+
+  /** Takes a unit of the person's day, or holds the row (and the rest of the person's) until tomorrow. */
+  const takeUnit = async (rowId: string): Promise<boolean> => {
+    if (!state.spent.has(userId)) {
+      const claim = await claimTitleFetch(db, userId);
+      if (claim === "ok") return true;
+      state.spent.add(userId);
+      if (claim === "limit") state.dayOver.add(userId);
+    }
+    held.push(rowId);
+    return false;
+  };
 
   /** Whether a title of this provider can still be asked for in this run. */
   const canAsk = (provider: string) =>
@@ -188,7 +205,11 @@ async function processGroup(
     }
 
     // Each title is looked for in the catalog of its kind (`matchProviderOf`); without that
-    // provider, it has no source.
+    // provider, it has no source. A lookup is a call to a provider like a save is, so it takes a
+    // unit of the day first (SAG-368: a file of invented names was a free search for each). The
+    // unit is of the row, for its lookup and its save together: spent once the row is resolved
+    // (saved, held already, or left out because the provider answered that), and given back when
+    // the row goes back to the queue, where it would be looked up and charged again.
     for (const { row, entry } of toMatch) {
       const id = matchProviderOf[entry.match.kind];
       const matcher = providers.find((provider) => provider.id === id);
@@ -200,6 +221,7 @@ async function processGroup(
         released.push(row.id);
         continue;
       }
+      if (!(await takeUnit(row.id))) continue;
       try {
         const found = await askInTurn(
           state,
@@ -210,6 +232,7 @@ async function processGroup(
             }) ?? Promise.resolve(null),
         );
         if (found) {
+          paid.add(row.id);
           // The name and year stay on the object, unread: only the source matters from here on.
           entries.push({
             row,
@@ -220,11 +243,17 @@ async function processGroup(
         }
       } catch (error) {
         if (providerStopped(error)) {
+          // Never sent: the unit goes back and the title keeps its tries.
           stop(error);
+          refunded++;
           released.push(row.id);
         } else if (isRefusal(error)) {
           skipped.push({ id: row.id, reason: "not_found" });
-        } else retry.push(row.id);
+        } else {
+          // The provider did not answer: it used no quota, so the unit goes back.
+          refunded++;
+          retry.push(row.id);
+        }
       }
     }
 
@@ -234,6 +263,8 @@ async function processGroup(
     for (const item of entries.splice(0)) {
       const key = keyOf(item.entry.source);
       if (named.has(key)) {
+        // Resolved: a name whose lookup was answered keeps its unit spent.
+        paid.delete(item.row.id);
         skipped.push({ id: item.row.id, reason: "duplicate" });
       } else {
         named.add(key);
@@ -252,6 +283,9 @@ async function processGroup(
     for (const item of entries) {
       const { provider, id } = item.entry.source;
       const title = known.get(keyOf(item.entry.source));
+      // A title found by name has its unit already. Its save goes on even when the day ended
+      // meanwhile.
+      const prepaid = paid.delete(item.row.id);
       if (title) {
         ready.push({ ...item, title });
         continue;
@@ -261,21 +295,17 @@ async function processGroup(
         continue;
       }
       // The day is over (or the account is gone): this title and the rest of the person's wait.
-      if (state.spent.has(userId)) {
+      if (!prepaid && state.spent.has(userId)) {
         held.push(item.row.id);
         continue;
       }
       if (!canAsk(provider)) {
+        // Found by name and never asked for: its unit goes back with it.
+        if (prepaid) refunded++;
         released.push(item.row.id);
         continue;
       }
-      const claim = await claimTitleFetch(db, userId);
-      if (claim !== "ok") {
-        state.spent.add(userId);
-        if (claim === "limit") state.dayOver.add(userId);
-        held.push(item.row.id);
-        continue;
-      }
+      if (!prepaid && !(await takeUnit(item.row.id))) continue;
       // The unit is settled right here, whatever the provider does: spent when it answered, given
       // back when it did not, so a failure later in the group leaves no unit taken for nothing.
       try {
@@ -392,6 +422,9 @@ async function processGroup(
     // The write of the result itself failed: whether it was applied is not known, so nothing is
     // written again. The rows wait for their lease and the next run finds their titles saved.
     if (finishing) return;
+    // Found by name, and the group failed before their save was asked for: they are tried again,
+    // name first, so their units go back.
+    refunded += paid.size;
     if (refunded > 0) {
       try {
         await refundTitleFetches(db, userId, refunded);
@@ -431,7 +464,8 @@ async function processGroup(
  * subrequests of the 10,000 of Workers Paid (ADR-088).
  *
  * An entry that has a name but no id (SAG-243, ADR-072) is looked for first (`matchByName`) in the
- * catalog of its kind and then goes on like any other. One that fits no title (or two) is listed as
+ * catalog of its kind, for one unit of the same budget (SAG-368), and then goes on like any other
+ * with no second unit. One that fits no title (or two) is listed as
  * having no catalog id; a provider that does not answer is a try, like for a title.
  *
  * A title we hold already (another person saved it meanwhile) costs no budget. A title the provider

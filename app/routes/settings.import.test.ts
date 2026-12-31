@@ -245,6 +245,61 @@ describe("the import", () => {
     expect(mocks.openLimit).not.toHaveBeenCalled();
   });
 
+  it("says why when the person already has as many titles waiting as one may have (SAG-368)", async () => {
+    mocks.runImport.mockResolvedValue("queue_full");
+
+    expect(await send({ intent: "confirm", payload: goodFile })).toMatchObject({
+      init: { status: 409 },
+      data: { error: "queue_full" },
+    });
+  });
+
+  it("imports a file the preview takes when its line breaks made the text sent back pass the limit (SAG-368)", async () => {
+    // A valid file written with one short line for each character of a long note, padded to the
+    // limit of a file to the byte. A browser sends each line break of a field as two bytes, so the
+    // text comes back well over that limit.
+    const lineFeed = String.fromCharCode(10);
+    const lines = 400_000;
+    const head = `{"schemaVersion":1,"libraryEntries":[${goodFile.slice(
+      goodFile.indexOf("[") + 1,
+      goodFile.lastIndexOf("]"),
+    )}]${lineFeed.repeat(lines)}`;
+    const file = `${head}${" ".repeat(maxImportBytes - head.length - 1)}}`;
+    expect(new TextEncoder().encode(file).length).toBe(maxImportBytes);
+    const sent = file.replaceAll(lineFeed, String.fromCharCode(13, 10));
+    expect(new TextEncoder().encode(sent).length).toBe(maxImportBytes + lines);
+
+    expect(await send({ intent: "confirm", payload: sent })).toMatchObject({
+      data: { ok: true, step: "done" },
+    });
+    // The file was read: its one entry reached the import.
+    expect(mocks.runImport.mock.calls[0]?.[2].entries).toHaveLength(1);
+  });
+
+  it("takes the text of a file of the limit made of nothing but line breaks, twice its size once sent", async () => {
+    const sent = String.fromCharCode(13, 10).repeat(maxImportBytes);
+    const answer = await send({ intent: "confirm", payload: sent });
+
+    // Read, and found not to be a file of ours: its size did not refuse it.
+    expect(answer).toMatchObject({
+      init: { status: 400 },
+      data: { error: "invalid_file" },
+    });
+  });
+
+  it("refuses a text sent back that was over the limit as a file", async () => {
+    expect(
+      await send({
+        intent: "confirm",
+        payload: " ".repeat(maxImportBytes + 1),
+      }),
+    ).toMatchObject({
+      init: { status: 413 },
+      data: { error: "file_too_large" },
+    });
+    expect(mocks.runImport).not.toHaveBeenCalled();
+  });
+
   it("validates the file again, so a changed payload is not trusted", async () => {
     expect(
       await send({ intent: "confirm", payload: '{"schemaVersion":1}' }),
@@ -271,7 +326,7 @@ describe("who may ask", () => {
       await statusOf(
         send(
           { intent: "preview", file: jsonFile(goodFile) },
-          { "Content-Length": String(maxImportBytes * 2) },
+          { "Content-Length": String(maxImportBytes * 3) },
         ),
       ),
     ).toBe(413);

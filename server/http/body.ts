@@ -51,6 +51,17 @@ export async function readBody(
   return body;
 }
 
+/**
+ * A text that a form sent back in a field, with its line breaks as line feeds again. A browser
+ * sends every line break of a field as a carriage return and a line feed, so a text comes back with
+ * one more byte for each of its lines, and can pass a size limit it was under. A pair the text
+ * already had becomes a line feed too, which only makes it smaller: the answer never weighs more
+ * than the text did.
+ */
+export function withLineFeeds(text: string): string {
+  return text.replaceAll(String.fromCharCode(13, 10), String.fromCharCode(10));
+}
+
 /** The text of a body, with the same limit. */
 export async function readText(
   request: Request,

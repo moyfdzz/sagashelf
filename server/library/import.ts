@@ -8,7 +8,7 @@ import {
 } from "../db/import";
 import type { ProfileDb } from "../db/profile";
 import { hasPinnedFavorites } from "../db/favorite-places";
-import { enqueueImport } from "../db/import-queue";
+import { enqueueImport, hasRoomInQueue } from "../db/import-queue";
 import { titleFetchesPerDay } from "../db/title-budget";
 import type { MediaProvider } from "../providers/types";
 import {
@@ -202,13 +202,16 @@ type ImportResult = {
  * person as a job of the queue, and the scheduled job saves them within the daily budget
  * (`processImportBatch`, ADR-047). Nothing in the file chooses the person or an id of ours, and the
  * visibility of the file counts only with `keepVisibility`, only for new entries.
+ *
+ * A file whose new titles do not fit in what the person may have waiting (SAG-368) is refused
+ * whole, before anything is written.
  */
 export async function runImport(
   deps: { db: Db; providers: readonly MediaProvider[] },
   userId: string,
   parsed: ParsedImport,
   options: { replace: boolean; keepVisibility?: boolean; locale: "es" | "en" },
-): Promise<ImportResult> {
+): Promise<ImportResult | "queue_full"> {
   const { db, providers } = deps;
   // The places of pinned favorites in the file count only for a person who has pinned none when the
   // file is sent, such as a backup restored into a new account (SAG-275, ADR-069). Decided once
@@ -220,6 +223,8 @@ export async function runImport(
   const sorted = await classify(db, userId, file, providers);
   const keepVisibility = options.keepVisibility ?? false;
   const skipped = [...sorted.skipped];
+  const waiting = sorted.toFetch.length + file.toMatch.length;
+  if (!(await hasRoomInQueue(db, userId, waiting))) return "queue_full";
 
   const { rows, duplicates } = entriesToWrite(sorted.known, keepVisibility);
   for (const entry of duplicates) {
@@ -241,7 +246,7 @@ export async function runImport(
     title: item.title,
     reason: item.reason,
   }));
-  await enqueueImport(db, userId, {
+  const queued = await enqueueImport(db, userId, {
     replace: options.replace,
     keepVisibility,
     locale: options.locale,
@@ -250,6 +255,9 @@ export async function runImport(
     pending,
     skipped: left,
   });
+  // Another upload of this person took the room between the question above and this statement:
+  // the titles we hold are written, and nothing of this file waits.
+  if (queued === null) return "queue_full";
   return {
     added: written.added,
     replaced: written.replaced,

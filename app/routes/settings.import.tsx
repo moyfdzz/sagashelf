@@ -19,7 +19,7 @@ import {
 } from "~/lib/ui";
 import { getInstance, getLocale } from "~/middleware/i18next";
 import { requireUser } from "~server/auth/require";
-import { readFormWithin } from "~server/http/body";
+import { readFormWithin, withLineFeeds } from "~server/http/body";
 import { latestImportProgress, skippedShown } from "~server/db/import-queue";
 import { maxPage } from "~server/db/people-lists";
 import { pageParam } from "~server/http/page-param";
@@ -32,6 +32,7 @@ import {
 import {
   maxImportBytes,
   maxImportEntries,
+  maxWaitingTitles,
 } from "~server/library/import-limits";
 import { titleFetchesPerDay } from "~server/db/title-budget";
 import { rateLimit } from "~server/rate-limit";
@@ -44,11 +45,16 @@ import {
 import { mergePrivateHeaders, privateHeaders } from "~server/http/cache";
 import { checkWrite } from "~server/http/write-guard";
 
-// The file, or the file again when the person confirms, plus a few short fields.
-const maxFormBytes = maxImportBytes + 16 * 1024;
+// The file, or the file again when the person confirms, plus a few short fields. The text that
+// comes back can be up to twice the file: a browser sends each line break of a field as two bytes,
+// so a file that is all short lines grows that much (SAG-368). The text is read with its line
+// breaks as they were and weighed again below, so a file the preview took is never refused here
+// for its size.
+const maxFormBytes = 2 * maxImportBytes + 16 * 1024;
 
 // Each code has its text in app/locales, under settings.import.errors.
-type ErrorCode = ParseError | "file_missing" | "file_too_large" | "generic";
+type ErrorCode =
+  ParseError | "file_missing" | "file_too_large" | "queue_full" | "generic";
 
 const formSchema = z.strictObject({
   intent: z.enum(["preview", "confirm"]),
@@ -131,7 +137,10 @@ export async function action(args: Route.ActionArgs) {
     text = await form.file.text();
   } else {
     if (form.payload === undefined) return fail("file_missing");
-    text = form.payload;
+    text = withLineFeeds(form.payload);
+    if (new TextEncoder().encode(text).length > maxImportBytes) {
+      return fail("file_too_large", 413);
+    }
   }
 
   // The file is read again at every step: nothing from the preview is trusted.
@@ -152,16 +161,15 @@ export async function action(args: Route.ActionArgs) {
   }
   // The titles we hold are written now; the ones only a provider knows wait in the queue, which
   // the scheduled job saves inside the per-person budget (ADR-047).
+  const result = await runImport(deps, user.id, parsed.value, {
+    replace: form.replace === "on",
+    keepVisibility: form.keepVisibility === "on",
+    locale: getLocale(args.context) === "en" ? "en" : "es",
+  });
+  // The person already has as many titles waiting as one may have (SAG-368).
+  if (result === "queue_full") return fail("queue_full", 409);
   return data(
-    {
-      ok: true as const,
-      step: "done" as const,
-      result: await runImport(deps, user.id, parsed.value, {
-        replace: form.replace === "on",
-        keepVisibility: form.keepVisibility === "on",
-        locale: getLocale(args.context) === "en" ? "en" : "es",
-      }),
-    },
+    { ok: true as const, step: "done" as const, result },
     { headers: privateHeaders },
   );
 }
@@ -341,6 +349,7 @@ export default function SettingsImport({
             {t(`settings.import.errors.${actionData.error}`, {
               max: maxImportEntries,
               mb: maxImportBytes / (1024 * 1024),
+              waiting: maxWaitingTitles,
             })}
           </p>
         ) : null}
@@ -442,7 +451,13 @@ export default function SettingsImport({
               ) : null}
             </ul>
             <SkippedList skipped={actionData.preview.skipped} />
-            <Form method="post" className="mt-6 space-y-4">
+            {/* The text of the file goes back as it is: URL-encoded it grew up to one and a half
+                times and passed the limit the file itself had passed (SAG-368). */}
+            <Form
+              method="post"
+              encType="multipart/form-data"
+              className="mt-6 space-y-4"
+            >
               <input type="hidden" name="intent" value="confirm" />
               <input type="hidden" name="payload" value={actionData.payload} />
               <div className="flex items-start gap-3 [overflow-wrap:anywhere]">
